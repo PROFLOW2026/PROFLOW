@@ -12,6 +12,8 @@ import { PART_SIZE } from '../domain/session-rules';
 import { ExternalReview } from './external-review';
 import type { InflatedZipFile } from '../domain/inflate-zip';
 import { zipEntryAllowed } from '../domain/zip-policy';
+import { collectExternalToolsCloudTreeAction } from './cloud-source-actions';
+import { ExternalCloudPicker, type ExternalCloudPick } from './external-cloud-picker';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
@@ -62,10 +64,12 @@ export function ExternalToolsHome({
   canView,
   canTakeoff,
   wasmReady,
+  canBrowseCloud = false,
 }: {
   canView: boolean;
   canTakeoff: boolean;
   wasmReady: boolean;
+  canBrowseCloud?: boolean;
 }) {
   const [rows, setRows] = useState<LocalFileRow[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -77,10 +81,14 @@ export function ExternalToolsHome({
     readonly { parentLogicalId: string; blockName: string; savedPath: string; logicalId: string }[]
   >([]);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [cloudOpen, setCloudOpen] = useState(false);
   const viewFilesRef = useRef<HTMLInputElement>(null);
   const viewFolderRef = useRef<HTMLInputElement>(null);
+  const viewZipRef = useRef<HTMLInputElement>(null);
   const takeoffFilesRef = useRef<HTMLInputElement>(null);
   const takeoffFolderRef = useRef<HTMLInputElement>(null);
+  const takeoffZipRef = useRef<HTMLInputElement>(null);
+  const cloudPurposeRef = useRef<'view' | 'takeoff'>('view');
   const indexed = useMemo(() => indexLocalFiles(rows), [rows]);
   const collisions = indexed.some((row) => row.ambiguous);
 
@@ -126,8 +134,7 @@ export function ExternalToolsHome({
     setHostId(logicalId);
   }
 
-  async function loadRows(list: FileList | File[]): Promise<LocalFileRow[]> {
-    const next = await collectFiles(list);
+  async function adoptRows(next: LocalFileRow[]): Promise<LocalFileRow[]> {
     setRows(next);
     setHostId(null);
     setChoices([]);
@@ -138,6 +145,10 @@ export function ExternalToolsHome({
       return null;
     });
     return next;
+  }
+
+  async function loadRows(list: FileList | File[]): Promise<LocalFileRow[]> {
+    return adoptRows(await collectFiles(list));
   }
 
   async function startView(list?: FileList | File[]) {
@@ -292,6 +303,74 @@ export function ExternalToolsHome({
     takeoffFilesRef.current?.click();
   }
 
+  function openCloudPicker(purpose: 'view' | 'takeoff') {
+    if (!canBrowseCloud || busy) return;
+    cloudPurposeRef.current = purpose;
+    setCloudOpen(true);
+  }
+
+  async function startFromCloud(pick: ExternalCloudPick) {
+    const purpose = cloudPurposeRef.current;
+    if (busy) return;
+    if (purpose === 'view' && !canView) return;
+    if (purpose === 'takeoff' && !canTakeoff) return;
+    setBusy(purpose);
+    setNotice('אוספים את קבצי השרטוט מהענן...');
+    try {
+      const collected = await collectExternalToolsCloudTreeAction(
+        pick.kind === 'folder'
+          ? { folderId: pick.folderId, folderName: pick.folderName }
+          : { fileId: pick.fileId },
+      );
+      if ('error' in collected && collected.error) {
+        setNotice(collected.error);
+        return;
+      }
+      if (!('files' in collected) || !collected.files) {
+        setNotice('פתיחה מהענן נכשלה.');
+        return;
+      }
+      const next: LocalFileRow[] = [];
+      for (let index = 0; index < collected.files.length; index += 1) {
+        const file = collected.files[index]!;
+        setNotice(`מורידים קובץ ${index + 1} מתוך ${collected.files.length}...`);
+        const response = await fetch(
+          `/api/tools/external/cloud-file?fileId=${encodeURIComponent(file.fileId)}`,
+        );
+        if (!response.ok) {
+          setNotice('ההורדה מהענן נכשלה. לא נפתח חלקית.');
+          return;
+        }
+        next.push({
+          logicalId: crypto.randomUUID(),
+          relativePath: file.relativePath,
+          name: file.name,
+          bytes: new Uint8Array(await response.arrayBuffer()),
+        });
+      }
+      const source = await adoptRows(next);
+      const preferred = collected.hostRelativePath;
+      const nextHost =
+        (preferred ? source.find((row) => row.relativePath === preferred)?.logicalId : null) ??
+        firstHostId(source);
+      if (!nextHost) {
+        setNotice('לא נמצאה תוכנית לפתיחה.');
+        return;
+      }
+      if (purpose === 'view') {
+        openHost(nextHost, source);
+        setNotice(null);
+        return;
+      }
+      setHostId(nextHost);
+      await runTakeoff(source, nextHost, []);
+    } catch {
+      setNotice('ההורדה מהענן נכשלה. לא נפתח חלקית.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const visibleIndex = wasmReady ? indexed : indexed.filter((row) => !row.ambiguous);
   const viewerFiles = useMemo(
     () =>
@@ -367,15 +446,34 @@ export function ExternalToolsHome({
                 הקובץ נשאר במכשיר. אין העלאה ואין פרויקט.
               </span>
             </button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="mt-1"
-              disabled={busy !== null}
-              onClick={() => viewFolderRef.current?.click()}
-            >
-              בחירת תיקייה לצפייה
-            </Button>
+            <div className="mt-1 flex min-w-0 flex-wrap gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy !== null}
+                onClick={() => viewFolderRef.current?.click()}
+              >
+                בחירת תיקייה לצפייה
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy !== null}
+                onClick={() => viewZipRef.current?.click()}
+              >
+                פתיחת ZIP לצפייה
+              </Button>
+              {canBrowseCloud ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy !== null}
+                  onClick={() => openCloudPicker('view')}
+                >
+                  פתיחה מהענן לצפייה
+                </Button>
+              ) : null}
+            </div>
             <input
               ref={viewFilesRef}
               className="sr-only"
@@ -393,6 +491,16 @@ export function ExternalToolsHome({
               type="file"
               multiple
               {...{ webkitdirectory: '', directory: '' }}
+              onChange={(event) => {
+                const files = takeInputFiles(event.target);
+                if (files.length > 0) void startView(files);
+              }}
+            />
+            <input
+              ref={viewZipRef}
+              className="sr-only"
+              type="file"
+              accept=".zip"
               onChange={(event) => {
                 const files = takeInputFiles(event.target);
                 if (files.length > 0) void startView(files);
@@ -427,15 +535,34 @@ export function ExternalToolsHome({
               </span>
               <span className="text-sm font-normal opacity-90">ניתוח זמני לשש שעות, בלי שורה בפרויקט.</span>
             </button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="mt-1"
-              disabled={busy !== null}
-              onClick={() => takeoffFolderRef.current?.click()}
-            >
-              בחירת תיקייה לכתב כמויות
-            </Button>
+            <div className="mt-1 flex min-w-0 flex-wrap gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy !== null}
+                onClick={() => takeoffFolderRef.current?.click()}
+              >
+                בחירת תיקייה לכתב כמויות
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy !== null}
+                onClick={() => takeoffZipRef.current?.click()}
+              >
+                פתיחת ZIP לכתב כמויות
+              </Button>
+              {canBrowseCloud ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy !== null}
+                  onClick={() => openCloudPicker('takeoff')}
+                >
+                  פתיחה מהענן לכתב כמויות
+                </Button>
+              ) : null}
+            </div>
             <input
               ref={takeoffFilesRef}
               className="sr-only"
@@ -453,6 +580,16 @@ export function ExternalToolsHome({
               type="file"
               multiple
               {...{ webkitdirectory: '', directory: '' }}
+              onChange={(event) => {
+                const files = takeInputFiles(event.target);
+                if (files.length > 0) void startTakeoff(files);
+              }}
+            />
+            <input
+              ref={takeoffZipRef}
+              className="sr-only"
+              type="file"
+              accept=".zip"
               onChange={(event) => {
                 const files = takeInputFiles(event.target);
                 if (files.length > 0) void startTakeoff(files);
@@ -539,6 +676,13 @@ export function ExternalToolsHome({
             devCadIndexedFiles={viewerFiles}
           />
         </div>
+      ) : null}
+      {canBrowseCloud ? (
+        <ExternalCloudPicker
+          open={cloudOpen}
+          onOpenChange={setCloudOpen}
+          onPick={(pick) => void startFromCloud(pick)}
+        />
       ) : null}
     </div>
   );

@@ -1,7 +1,13 @@
 import { withOrgContext } from '@/shared/auth/session';
-import { ExternalToolsScreen, externalToolAccess } from '@/modules/external-tools/ui/external-tools-page';
+import { ExternalToolsScreen, loadExternalToolsScreenAccess } from '@/modules/external-tools/ui/external-tools-page';
 
 export default async function ProfessionalToolsSessionPage() {
-  const access = await withOrgContext(async (context) => externalToolAccess(context));
-  return <ExternalToolsScreen view={access.view} takeoff={access.takeoff} />;
+  const access = await withOrgContext(async (context) => loadExternalToolsScreenAccess(context));
+  return (
+    <ExternalToolsScreen
+      view={access.view}
+      takeoff={access.takeoff}
+      canBrowseCloud={access.canBrowseCloud}
+    />
+  );
 }

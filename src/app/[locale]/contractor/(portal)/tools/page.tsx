@@ -16,5 +16,12 @@ export default async function ContractorProfessionalToolsPage() {
       (item.capabilities.has(ORG_TOOL_VIEWER) || item.capabilities.has(ORG_TOOL_TAKEOFF)),
   );
   if (grant) await sweepOrgExternalTools(grant.organizationId);
-  return <ExternalToolsHome canView={view} canTakeoff={takeoff} wasmReady={externalWasmEnabled()} />;
+  return (
+    <ExternalToolsHome
+      canView={view}
+      canTakeoff={takeoff}
+      wasmReady={externalWasmEnabled()}
+      canBrowseCloud={false}
+    />
+  );
 }

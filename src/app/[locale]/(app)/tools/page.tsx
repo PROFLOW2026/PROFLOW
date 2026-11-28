@@ -1,11 +1,17 @@
 import { withOrgContext } from '@/shared/auth/session';
 import { sweepOrgExternalTools } from '@/modules/external-tools/application/sweep-org';
-import { ExternalToolsScreen, externalToolAccess } from '@/modules/external-tools/ui/external-tools-page';
+import { ExternalToolsScreen, loadExternalToolsScreenAccess } from '@/modules/external-tools/ui/external-tools-page';
 
 export default async function ProfessionalToolsPage() {
   const access = await withOrgContext(async (context) => {
     await sweepOrgExternalTools(context.organizationId);
-    return externalToolAccess(context);
+    return loadExternalToolsScreenAccess(context);
   });
-  return <ExternalToolsScreen view={access.view} takeoff={access.takeoff} />;
+  return (
+    <ExternalToolsScreen
+      view={access.view}
+      takeoff={access.takeoff}
+      canBrowseCloud={access.canBrowseCloud}
+    />
+  );
 }

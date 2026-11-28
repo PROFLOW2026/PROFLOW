@@ -105,6 +105,8 @@ export interface ProviderFileItem {
 export interface ProviderFolderListing {
   readonly folders: readonly ProviderFolderItem[];
   readonly files: readonly ProviderFileItem[];
+  /** True when the provider listing was truncated and must not be treated as complete. */
+  readonly incomplete?: boolean;
 }
 
 export interface ProviderOAuthTokens {

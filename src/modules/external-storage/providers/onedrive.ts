@@ -241,7 +241,7 @@ export class OneDriveStorageProvider implements StorageProviderAdapter {
       }
       url = data['@odata.nextLink'] ?? null;
     }
-    return { folders, files };
+    return { folders, files, incomplete: url != null };
   }
 
   async renameFolder(
