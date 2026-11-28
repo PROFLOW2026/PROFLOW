@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyXrefReportState,
   manualChoiceKey,
   mergeUniqueBasenameChoices,
   normalizeSavedPath,
@@ -83,6 +84,39 @@ describe('external tool identity', () => {
       },
     ]);
     expect(mergeUniqueBasenameChoices(files, 'host', [], current)).toBe(current);
+  });
+
+  it('keeps the same reports and choices on a repeated xref report', () => {
+    const files = [
+      { logicalId: 'host', relativePath: '3643-EL.dwg' },
+      { logicalId: 'bg-b', relativePath: 'vtk-103.dwg' },
+    ];
+    const next = [{ blockName: 'B', savedPath: '.\\15.06.26\\vtk-103.dwg' }];
+    const first = applyXrefReportState(files, 'host', next, [], []);
+    const second = applyXrefReportState(files, 'host', next, first.reports, first.choices);
+    expect(first.choices).toEqual([{ parentLogicalId: 'host', blockName: 'B', savedPath: next[0]!.savedPath, logicalId: 'bg-b' }]);
+    expect(second.reports).toBe(first.reports);
+    expect(second.choices).toBe(first.choices);
+    const empty = applyXrefReportState(files, 'host', [], [], []);
+    const emptyAgain = applyXrefReportState(files, 'host', [], empty.reports, empty.choices);
+    expect(emptyAgain.reports).toBe(empty.reports);
+    expect(emptyAgain.choices).toBe(empty.choices);
+  });
+
+  it('does not auto-attach a colliding background, and keeps a manual choice', () => {
+    const files = [
+      { logicalId: 'host', relativePath: 'host.dwg' },
+      { logicalId: 'one', relativePath: 'a.dwg' },
+      { logicalId: 'two', relativePath: 'copy/a.dwg' },
+    ];
+    const next = [{ blockName: 'A', savedPath: 'a.dwg' }];
+    const auto = applyXrefReportState(files, 'host', next, [], []);
+    expect(auto.choices).toEqual([]);
+    const manual = [
+      { parentLogicalId: 'host', blockName: 'A', savedPath: 'a.dwg', logicalId: 'two' },
+    ];
+    const kept = applyXrefReportState(files, 'host', next, next, manual);
+    expect(kept.choices).toBe(manual);
   });
 });
 

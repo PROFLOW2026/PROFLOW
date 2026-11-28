@@ -99,3 +99,33 @@ export function mergeUniqueBasenameChoices(
   }
   return changed ? next : current;
 }
+
+export function xrefReportsEqual(
+  current: readonly { blockName: string; savedPath: string }[],
+  next: readonly { blockName: string; savedPath: string }[],
+): boolean {
+  if (current === next) return true;
+  if (current.length !== next.length) return false;
+  return current.every(
+    (row, index) => row.blockName === next[index]?.blockName && row.savedPath === next[index]?.savedPath,
+  );
+}
+
+/** One viewer report: keep the same refs when nothing changed, so load does not restart. */
+export function applyXrefReportState(
+  files: readonly XrefFileCandidate[],
+  hostLogicalId: string | null,
+  nextReports: readonly { blockName: string; savedPath: string }[],
+  currentReports: readonly { blockName: string; savedPath: string }[],
+  currentChoices: readonly ResolvedXref[],
+): {
+  reports: readonly { blockName: string; savedPath: string }[];
+  choices: readonly ResolvedXref[];
+} {
+  const reports = xrefReportsEqual(currentReports, nextReports) ? currentReports : nextReports;
+  const choices =
+    hostLogicalId == null
+      ? currentChoices
+      : mergeUniqueBasenameChoices(files, hostLogicalId, nextReports, currentChoices);
+  return { reports, choices };
+}
