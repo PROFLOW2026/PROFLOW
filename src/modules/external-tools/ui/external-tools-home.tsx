@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { pressableClassName } from '@/components/ui/pressable';
 import { cn } from '@/shared/ui/cn';
 import { indexLocalFiles, isDrawingName, type IndexedLocalFile, type LocalFileRow } from '../domain/local-files';
-import { manualChoiceKey } from '../domain/identity';
+import { manualChoiceKey, mergeUniqueBasenameChoices } from '../domain/identity';
 import { PART_SIZE } from '../domain/session-rules';
 import { ExternalReview } from './external-review';
 import type { InflatedZipFile } from '../domain/inflate-zip';
@@ -672,7 +672,18 @@ export function ExternalToolsHome({
             wasmBaseUrl={wasmReady ? '/pf-cad/external/wasm' : undefined}
             hostLogicalId={hostId}
             xrefChoices={choices}
-            onXrefReport={setReports}
+            onXrefReport={(next) => {
+              setReports(next);
+              if (!hostId) return;
+              setChoices((current) =>
+                mergeUniqueBasenameChoices(
+                  rows.map((row) => ({ logicalId: row.logicalId, relativePath: row.relativePath })),
+                  hostId,
+                  next,
+                  current,
+                ),
+              );
+            }}
             devCadIndexedFiles={viewerFiles}
           />
         </div>

@@ -70,3 +70,32 @@ export function resolveExternalXrefFile(
   const ids = [...new Set(matches.map((file) => file.logicalId))];
   return ids.length === 1 ? ids[0]! : null;
 }
+
+/**
+ * Flat mobile multi-pick stores files by basename only. The DWG still
+ * records nested XREF paths. Unique names are attached the same way the
+ * takeoff worker already resolves them. Ambiguous names stay unchosen.
+ */
+export function mergeUniqueBasenameChoices(
+  files: readonly XrefFileCandidate[],
+  hostLogicalId: string,
+  reports: readonly { blockName: string; savedPath: string }[],
+  current: readonly ResolvedXref[],
+): readonly ResolvedXref[] {
+  let changed = false;
+  const next = [...current];
+  for (const row of reports) {
+    const query = {
+      parentLogicalId: hostLogicalId,
+      blockName: row.blockName,
+      savedPath: row.savedPath,
+    };
+    const key = manualChoiceKey(query);
+    if (next.some((choice) => manualChoiceKey(choice) === key)) continue;
+    const logicalId = resolveExternalXrefFile(files, [], query);
+    if (!logicalId || logicalId === hostLogicalId) continue;
+    next.push({ ...query, logicalId });
+    changed = true;
+  }
+  return changed ? next : current;
+}

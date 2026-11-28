@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { manualChoiceKey, normalizeSavedPath, xrefIdentitiesCollide } from '@/modules/external-tools/domain/identity';
+import {
+  manualChoiceKey,
+  mergeUniqueBasenameChoices,
+  normalizeSavedPath,
+  resolveExternalXrefFile,
+  xrefIdentitiesCollide,
+} from '@/modules/external-tools/domain/identity';
 import { holdsOrgTool, orgToolCapabilities } from '@/modules/external-tools/domain/permissions';
 import { SESSION_TTL_MS, objectsReadyToDelete, sessionReadable, statusAfterEdit } from '@/modules/external-tools/domain/session-rules';
 import { dispatchExternalTools, type ToolActor } from '@/modules/external-tools/application/dispatch';
@@ -19,6 +25,64 @@ describe('external tool identity', () => {
     expect(normalizeSavedPath('')).toBe('');
     expect(normalizeSavedPath(null)).toBe('');
     expect(manualChoiceKey({ parentLogicalId: 'host', blockName: 'A', savedPath: '' })).toContain('\u0000A\u0000');
+  });
+
+  it('matches a nested saved path to one basename-only file, and does not guess a collision', () => {
+    const files = [
+      { logicalId: 'host', relativePath: '3643-EL.dwg' },
+      { logicalId: 'bg-a', relativePath: 'vtk-100_Layout1.dwg' },
+      { logicalId: 'bg-b', relativePath: 'vtk-103.dwg' },
+    ];
+    expect(
+      resolveExternalXrefFile(files, [], {
+        parentLogicalId: 'host',
+        blockName: 'BG',
+        savedPath: '.\\15.06.26\\vtk-103.dwg',
+      }),
+    ).toBe('bg-b');
+    const colliding = [...files, { logicalId: 'copy', relativePath: 'copy/vtk-103.dwg' }];
+    expect(
+      resolveExternalXrefFile(colliding, [], {
+        parentLogicalId: 'host',
+        blockName: 'BG',
+        savedPath: '.\\15.06.26\\vtk-103.dwg',
+      }),
+    ).toBeNull();
+  });
+
+  it('attaches unique mobile backgrounds without replacing a manual choice', () => {
+    const files = [
+      { logicalId: 'host', relativePath: '3643-EL.dwg' },
+      { logicalId: 'bg-a', relativePath: 'vtk-100_Layout1.dwg' },
+      { logicalId: 'bg-b', relativePath: 'vtk-103.dwg' },
+    ];
+    const current = [
+      {
+        parentLogicalId: 'host',
+        blockName: 'A',
+        savedPath: '.\\02.06.26\\vtk-100_Layout1.dwg',
+        logicalId: 'bg-a',
+      },
+    ];
+    const merged = mergeUniqueBasenameChoices(
+      files,
+      'host',
+      [
+        { blockName: 'A', savedPath: '.\\02.06.26\\vtk-100_Layout1.dwg' },
+        { blockName: 'B', savedPath: '.\\15.06.26\\vtk-103.dwg' },
+      ],
+      current,
+    );
+    expect(merged).toEqual([
+      current[0],
+      {
+        parentLogicalId: 'host',
+        blockName: 'B',
+        savedPath: '.\\15.06.26\\vtk-103.dwg',
+        logicalId: 'bg-b',
+      },
+    ]);
+    expect(mergeUniqueBasenameChoices(files, 'host', [], current)).toBe(current);
   });
 });
 
