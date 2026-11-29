@@ -9,6 +9,12 @@ import { cn } from '@/shared/ui/cn';
 import { indexLocalFiles, isDrawingName, type IndexedLocalFile, type LocalFileRow } from '../domain/local-files';
 import { applyXrefReportState, manualChoiceKey, xrefReportsEqual } from '../domain/identity';
 import { PART_SIZE } from '../domain/session-rules';
+import {
+  decideExternalTakeoffPoll,
+  EXTERNAL_TAKEOFF_POLL_LIMIT,
+  EXTERNAL_TAKEOFF_POLL_MS,
+  EXTERNAL_TAKEOFF_REVIEW_RETRIES,
+} from '../domain/takeoff-poll';
 import { ExternalReview } from './external-review';
 import type { InflatedZipFile } from '../domain/inflate-zip';
 import { zipEntryAllowed } from '../domain/zip-policy';
@@ -73,6 +79,7 @@ export function ExternalToolsHome({
 }) {
   const [rows, setRows] = useState<LocalFileRow[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [retryTakeoff, setRetryTakeoff] = useState(false);
   const [reviewSessionId, setReviewSessionId] = useState<string | null>(null);
   const [hostId, setHostId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'view' | 'takeoff' | null>(null);
@@ -85,6 +92,11 @@ export function ExternalToolsHome({
   const viewFilesRef = useRef<HTMLInputElement>(null);
   const viewFolderRef = useRef<HTMLInputElement>(null);
   const viewZipRef = useRef<HTMLInputElement>(null);
+  const lastTakeoffRef = useRef<{
+    source: LocalFileRow[];
+    hostId: string;
+    xrefChoices: readonly { parentLogicalId: string; blockName: string; savedPath: string; logicalId: string }[];
+  } | null>(null);
   const takeoffFilesRef = useRef<HTMLInputElement>(null);
   const takeoffFolderRef = useRef<HTMLInputElement>(null);
   const takeoffZipRef = useRef<HTMLInputElement>(null);
@@ -181,6 +193,12 @@ export function ExternalToolsHome({
     nextHostId: string,
     xrefChoices: typeof choices,
   ) {
+    lastTakeoffRef.current = { source, hostId: nextHostId, xrefChoices };
+    setRetryTakeoff(false);
+    const fail = (message: string) => {
+      setNotice(message);
+      setRetryTakeoff(true);
+    };
     setNotice('פותחים סשן זמני...');
     const response = await fetch('/api/tools/external/sessions', {
       method: 'POST',
@@ -189,11 +207,11 @@ export function ExternalToolsHome({
     });
     const payload = (await response.json().catch(() => null)) as { error?: string; sessionId?: string } | null;
     if (response.status === 503 || payload?.error === 'migration_required') {
-      setNotice('סשן הניתוח מחכה לאישור SQL של מיגרציה 0217. לא נוצרה שורה.');
+      fail('סשן הניתוח מחכה לאישור SQL של מיגרציה 0217. לא נוצרה שורה.');
       return;
     }
     if (!response.ok || !payload?.sessionId) {
-      setNotice('פתיחת הסשן נכשלה.');
+      fail('פתיחת הסשן נכשלה.');
       return;
     }
     const sessionId = payload.sessionId;
@@ -209,7 +227,7 @@ export function ExternalToolsHome({
         }),
       });
       if (!fileResponse.ok) {
-        setNotice('רישום הקבצים נכשל. לא הופעל ניתוח.');
+        fail('רישום הקבצים נכשל. לא הופעל ניתוח.');
         return;
       }
     }
@@ -220,7 +238,7 @@ export function ExternalToolsHome({
         body: JSON.stringify(choice),
       });
       if (!choiceResponse.ok) {
-        setNotice('שמירת הבחירה נכשלה. לא הופעל ניתוח.');
+        fail('שמירת הבחירה נכשלה. לא הופעל ניתוח.');
         return;
       }
     }
@@ -236,7 +254,11 @@ export function ExternalToolsHome({
           { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: new Blob([copy]) },
         );
         if (!partResponse.ok) {
-          setNotice('העלאת חלק נכשלה. לא הופעל ניתוח.');
+          fail(
+            partResponse.status === 503
+              ? 'תוכן הקובץ לא נשמר. לא הופעל ניתוח.'
+              : 'העלאת חלק נכשלה. לא הופעל ניתוח.',
+          );
           return;
         }
       }
@@ -246,7 +268,7 @@ export function ExternalToolsHome({
         body: JSON.stringify({ sha256: hash }),
       });
       if (!completeResponse.ok) {
-        setNotice('אימות הקובץ נכשל. לא הופעל ניתוח.');
+        fail('אימות הקובץ נכשל. תוכן חסר לא נחשב להעלאה שהצליחה.');
         return;
       }
     }
@@ -256,24 +278,76 @@ export function ExternalToolsHome({
       body: JSON.stringify({ requestId: crypto.randomUUID() }),
     });
     if (!analyzeResponse.ok) {
-      setNotice('הקבצים ננעלו, והשיגור לניתוח נכשל.');
+      fail('הקבצים ננעלו, והשיגור לניתוח נכשל.');
       return;
     }
-    let ready = false;
-    for (let attempt = 0; attempt < 150; attempt += 1) {
-      const review = await fetch(`/api/tools/external/sessions/${sessionId}/review`);
-      if (review.ok) {
-        ready = true;
-        break;
+    for (let attempt = 0; attempt < EXTERNAL_TAKEOFF_POLL_LIMIT; attempt += 1) {
+      const sessionResponse = await fetch(`/api/tools/external/sessions/${sessionId}`);
+      const sessionBody = (await sessionResponse.json().catch(() => null)) as {
+        status?: string;
+        message?: string | null;
+        error?: string;
+      } | null;
+      const decision = decideExternalTakeoffPoll({
+        httpStatus: sessionResponse.status,
+        status: sessionBody?.status,
+        message: sessionBody?.message ?? sessionBody?.error,
+      });
+      if (decision.action === 'stop') {
+        fail(decision.error);
+        return;
       }
-      if (attempt === 0 || attempt % 5 === 0) setNotice('הניתוח רץ. הסקירה נפתחת כשהתוצאה נשמרת.');
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      if (decision.action === 'try_review') {
+        let opened = false;
+        for (let reviewAttempt = 0; reviewAttempt < EXTERNAL_TAKEOFF_REVIEW_RETRIES; reviewAttempt += 1) {
+          const review = await fetch(`/api/tools/external/sessions/${sessionId}/review`);
+          if (review.ok) {
+            opened = true;
+            break;
+          }
+          const reviewBody = (await review.json().catch(() => null)) as { error?: string; message?: string } | null;
+          const reviewDecision = decideExternalTakeoffPoll({
+            httpStatus: review.status,
+            status: sessionBody?.status,
+            message: reviewBody?.message ?? sessionBody?.message,
+            reviewError: reviewBody?.error,
+          });
+          if (reviewDecision.action === 'stop') {
+            fail(reviewDecision.error);
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+        if (opened) {
+          setReviewSessionId(sessionId);
+          setRetryTakeoff(false);
+          setNotice('התוצאה נקלטת. מסך הסקירה הקיים מציג את הגיליונות ואת כתב הכמויות.');
+          return;
+        }
+        fail('התוצאה לא נשמרה. אפשר לנסות שוב.');
+        return;
+      }
+      if (attempt === 0 || attempt % 5 === 0) {
+        setNotice(
+          typeof sessionBody?.message === 'string' && sessionBody.message
+            ? sessionBody.message
+            : 'הניתוח רץ. הסקירה נפתחת כשהתוצאה נשמרת.',
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, EXTERNAL_TAKEOFF_POLL_MS));
     }
-    if (ready) {
-      setReviewSessionId(sessionId);
-      setNotice('התוצאה נקלטת. מסך הסקירה הקיים מציג את הגיליונות ואת כתב הכמויות.');
-    } else {
-      setNotice('הקבצים ננעלו והניתוח שוגר. מסך הסקירה נפתח רק אחרי קליטת תוצאה מאומתת.');
+    fail('הניתוח לא הסתיים בזמן. אפשר לנסות שוב.');
+  }
+
+  async function retryLastTakeoff() {
+    const last = lastTakeoffRef.current;
+    if (!canTakeoff || busy || !last) return;
+    setBusy('takeoff');
+    setNotice(null);
+    try {
+      await runTakeoff(last.source, last.hostId, last.xrefChoices);
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -659,7 +733,24 @@ export function ExternalToolsHome({
           ))}
         </ul>
       ) : null}
-      {notice ? <p className="text-sm">{notice}</p> : null}
+      {notice ? (
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <p className="min-w-0 text-sm" role="status">
+            {notice}
+          </p>
+          {retryTakeoff ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 w-full min-w-0 sm:w-auto"
+              disabled={busy !== null}
+              onClick={() => void retryLastTakeoff()}
+            >
+              ניסיון חוזר
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {reviewSessionId ? (
         <ExternalReview
           sessionId={reviewSessionId}

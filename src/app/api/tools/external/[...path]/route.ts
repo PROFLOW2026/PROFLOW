@@ -75,8 +75,23 @@ async function handle(request: Request, segments: readonly string[]): Promise<Re
   if (actor instanceof Response) return actor;
   const url = new URL(request.url);
   const uploadingPart = request.method === 'PUT';
-  const body = request.method === 'GET' || uploadingPart ? null : ((await request.json().catch(() => null)) as Record<string, unknown> | null);
-  const bytes = uploadingPart ? new Uint8Array(await request.arrayBuffer()) : null;
+  const artifactPost = worker && request.method === 'POST' && segments[1] === 'artifact';
+  let body: Record<string, unknown> | null = null;
+  let bytes: Uint8Array | null = null;
+  if (uploadingPart) {
+    bytes = new Uint8Array(await request.arrayBuffer());
+  } else if (artifactPost) {
+    const form = await request.formData().catch(() => null);
+    const file = form?.get('file');
+    const blob = file instanceof Blob ? file : null;
+    bytes = blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+    body = {
+      name: typeof form?.get('name') === 'string' ? form.get('name') : blob && 'name' in blob ? String((blob as File).name) : '',
+      mimeType: typeof form?.get('mimeType') === 'string' ? form.get('mimeType') : blob?.type ?? '',
+    };
+  } else if (request.method !== 'GET') {
+    body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  }
   const isolatedClock =
     (process.env.EXLFY_EXTERNAL_OBJECT_ROOT ?? '').includes('exlfy-external-tools-objects') &&
     (process.env.APP_URL ?? '').startsWith('http://127.0.0.1:');

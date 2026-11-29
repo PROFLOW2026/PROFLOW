@@ -54,6 +54,8 @@ export interface StoragePort {
   ): Promise<Array<SignedUrl | null>>;
   /** Server-side byte fetch for OCR and other private processing. */
   downloadBytes(key: string): Promise<DownloadedObject>;
+  /** Server-side byte write. Same tenant-prefixed keys as buildKey. */
+  putBytes?(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   remove(key: string): Promise<void>;
 }
 
@@ -122,6 +124,10 @@ class UnconfiguredStorageAdapter implements StoragePort {
   }
 
   async downloadBytes(): Promise<DownloadedObject> {
+    throw new StorageNotConfiguredError();
+  }
+
+  async putBytes(): Promise<void> {
     throw new StorageNotConfiguredError();
   }
 
@@ -207,6 +213,23 @@ class SupabaseStorageAdapter implements StoragePort {
     };
   }
 
+  async putBytes(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
+    const upload = await this.createUploadUrl(key);
+    const headers: Record<string, string> = {
+      'Content-Type': contentType || 'application/octet-stream',
+      'x-upsert': 'true',
+    };
+    if (upload.token) headers.Authorization = `Bearer ${upload.token}`;
+    const response = await fetch(upload.url, {
+      method: 'PUT',
+      headers,
+      body: Buffer.from(bytes),
+    });
+    if (!response.ok) {
+      throw new Error(`Could not store the file: ${response.status}`);
+    }
+  }
+
   async remove(key: string): Promise<void> {
     const supabase = await this.client();
     const { error } = await supabase.storage.from(this.bucket).remove([key]);
@@ -257,6 +280,15 @@ class E2eHarnessStorageAdapter implements StoragePort {
       contentType: response.headers.get('content-type') || 'application/octet-stream',
       size: buffer.length,
     };
+  }
+
+  async putBytes(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
+    const response = await fetch(this.objectUrl(key), {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType || 'application/octet-stream' },
+      body: Buffer.from(bytes),
+    });
+    if (!response.ok) throw new Error(`Could not store the file: ${response.status}`);
   }
 
   async remove(key: string): Promise<void> {

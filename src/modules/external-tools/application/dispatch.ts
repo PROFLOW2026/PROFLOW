@@ -6,6 +6,7 @@ import type { WorkerJobRequest } from '@/modules/electrical-takeoff/domain/contr
 import { manualChoiceKey, resolveExternalXrefFile, type XrefIdentity } from '../domain/identity';
 import { partCount, type ExternalSessionService } from '../domain/session-service';
 import { sessionReadable } from '../domain/session-rules';
+import { sessionDisplayMessage } from '../domain/takeoff-poll';
 
 export interface ToolActor {
   organizationId: string;
@@ -36,6 +37,7 @@ export interface ToolResult {
   workerJob?: WorkerJobRequest;
   /** Server-only worker export. Never copied into the browser JSON. */
   exportCall?: { path: string; token: string | null; body: Record<string, unknown>; mime: string; fileName: string };
+  artifact?: { name: string; bytes: Uint8Array; mime: string };
 }
 
 function text(value: unknown): string {
@@ -92,7 +94,8 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
           status: session.status,
           percent: session.percent,
           stage: session.stage,
-          message: session.message,
+          message: sessionDisplayMessage({ status: session.status, message: session.message }),
+          resultReady: Boolean(session.resultStoredAt && session.resultPayload && typeof session.resultPayload === 'object'),
           expiresAt: session.expiresAt.toISOString(),
           reviewedAt: session.reviewedAt?.toISOString() ?? null,
           xrefs: [...session.xrefs.values()],
@@ -197,8 +200,23 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
     }
 
     if (command.method === 'GET' && action === 'review') {
+      if (session.status === 'failed') {
+        return {
+          status: 409,
+          body: {
+            error: 'analysis_failed',
+            message: sessionDisplayMessage({ status: session.status, message: session.message }),
+          },
+        };
+      }
+      if (session.status === 'expired' || !sessionReadable({ status: session.status, expiresAt: session.expiresAt, closedAt: session.closedAt, now })) {
+        return { status: 410, body: { error: 'gone' } };
+      }
       const payload = session.resultPayload;
-      if (!payload || typeof payload !== 'object') return { status: 409, body: { error: 'result_missing' } };
+      if (!payload || typeof payload !== 'object') {
+        const persistFailed = session.status === 'ready' || session.status === 'reviewed';
+        return { status: 409, body: { error: persistFailed ? 'result_unreadable' : 'result_missing' } };
+      }
       const record = payload as {
         sheets?: unknown;
         detections?: unknown;
@@ -333,6 +351,9 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
     if (code === 'conflict') return { status: 409, body: { error: code } };
     if (code === 'gone') return { status: 410, body: { error: code } };
     if (code === 'terminal_token' || code === 'progress_token') return { status: 401, body: { error: code } };
+    if (code === 'storage_unavailable' || code === 'result_persist_failed') {
+      return { status: 503, body: { error: code } };
+    }
     return { status: 422, body: { error: code } };
   }
 }
@@ -359,6 +380,20 @@ function dispatchWorker(service: ExternalSessionService, command: ToolCommand, s
     const outcome = command.body?.outcome === 'failed' ? 'failed' : 'ready';
     const stored = service.terminal(sessionId, token, outcome, now);
     return { status: 200, body: { ...stored, status: session.status } };
+  }
+  if (action === 'artifact') {
+    if (hashed !== session.resultTokenHash && hashed !== session.sourceTokenHash) {
+      return { status: 401, body: { error: 'result_token' } };
+    }
+    const name = text(command.body?.name) || 'artifact.bin';
+    const mime = text(command.body?.mimeType) || 'application/octet-stream';
+    const bytes = command.bytes;
+    if (!bytes || bytes.byteLength === 0) return { status: 422, body: { error: 'invalid' } };
+    return {
+      status: 200,
+      body: { stored: true, name },
+      artifact: { name, bytes, mime },
+    };
   }
   if (action === 'file' || action === 'xref') {
     const exportRead = session.status === 'ready' || session.status === 'reviewed';

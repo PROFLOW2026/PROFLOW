@@ -8,6 +8,7 @@ import {
   statusAfterEdit,
   type SessionStatus,
 } from './session-rules';
+import { failedAnalysisMessage, isWorkerCompleteMessage } from './takeoff-poll';
 
 export interface SessionPart {
   sha256: string;
@@ -80,6 +81,11 @@ export interface ToolSession {
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+function failedWorkerMessage(session: ToolSession): string {
+  if (session.message && !isWorkerCompleteMessage(session.message)) return session.message;
+  return failedAnalysisMessage(session.resultPayload);
 }
 
 export class ExternalSessionService {
@@ -178,7 +184,10 @@ export class ExternalSessionService {
     const file = this.require(sessionId).files.get(logicalId);
     if (!file) throw new Error('file_missing');
     const existing = file.parts.get(partIndex);
-    if (existing?.locked && existing.sha256 === sha256) return;
+    if (existing?.locked && existing.sha256 === sha256) {
+      if (!existing.bytes && bytes) existing.bytes = bytes;
+      return;
+    }
     if (existing?.locked && existing.sha256 !== sha256) throw new Error('part_immutable');
     const offset = partIndex * file.partSize;
     const size = Math.min(file.partSize, file.size - offset);
@@ -199,6 +208,7 @@ export class ExternalSessionService {
     const session = this.require(sessionId);
     if (hashToken(token) !== session.progressTokenHash) throw new Error('progress_token');
     if (session.status === 'cancelled' || session.closedAt) return;
+    if (session.status === 'queued') session.status = 'running';
     session.stage = stage;
     session.percent = percent;
     session.message = message;
@@ -315,11 +325,10 @@ export class ExternalSessionService {
       if (part.offset < 0 || part.offset + part.size > file.size) throw new Error('part_overlap');
     }
     const withBytes = [...Array(expected).keys()].map((index) => file.parts.get(index)?.bytes ?? null);
-    if (withBytes.every((part) => part instanceof Uint8Array)) {
-      const hash = createHash('sha256');
-      for (const part of withBytes) hash.update(part!);
-      if (hash.digest('hex') !== sha256) throw new Error('hash_mismatch');
-    }
+    if (withBytes.some((part) => !(part instanceof Uint8Array))) throw new Error('bytes_missing');
+    const hash = createHash('sha256');
+    for (const part of withBytes) hash.update(part!);
+    if (hash.digest('hex') !== sha256) throw new Error('hash_mismatch');
     file.sha256 = sha256;
   }
 
@@ -358,10 +367,15 @@ export class ExternalSessionService {
   ): { stored: boolean; ready: boolean } {
     const session = this.require(sessionId);
     if (session.status === 'cancelled' || session.status === 'expired' || session.closedAt) throw new Error('gone');
-    if (session.resultStoredAt && session.resultSha256 === sha256) return { stored: false, ready: session.status === 'ready' };
+    const readable = payload && typeof payload === 'object';
+    if (session.resultStoredAt && session.resultSha256 === sha256 && session.resultPayload) {
+      return { stored: false, ready: session.status === 'ready' };
+    }
     session.resultSha256 = sha256;
-    session.resultStoredAt = now;
-    if (payload && typeof payload === 'object') session.resultPayload = payload;
+    if (readable) session.resultPayload = payload;
+    if (session.resultPayload && typeof session.resultPayload === 'object') {
+      session.resultStoredAt = session.resultStoredAt ?? now;
+    }
     return { stored: true, ready: false };
   }
 
@@ -369,11 +383,21 @@ export class ExternalSessionService {
     const session = this.require(sessionId);
     if (hashToken(token) !== session.terminalTokenHash) throw new Error('terminal_token');
     if (session.terminalReceivedAt) return { stored: false };
-    if (outcome === 'ready' && !session.resultStoredAt) throw new Error('result_incomplete');
+    const readable = Boolean(session.resultPayload && typeof session.resultPayload === 'object');
+    if (outcome === 'ready' && !readable && !session.resultStoredAt) throw new Error('result_incomplete');
     session.terminalReceivedAt = now;
     session.analysisFinishedAt = now;
     if (session.status === 'cancelled' || session.status === 'expired' || session.closedAt) return { stored: false };
-    session.status = outcome;
+    if (outcome === 'ready' && !readable) {
+      session.status = 'failed';
+      session.message = 'התוצאה לא נשמרה. אפשר לנסות שוב.';
+    } else if (outcome === 'ready') {
+      session.resultStoredAt = session.resultStoredAt ?? now;
+      session.status = 'ready';
+    } else {
+      session.status = 'failed';
+      session.message = failedWorkerMessage(session);
+    }
     session.revision += 1;
     return { stored: true };
   }

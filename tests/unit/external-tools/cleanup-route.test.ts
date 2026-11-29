@@ -27,4 +27,26 @@ describe('external tools cleanup', () => {
       expect(source).toContain('sweepOrgExternalTools');
     }
   });
+
+  it('shares one takeoff home with retry wrapping and no horizontal overflow', () => {
+    const home = readFileSync(
+      path.join(process.cwd(), 'src/modules/external-tools/ui/external-tools-home.tsx'),
+      'utf8',
+    );
+    expect(home).toContain('overflow-x-hidden');
+    expect(home).toContain('ניסיון חוזר');
+    expect(home).toContain('decideExternalTakeoffPoll');
+    expect(home).toContain('min-h-11 w-full min-w-0 sm:w-auto');
+    const pages = [
+      'src/modules/external-tools/ui/external-tools-page.tsx',
+      'src/app/[locale]/contractor/(portal)/tools/page.tsx',
+    ];
+    for (const rel of pages) {
+      const source = readFileSync(path.join(process.cwd(), rel), 'utf8');
+      expect(source).toContain('ExternalToolsHome');
+    }
+    expect(readFileSync(path.join(process.cwd(), 'src/app/[locale]/employee/(shell)/tools/page.tsx'), 'utf8')).toContain(
+      'ExternalToolsScreen',
+    );
+  });
 });

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { BOQ_XLSX_DRAFT_BANNER } from '@/modules/electrical-takeoff/domain/boq-warnings';
@@ -61,6 +62,8 @@ describe('external tools commands', () => {
 
   it('locks parts without a gap and refuses a second analyze', () => {
     const opened = openSession();
+    const bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
     const file = dispatchExternalTools(opened.service, {
       method: 'POST',
       segments: ['sessions', opened.sessionId, 'files'],
@@ -68,12 +71,12 @@ describe('external tools commands', () => {
       body: { logicalId: '11111111-1111-1111-1111-111111111111', relativePath: 'a.dwg', role: 'host', size: 8 },
     });
     expect(file.status).toBe(201);
-    opened.service.lockPart(opened.sessionId, '11111111-1111-1111-1111-111111111111', 0, 'abc');
+    opened.service.lockPart(opened.sessionId, '11111111-1111-1111-1111-111111111111', 0, sha256, bytes);
     const complete = dispatchExternalTools(opened.service, {
       method: 'POST',
       segments: ['sessions', opened.sessionId, 'files', '11111111-1111-1111-1111-111111111111', 'complete'],
       actor,
-      body: { sha256: 'abc' },
+      body: { sha256 },
     });
     expect(complete.status).toBe(200);
     const first = dispatchExternalTools(opened.service, {
@@ -286,6 +289,7 @@ describe('external tools commands', () => {
       files: [{ logicalId: 'file-1', name: 'a.dwg', size: 4, sha256: 'abc' }],
       tokens: { source: 's', result: 'r', progress: 'p', terminal: 't' },
     });
+    expect(request.callback.artifactUrl).toContain('/worker/artifact/');
     expect(request.options.resolveXrefByAnchor).toBe(true);
     expect(request.pairing).toEqual([]);
     expect(JSON.stringify(request)).not.toContain('projectId');
@@ -330,7 +334,7 @@ describe('external tools commands', () => {
     expect(JSON.stringify(pdf)).not.toContain('projectId');
   });
 
-  it('rejects overlapping parts', () => {
+  it('rejects overlapping parts and refuses complete without bytes', () => {
     const opened = openSession();
     opened.service.addFile(opened.sessionId, {
       logicalId: 'file-a',
@@ -341,7 +345,108 @@ describe('external tools commands', () => {
     });
     opened.service.lockPart(opened.sessionId, 'file-a', 0, 'one');
     expect(() => opened.service.completeFile(opened.sessionId, 'file-a', 'all')).toThrow('part_missing');
-    opened.service.lockPart(opened.sessionId, 'file-a', 1, 'two');
-    expect(() => opened.service.completeFile(opened.sessionId, 'file-a', 'all')).not.toThrow();
+    const first = new Uint8Array([1, 2, 3, 4]);
+    const second = new Uint8Array([5, 6, 7, 8]);
+    opened.service.lockPart(opened.sessionId, 'file-a', 0, 'one', first);
+    opened.service.lockPart(opened.sessionId, 'file-a', 1, 'two', second);
+    const sha256 = createHash('sha256').update(first).update(second).digest('hex');
+    expect(() => opened.service.completeFile(opened.sessionId, 'file-a', sha256)).not.toThrow();
+    const missing = openSession();
+    missing.service.addFile(missing.sessionId, {
+      logicalId: 'file-b',
+      relativePath: 'b.dwg',
+      role: 'host',
+      size: 4,
+    });
+    missing.service.lockPart(missing.sessionId, 'file-b', 0, 'hash');
+    expect(() => missing.service.completeFile(missing.sessionId, 'file-b', 'hash')).toThrow('bytes_missing');
+  });
+
+  it('lets the worker download locked host bytes after analyze', () => {
+    const opened = openSession();
+    const id = '33333333-3333-4333-8333-333333333333';
+    const bytes = new Uint8Array([10, 20, 30, 40]);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    opened.service.addFile(opened.sessionId, { logicalId: id, relativePath: '3643-EL.dwg', role: 'host', size: 4 });
+    opened.service.lockPart(opened.sessionId, id, 0, sha256, bytes);
+    opened.service.completeFile(opened.sessionId, id, sha256);
+    dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['sessions', opened.sessionId, 'analyze'],
+      actor,
+      body: { requestId: 'req-dl' },
+      workerSupportsExternal: true,
+      origin: 'http://127.0.0.1:3410',
+    });
+    const downloaded = dispatchExternalTools(opened.service, {
+      method: 'GET',
+      segments: ['worker', 'file', opened.sessionId, id],
+      token: opened.tokens.source,
+    });
+    expect(downloaded.status).toBe(200);
+    expect(downloaded.bytes).toEqual(bytes);
+  });
+
+  it('stops review on failed analysis and does not show worker complete as success', () => {
+    const opened = openSession();
+    dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['worker', 'progress', opened.sessionId],
+      token: opened.tokens.progress,
+      body: { stage: 'done', percent: 100, message: 'הושלם (6ש)' },
+    });
+    dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['worker', 'result', opened.sessionId],
+      token: opened.tokens.result,
+      body: { status: 'failed', errors: [{ code: 'download_failed', message: 'HTTP 422' }], sheets: [], detections: [] },
+    });
+    const terminal = dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['worker', 'terminal', opened.sessionId],
+      token: opened.tokens.terminal,
+      body: { outcome: 'failed' },
+    });
+    expect(terminal.body.status).toBe('failed');
+    const session = dispatchExternalTools(opened.service, {
+      method: 'GET',
+      segments: ['sessions', opened.sessionId],
+      actor,
+    });
+    expect(session.body.status).toBe('failed');
+    expect(String(session.body.message)).not.toMatch(/הושלם/);
+    const review = dispatchExternalTools(opened.service, {
+      method: 'GET',
+      segments: ['sessions', opened.sessionId, 'review'],
+      actor,
+    });
+    expect(review.status).toBe(409);
+    expect(review.body.error).toBe('analysis_failed');
+  });
+
+  it('returns gone after expiry and result_unreadable when ready without payload', () => {
+    const opened = openSession();
+    const session = opened.service.sessions.get(opened.sessionId)!;
+    session.expiresAt = new Date('2020-01-01T00:00:00Z');
+    const expired = dispatchExternalTools(
+      opened.service,
+      {
+        method: 'GET',
+        segments: ['sessions', opened.sessionId, 'review'],
+        actor,
+      },
+      new Date('2026-11-29T18:00:00Z'),
+    );
+    expect(expired.status).toBe(410);
+    const live = openSession();
+    const row = live.service.sessions.get(live.sessionId)!;
+    row.status = 'ready';
+    const missing = dispatchExternalTools(live.service, {
+      method: 'GET',
+      segments: ['sessions', live.sessionId, 'review'],
+      actor,
+    });
+    expect(missing.status).toBe(409);
+    expect(missing.body.error).toBe('result_unreadable');
   });
 });

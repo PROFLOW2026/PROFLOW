@@ -1,7 +1,5 @@
 import 'server-only';
 
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import {
   externalToolEdits,
@@ -15,8 +13,10 @@ import {
 import type { DbExecutor } from '@/shared/db/types';
 import { getAdminDb } from '@/shared/db/client';
 import { dispatchExternalTools, type ToolCommand, type ToolResult } from '../application/dispatch';
+import { artifactObjectKey, partObjectKey, resultObjectKey } from '../domain/object-keys';
 import { ExternalSessionService, type ToolSession } from '../domain/session-service';
 import { objectsReadyToDelete, type SessionStatus } from '../domain/session-rules';
+import { getExternalObject, putExternalObject, removeExternalObject } from './object-store';
 
 function num(value: unknown): number {
   return typeof value === 'number' ? value : Number(value ?? 0);
@@ -90,7 +90,10 @@ export async function loadExternalSession(db: DbExecutor, sessionId: string): Pr
       locked: part.state === 'locked',
       offset: num(part.offsetBytes),
       size: num(part.sizeBytes),
-      bytes: part.state === 'locked' ? await readPartBytes(sessionId, part.logicalId, part.partIndex) : null,
+      bytes:
+        part.state === 'locked'
+          ? await getExternalObject(partObjectKey(row.organizationId, sessionId, part.logicalId, part.partIndex))
+          : null,
     });
   }
   for (const xref of xrefs) {
@@ -102,56 +105,76 @@ export async function loadExternalSession(db: DbExecutor, sessionId: string): Pr
       resolvedLogicalId: xref.resolvedLogicalId,
     });
   }
-  session.resultPayload = await readResultPayload(sessionId);
+  session.resultPayload = await readResultPayload(row.organizationId, sessionId);
   return session;
 }
 
-function objectRoot(): string | null {
-  const root = process.env.EXLFY_EXTERNAL_OBJECT_ROOT;
-  if (!root || !root.includes('exlfy-external-tools-objects')) return null;
-  return root;
-}
-
-async function readPartBytes(sessionId: string, logicalId: string, partIndex: number): Promise<Uint8Array | null> {
-  const root = objectRoot();
-  if (!root) return null;
+async function readResultPayload(organizationId: string, sessionId: string): Promise<unknown> {
+  const raw = await getExternalObject(resultObjectKey(organizationId, sessionId));
+  if (!raw) return null;
   try {
-    return new Uint8Array(await readFile(path.join(root, sessionId, logicalId, `${partIndex}.bin`)));
+    return JSON.parse(new TextDecoder().decode(raw)) as unknown;
   } catch {
     return null;
   }
 }
 
-async function readResultPayload(sessionId: string): Promise<unknown> {
-  const root = objectRoot();
-  if (!root) return null;
-  try {
-    const raw = await readFile(path.join(root, sessionId, 'result.json'), 'utf8');
-    return JSON.parse(raw) as unknown;
-  } catch {
-    return null;
-  }
+async function recordObject(
+  db: DbExecutor,
+  session: ToolSession,
+  key: string,
+  kind: 'locked' | 'result',
+): Promise<void> {
+  await db
+    .insert(externalToolObjects)
+    .values({
+      organizationId: session.organizationId,
+      sessionId: session.id,
+      storageKey: key,
+      kind,
+      issuedAt: session.createdAt,
+      deleteNotBefore: session.expiresAt,
+    })
+    .onConflictDoUpdate({
+      target: externalToolObjects.storageKey,
+      set: { sessionId: session.id, kind, deleteNotBefore: session.expiresAt, deletedAt: null, lastError: null },
+    });
 }
 
-async function writeSessionObjects(session: ToolSession): Promise<void> {
-  const root = objectRoot();
-  if (!root) return;
-  const dir = path.join(root, session.id);
-  await mkdir(dir, { recursive: true });
-  if (session.resultPayload && typeof session.resultPayload === 'object') {
-    await writeFile(path.join(dir, 'result.json'), JSON.stringify(session.resultPayload));
-  }
+async function persistSessionBlobs(db: DbExecutor, session: ToolSession): Promise<void> {
   for (const file of session.files.values()) {
     for (const [index, part] of file.parts) {
       if (!part.locked || !part.bytes) continue;
-      const partDir = path.join(dir, file.logicalId);
-      await mkdir(partDir, { recursive: true });
-      await writeFile(path.join(partDir, `${index}.bin`), part.bytes);
+      const key = partObjectKey(session.organizationId, session.id, file.logicalId, index);
+      await putExternalObject(key, part.bytes);
+      const stored = await getExternalObject(key);
+      if (!stored || stored.byteLength !== part.bytes.byteLength) throw new Error('bytes_missing');
+      await recordObject(db, session, key, 'locked');
     }
+  }
+  if (session.resultPayload && typeof session.resultPayload === 'object') {
+    const key = resultObjectKey(session.organizationId, session.id);
+    const encoded = new TextEncoder().encode(JSON.stringify(session.resultPayload));
+    await putExternalObject(key, encoded, 'application/json');
+    const stored = await getExternalObject(key);
+    if (!stored) throw new Error('result_persist_failed');
+    session.resultStoredAt = session.resultStoredAt ?? new Date();
+    await recordObject(db, session, key, 'result');
   }
 }
 
-export async function saveExternalSession(db: DbExecutor, session: ToolSession): Promise<boolean> {
+async function persistArtifact(db: DbExecutor, session: ToolSession, artifact: { name: string; bytes: Uint8Array; mime: string }): Promise<void> {
+  const key = artifactObjectKey(session.organizationId, session.id, artifact.name);
+  await putExternalObject(key, artifact.bytes, artifact.mime);
+  await recordObject(db, session, key, 'result');
+}
+
+export async function saveExternalSession(
+  db: DbExecutor,
+  session: ToolSession,
+  options: { rewriteBlobs?: boolean } = {},
+): Promise<boolean> {
+  if (options.rewriteBlobs !== false) await persistSessionBlobs(db, session);
   const written = await db
     .insert(externalToolSessions)
     .values({
@@ -270,7 +293,6 @@ export async function saveExternalSession(db: DbExecutor, session: ToolSession):
       .onConflictDoNothing();
   }
 
-  await writeSessionObjects(session);
   if (session.streamLeaseUntil) {
     await db.delete(externalToolStreams).where(and(eq(externalToolStreams.sessionId, session.id), eq(externalToolStreams.streamId, 'read')));
     await db.insert(externalToolStreams).values({
@@ -310,23 +332,32 @@ export async function runPersistedExternalCommand(command: ToolCommand): Promise
   const db = getAdminDb();
   const sessionId = command.segments[0] === 'worker' ? command.segments[2] : command.segments[1];
   let last: ToolResult = { status: 409, body: { error: 'conflict' } };
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const service = new ExternalSessionService();
-    if (sessionId) {
-      const loaded = await loadExternalSession(db, sessionId);
-      if (loaded) service.sessions.set(loaded.id, loaded);
-    }
-    last = dispatchExternalTools(service, command);
-    let conflict = false;
-    for (const session of service.sessions.values()) {
-      if (session.organizationId === command.actor?.organizationId || command.segments[0] === 'worker') {
-        const saved = await saveExternalSession(db, session);
-        if (!saved) conflict = true;
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const service = new ExternalSessionService();
+      if (sessionId) {
+        const loaded = await loadExternalSession(db, sessionId);
+        if (loaded) service.sessions.set(loaded.id, loaded);
       }
+      last = dispatchExternalTools(service, command);
+      let conflict = false;
+      for (const session of service.sessions.values()) {
+        if (session.organizationId === command.actor?.organizationId || command.segments[0] === 'worker') {
+          if (last.artifact) await persistArtifact(db, session, last.artifact);
+          const saved = await saveExternalSession(db, session, { rewriteBlobs: command.method !== 'GET' });
+          if (!saved) conflict = true;
+        }
+      }
+      if (!conflict) return last;
     }
-    if (!conflict) return last;
+    return last;
+  } catch (error) {
+    const code = error instanceof Error ? error.message : 'invalid';
+    if (code === 'storage_unavailable' || code === 'result_persist_failed' || code === 'bytes_missing') {
+      return { status: 503, body: { error: code } };
+    }
+    throw error;
   }
-  return last;
 }
 
 /** Deletes storage, then the temporary rows, only after close/cancel/expiry, the upload window, and every stream lease. */
@@ -336,8 +367,6 @@ export async function purgeExternalSessions(
   now: Date,
   onlySessionId?: string,
 ): Promise<{ purged: string[]; kept: number }> {
-  const root = objectRoot();
-  if (!root) return { purged: [], kept: 0 };
   const rows = await db
     .select()
     .from(externalToolSessions)
@@ -366,7 +395,10 @@ export async function purgeExternalSessions(
       continue;
     }
     try {
-      await rm(path.join(root, row.id), { recursive: true, force: true });
+      const objects = await db.select().from(externalToolObjects).where(eq(externalToolObjects.sessionId, row.id));
+      for (const object of objects) {
+        await removeExternalObject(object.storageKey);
+      }
       await db.delete(externalToolStreams).where(eq(externalToolStreams.sessionId, row.id));
       await db.delete(externalToolEdits).where(eq(externalToolEdits.sessionId, row.id));
       await db.delete(externalToolXrefs).where(eq(externalToolXrefs.sessionId, row.id));

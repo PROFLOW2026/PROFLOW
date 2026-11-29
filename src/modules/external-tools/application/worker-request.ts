@@ -42,7 +42,7 @@ export function externalWorkerRequest(input: {
     callback: {
       progressUrl: `${input.origin}/api/tools/external/worker/progress/${input.sessionId}`,
       resultUrl: `${input.origin}/api/tools/external/worker/result/${input.sessionId}`,
-      artifactUrl: `${input.origin}/api/tools/external/worker/result/${input.sessionId}`,
+      artifactUrl: `${input.origin}/api/tools/external/worker/artifact/${input.sessionId}`,
       token: input.tokens.source,
       xrefUrl: `${input.origin}/api/tools/external/worker/xref/${input.sessionId}`,
       heartbeatUrl: `${input.origin}/api/tools/external/worker/progress/${input.sessionId}`,
