@@ -8,7 +8,8 @@ import { flattenLocaleCatalog, readLocaleCatalog } from '../../unit/shared/i18n-
 
 const ARABIC_CHAR = /[\u0600-\u06FF]/;
 const CYRILLIC_CHAR = /[\u0400-\u04FF]/;
-const ICU_PLACEHOLDER = /\{[^}]+\}/g;
+/** Named ICU arguments only (`{count}`, `{count, plural, ...}`). Nested `#` message text is not a placeholder. */
+const ICU_NAMED_ARG = /\{([a-zA-Z_][\w]*)(?:,|\})/g;
 
 function leafStrings(obj: Record<string, unknown>, prefix = ''): Map<string, string> {
   const out = new Map<string, string>();
@@ -24,7 +25,12 @@ function leafStrings(obj: Record<string, unknown>, prefix = ''): Map<string, str
 }
 
 function placeholders(value: string): string[] {
-  return (value.match(ICU_PLACEHOLDER) ?? []).sort();
+  const names: string[] = [];
+  for (const match of value.matchAll(ICU_NAMED_ARG)) {
+    const name = match[1];
+    if (name) names.push(name);
+  }
+  return names.sort();
 }
 
 describe('takeoff locale catalogs (ar / ru)', () => {

@@ -30,10 +30,15 @@ from ..models import (
     XrefRefRecord,
 )
 from .blocks import is_xref_block
-from .convert import convert_dwg_to_dxf, find_dwg2dxf, libredwg_engine_label
+from .convert import (
+    conversion_stat_fields,
+    find_dwg2dxf,
+    libredwg_engine_label,
+    resolve_dwg_conversion_integrity,
+)
 from .corpus_cache import ensure_dxf
 from .xref_merge import collect_merged_xref_inserts, sheet_has_missing_xref_content, xref_binding_key
-from .detections import collect_layout_symbols, dedupe, raw_to_worker
+from .detections import collect_layout_symbols, collect_paper_space_inserts, dedupe, raw_to_worker
 from .doc_context import DocContext
 from .exploded import find_exploded_symbols
 from .legend import LEGEND_NAME_RX, collect_drawing_legend_rows, count_anchor_points, count_anchor_rows
@@ -88,6 +93,9 @@ class DwgEngine:
 
         dxf_path = path
         cleanup_dxf = False
+        conversion_integrity: str | None = None
+        conversion_drop_count: int | None = None
+        conv_unstable = 0
         try:
             if kind == "dwg":
                 if progress:
@@ -109,6 +117,60 @@ class DwgEngine:
                             )
                         )
                         stats["dwg_unstable_objects"] = float(conv.unstable_objects)
+                    conv_unstable = int(conv.unstable_objects or 0) if conv else 0
+                    if conv is not None:
+                        stats.update(conversion_stat_fields(conv))
+                        conversion_drop_count = conv.conversion_drop_count
+                        conversion_integrity = resolve_dwg_conversion_integrity(
+                            unstable_objects=conv_unstable,
+                            conversion_drop_count=conv.conversion_drop_count,
+                            stale_attrib=conv.stale_attrib,
+                        )
+                    else:
+                        conversion_integrity = "unknown"
+                    if conv is not None and conv.stale_attrib:
+                        warnings.append(
+                            WorkerWarning(
+                                code="conversion_stale_attrib",
+                                severity="warning",
+                                message="LibreDWG reported a stale ATTRIB subentity during conversion",
+                                fileId=file_id,
+                            )
+                        )
+                    if (
+                        conv is not None
+                        and conv.conversion_drop_count is not None
+                        and conv.conversion_drop_count > 0
+                    ):
+                        warnings.append(
+                            WorkerWarning(
+                                code="conversion_relevant_drop",
+                                severity="warning",
+                                message=(
+                                    f"LibreDWG JSON listed {conv.conversion_drop_count} relevant object(s) "
+                                    "missing from the DXF"
+                                ),
+                                fileId=file_id,
+                            )
+                        )
+                    if conversion_integrity == "unknown":
+                        if conv is not None and conv.conversion_drop_count == 0:
+                            unknown_message = (
+                                "LibreDWG JSON and DXF relevant-object counts match, "
+                                "but both come from the same decoder so DWG coverage is not proven"
+                            )
+                        else:
+                            unknown_message = (
+                                "DWG conversion drop count is unknown; conversion integrity is not verified"
+                            )
+                        warnings.append(
+                            WorkerWarning(
+                                code="conversion_integrity_unknown",
+                                severity="info",
+                                message=unknown_message,
+                                fileId=file_id,
+                            )
+                        )
                 except Exception as ex:
                     warnings.append(
                         WorkerWarning(
@@ -122,7 +184,10 @@ class DwgEngine:
                         warnings=warnings,
                         versions=versions,
                         stats=stats,
+                        conversionIntegrity="unknown",
                     )
+            elif kind == "dxf":
+                conversion_integrity = "ok"
             elif kind != "dxf":
                 warnings.append(
                     WorkerWarning(
@@ -164,6 +229,7 @@ class DwgEngine:
                 )
 
             host_bytes = int(src.stat().st_size) if src.is_file() else 0
+            t_xref = time.perf_counter()
             loaded_xrefs, xref_docs, xref_records, xref_bindings = self._load_xrefs(
                 ctx,
                 xref_paths,
@@ -174,12 +240,14 @@ class DwgEngine:
                 resolve_by_anchor=bool(getattr(options, "resolveXrefByAnchor", False)),
                 xref_cache=Path(tmp) if bool(getattr(options, "resolveXrefByAnchor", False)) else None,
             )
+            stats["timing_xref_sec"] = round(time.perf_counter() - t_xref, 4)
             missing_xrefs = self._missing_xrefs(ctx, loaded_xrefs, warnings, file_id, xref_records)
 
             try:
                 catalog = load_default_catalog()
             except FileNotFoundError:
                 catalog = []
+            t_legend = time.perf_counter()
             try:
                 collected_rows = collect_drawing_legend_rows(ctx)
             except Exception as ex:
@@ -222,6 +290,7 @@ class DwgEngine:
                     legend_names.add(str(row["resolved"]).lower())
                 if row.get("blockName"):
                     legend_names.add(str(row["blockName"]).lower())
+            stats["timing_legend_sec"] = round(time.perf_counter() - t_legend, 4)
 
             sheets_out: list[WorkerSheet] = []
             detections: list[WorkerDetection] = []
@@ -229,6 +298,7 @@ class DwgEngine:
             artifacts: dict[str, bytes] = {}
             block_counts: Counter = Counter()
 
+            t_viewports = time.perf_counter()
             layout_names = [
                 lay.name
                 for lay in ctx.doc.layouts
@@ -250,9 +320,13 @@ class DwgEngine:
             det_seq = 0
             n_layouts = len(plan_layouts)
             issued_regions = [regions_for_layout(ctx.doc, name) for name in plan_layouts]
+            stats["timing_viewports_sec"] = round(time.perf_counter() - t_viewports, 4)
             outside_open = True
+            t_bbox = time.perf_counter()
             model_height = _model_span_height(ctx)
+            stats["timing_bbox_sec"] = round(time.perf_counter() - t_bbox, 4)
             placements: list[dict] = []
+            sources_scanned: set[str] = set()
 
             for i, lname in enumerate(plan_layouts):
                 sheet_key = f"layout:{lname}" if lname != "Model" else "model"
@@ -266,20 +340,25 @@ class DwgEngine:
                     if lname == "Model":
                         from .viewport import ViewportRegion
 
-                        msp = ctx.doc.modelspace()
+                        t_bbox_msp = time.perf_counter()
                         try:
-                            ext = ezdxf.bbox.extents(msp)
-                            if ext.has_data:
-                                cx = (ext.extmin.x + ext.extmax.x) / 2
-                                cy = (ext.extmin.y + ext.extmax.y) / 2
-                                hw = (ext.extmax.x - ext.extmin.x) / 2 or 1.0
-                                hh = (ext.extmax.y - ext.extmin.y) / 2 or 1.0
+                            ext = ctx.model_extents()
+                            if ext is not None:
+                                x0, y0, x1, y1 = ext
+                                cx = (x0 + x1) / 2
+                                cy = (y0 + y1) / 2
+                                # Pad so MINSERT expansions and block-centers stay inside
+                                # the Model window. Span height for overview stays unpadded.
+                                span = max(x1 - x0, y1 - y0, 1.0)
+                                hw = span / 2 + span + 10_000.0
+                                hh = hw
                             else:
                                 cx = cy = 0.0
-                                hw = hh = 1000.0
+                                hw = hh = 10_000.0
                         except Exception:
                             cx = cy = 0.0
-                            hw = hh = 1000.0
+                            hw = hh = 10_000.0
+                        ctx.add_stage("bbox", time.perf_counter() - t_bbox_msp, n=1)
                         reg = ViewportRegion(
                             layout_name="Model",
                             cx=cx,
@@ -292,6 +371,7 @@ class DwgEngine:
                             paper_height=1000.0,
                             view_height=2 * hh,
                         )
+                        t_ins = time.perf_counter()
                         vis, hidden, dup_extra = collect_layout_symbols(
                             ctx,
                             [reg],
@@ -303,8 +383,11 @@ class DwgEngine:
                             ctx, xref_docs, reg, layout_name=lname, bindings=xref_bindings, host_id=file_id,
                         )
                         if xref_extra:
-                            vis, xref_dups = dedupe(vis + xref_extra)
+                            vis, xref_dups = dedupe(vis + xref_extra, ctx)
                             dup_extra += xref_dups
+                            sources_scanned.add("xref")
+                        ctx.add_stage("insert", time.perf_counter() - t_ins)
+                        sources_scanned.add("model")
                         measure_reg = reg
                     else:
                         regs = issued_regions[i] if i < len(issued_regions) else regions_for_layout(ctx.doc, lname)
@@ -326,6 +409,7 @@ class DwgEngine:
                             index += 1
                             continue
                         all_regions = [reg for group in issued_regions for reg in group]
+                        t_ins = time.perf_counter()
                         vis, hidden, dup_extra = collect_layout_symbols(
                             ctx,
                             regs,
@@ -345,15 +429,28 @@ class DwgEngine:
                             ctx, xref_docs, reg, layout_name=lname, bindings=xref_bindings, host_id=file_id,
                         )
                         if xref_extra:
-                            vis, xref_dups = dedupe(vis + xref_extra)
+                            vis, xref_dups = dedupe(vis + xref_extra, ctx)
                             dup_extra += xref_dups
+                            sources_scanned.add("xref")
+                        ctx.add_stage("insert", time.perf_counter() - t_ins)
+                        sources_scanned.add("model")
+                        sources_scanned.add("viewports")
                         measure_reg = primary
+
+                    t_paper = time.perf_counter()
+                    paper_extra = collect_paper_space_inserts(
+                        ctx, lname, reg, legend_names=legend_names,
+                    )
+                    ctx.add_stage("paper", time.perf_counter() - t_paper)
+                    if paper_extra:
+                        vis = vis + paper_extra
+                        sources_scanned.add("paper")
 
                     png_bytes = b""
                     width_px, height_px = 800, 600
                     note = ""
                     preview_name = None
-                    if options.renderPreview:
+                    if options.renderPreview and getattr(options, "dwgRenderPreview", True):
                         png_bytes, width_px, height_px, note = render_viewport_png(
                             ctx, reg, max_edge=options.previewMaxEdgePx
                         )
@@ -372,11 +469,15 @@ class DwgEngine:
                         )
                         stats[f"dup_extra_{sheet_key}"] = float(dup_extra)
 
+                    t_exploded = time.perf_counter()
                     exploded = (
                         []
                         if self.rules.is_panel_layout(lname)
                         else find_exploded_symbols(ctx, measure_reg, layout_name=lname)
                     )
+                    ctx.add_stage("exploded", time.perf_counter() - t_exploded)
+                    if exploded:
+                        sources_scanned.add("exploded")
                     vis = vis + exploded
                     vis = _mark_legend_zone(vis, anchors, lname)
 
@@ -410,6 +511,7 @@ class DwgEngine:
                     mpp = None
                     if scale.verified and scale.metersPerPreviewPx:
                         mpp = scale.metersPerPreviewPx
+                    t_linear = time.perf_counter()
                     lin_rows = extract_linear(
                         ctx,
                         measure_reg,
@@ -421,6 +523,7 @@ class DwgEngine:
                         meters_per_preview_px=mpp,
                         start_id=det_seq + 1,
                     )
+                    ctx.add_stage("linear", time.perf_counter() - t_linear)
                     for row in lin_rows:
                         linear.append(WorkerLinear(**row))
 
@@ -487,6 +590,7 @@ class DwgEngine:
                     )
                     index += 1
 
+            t_classify = time.perf_counter()
             det_seq, detections, block_counts = _emit_owned_detections(
                 placements,
                 file_id=file_id,
@@ -496,6 +600,7 @@ class DwgEngine:
                 block_counts=block_counts,
                 skip_library_signatures=legend_uncertain,
             )
+            stats["timing_classify_sec"] = round(time.perf_counter() - t_classify, 4)
             for sheet in sheets_out:
                 if any(d.sheetKey == sheet.sheetKey and "xref_missing" in d.reasons for d in detections):
                     sheet.analyzed = "partial"
@@ -508,7 +613,14 @@ class DwgEngine:
             _attach_legend_row_ids(detections, legend_entries)
 
             stats["detections"] = float(len(detections))
+            _copy_ctx_profile(ctx, stats)
             stats["analyze_secs"] = round(time.perf_counter() - t0, 3)
+            stats["classified_library"] = float(
+                sum(1 for d in detections if d.typeKey and d.classifiedBy == "library")
+            )
+
+            source_order = ["model", "viewports", "paper", "exploded", "xref"]
+            sources_list = [s for s in source_order if s in sources_scanned]
 
             return EngineOutput(
                 sheets=sheets_out,
@@ -519,6 +631,9 @@ class DwgEngine:
                 artifacts=artifacts,
                 versions=versions,
                 stats=stats,
+                sourcesScanned=sources_list,
+                conversionIntegrity=conversion_integrity,  # type: ignore[arg-type]
+                conversionDropCount=conversion_drop_count,
             )
         finally:
             if os.path.isdir(tmp):
@@ -942,11 +1057,20 @@ class DwgEngine:
         return out
 
 
+def _copy_ctx_profile(ctx: DocContext, stats: dict[str, float]) -> None:
+    """Promote intra-stage timers/counters onto EngineOutput.stats (stats-only, small)."""
+    for name, secs in ctx.stage_secs.items():
+        key = f"timing_{name}_sec"
+        stats[key] = round(float(stats.get(key, 0.0)) + secs, 4)
+    for name, n in ctx.stage_counts.items():
+        stats[f"count_{name}"] = float(n)
+
+
 def _model_span_height(ctx: DocContext) -> float:
     try:
-        ext = ezdxf.bbox.extents(ctx.doc.modelspace(), fast=True)
-        if ext.has_data:
-            return float(ext.extmax.y - ext.extmin.y)
+        ext = ctx.model_extents()
+        if ext is not None:
+            return float(ext[3] - ext[1])
     except Exception:
         return 0.0
     return 0.0

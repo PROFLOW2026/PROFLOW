@@ -8,18 +8,22 @@ import {
   editsFromRows,
   findAnalysis,
   latestSuccessfulJob,
+  previousSuccessfulJob,
   listAreas,
   listDetectionsForJob,
   listEdits,
   listFilesForAnalysis,
   listLegendEntriesForJob,
+  listLinearForJob,
   listSheetsForJob,
   listWarningsForJob,
   findRuleSet,
   findApproval,
+  listLibrary,
 } from '../data/takeoff.repository';
 import { warningFromRow } from '../domain/worker-warnings';
 import { computeBoq } from '../domain/boq-engine';
+import { applyLinearEdits, linearForBoq } from '../domain/edits';
 import { enrichDetectionsWithLegendIdentity } from '../domain/legend-identity';
 import { applyLegendZonePolicy } from '../domain/legend-zone-policy';
 import { freezeApprovedBoq } from '../domain/approved-boq';
@@ -27,7 +31,19 @@ import { DEFAULT_RULE_SET } from '../domain/measurement';
 import type { MeasurementRuleSet } from '../domain/contracts';
 import type { DbExecutor } from '@/shared/db/types';
 import { loadCatalogForOrg } from './org-catalog';
-import { resolveSheetInclusion } from '../domain/sheet-selection';
+import { resolveSheetInclusion, sheetRefId } from '../domain/sheet-selection';
+import { isUnknownPlannerKey } from '../domain/planner-key';
+import { evaluateCompletenessLayers } from '../domain/completeness-layers';
+import { conversionDropCountFromStats } from '../domain/conversion-layer';
+import { buildExceptionQueue } from '../domain/exception-queue';
+import { isOccurrenceEligibleForAutoConfirm } from '../domain/eligibility';
+import { loadBoqTemplateDocumentForOfficeDb } from './boq-templates';
+import {
+  boqTemplateRequiresLengths,
+  conversionIntegrityFromStats,
+  eligibilityContextForDetection,
+  sourcesScannedFromStats,
+} from './completeness-view';
 import { loadApplyEdits } from './domain-runtime';
 import type { SheetDto } from '../domain/contracts';
 import type { TakeoffActor } from './access';
@@ -61,8 +77,14 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
 
   const baseDetections = job ? await listDetectionsForJob(db, orgId, job.id) : [];
   const workerSheets = job ? await listSheetsForJob(db, orgId, job.id) : [];
+  const rawLinear = job ? await listLinearForJob(db, orgId, job.id) : [];
   const editList = editsFromRows(editRows);
-  const { detections: edited } = applyEdits(baseDetections, editList);
+  const priorJob = job ? await previousSuccessfulJob(db, orgId, analysisId, job.id) : null;
+  const priorDetections = priorJob ? await listDetectionsForJob(db, orgId, priorJob.id) : [];
+  const { detections: edited, orphanEdits, appliedEdits } = applyEdits(baseDetections, editList, {
+    priorDetections: priorDetections.length > 0 ? priorDetections : undefined,
+    linearIds: rawLinear.map((row) => row.id),
+  });
 
   const sheetDtos: SheetDto[] = workerSheets.map((s, index) => {
     const xrefs = sanitizeTakeoffSheetXrefsForActor(actor, {
@@ -102,7 +124,7 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     uploadedAtIso: f.createdAt.toISOString(),
     sha256: f.sha256,
   }));
-  const inclusion = resolveSheetInclusion(sheetDtos, fileDtos, editList);
+  const inclusion = resolveSheetInclusion(sheetDtos, fileDtos, appliedEdits);
   const includedSheetRefIds = new Set(
     [...inclusion.entries()].filter(([, on]) => on).map(([ref]) => ref),
   );
@@ -121,6 +143,7 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
         : undefined;
   const legendRows = job ? await listLegendEntriesForJob(db, orgId, job.id) : [];
   const legend = sanitizeTakeoffLegendForActor(actor, legendRows);
+  const linear = applyLinearEdits(rawLinear, appliedEdits);
   const detections = enrichDetectionsWithLegendIdentity(
     applyLegendZonePolicy(edited, { legend, sheets: sheetDtos, files: fileDtos }),
     legend,
@@ -140,7 +163,7 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     })),
     catalog,
     ruleSet,
-    linear: [],
+    linear: linearForBoq(rawLinear, appliedEdits),
     state: approved ? 'approved' : 'draft',
     twinIdByDetectionId,
     detectionFileIdById,
@@ -163,6 +186,7 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     fileCount: files.length,
     approvedAtIso: analysis.approvedAt?.toISOString() ?? null,
     persistenceMode: (analysis.persistenceMode ?? 'persistent') as AnalysisSummary['persistenceMode'],
+    officeId: analysis.officeId ?? null,
   };
 
   const warningRows = job ? await listWarningsForJob(db, orgId, job.id) : [];
@@ -200,6 +224,59 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     }),
   );
 
+  const libraryRows = await listLibrary(db, orgId, analysis.plannerKey);
+  const templateDoc = await loadBoqTemplateDocumentForOfficeDb(db, orgId, analysis.officeId ?? null);
+  const conversionIntegrity = conversionIntegrityFromStats(workerStats);
+  const conversionDropCount = conversionDropCountFromStats(workerStats);
+  const verifiedRows = libraryRows.filter((row) => row.verificationStatus === 'verified');
+  const officeKnown = Boolean(analysis.officeId) && !isUnknownPlannerKey(analysis.plannerKey);
+  const eligibility = new Map<string, boolean>();
+  const eligibleIds = new Set<string>();
+  for (const detection of detections) {
+    const sheet = sheetDtos.find((row) => row.sheetKey === detection.sheetKey);
+    const included = sheet ? inclusion.get(sheetRefId(sheet.fileId, sheet.sheetKey)) !== false : true;
+    const result = isOccurrenceEligibleForAutoConfirm(
+      detection,
+      eligibilityContextForDetection(detection, {
+        verifiedRows,
+        officeKnown,
+        conversionIntegrity,
+        conversionDropCount,
+        ...(sheet ? { sheetAnalyzedFull: included && sheet.analyzed === 'full' } : {}),
+      }),
+    );
+    eligibility.set(detection.id, result.eligible);
+    if (result.eligible) eligibleIds.add(detection.id);
+  }
+  const completeness = evaluateCompletenessLayers({
+    conversionIntegrity,
+    conversionDropCount,
+    sourcesScanned: sourcesScannedFromStats(workerStats),
+    jobFailed: job?.status === 'failed',
+    sheets: sheetDtos.map((sheet) => ({
+      analyzed: sheet.analyzed,
+      xrefsMissing: sheet.xrefsMissing,
+      included: inclusion.get(sheetRefId(sheet.fileId, sheet.sheetKey)) !== false,
+    })),
+    detections,
+    eligibility,
+    verifiedLibraryPresent: verifiedRows.length > 0,
+    nEligible: eligibleIds.size,
+    officeSplitRuleVerified: false,
+    linearIngestEnabled: true,
+    templateRequiresLengths: boqTemplateRequiresLengths(templateDoc),
+    autoConfirmEnabled: false,
+  });
+  const exceptionQueue = buildExceptionQueue({
+    detections,
+    linear,
+    completeness,
+    conversionIntegrity,
+    conversionDropCount,
+    eligibleIds,
+    officeSplitRuleVerified: false,
+  });
+
   return {
     summary,
     files: files.map((f) => ({
@@ -225,9 +302,13 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     workerWarnings,
     workerStats,
     legend,
+    linear,
     permissions,
-    appliedEdits: editList,
-    planReviewConfirmed: planReviewConfirmed(editList),
+    appliedEdits,
+    orphanEdits,
+    completeness,
+    exceptionQueue,
+    planReviewConfirmed: planReviewConfirmed(appliedEdits),
   };
 }
 

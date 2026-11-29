@@ -24,6 +24,12 @@ export function createProductionTakeoffApi(): TakeoffClientApi {
       wrapTakeoffAction(() => actions.reopenAnalysis(analysisId, expectedRevision)),
     listLibrary: (plannerKey) => wrapTakeoffAction(() => actions.listLibrary(plannerKey)),
     deleteLibraryEntry: (entryId) => wrapTakeoffAction(() => actions.deleteLibraryEntry(entryId)),
+    importOfficeLibrary: (plannerKey, fileIds) =>
+      wrapTakeoffAction(() => actions.importOfficeLibrary(plannerKey, fileIds)),
+    assignLibraryTypes: (entryIds, typeKey) =>
+      wrapTakeoffAction(() => actions.assignLibraryTypes(entryIds, typeKey)),
+    bulkVerifyLibrary: (entryIds) => wrapTakeoffAction(() => actions.bulkVerifyLibrary(entryIds)),
+    listLibraryHistory: (entryId) => wrapTakeoffAction(() => actions.listLibraryHistory(entryId)),
     listRuleSets: (projectId) => wrapTakeoffAction(() => actions.listRuleSets(projectId)),
     saveRuleSet: (projectId, ruleSet) => wrapTakeoffAction(() => actions.saveRuleSet(projectId, ruleSet)),
     setAnalysisRuleSet: (analysisId, ruleSetId, expectedRevision) =>
@@ -33,7 +39,13 @@ export function createProductionTakeoffApi(): TakeoffClientApi {
     createCatalogType: (input) => wrapTakeoffAction(() => actions.createCatalogType(input)),
     updateCatalogType: (input) => wrapTakeoffAction(() => actions.updateCatalogType(input)),
     archiveCatalogType: (input) => wrapTakeoffAction(() => actions.archiveCatalogType(input)),
+    listBoqTemplates: () => wrapTakeoffAction(() => actions.listBoqTemplates()),
+    saveBoqTemplate: (input) => wrapTakeoffAction(() => actions.saveBoqTemplate(input)),
     requestExport: (analysisId, kind) => wrapTakeoffAction(() => actions.requestExport(analysisId, kind)),
+    listAnalysisApprovals: (analysisId) =>
+      wrapTakeoffAction(() => actions.listAnalysisApprovals(analysisId)),
+    compareApprovalBoq: (analysisId, previousApprovalId, nextApprovalId) =>
+      wrapTakeoffAction(() => actions.compareApprovalBoq(analysisId, previousApprovalId, nextApprovalId)),
     getTakeoffInputCapabilities: (projectId) =>
       wrapTakeoffAction(() => actions.getTakeoffInputCapabilities(projectId)),
     linkCloudFile: (analysisId, input) =>

@@ -17,6 +17,7 @@ export type TakeoffViewPermissions = AnalysisView['permissions'];
 /**
  * ONE resolver for main app, employee app, and contractor portal.
  * Same permission or grant ⇒ same capability on every surface.
+ * `facts.external` is actor metadata only — never a reason to drop a capability here.
  */
 export function resolveTakeoffPermissions(facts: TakeoffPermissionFacts): TakeoffViewPermissions {
   const canEdit = facts.canManage && !facts.analysisApproved;

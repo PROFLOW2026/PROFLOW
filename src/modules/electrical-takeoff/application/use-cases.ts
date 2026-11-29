@@ -20,6 +20,8 @@ import {
   findAnalysis,
   findJob,
   insertAnalysis,
+  findDefaultOfficeId,
+  ensureDesignOfficeForPlannerKey,
   insertApproval,
   insertFile,
   insertJob,
@@ -50,6 +52,7 @@ import {
   setAnalysisStatus,
 } from '../data/takeoff.repository';
 import { TakeoffError, takeoffApprovedLocked, takeoffRevisionConflict, takeoffWorkerUnavailable } from '../domain/errors';
+import { isUnknownPlannerKey, normalizePlannerKey } from '../domain/planner-key';
 import { sanitizeTakeoffUploadFilename } from '../domain/upload-filename';
 import { buildLegendLibraryEntry, buildLibraryEntry } from '../domain/library';
 import { assertAnyPermission, hasPermission } from '@/shared/permissions/assert';
@@ -85,6 +88,7 @@ import {
 } from './org-catalog';
 import { archivedCatalogKeys, catalogForWorker } from '../domain/catalog';
 import { takeoffBoqApprovalBlocked } from '../domain/legend-identity';
+import { loadBoqTemplateDocumentForOfficeDb } from './boq-templates';
 
 function internalActor(context: OrgContext): TakeoffActor {
   return { kind: 'internal', context };
@@ -112,6 +116,7 @@ export async function listAnalysesUseCase(
     approvedAtIso: a.approvedAt?.toISOString() ?? null,
     persistenceMode: (a.persistenceMode ?? TAKEOFF_PERSISTENCE.persistent) as AnalysisSummary['persistenceMode'],
     archivedAtIso: isTakeoffAnalysisArchived(a) ? (a.archivedAt ?? a.updatedAt).toISOString() : null,
+    officeId: a.officeId ?? null,
   }));
 }
 
@@ -145,12 +150,20 @@ export async function deleteAnalysisUseCase(context: OrgContext, analysisId: str
 export async function getTakeoffInputCapabilitiesUseCase(
   context: OrgContext,
   projectId: string,
-): Promise<{ persistenceDefault: 'persistent' | 'ephemeral'; canPickFromProjectCloud: boolean }> {
+): Promise<{
+  persistenceDefault: 'persistent' | 'ephemeral';
+  canPickFromProjectCloud: boolean;
+  canManageLibrary: boolean;
+}> {
   await authorizeTakeoffProject(internalActor(context), projectId, 'view');
   const persistenceDefault = await resolvePersistenceModeForNewAnalysis(context);
   const canPickFromProjectCloud =
     persistenceDefault === TAKEOFF_PERSISTENCE.persistent && (await isOrganizationStorageConfigured(context));
-  return { persistenceDefault, canPickFromProjectCloud };
+  return {
+    persistenceDefault,
+    canPickFromProjectCloud,
+    canManageLibrary: hasPermission(context, PERMISSIONS.TAKEOFF_LIBRARY_MANAGE),
+  };
 }
 
 export async function createAnalysisUseCase(
@@ -159,12 +172,20 @@ export async function createAnalysisUseCase(
   input: { name: string; plannerKey?: string },
 ): Promise<AnalysisSummary> {
   await authorizeTakeoffProject(internalActor(context), projectId, 'manage');
+  const plannerKey = normalizePlannerKey(input.plannerKey);
+  if (isUnknownPlannerKey(plannerKey)) {
+    throw new TakeoffError('planner_key_required');
+  }
   const persistenceMode = await resolvePersistenceModeForNewAnalysis(context);
+  const officeId =
+    (await ensureDesignOfficeForPlannerKey(context.db, context.organizationId, plannerKey, context.userId)) ??
+    (await findDefaultOfficeId(context.db, context.organizationId));
   const row = await insertAnalysis(context.db, {
     organizationId: context.organizationId,
     projectId,
     name: input.name,
-    plannerKey: input.plannerKey ?? 'unknown',
+    plannerKey,
+    officeId: officeId ?? undefined,
     createdByUserId: context.userId,
     createdByActorType: 'internal',
     persistenceMode,
@@ -180,6 +201,7 @@ export async function createAnalysisUseCase(
     fileCount: 0,
     approvedAtIso: null,
     persistenceMode: row.persistenceMode as AnalysisSummary['persistenceMode'],
+    officeId: row.officeId ?? null,
   };
 }
 
@@ -336,6 +358,7 @@ export async function startAnalysisUseCase(
     options: {
       previewMaxEdgePx: 6000,
       renderPreview: true,
+      dwgRenderPreview: !selected.some((f) => f.kind === 'dwg' || f.kind === 'dxf'),
       useAi: input.useAi === true,
       legendRegionHints: [],
     },
@@ -439,6 +462,9 @@ async function persistLibraryFromReclassify(
   const legendSaves = edits.filter((op) => op.op === 'save_legend');
   const saves = edits.filter((op) => op.op === 'reclassify' && op.saveToLibrary && op.typeKey);
   if (legendSaves.length === 0 && saves.length === 0) return;
+  if (isUnknownPlannerKey(plannerKey)) {
+    throw new TakeoffError('planner_key_required');
+  }
   if (!hasPermission(context, PERMISSIONS.TAKEOFF_LIBRARY_MANAGE)) return;
 
   const orgCatalog = await loadCatalogForOrg(context.db, context.organizationId);
@@ -455,6 +481,8 @@ async function persistLibraryFromReclassify(
     saves.length > 0 || legendSaves.length > 0
       ? await latestSuccessfulJob(context.db, context.organizationId, analysisId)
       : null;
+  const analysis = await findAnalysis(context.db, context.organizationId, analysisId);
+  const analysisOfficeId = analysis?.officeId ?? null;
   const detections = job && saves.length > 0 ? await listDetectionsForJob(context.db, context.organizationId, job.id) : [];
   const legendRows =
     job && legendSaves.length > 0 ? await listLegendEntriesForJob(context.db, context.organizationId, job.id) : [];
@@ -474,11 +502,15 @@ async function persistLibraryFromReclassify(
       await upsertLibraryEntry(context.db, {
         organizationId: context.organizationId,
         plannerKey,
+        officeId: analysisOfficeId ?? undefined,
         signatureKind: entry.signatureKind,
         signature: entry.signature,
         typeKey: entry.typeKey,
         label: entry.label ?? null,
         template: null,
+        learnedFromKind: 'analysis',
+        learnedFromAnalysisId: analysisId,
+        learnedFromJobId: job?.id,
         createdByUserId: context.userId,
       });
     }
@@ -496,11 +528,18 @@ async function persistLibraryFromReclassify(
       await upsertLibraryEntry(context.db, {
         organizationId: context.organizationId,
         plannerKey,
+        officeId: analysisOfficeId ?? undefined,
         signatureKind: entry.signatureKind,
         signature: entry.signature,
         typeKey: entry.typeKey,
         label: entry.label ?? null,
         template: libraryTemplateForStorage(entry),
+        geometryHash: detection.geometryHash ?? '',
+        attrPresence: detection.attrPresence ?? 'not_applicable',
+        dynamicPresence: detection.dynamicPresence ?? 'not_applicable',
+        learnedFromKind: 'analysis',
+        learnedFromAnalysisId: analysisId,
+        learnedFromJobId: job?.id,
         createdByUserId: context.userId,
       });
     }
@@ -516,7 +555,35 @@ export async function approveAnalysisUseCase(context: OrgContext, analysisId: st
   if (!preview.planReviewConfirmed) throw new TakeoffError('approval_blocked_plan_review');
   const bumped = await bumpAnalysisRevision(context.db, context.organizationId, analysisId, expectedRevision);
   if (bumped === null) takeoffRevisionConflict();
-  const view = await buildAnalysisView(internalActor(context), analysisId);
+  const view = preview;
+  const libraryRows = await listLibrary(context.db, context.organizationId, analysis.plannerKey);
+  const librarySnapshot = libraryRows.map((row) => ({
+    id: row.id,
+    officeId: row.officeId,
+    plannerKey: row.plannerKey,
+    signatureKind: row.signatureKind,
+    signature: row.signature,
+    typeKey: row.typeKey,
+    geometryHash: row.geometryHash,
+    attrFingerprint: row.attrFingerprint,
+    dynamicState: row.dynamicState,
+    attrPresence: row.attrPresence,
+    dynamicPresence: row.dynamicPresence,
+    verificationStatus: row.verificationStatus,
+    version: row.version,
+    learnedFromKind: row.learnedFromKind,
+    learnedFromAnalysisId: row.learnedFromAnalysisId,
+    learnedFromJobId: row.learnedFromJobId,
+  }));
+  const libraryVersionFingerprint = createHash('sha256').update(JSON.stringify(librarySnapshot)).digest('hex');
+  const boqDetections = view.detections.filter((detection) =>
+    view.boq.lines.some((line) => line.detectionIds.includes(detection.id)),
+  );
+  const templateDoc = await loadBoqTemplateDocumentForOfficeDb(
+    context.db,
+    context.organizationId,
+    analysis.officeId ?? null,
+  );
   const approval = await insertApproval(context.db, {
     organizationId: context.organizationId,
     projectId: analysis.projectId,
@@ -525,6 +592,20 @@ export async function approveAnalysisUseCase(context: OrgContext, analysisId: st
     detectionsHash: createHash('sha256').update(JSON.stringify(view.detections)).digest('hex'),
     fileVersionsJson: Object.fromEntries(view.files.map((f) => [f.id, f.sha256])),
     ruleSetVersion: view.ruleSet.version,
+    librarySnapshot,
+    catalogSnapshot: view.catalog,
+    templateSnapshot: (templateDoc ?? {}) as Record<string, unknown>,
+    ruleSetSnapshot: view.ruleSet as unknown as Record<string, unknown>,
+    engineVersions: {
+      contractVersion: TAKEOFF_CONTRACT_VERSION,
+      workerStats: view.workerStats ?? {},
+    },
+    approvalEditsJson: view.appliedEdits,
+    detectionsSnapshot: boqDetections,
+    linearSnapshot: view.linear,
+    contractVersion: TAKEOFF_CONTRACT_VERSION,
+    libraryVersionFingerprint,
+    restoreComplete: true,
     approvedByUserId: context.userId,
   });
   await attachApprovalToAnalysis(context.db, context.organizationId, analysisId, approval.id, context.userId);
@@ -561,6 +642,9 @@ export async function listLibraryUseCase(context: OrgContext, plannerKey: string
       typeKey: r.typeKey,
       label: r.label ?? undefined,
       createdAtIso: r.createdAt.toISOString(),
+      verificationStatus: r.verificationStatus as SymbolLibraryEntry['verificationStatus'],
+      version: r.version,
+      ...(r.geometryHash && r.geometryHash.trim().length >= 8 ? { geometryHash: r.geometryHash.trim() } : {}),
     };
   });
 }

@@ -36,6 +36,9 @@ import {
   type CadSheetMark,
 } from '../../domain/cad-sheet-frame';
 import { chooseTakeoffSheetId, focusLevel, type FocusLevel } from '../../domain/focus-level';
+import { isLinearExcluded } from '../../domain/edits';
+import type { TakeoffEdit, WorkerLinear } from '../../domain/contracts';
+import { LINEAR_OVERLAY_ENABLED, linearOverlayVisible, strokeLinearOverlay } from './linear-overlay';
 import {
   highlightMarkerRadiusPx,
   highlightRingRadiusPx,
@@ -173,6 +176,9 @@ export function TakeoffDwgPlan({
   samples,
   marks,
   focusId,
+  linear = [],
+  linearEdits = [],
+  highlightLinearId = null,
   areas = [],
   backgroundRefs = [],
   onUnavailable,
@@ -191,6 +197,11 @@ export function TakeoffDwgPlan({
   samples: readonly CadNativeSample[];
   marks: readonly CadSheetMark[];
   focusId: string | null;
+  /** Preview-pixel polylines for this sheet. Omitted on callers that only show marks. */
+  linear?: readonly WorkerLinear[];
+  /** Used only to hide runs the user excluded from the BOQ. */
+  linearEdits?: readonly TakeoffEdit[];
+  highlightLinearId?: string | null;
   areas?: readonly { id: string; polygon: readonly [number, number][] }[];
   backgroundRefs?: readonly { name: string; path?: string | null }[];
   onUnavailable: () => void;
@@ -218,6 +229,9 @@ export function TakeoffDwgPlan({
   const stageRef = useRef<HTMLDivElement>(null);
   const glRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
+  const linearFailedRef = useRef(false);
+  const [linearUserHidden, setLinearUserHidden] = useState(false);
+  const [linearDrawFailed, setLinearDrawFailed] = useState(false);
   const rendererRef = useRef<CadRendererHandle | null>(null);
   const modelRef = useRef<LoadedModel | null>(null);
   const extentRef = useRef<Extent>([0, 0, 1, 1]);
@@ -241,6 +255,9 @@ export function TakeoffDwgPlan({
   const unavailableRef = useRef(onUnavailable);
   const focusIdRef = useRef(focusId);
   const marksRef = useRef(marks);
+  const linearRef = useRef(linear);
+  const linearHiddenRef = useRef(linearUserHidden);
+  const highlightLinearRef = useRef(highlightLinearId);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const layersRef = useRef<UiLayer[]>([]);
   const architecturalRef = useRef<ReadonlySet<number>>(new Set());
@@ -274,6 +291,9 @@ export function TakeoffDwgPlan({
     focusIdRef.current = focusId;
     backgroundRef.current = background;
     marksRef.current = marks;
+    linearRef.current = linear;
+    linearHiddenRef.current = linearUserHidden;
+    highlightLinearRef.current = highlightLinearId;
   });
 
   const plan = useMemo(() => {
@@ -356,11 +376,54 @@ export function TakeoffDwgPlan({
       const ring = highlightRingRadiusPx(accessoryScreenHalfPx(active, view, viewport), slider, 6 * dpr);
       drawHighlightMarker(ctx, sx, sy, ring);
     }
+    const visibleLinear = linearRef.current.filter(
+      (item) => item.sheetKey === sheetKey && !isLinearExcluded(linearEdits, item.id),
+    );
+    if (
+      linearOverlayVisible({
+        featureEnabled: LINEAR_OVERLAY_ENABLED,
+        drawFailed: linearFailedRef.current,
+        userHidden: linearHiddenRef.current,
+      })
+    ) {
+      try {
+        ctx.save();
+        const baseWidth = Math.max(2, dot * 0.35);
+        const strokes = visibleLinear.map((item) => ({
+          id: item.id,
+          points: item.points,
+          highlighted: item.id === highlightLinearRef.current,
+        }));
+        const outcome = strokeLinearOverlay(
+          ctx,
+          strokes,
+          (x, y) => {
+            const native = previewToNative(x, y, samples, widthPx, heightPx);
+            if (!native) return null;
+            const display = toDisplay(native.x, native.y, sheet, activeIds, modelRef.current);
+            if (!display) return null;
+            return worldToScreen(display.x, display.y, view, viewport);
+          },
+          { baseWidth },
+        );
+        ctx.restore();
+        if (outcome === 'hidden' && visibleLinear.length > 0) {
+          linearFailedRef.current = true;
+          setLinearDrawFailed(true);
+        }
+      } catch {
+        linearFailedRef.current = true;
+        setLinearDrawFailed(true);
+      }
+    }
   };
   const drawRef = useRef(drawOverlay);
   useEffect(() => {
     drawRef.current = drawOverlay;
   });
+  useEffect(() => {
+    drawRef.current();
+  }, [highlightLinearId, linear, linearDrawFailed, linearUserHidden, linearEdits]);
   const drawTexts = () => {
     const model = modelRef.current;
     const renderer = rendererRef.current;
@@ -1005,6 +1068,26 @@ export function TakeoffDwgPlan({
         ) : null}
         {background === 'missing' && phase === 'ready' ? (
           <span className="text-xs text-white/90" data-testid="takeoff-background-missing">{t('viewer.backgroundMissing')}</span>
+        ) : null}
+        {linear.some((item) => item.sheetKey === sheetKey) ? (
+          <Button
+            type="button"
+            variant={linearUserHidden || linearDrawFailed ? 'secondary' : 'primary'}
+            className="min-h-11 whitespace-nowrap px-2"
+            data-testid="takeoff-linear-overlay-toggle"
+            aria-pressed={!linearUserHidden && !linearDrawFailed}
+            onClick={() => {
+              if (linearDrawFailed) {
+                linearFailedRef.current = false;
+                setLinearDrawFailed(false);
+                setLinearUserHidden(false);
+                return;
+              }
+              setLinearUserHidden((hidden) => !hidden);
+            }}
+          >
+            {linearUserHidden || linearDrawFailed ? t('viewer.linearOverlayShow') : t('viewer.linearOverlayHide')}
+          </Button>
         ) : null}
         <Button type="button" variant={toolsOpen ? 'primary' : 'secondary'} className="min-h-11 px-2" aria-expanded={toolsOpen} onClick={() => setToolsOpen((open) => !open)}>
           {t('viewer.tools')}

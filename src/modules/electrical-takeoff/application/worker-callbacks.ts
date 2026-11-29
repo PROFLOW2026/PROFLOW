@@ -13,6 +13,7 @@ import {
 import { parseWorkerProgressPayload, parseWorkerResultPayload } from '../domain/worker-json';
 import { formatWorkerIngestError, WorkerIngestError } from '../domain/worker-ingest-error';
 import { verifyJobBearer, verifyStoredTokenHash } from './worker-token';
+import { persistAutoConfirmsAfterIngest } from './auto-confirm-after-ingest';
 import { reuseConfirmedMarksFromPriorAnalyses } from './reuse-confirmed-marks';
 import { withTransaction } from '@/shared/db/client';
 import type { DbExecutor } from '@/shared/db/types';
@@ -86,6 +87,17 @@ export async function applyWorkerResult(db: DbExecutor, jobId: string, body: unk
         await reuseConfirmedMarksFromPriorAnalyses(db, job.organizationId, job.projectId, job.analysisId);
       } catch (reuseErr) {
         console.error('[takeoff-confirm-reuse] failed after ingest', job.analysisId, reuseErr);
+      }
+      try {
+        await persistAutoConfirmsAfterIngest(db, {
+          organizationId: job.organizationId,
+          projectId: job.projectId,
+          analysisId: job.analysisId,
+          jobId,
+          result,
+        });
+      } catch (autoErr) {
+        console.error('[takeoff-auto-confirm] failed after ingest', job.analysisId, autoErr);
       }
     }
     return ingested;

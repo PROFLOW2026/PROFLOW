@@ -51,6 +51,8 @@ DEFAULT_LINEAR_LAYER_PATTERNS: list[str] = [
     r"תעלה",
     r"מגש",
     r"צנרת",
+    r"כבל",
+    r"מוליך",
 ]
 
 DEFAULT_EXCLUDE_BLOCK_PATTERNS: list[str] = [

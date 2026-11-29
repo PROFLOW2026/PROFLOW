@@ -9,6 +9,7 @@ import {
   isUndeterminedQuantityLine,
   undeterminedQuantityRemarkHe,
 } from '../domain/legend-identity';
+import { buildTemplateExportRows, sortBoqLinesByTemplate, type BoqTemplateDocument } from '../domain/boq-template';
 
 export type ExportTakeoffXlsxInput = {
   readonly title: string;
@@ -18,13 +19,14 @@ export type ExportTakeoffXlsxInput = {
   readonly sheets: readonly SheetDto[];
   readonly approvedAtIso?: string | null;
   readonly approvedBy?: string | null;
+  readonly template?: BoqTemplateDocument | null;
 };
 
-export async function exportTakeoffBoqXlsx(input: ExportTakeoffXlsxInput): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'ProjectFlow';
-  wb.created = new Date();
-
+function addLegacySheets(
+  wb: ExcelJS.Workbook,
+  input: ExportTakeoffXlsxInput,
+  summaryLines: typeof input.boq.lines,
+) {
   const summary = wb.addWorksheet('סיכום כתב כמויות', { views: [{ rightToLeft: true }] });
   const byFloor = wb.addWorksheet('לפי קומה ואזור', { views: [{ rightToLeft: true }] });
   const detail = wb.addWorksheet('פירוט זיהויים', { views: [{ rightToLeft: true }] });
@@ -38,7 +40,7 @@ export async function exportTakeoffBoqXlsx(input: ExportTakeoffXlsxInput): Promi
     { header: 'מאומת', key: 'verified', width: 10 },
     { header: 'הערה', key: 'note', width: 56 },
   ];
-  const summaryRows = input.boq.lines.filter((l) => !l.excluded);
+  const summaryRows = summaryLines.filter((l) => !l.excluded);
   for (const line of summaryRows) {
     const undetermined = isUndeterminedQuantityLine(line);
     const kind = line.originalLabel ? classifyLegendText(line.originalLabel) : 'device';
@@ -124,6 +126,44 @@ export async function exportTakeoffBoqXlsx(input: ExportTakeoffXlsxInput): Promi
       limits.addRow({ item: `${d.id}: ${((d.reasons ?? []).join(', ') || 'needs review')}` });
     }
   }
+}
+
+export async function exportTakeoffBoqXlsx(input: ExportTakeoffXlsxInput): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'ProjectFlow';
+  wb.created = new Date();
+
+  const summaryLines = input.template
+    ? sortBoqLinesByTemplate(input.template, input.boq.lines)
+    : input.boq.lines;
+
+  if (input.template) {
+    const templateSheet = wb.addWorksheet('כתב כמויות לפי תבנית', { views: [{ rightToLeft: true }] });
+    templateSheet.columns = [
+      { header: 'פרק', key: 'chapter', width: 22 },
+      { header: 'מספר סעיף', key: 'itemNumber', width: 14 },
+      { header: 'תיאור', key: 'description', width: 42 },
+      { header: 'יחידה', key: 'unit', width: 10 },
+      { header: 'כמות', key: 'quantity', width: 14 },
+    ];
+    const rows = buildTemplateExportRows(input.template, input.boq.lines);
+    for (const row of rows) {
+      templateSheet.addRow({
+        chapter: row.chapterTitle,
+        itemNumber: row.itemNumber,
+        description: row.description,
+        unit: row.unit,
+        quantity: row.quantity,
+      });
+    }
+    rows.forEach((row, index) => {
+      if (typeof row.quantity === 'number') {
+        templateSheet.getRow(index + 2).getCell('quantity').numFmt = '#,##0.##';
+      }
+    });
+  }
+
+  addLegacySheets(wb, input, summaryLines);
 
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);

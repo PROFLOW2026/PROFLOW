@@ -8,7 +8,11 @@ import type {
   BoqLine,
   EffectiveDetection,
   TakeoffEdit,
+  WorkerLinear,
 } from '../../domain/contracts';
+import { BOQ_WARNING_DRAFT, BOQ_WARNING_SCALE_UNVERIFIED } from '../../domain/boq-warnings';
+import { computeBoq } from '../../domain/boq-engine';
+import { applyLinearEdits, linearForBoq } from '../../domain/edits';
 import { isUserExcludedFromBoq } from '../../domain/counting-policy';
 import { devicesFromNote } from '../../domain/quantity-notes';
 
@@ -88,9 +92,31 @@ function applyOne(base: EffectiveDetection[], edit: TakeoffEdit): EffectiveDetec
     case 'save_legend':
       return base;
     case 'confirm':
+      return base.map((d) => {
+        if (!edit.detectionIds.includes(d.id)) return d;
+        if (d.status === 'confirmed') return d;
+        const actor = edit.actorType ?? 'user';
+        if (d.reasons.includes('user_unconfirmed') && actor === 'system' && edit.overrideUnconfirm !== true) {
+          return d;
+        }
+        return {
+          ...d,
+          status: 'confirmed' as const,
+          needsReview: false,
+          reasons: d.reasons.filter((reason) => reason !== 'user_unconfirmed'),
+        };
+      });
+    case 'unconfirm':
       return base.map((d) =>
         edit.detectionIds.includes(d.id)
-          ? { ...d, status: 'confirmed' as const, needsReview: false, reasons: [] }
+          ? {
+              ...d,
+              status: 'suggested' as const,
+              needsReview: true,
+              reasons: d.reasons.includes('user_unconfirmed')
+                ? d.reasons
+                : (['user_unconfirmed', ...d.reasons] as EffectiveDetection['reasons']),
+            }
           : d,
       );
     case 'add':
@@ -150,13 +176,45 @@ function applyOne(base: EffectiveDetection[], edit: TakeoffEdit): EffectiveDetec
     case 'pair_sheets':
     case 'unpair_sheets':
     case 'confirm_plan_review':
+    case 'set_linear_excluded':
+    case 'set_linear_length':
+    case 'confirm_linear':
       return base;
   }
+}
+
+function withLinearQuantities(
+  view: AnalysisView,
+  deviceBoq: Boq,
+  linear: readonly WorkerLinear[],
+  edits: readonly TakeoffEdit[],
+): Boq {
+  const linearBoq = computeBoq({
+    detections: [],
+    sheets: view.sheets,
+    areas: view.areas,
+    catalog: view.catalog,
+    ruleSet: view.ruleSet,
+    linear: linearForBoq(linear, edits),
+    state: deviceBoq.state,
+  });
+  const lengthLines = linearBoq.lines.filter((line) => line.lineKind === 'length');
+  const warnings = new Set(deviceBoq.warnings.filter((warning) => warning !== BOQ_WARNING_SCALE_UNVERIFIED));
+  for (const warning of linearBoq.warnings) {
+    if (warning === BOQ_WARNING_DRAFT) continue;
+    warnings.add(warning);
+  }
+  return {
+    ...deviceBoq,
+    lines: [...deviceBoq.lines, ...lengthLines],
+    warnings: [...warnings],
+  };
 }
 
 export function applyEditsLocal(view: AnalysisView, edits: TakeoffEdit[]): AnalysisView {
   let detections = [...view.detections];
   let legend = [...(view.legend ?? [])];
+  const linear = applyLinearEdits(view.linear ?? [], edits);
   for (const edit of edits) {
     detections = applyOne(detections, edit);
     if (edit.op === 'save_legend') {
@@ -164,11 +222,13 @@ export function applyEditsLocal(view: AnalysisView, edits: TakeoffEdit[]): Analy
     }
   }
   const visible = detections.filter((d) => !deletedIds.has(d.id));
+  const deviceBoq = recomputeBoq(view, visible);
   return {
     ...view,
     detections: visible,
     legend,
-    boq: recomputeBoq(view, visible),
+    linear,
+    boq: withLinearQuantities(view, deviceBoq, linear, edits),
     summary: { ...view.summary, revision: view.summary.revision + edits.length },
   };
 }

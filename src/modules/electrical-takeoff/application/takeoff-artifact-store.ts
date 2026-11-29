@@ -27,19 +27,21 @@ export async function putTakeoffArtifactBytes(input: {
     throw new Error('takeoff_artifact_storage_unavailable');
   }
   const key = storageObjectKey(input.organizationId, input.jobId, input.name);
-  const upload = await storage.createUploadUrl(key, input.mimeType || 'application/octet-stream');
-  const { createClient } = await import('@supabase/supabase-js');
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-  const bucket = process.env.SUPABASE_STORAGE_BUCKET!;
-  const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
-  const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(
-    upload.path,
-    upload.token ?? '',
-    new Blob([Buffer.from(input.bytes)]),
-    { upsert: true },
-  );
-  if (error) throw new Error(error.message);
+  const contentType = input.mimeType || 'application/octet-stream';
+  const upload = await storage.createUploadUrl(key, contentType);
+  const headers: Record<string, string> = {
+    'Content-Type': contentType,
+    'x-upsert': 'true',
+  };
+  if (upload.token) headers.Authorization = `Bearer ${upload.token}`;
+  const response = await fetch(upload.url, {
+    method: 'PUT',
+    headers,
+    body: Buffer.from(input.bytes),
+  });
+  if (!response.ok) {
+    throw new Error(`takeoff_artifact_upload_failed:${response.status}`);
+  }
 }
 
 export async function openTakeoffArtifactReadStream(input: {

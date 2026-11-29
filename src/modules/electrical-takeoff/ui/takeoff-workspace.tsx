@@ -15,7 +15,14 @@ import {
   PlusCircle,
   RotateCcw,
 } from 'lucide-react';
-import type { AnalysisView, CatalogType, SymbolLibraryEntry, TakeoffEdit, TakeoffReviewReason } from '../domain/contracts';
+import type {
+  AnalysisView,
+  CatalogType,
+  ExceptionQueueItem,
+  SymbolLibraryEntry,
+  TakeoffEdit,
+  TakeoffReviewReason,
+} from '../domain/contracts';
 import { TakeoffTypePicker, type TakeoffCatalogMutations } from './takeoff-type-picker';
 import { useTakeoffApi } from './api-provider';
 import { PlanViewer } from './viewer/plan-viewer';
@@ -50,8 +57,20 @@ import {
 } from './save-review-action';
 import { detectionsForSheet, parseSheetRefId, sheetRefId } from './sheet-ref';
 import { sameSymbolDetections, undecodedLegendExemplars } from './symbol-group';
+import {
+  buildExceptionAwareReviewGroups,
+  emptyExceptionQueueFilter,
+  resolveExceptionQueue,
+  type ExceptionQueueFilter,
+} from './exception-queue-fallback';
 import { buildReviewGroups, nextReviewFocusAfterExclude, typeSuggestions } from './review-guide';
 import { TakeoffReviewGuide } from './takeoff-review-guide';
+import { TakeoffCompletenessSummary } from './takeoff-completeness-summary';
+import { TakeoffExceptionQueuePanel } from './takeoff-exception-queue';
+import { TakeoffRevisionDiffPanel } from './takeoff-revision-diff-panel';
+import { linearIdsForBoqLine } from './takeoff-linear-focus';
+import { canApproveManuallyAfterReview } from '../domain/produce-fail-closed';
+import { isQuantityIdentityLine } from '../domain/legend-identity';
 import { TakeoffSymbolGlyph } from './takeoff-symbol-glyph';
 import { reviewPlainKey } from '../domain/review-copy';
 import { firstPlanOccurrenceId } from '../domain/legend-zone-policy';
@@ -61,6 +80,7 @@ export function TakeoffWorkspace({
   projectId,
   listPath = '/',
   sourceApiBase,
+  libraryImportPath = '/api/takeoff/library-import',
   externalPlan,
 }: {
   analysisId: string;
@@ -68,6 +88,7 @@ export function TakeoffWorkspace({
   listPath?: string;
   /** Permission-checked DWG bytes, for example `/api/takeoff/source`. */
   sourceApiBase?: string;
+  libraryImportPath?: string;
   /** External review only. Project screens omit this. */
   externalPlan?: ExternalPlanSource;
 }) {
@@ -101,10 +122,14 @@ export function TakeoffWorkspace({
   const [planExpanded, setPlanExpanded] = useState(false);
   const [dwgDownKey, setDwgDownKey] = useState<string | null>(null);
   const [focusMode, setFocusMode] = useState<'split' | 'plan' | 'table'>('split');
-  const [sideTab, setSideTab] = useState<'boq' | 'review' | 'sheet'>('boq');
+  const [sideTab, setSideTab] = useState<'boq' | 'review' | 'sheet' | 'revisions'>('boq');
   const [legendLibraryType, setLegendLibraryType] = useState('');
   const [cadGlyphsBySheet, setCadGlyphsBySheet] = useState<Record<string, Record<string, string>>>({});
   const [planFocusNonce, setPlanFocusNonce] = useState(0);
+  const [fullCheckMode, setFullCheckMode] = useState(false);
+  const [exceptionFilter, setExceptionFilter] = useState<ExceptionQueueFilter>(emptyExceptionQueueFilter);
+  const [activeExceptionId, setActiveExceptionId] = useState<string | null>(null);
+  const [highlightLinearId, setHighlightLinearId] = useState<string | null>(null);
   const sheetsPanelRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
@@ -133,8 +158,12 @@ export function TakeoffWorkspace({
     return () => cancelAnimationFrame(id);
   }, [load]);
 
+  const exceptionQueue = useMemo(
+    () => (state.view ? resolveExceptionQueue(state.view) : []),
+    [state.view],
+  );
   const reviewGroups = useMemo(
-    () => (state.view ? buildReviewGroups(state.view.detections) : []),
+    () => (state.view ? buildExceptionAwareReviewGroups(state.view) : []),
     [state.view],
   );
   const activeGuide = reviewGroups[Math.min(guideIndex, Math.max(reviewGroups.length - 1, 0))] ?? null;
@@ -309,9 +338,15 @@ export function TakeoffWorkspace({
     total: completedReviewKeys.length + reviewGroups.filter((group) => !completedReviewKeys.includes(group.key)).length,
   };
 
-  const focusOccurrence = (detectionId: string, lineKey?: string | null) => {
+  const focusOccurrence = (
+    detectionId: string,
+    lineKey?: string | null,
+    options?: { detectionIds?: readonly string[]; linearId?: string | null },
+  ) => {
     setShownOccurrenceId(detectionId);
     setPlanFocusNonce((value) => value + 1);
+    setHighlightLinearId(options?.linearId ?? null);
+    const highlightIds = options?.detectionIds?.length ? [...options.detectionIds] : [detectionId];
     setState((current) => {
       const host = current.view?.sheets.find((item) =>
         detectionsForSheet(current.view?.detections ?? [], item).some((mark) => mark.id === detectionId),
@@ -319,11 +354,26 @@ export function TakeoffWorkspace({
       return {
         ...current,
         selectedDetectionId: detectionId,
-        highlightedDetectionIds: new Set([detectionId]),
+        highlightedDetectionIds: new Set(highlightIds),
         activeSheetKey: host ? sheetRefId(host) : current.activeSheetKey,
         ...(lineKey ? { focusBoqLineKey: lineKey } : {}),
       };
     });
+  };
+
+  const focusExceptionItem = (item: ExceptionQueueItem) => {
+    setActiveExceptionId(item.id);
+    if (item.sheetKey && state.view) {
+      const host = state.view.sheets.find((sh) => sh.sheetKey === item.sheetKey);
+      if (host) setState((s) => ({ ...s, activeSheetKey: sheetRefId(host) }));
+    }
+    if (item.linearId) setHighlightLinearId(item.linearId);
+    if (item.linearId && !item.detectionId) return;
+    if (item.detectionId) {
+      focusOccurrence(item.detectionId, null, { linearId: item.linearId ?? null });
+      const index = reviewGroups.findIndex((group) => group.detectionIds.includes(item.detectionId!));
+      if (index >= 0) setGuideIndex(index);
+    }
   };
 
   const focusGuide = (group: (typeof reviewGroups)[number] | null) => {
@@ -359,12 +409,29 @@ export function TakeoffWorkspace({
   const focusBoqLine = (lineKey: string, detectionIds: string[]) => {
     const preferredSheet = sheet?.sheetKey;
     const detections = state.view?.detections ?? [];
+    const line = state.view?.boq.lines.find((item) => item.key === lineKey);
+    const linearIds = line && state.view ? linearIdsForBoqLine(state.view, line) : [];
     const onSheet = preferredSheet
       ? detectionIds.find((id) => detections.find((item) => item.id === id)?.sheetKey === preferredSheet)
       : undefined;
     const focusId = onSheet ?? detectionIds[0];
-    if (!focusId) return;
-    focusOccurrence(focusId, lineKey);
+    if (linearIds.length > 0) {
+      const run = state.view?.linear.find((item) => item.id === linearIds[0]);
+      if (run?.sheetKey) {
+        const host = state.view?.sheets.find((sh) => sh.sheetKey === run.sheetKey);
+        if (host) setState((s) => ({ ...s, activeSheetKey: sheetRefId(host) }));
+      }
+    }
+    if (!focusId && linearIds.length === 0) return;
+    const primary = focusId ?? detectionIds[0] ?? detections[0]?.id;
+    if (!primary) {
+      setHighlightLinearId(linearIds[0] ?? null);
+      return;
+    }
+    focusOccurrence(primary, lineKey, {
+      detectionIds: detectionIds.length > 0 ? detectionIds : [primary],
+      linearId: linearIds[0] ?? null,
+    });
   };
 
   const openCheckAndApprove = (lineKey: string, detectionIds: string[]) => {
@@ -421,7 +488,14 @@ export function TakeoffWorkspace({
   const dimOthers = state.highlightedDetectionIds.size > 0;
   const approvalBlockedByReview = view.boq.unclassifiedCount > 0 || view.boq.needsReviewCount > 0;
   const approvalBlockedByPlan = view.planReviewConfirmed !== true;
-  const canClickApprove = view.permissions.canApprove && !approvalBlockedByReview && !approvalBlockedByPlan;
+  const canClickApprove =
+    view.permissions.canApprove &&
+    canApproveManuallyAfterReview({
+      unclassifiedCount: view.boq.unclassifiedCount,
+      needsReviewCount: view.boq.needsReviewCount,
+      planReviewConfirmed: view.planReviewConfirmed === true,
+      hasQuantityLine: view.boq.lines.some(isQuantityIdentityLine),
+    });
   const census = detectionCensus(view.detections);
   const pendingReview = census.untyped + census.typedNeedingCheck;
   const reviewBlockMessage =
@@ -432,10 +506,10 @@ export function TakeoffWorkspace({
     view.summary.status === 'approved'
       ? null
       : approvalBlockedByReview
-        ? reviewBlockMessage
-        : approvalBlockedByPlan
-          ? t('workspace.approveNeedsPlan')
-          : t('workspace.exportBlocked');
+          ? reviewBlockMessage
+          : approvalBlockedByPlan
+            ? t('workspace.approveNeedsPlan')
+            : t('workspace.exportBlocked');
   const exportBlockReason = actionHint;
   const sideHiddenOnMobile = planExpanded;
 
@@ -769,6 +843,9 @@ export function TakeoffWorkspace({
               externalPlan={externalPlan}
               backgroundRefs={(sheet.xrefRefs?.length ? sheet.xrefRefs : sheet.xrefsMissing) ?? []}
               areas={state.view.areas.filter((area) => area.sheetKey === sheet.sheetKey)}
+              linear={state.view.linear ?? []}
+              linearEdits={state.view.appliedEdits ?? []}
+              highlightLinearId={highlightLinearId}
               onUnavailable={() => setDwgDownKey(sheetLiveKey)}
               onSelectMark={(id) => {
                 if (sideTab === 'review') setShownOccurrenceId(id);
@@ -847,19 +924,27 @@ export function TakeoffWorkspace({
 
         <section className={`min-w-0 w-full flex-col border-[var(--pf-border-default)] lg:min-h-0 lg:w-[min(26rem,38vw)] lg:shrink-0 lg:overflow-hidden lg:border-s ${sideHiddenOnMobile ? 'hidden' : 'flex'} ${focusMode === 'plan' ? 'lg:hidden' : 'lg:flex'}`}>
           <div className="flex shrink-0 gap-1 border-b border-[var(--pf-border-default)] p-1">
-            {(['boq', 'review', 'sheet'] as const).map((tab) => (
+            {(['boq', 'review', 'sheet', 'revisions'] as const).map((tab) => (
               <Button
                 key={tab}
                 type="button"
                 size="sm"
                 variant={sideTab === tab ? 'primary' : 'ghost'}
-                className="min-h-11 flex-1"
+                className="min-h-11 min-w-0 flex-1 px-1 text-[11px] sm:text-sm"
                 onClick={() => {
                   setSideTab(tab);
                   if (tab === 'review') focusGuide(activeGuide);
                 }}
               >
-                {t(tab === 'boq' ? 'workspace.sideBoq' : tab === 'review' ? 'workspace.sideReview' : 'workspace.sideSheet')}
+                {t(
+                  tab === 'boq'
+                    ? 'workspace.sideBoq'
+                    : tab === 'review'
+                      ? 'workspace.sideReview'
+                      : tab === 'sheet'
+                        ? 'workspace.sideSheet'
+                        : 'workspace.sideRevisions',
+                )}
               </Button>
             ))}
           </div>
@@ -877,11 +962,30 @@ export function TakeoffWorkspace({
               suppressVerified={hasBlockingWorkerWarnings(view)}
               showUnclassified={showUnclassifiedBoq}
               onToggleUnclassified={() => setShowUnclassifiedBoq((v) => !v)}
-              boqReady={reviewGroups.length === 0}
+              boqReady={reviewGroups.length === 0 && exceptionQueue.length === 0}
             />
           </div>
 
           <div className={`flex-col gap-2 p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto ${sideTab === 'review' ? 'flex' : 'hidden'}`}>
+            {view.completeness ? (
+              <TakeoffCompletenessSummary
+                completeness={view.completeness}
+                exceptionCount={exceptionQueue.length}
+                fullCheckMode={fullCheckMode}
+                readOnly={readOnly}
+                onToggleFullCheck={setFullCheckMode}
+              />
+            ) : null}
+            <TakeoffExceptionQueuePanel
+              queue={exceptionQueue}
+              orphans={view.orphanEdits}
+              detections={view.detections}
+              sheets={view.sheets}
+              filter={exceptionFilter}
+              activeItemId={activeExceptionId}
+              onFilterChange={(patch) => setExceptionFilter((f) => ({ ...f, ...patch }))}
+              onFocusItem={focusExceptionItem}
+            />
             {activeGuide && guideFocus ? (
               <TakeoffReviewGuide
                 key={activeGuide.key}
@@ -1086,6 +1190,10 @@ export function TakeoffWorkspace({
                 })
               )}
             </ul>
+          </div>
+
+          <div className={`flex-col gap-2 p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto ${sideTab === 'revisions' ? 'flex' : 'hidden'}`}>
+            <TakeoffRevisionDiffPanel analysisId={analysisId} catalog={view.catalog} />
           </div>
 
           <div className={`flex-col gap-2 p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto ${sideTab === 'sheet' ? 'flex' : 'hidden'}`}>
@@ -1352,6 +1460,7 @@ export function TakeoffWorkspace({
             projectId={projectId}
             open={rulesOpen}
             ruleSet={state.view.ruleSet}
+            officeId={state.view.summary.officeId}
             onClose={() => setRulesOpen(false)}
             onSaved={(rs) => {
               setRulesOpen(false);
@@ -1364,6 +1473,9 @@ export function TakeoffWorkspace({
             plannerKey={state.view.summary.plannerKey}
             open={libraryOpen}
             onClose={() => setLibraryOpen(false)}
+            canManageLibrary={state.view.permissions.canManageLibrary}
+            importFileIds={state.view.files.filter((f) => f.kind === 'dwg' || f.kind === 'dxf').map((f) => f.id)}
+            libraryImportPath={libraryImportPath}
           />
         </>
       ) : null}

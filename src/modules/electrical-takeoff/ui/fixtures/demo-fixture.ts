@@ -241,6 +241,7 @@ export function buildDemoAnalysisView(detections: EffectiveDetection[] = buildDe
     ],
     workerStats: { classified_count: 0.42, detection_count: detections.length },
     legend: [],
+    linear: [],
     permissions: {
       canRun: true,
       canEdit: true,
@@ -250,6 +251,22 @@ export function buildDemoAnalysisView(detections: EffectiveDetection[] = buildDe
       canPickFromProjectCloud: true,
       canPurgeEphemeral: false,
     },
+    completeness: {
+      technical: 'green',
+      identification: 'green',
+      classification: needsReviewCount > 0 ? 'blocked' : 'green',
+      quantities: unclassifiedCount > 0 ? 'blocked' : 'green',
+      autoConfirmEligible: 'unknown',
+      finalProduce: 'blocked',
+      conversionIntegrity: 'unknown',
+      linearIngestEnabled: false,
+      templateRequiresLengths: false,
+      autoConfirmEnabled: false,
+    },
+    orphanEdits:
+      needsReviewCount > 0
+        ? [{ op: 'reclassify', detectionId: detections[0]?.id ?? 'orphan', typeKey: null, saveToLibrary: false }]
+        : [],
   };
 }
 

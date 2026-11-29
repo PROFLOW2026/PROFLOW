@@ -1,4 +1,4 @@
-import { and, desc, eq, max, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, max, ne, sql } from 'drizzle-orm';
 import type { DbExecutor } from '@/shared/db/types';
 import {
   takeoffAnalyses,
@@ -6,17 +6,21 @@ import {
   takeoffAreas,
   takeoffArtifacts,
   takeoffCatalogTypes,
+  takeoffDesignOffices,
   takeoffDetections,
   takeoffEdits,
   takeoffFiles,
   takeoffJobs,
   takeoffLegendEntries,
+  takeoffLinear,
   takeoffPlannerSymbolLibrary,
+  takeoffPlannerSymbolLibraryHistory,
+  takeoffBoqTemplates,
   takeoffRuleSets,
   takeoffSheets,
   takeoffWarnings,
 } from '@drizzle/schema';
-import type { TakeoffEdit, WorkerDetection, WorkerLegendEntry, WorkerResult, WorkerSheet } from '../domain/contracts';
+import type { TakeoffEdit, WorkerDetection, WorkerLegendEntry, WorkerLinear, WorkerResult, WorkerSheet } from '../domain/contracts';
 import { persistableWorkerJobStats } from '../domain/job-stats';
 import { collectWorkerWarningsFromResult, warningRowPayload } from '../domain/worker-warnings';
 
@@ -105,6 +109,97 @@ export async function insertAnalysis(
   const [created] = await db.insert(takeoffAnalyses).values(row).returning();
   if (!created) throw new Error('insertAnalysis failed');
   return created;
+}
+
+/** Default office for a new analysis. Returns null when 0218 is not applied yet. */
+export async function findDesignOffice(
+  db: DbExecutor,
+  organizationId: string,
+  officeId: string,
+): Promise<typeof takeoffDesignOffices.$inferSelect | null> {
+  const [row] = await db
+    .select()
+    .from(takeoffDesignOffices)
+    .where(and(eq(takeoffDesignOffices.organizationId, organizationId), eq(takeoffDesignOffices.id, officeId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function listBoqTemplateRows(db: DbExecutor, organizationId: string) {
+  return db
+    .select()
+    .from(takeoffBoqTemplates)
+    .where(
+      and(eq(takeoffBoqTemplates.organizationId, organizationId), sql`${takeoffBoqTemplates.archivedAt} IS NULL`),
+    )
+    .orderBy(desc(takeoffBoqTemplates.version), desc(takeoffBoqTemplates.updatedAt));
+}
+
+export async function findBoqTemplateRow(
+  db: DbExecutor,
+  organizationId: string,
+  templateId: string,
+): Promise<typeof takeoffBoqTemplates.$inferSelect | null> {
+  const [row] = await db
+    .select()
+    .from(takeoffBoqTemplates)
+    .where(and(eq(takeoffBoqTemplates.organizationId, organizationId), eq(takeoffBoqTemplates.id, templateId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function saveBoqTemplateRow(
+  db: DbExecutor,
+  row: typeof takeoffBoqTemplates.$inferInsert,
+): Promise<typeof takeoffBoqTemplates.$inferSelect> {
+  const [saved] = await db
+    .insert(takeoffBoqTemplates)
+    .values({
+      ...row,
+      version: sql`(
+        SELECT COALESCE(MAX(${takeoffBoqTemplates.version}), 0) + 1
+        FROM ${takeoffBoqTemplates}
+        WHERE ${takeoffBoqTemplates.organizationId} = ${row.organizationId}
+          AND ${takeoffBoqTemplates.officeId} = ${row.officeId}
+          AND ${takeoffBoqTemplates.name} = ${row.name}
+      )`,
+    })
+    .returning();
+  if (!saved) throw new Error('saveBoqTemplateRow failed');
+  return saved;
+}
+
+export async function archiveBoqTemplateRow(
+  db: DbExecutor,
+  organizationId: string,
+  templateId: string,
+): Promise<void> {
+  await db
+    .update(takeoffBoqTemplates)
+    .set({ archivedAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(takeoffBoqTemplates.organizationId, organizationId),
+        eq(takeoffBoqTemplates.id, templateId),
+        sql`${takeoffBoqTemplates.archivedAt} IS NULL`,
+      ),
+    );
+}
+
+export async function findDefaultOfficeId(
+  db: DbExecutor,
+  organizationId: string,
+): Promise<string | null> {
+  try {
+    const [row] = await db
+      .select({ id: takeoffDesignOffices.id })
+      .from(takeoffDesignOffices)
+      .where(and(eq(takeoffDesignOffices.organizationId, organizationId), eq(takeoffDesignOffices.isDefault, true)))
+      .limit(1);
+    return row?.id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function findAnalysis(
@@ -248,6 +343,28 @@ export async function latestSuccessfulJob(db: DbExecutor, organizationId: string
   return row ?? null;
 }
 
+export async function previousSuccessfulJob(
+  db: DbExecutor,
+  organizationId: string,
+  analysisId: string,
+  currentJobId: string,
+) {
+  const [row] = await db
+    .select()
+    .from(takeoffJobs)
+    .where(
+      and(
+        eq(takeoffJobs.organizationId, organizationId),
+        eq(takeoffJobs.analysisId, analysisId),
+        ne(takeoffJobs.id, currentJobId),
+        sql`${takeoffJobs.status} IN ('succeeded', 'partial')`,
+      ),
+    )
+    .orderBy(desc(takeoffJobs.finishedAt))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function listEdits(db: DbExecutor, organizationId: string, analysisId: string) {
   return db
     .select()
@@ -287,6 +404,14 @@ export async function listDetectionsForJob(db: DbExecutor, organizationId: strin
     .from(takeoffDetections)
     .where(and(eq(takeoffDetections.organizationId, organizationId), eq(takeoffDetections.jobId, jobId)));
   return rows.map((r) => r.payload as unknown as WorkerDetection);
+}
+
+export async function listLinearForJob(db: DbExecutor, organizationId: string, jobId: string): Promise<WorkerLinear[]> {
+  const rows = await db
+    .select()
+    .from(takeoffLinear)
+    .where(and(eq(takeoffLinear.organizationId, organizationId), eq(takeoffLinear.jobId, jobId)));
+  return rows.map((r) => r.payload as unknown as WorkerLinear);
 }
 
 export async function listSheetsForJob(db: DbExecutor, organizationId: string, jobId: string): Promise<WorkerSheet[]> {
@@ -378,6 +503,24 @@ export async function ingestWorkerResult(
       }
       if (legendRows.length > 0) {
         await tx.insert(takeoffLegendEntries).values(legendRows);
+      }
+    }
+    if (result.linear.length > 0) {
+      const seenLinear = new Set<string>();
+      const linearRows: Array<typeof takeoffLinear.$inferInsert> = [];
+      for (const item of result.linear) {
+        if (!item.id || seenLinear.has(item.id)) continue;
+        seenLinear.add(item.id);
+        linearRows.push({
+          organizationId,
+          projectId,
+          jobId,
+          linearKey: item.id,
+          payload: item as unknown as Record<string, unknown>,
+        });
+      }
+      if (linearRows.length > 0) {
+        await tx.insert(takeoffLinear).values(linearRows);
       }
     }
 
@@ -551,14 +694,42 @@ export async function findApproval(
   return row ?? null;
 }
 
+export async function listApprovalsForAnalysis(
+  db: DbExecutor,
+  organizationId: string,
+  analysisId: string,
+) {
+  return db
+    .select({
+      id: takeoffApprovals.id,
+      approvedAt: takeoffApprovals.approvedAt,
+      reopenedAt: takeoffApprovals.reopenedAt,
+      ruleSetVersion: takeoffApprovals.ruleSetVersion,
+    })
+    .from(takeoffApprovals)
+    .where(and(eq(takeoffApprovals.organizationId, organizationId), eq(takeoffApprovals.analysisId, analysisId)))
+    .orderBy(desc(takeoffApprovals.approvedAt));
+}
+
+function geometryHashFromTemplate(template: Record<string, unknown> | null | undefined): string {
+  const raw = template?.geometryHash;
+  return typeof raw === 'string' && raw.trim().length >= 8 ? raw.trim() : '';
+}
+
 export async function upsertLibraryEntry(
   db: DbExecutor,
   row: typeof takeoffPlannerSymbolLibrary.$inferInsert,
 ) {
+  const geometryHash = row.geometryHash?.trim() || geometryHashFromTemplate(row.template ?? null);
   const [saved] = await db
     .insert(takeoffPlannerSymbolLibrary)
-    .values(row)
+    .values({
+      ...row,
+      geometryHash,
+      verificationStatus: row.verificationStatus ?? 'unverified',
+    })
     .onConflictDoUpdate({
+      // Legacy unique remains the conflict target until 0221 AND deployed app+worker no longer use it.
       target: [
         takeoffPlannerSymbolLibrary.organizationId,
         takeoffPlannerSymbolLibrary.plannerKey,
@@ -569,6 +740,8 @@ export async function upsertLibraryEntry(
         typeKey: row.typeKey,
         label: row.label ?? null,
         template: row.template ?? null,
+        geometryHash,
+        ...(row.officeId ? { officeId: row.officeId } : {}),
         updatedAt: new Date(),
       },
     })
@@ -653,7 +826,13 @@ export async function listLibrary(db: DbExecutor, organizationId: string, planne
   return db
     .select()
     .from(takeoffPlannerSymbolLibrary)
-    .where(and(eq(takeoffPlannerSymbolLibrary.organizationId, organizationId), eq(takeoffPlannerSymbolLibrary.plannerKey, plannerKey)));
+    .where(
+      and(
+        eq(takeoffPlannerSymbolLibrary.organizationId, organizationId),
+        eq(takeoffPlannerSymbolLibrary.plannerKey, plannerKey),
+        sql`${takeoffPlannerSymbolLibrary.retiredAt} IS NULL`,
+      ),
+    );
 }
 
 export async function listRuleSets(db: DbExecutor, organizationId: string, projectId: string) {
@@ -705,4 +884,206 @@ export async function listArtifactsForJob(db: DbExecutor, organizationId: string
 
 export function editsFromRows(rows: { op: unknown }[]): TakeoffEdit[] {
   return rows.map((r) => r.op as TakeoffEdit);
+}
+
+export async function findOfficeIdByPlannerKey(
+  db: DbExecutor,
+  organizationId: string,
+  plannerKey: string,
+): Promise<string | null> {
+  try {
+    const [row] = await db
+      .select({ id: takeoffDesignOffices.id })
+      .from(takeoffDesignOffices)
+      .where(and(eq(takeoffDesignOffices.organizationId, organizationId), eq(takeoffDesignOffices.slug, plannerKey)))
+      .limit(1);
+    return row?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Open (or reuse) the design office for a planner key. Never creates slug `unknown`. */
+export async function ensureDesignOfficeForPlannerKey(
+  db: DbExecutor,
+  organizationId: string,
+  plannerKey: string,
+  createdByUserId?: string | null,
+): Promise<string | null> {
+  const slug = plannerKey.trim();
+  if (!slug || slug === 'unknown') return null;
+  const existing = await findOfficeIdByPlannerKey(db, organizationId, slug);
+  if (existing) return existing;
+  const defaultId = await findDefaultOfficeId(db, organizationId);
+  try {
+    const [row] = await db
+      .insert(takeoffDesignOffices)
+      .values({
+        organizationId,
+        name: slug,
+        slug,
+        isDefault: defaultId == null,
+        createdByUserId: createdByUserId ?? null,
+      })
+      .returning({ id: takeoffDesignOffices.id });
+    return row?.id ?? null;
+  } catch {
+    return (await findOfficeIdByPlannerKey(db, organizationId, slug)) ?? defaultId;
+  }
+}
+
+export async function attachPlannerLibraryOfficeId(
+  db: DbExecutor,
+  organizationId: string,
+  plannerKey: string,
+  officeId: string,
+): Promise<void> {
+  await db
+    .update(takeoffPlannerSymbolLibrary)
+    .set({ officeId, updatedAt: new Date() })
+    .where(
+      and(
+        eq(takeoffPlannerSymbolLibrary.organizationId, organizationId),
+        eq(takeoffPlannerSymbolLibrary.plannerKey, plannerKey),
+        sql`${takeoffPlannerSymbolLibrary.officeId} IS NULL`,
+        sql`${takeoffPlannerSymbolLibrary.retiredAt} IS NULL`,
+      ),
+    );
+}
+
+export async function listLibraryEntriesByIds(db: DbExecutor, organizationId: string, entryIds: readonly string[]) {
+  if (entryIds.length === 0) return [];
+  return db
+    .select()
+    .from(takeoffPlannerSymbolLibrary)
+    .where(and(eq(takeoffPlannerSymbolLibrary.organizationId, organizationId), inArray(takeoffPlannerSymbolLibrary.id, [...entryIds])));
+}
+
+export async function verifyLibraryEntries(
+  db: DbExecutor,
+  input: {
+    organizationId: string;
+    entryId: string;
+    mode: 'verify' | 'reject';
+    userId: string;
+  },
+): Promise<boolean> {
+  if (input.mode === 'verify') {
+    const updated = await db
+      .update(takeoffPlannerSymbolLibrary)
+      .set({
+        verificationStatus: 'verified',
+        verifiedByUserId: input.userId,
+        verifiedAt: new Date(),
+        // 0218 CHECK: standalone library_import has no analysis/job FK. The row
+        // kind becomes manual so verify can persist; original kind + file stay in
+        // template.learnedFromKindOriginal / template.importSource and history.
+        template: sql`(COALESCE(${takeoffPlannerSymbolLibrary.template}, '{}'::jsonb) || jsonb_build_object(
+          'learnedFromKindOriginal', ${takeoffPlannerSymbolLibrary.learnedFromKind}
+        ))`,
+        learnedFromKind: sql`(CASE
+          WHEN learned_from_kind = 'backfill' THEN 'manual'
+          WHEN learned_from_kind = 'library_import'
+            AND learned_from_analysis_id IS NULL
+            AND learned_from_job_id IS NULL THEN 'manual'
+          ELSE learned_from_kind
+        END)`,
+        updatedAt: new Date(),
+        version: sql`${takeoffPlannerSymbolLibrary.version} + 1`,
+      })
+      .where(
+        and(
+          eq(takeoffPlannerSymbolLibrary.organizationId, input.organizationId),
+          eq(takeoffPlannerSymbolLibrary.id, input.entryId),
+          sql`${takeoffPlannerSymbolLibrary.retiredAt} IS NULL`,
+          sql`${takeoffPlannerSymbolLibrary.verificationStatus} IN ('proposed', 'unverified')`,
+          sql`char_length(${takeoffPlannerSymbolLibrary.geometryHash}) >= 8`,
+          sql`${takeoffPlannerSymbolLibrary.officeId} IS NOT NULL`,
+          sql`${takeoffPlannerSymbolLibrary.attrPresence} IN ('not_applicable', 'absent', 'present')`,
+          sql`${takeoffPlannerSymbolLibrary.dynamicPresence} IN ('not_applicable', 'absent', 'present')`,
+          sql`${takeoffPlannerSymbolLibrary.officeId} NOT IN (
+            SELECT id FROM takeoff_design_offices
+            WHERE organization_id = ${input.organizationId}
+              AND slug = 'unknown'
+          )`,
+          sql`char_length(btrim(${takeoffPlannerSymbolLibrary.typeKey})) > 0`,
+          sql`${takeoffPlannerSymbolLibrary.typeKey} <> 'unknown.unclassified'`,
+        ),
+      )
+      .returning({ id: takeoffPlannerSymbolLibrary.id });
+    return updated.length > 0;
+  }
+  const updated = await db
+    .update(takeoffPlannerSymbolLibrary)
+    .set({ retiredAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(takeoffPlannerSymbolLibrary.organizationId, input.organizationId),
+        eq(takeoffPlannerSymbolLibrary.id, input.entryId),
+        sql`${takeoffPlannerSymbolLibrary.retiredAt} IS NULL`,
+        sql`${takeoffPlannerSymbolLibrary.verificationStatus} IN ('proposed', 'unverified')`,
+      ),
+    )
+    .returning({ id: takeoffPlannerSymbolLibrary.id });
+  return updated.length > 0;
+}
+
+export async function assignLibraryEntryType(
+  db: DbExecutor,
+  input: {
+    organizationId: string;
+    entryId: string;
+    typeKey: string;
+    label?: string | null;
+    stripVerify: boolean;
+  },
+): Promise<boolean> {
+  const updated = await db
+    .update(takeoffPlannerSymbolLibrary)
+    .set({
+      typeKey: input.typeKey,
+      ...(input.label != null ? { label: input.label } : {}),
+      updatedAt: new Date(),
+      version: sql`${takeoffPlannerSymbolLibrary.version} + 1`,
+      ...(input.stripVerify
+        ? {
+            verificationStatus: 'proposed' as const,
+            verifiedAt: null,
+            verifiedByUserId: null,
+          }
+        : {}),
+    })
+    .where(
+      and(
+        eq(takeoffPlannerSymbolLibrary.organizationId, input.organizationId),
+        eq(takeoffPlannerSymbolLibrary.id, input.entryId),
+        sql`${takeoffPlannerSymbolLibrary.retiredAt} IS NULL`,
+      ),
+    )
+    .returning({ id: takeoffPlannerSymbolLibrary.id });
+  return updated.length > 0;
+}
+
+export async function listLibraryHistory(db: DbExecutor, organizationId: string, entryId: string) {
+  return db
+    .select()
+    .from(takeoffPlannerSymbolLibraryHistory)
+    .where(
+      and(
+        eq(takeoffPlannerSymbolLibraryHistory.organizationId, organizationId),
+        eq(takeoffPlannerSymbolLibraryHistory.libraryEntryId, entryId),
+      ),
+    )
+    .orderBy(desc(takeoffPlannerSymbolLibraryHistory.createdAt));
+}
+
+export async function insertLibraryHistory(
+  db: DbExecutor,
+  row: typeof takeoffPlannerSymbolLibraryHistory.$inferInsert,
+): Promise<void> {
+  try {
+    await db.insert(takeoffPlannerSymbolLibraryHistory).values(row);
+  } catch {
+    /* history table may be absent until 0219 is applied */
+  }
 }

@@ -128,7 +128,7 @@ describe('takeoff route security', () => {
     let jobId = '';
     const analysisId = await database.asUser(owner.id, async (tx) => {
       const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-      const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'Reseal' });
+      const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'Reseal', plannerKey: 'office-test' });
       return analysis.id;
     });
     await database.asService(async (db) => {
@@ -189,7 +189,7 @@ describe('takeoff route security', () => {
     setTakeoffFileStoreForTests(store);
     await database.asUser(owner.id, async (tx) => {
       const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-      const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'A' });
+      const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'A', plannerKey: 'office-test' });
       const begun = await beginFileUploadUseCase(ctx, analysis.id, { name: 'big.pdf', sizeBytes: TAKEOFF_CHUNK_BYTES + 1, kind: 'pdf' });
       const oversize = new Uint8Array(TAKEOFF_CHUNK_BYTES + 1);
       await expect(
@@ -260,7 +260,7 @@ describe('takeoff route security', () => {
     let analysisId = '';
     await database.asUser(owner.id, async (tx) => {
       const ownerCtx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-      analysisId = (await createAnalysisUseCase(ownerCtx, projectId, { name: 'hidden' })).id;
+      analysisId = (await createAnalysisUseCase(ownerCtx, projectId, { name: 'hidden', plannerKey: 'office-test' })).id;
     });
     await database.asUser(employee.id, async (tx) => {
       const empCtx = await resolveOrgContext(tx, { userId: employee.id, organizationId: organization.id, locale: 'he' });
@@ -314,7 +314,7 @@ describe('takeoff route security', () => {
     let analysisId = '';
     await database.asUser(ownerA.id, async (tx) => {
       const ctx = await resolveOrgContext(tx, { userId: ownerA.id, organizationId: orgA.organization.id, locale: 'he' });
-      analysisId = (await createAnalysisUseCase(ctx, projectA, { name: 'secret' })).id;
+      analysisId = (await createAnalysisUseCase(ctx, projectA, { name: 'secret', plannerKey: 'office-test' })).id;
     });
     await database.asUser(ownerB.id, async (tx) => {
       const ctxB = await resolveOrgContext(tx, { userId: ownerB.id, organizationId: orgB.organization.id, locale: 'he' });
@@ -330,7 +330,7 @@ describe('takeoff route security', () => {
     const projectId = await createProjectAs(database, owner.id, organization.id, 'P');
     await database.asUser(owner.id, async (tx) => {
       const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-      const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'A' });
+      const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'A', plannerKey: 'office-test' });
       const bad = await beginFileUploadUseCase(ctx, analysis.id, { name: '..\\..\\evil.pdf', sizeBytes: 8, kind: 'pdf' });
       const row = await findFile(ctx.db, ctx.organizationId, bad.fileId);
       expect(row?.name).toBe('evil.pdf');

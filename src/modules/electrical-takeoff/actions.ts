@@ -3,6 +3,13 @@
 import { requireSession, runInOrgContext } from '@/shared/auth/session';
 import type { OrgContext } from '@/shared/auth/context';
 import { catalogActionFailure, mapTakeoffCaught, TakeoffError, type CatalogActionFailure } from './domain/errors';
+import {
+  assignLibraryTypesUseCase,
+  bulkVerifyLibraryUseCase,
+  importOfficeLibraryUseCase,
+  listLibraryHistoryUseCase,
+} from './application/library-import';
+import { listBoqTemplatesUseCase, saveBoqTemplateUseCase } from './application/boq-templates';
 import type {
   AnalysisSummary,
   AnalysisView,
@@ -12,11 +19,19 @@ import type {
   CatalogTypeUpdateInput,
   ExportKind,
   MeasurementRuleSet,
+  LibraryHistoryRow,
   SymbolLibraryEntry,
+  TakeoffBoqTemplateDraft,
   TakeoffEdit,
   TakeoffJobDto,
   TakeoffSourceKind,
+  RevisionBoqDiffRow,
+  TakeoffApprovalSummary,
 } from './domain/contracts';
+import {
+  compareApprovalBoqUseCase,
+  listAnalysisApprovalsUseCase,
+} from './application/approval-revisions';
 import {
   applyEditsUseCase,
   approveAnalysisUseCase,
@@ -203,4 +218,43 @@ export async function linkTakeoffCloudFileAction(
 
 export async function purgeEphemeralTakeoffAction(analysisId: string): Promise<void> {
   return withOrg((ctx) => purgeEphemeralTakeoff(ctx, analysisId));
+}
+
+export async function importOfficeLibrary(plannerKey: string, fileIds: string[]): Promise<{ proposedCount: number }> {
+  return withOrg((ctx) => importOfficeLibraryUseCase(ctx, plannerKey, fileIds));
+}
+
+export async function bulkVerifyLibrary(entryIds: string[]): Promise<{ verifiedCount: number }> {
+  return withOrg((ctx) => bulkVerifyLibraryUseCase(ctx, entryIds));
+}
+
+export async function assignLibraryTypes(
+  entryIds: string[],
+  typeKey: string,
+): Promise<{ assignedCount: number }> {
+  return withOrg((ctx) => assignLibraryTypesUseCase(ctx, entryIds, typeKey));
+}
+
+export async function listLibraryHistory(entryId: string): Promise<LibraryHistoryRow[]> {
+  return withOrg((ctx) => listLibraryHistoryUseCase(ctx, entryId));
+}
+
+export async function listBoqTemplates() {
+  return withOrg((ctx) => listBoqTemplatesUseCase(ctx));
+}
+
+export async function saveBoqTemplate(input: TakeoffBoqTemplateDraft) {
+  return withOrg((ctx) => saveBoqTemplateUseCase(ctx, input));
+}
+
+export async function listAnalysisApprovals(analysisId: string): Promise<TakeoffApprovalSummary[]> {
+  return withOrg((ctx) => listAnalysisApprovalsUseCase(ctx, analysisId));
+}
+
+export async function compareApprovalBoq(
+  analysisId: string,
+  previousApprovalId: string,
+  nextApprovalId: string,
+): Promise<RevisionBoqDiffRow[]> {
+  return withOrg((ctx) => compareApprovalBoqUseCase(ctx, analysisId, previousApprovalId, nextApprovalId));
 }

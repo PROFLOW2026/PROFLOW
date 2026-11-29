@@ -34,6 +34,33 @@ export const TAKEOFF_JOB_STAGES = [
 ] as const;
 export const TAKEOFF_RULE_SCOPES = ['default', 'organization', 'project', 'analysis'] as const;
 export const TAKEOFF_SIGNATURE_KINDS = ['pdf-shape', 'dwg-block', 'legend-key'] as const;
+export const TAKEOFF_LIBRARY_VERIFICATION_STATUSES = ['unverified', 'proposed', 'verified'] as const;
+export const TAKEOFF_ATTR_PRESENCE = ['not_applicable', 'absent', 'unreadable', 'present'] as const;
+export const TAKEOFF_LEARNED_FROM_KINDS = ['analysis', 'library_import', 'manual', 'backfill'] as const;
+export const TAKEOFF_INSTALL_STATUSES = ['new', 'existing', 'demolish', 'unknown'] as const;
+
+export const takeoffDesignOffices = pgTable(
+  'takeoff_design_offices',
+  {
+    id: primaryId(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    slug: text('slug').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    createdByUserId: uuid('created_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('takeoff_design_offices_org_id_uq').on(table.organizationId, table.id),
+    uniqueIndex('takeoff_design_offices_org_slug_uq').on(table.organizationId, table.slug),
+    uniqueIndex('takeoff_design_offices_org_default_uq')
+      .on(table.organizationId)
+      .where(sql`${table.isDefault} = true`),
+  ],
+);
 
 export const takeoffAnalyses = pgTable(
   'takeoff_analyses',
@@ -46,6 +73,7 @@ export const takeoffAnalyses = pgTable(
     name: text('name').notNull(),
     status: text('status').$type<(typeof TAKEOFF_ANALYSIS_STATUSES)[number]>().notNull().default('draft'),
     plannerKey: text('planner_key').notNull().default('unknown'),
+    officeId: uuid('office_id'),
     revision: integer('revision').notNull().default(0),
     ruleSetId: uuid('rule_set_id'),
     createdByUserId: uuid('created_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
@@ -68,6 +96,7 @@ export const takeoffAnalyses = pgTable(
   },
   (table) => [
     uniqueIndex('takeoff_analyses_id_organization_id_project_id_uq').on(table.id, table.organizationId, table.projectId),
+    index('takeoff_analyses_office_idx').on(table.organizationId, table.officeId),
     index('takeoff_analyses_project_idx').on(table.organizationId, table.projectId, table.updatedAt),
     index('takeoff_analyses_ephemeral_expiry_idx').on(table.organizationId, table.ephemeralExpiresAt),
     check('takeoff_analyses_status_known', sql`${table.status} IN ('draft', 'processing', 'in_review', 'approved')`),
@@ -300,11 +329,37 @@ export const takeoffPlannerSymbolLibrary = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
     plannerKey: text('planner_key').notNull(),
+    officeId: uuid('office_id'),
     signatureKind: text('signature_kind').$type<(typeof TAKEOFF_SIGNATURE_KINDS)[number]>().notNull(),
     signature: text('signature').notNull(),
     template: jsonb('template').$type<Record<string, unknown>>(),
     typeKey: text('type_key').notNull(),
     label: text('label'),
+    geometryHash: text('geometry_hash').notNull().default(''),
+    attrFingerprint: text('attr_fingerprint').notNull().default(''),
+    dynamicState: text('dynamic_state').notNull().default(''),
+    attrPresence: text('attr_presence')
+      .$type<(typeof TAKEOFF_ATTR_PRESENCE)[number]>()
+      .notNull()
+      .default('not_applicable'),
+    dynamicPresence: text('dynamic_presence')
+      .$type<(typeof TAKEOFF_ATTR_PRESENCE)[number]>()
+      .notNull()
+      .default('not_applicable'),
+    verificationStatus: text('verification_status')
+      .$type<(typeof TAKEOFF_LIBRARY_VERIFICATION_STATUSES)[number]>()
+      .notNull()
+      .default('unverified'),
+    version: integer('version').notNull().default(1),
+    retiredAt: ts('retired_at'),
+    verifiedByUserId: uuid('verified_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
+    verifiedAt: ts('verified_at'),
+    learnedFromKind: text('learned_from_kind')
+      .$type<(typeof TAKEOFF_LEARNED_FROM_KINDS)[number]>()
+      .notNull()
+      .default('backfill'),
+    learnedFromAnalysisId: uuid('learned_from_analysis_id'),
+    learnedFromJobId: uuid('learned_from_job_id'),
     createdByUserId: uuid('created_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
@@ -316,8 +371,38 @@ export const takeoffPlannerSymbolLibrary = pgTable(
       table.signatureKind,
       table.signature,
     ),
+    uniqueIndex('takeoff_planner_symbol_library_org_id_uq').on(table.organizationId, table.id),
+    uniqueIndex('takeoff_planner_symbol_library_active_identity_uq')
+      .on(
+        table.organizationId,
+        table.officeId,
+        table.signatureKind,
+        table.signature,
+        table.geometryHash,
+        table.attrFingerprint,
+        table.dynamicState,
+        table.typeKey,
+      )
+      .where(sql`${table.retiredAt} IS NULL AND ${table.officeId} IS NOT NULL`),
     index('takeoff_planner_symbol_library_planner_idx').on(table.organizationId, table.plannerKey),
+    index('takeoff_planner_symbol_library_office_idx').on(table.organizationId, table.officeId),
     check('takeoff_planner_signature_kind_known', sql`${table.signatureKind} IN ('pdf-shape', 'dwg-block', 'legend-key')`),
+    check(
+      'takeoff_planner_verification_known',
+      sql`${table.verificationStatus} IN ('unverified', 'proposed', 'verified')`,
+    ),
+    check(
+      'takeoff_planner_attr_presence_known',
+      sql`${table.attrPresence} IN ('not_applicable', 'absent', 'unreadable', 'present')`,
+    ),
+    check(
+      'takeoff_planner_dynamic_presence_known',
+      sql`${table.dynamicPresence} IN ('not_applicable', 'absent', 'unreadable', 'present')`,
+    ),
+    check(
+      'takeoff_planner_learned_from_kind_known',
+      sql`${table.learnedFromKind} IN ('analysis', 'library_import', 'manual', 'backfill')`,
+    ),
   ],
 );
 
@@ -362,6 +447,38 @@ export const takeoffRuleSets = pgTable(
   ],
 );
 
+export const takeoffBoqTemplates = pgTable(
+  'takeoff_boq_templates',
+  {
+    id: primaryId(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    officeId: uuid('office_id').notNull(),
+    name: text('name').notNull(),
+    version: integer('version').notNull().default(1),
+    chapters: jsonb('chapters').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
+    measurementRules: jsonb('measurement_rules').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
+    sourceXlsxSha256: text('source_xlsx_sha256'),
+    sourceStorageFileId: uuid('source_storage_file_id'),
+    parentTemplateId: uuid('parent_template_id'),
+    archivedAt: ts('archived_at'),
+    createdByUserId: uuid('created_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('takeoff_boq_templates_org_id_uq').on(table.organizationId, table.id),
+    uniqueIndex('takeoff_boq_templates_version_uq').on(
+      table.organizationId,
+      table.officeId,
+      table.name,
+      table.version,
+    ),
+    index('takeoff_boq_templates_office_idx').on(table.organizationId, table.officeId),
+  ],
+);
+
 export const takeoffApprovals = pgTable(
   'takeoff_approvals',
   {
@@ -373,6 +490,17 @@ export const takeoffApprovals = pgTable(
     detectionsHash: text('detections_hash').notNull(),
     fileVersionsJson: jsonb('file_versions_json').$type<Record<string, unknown>>().notNull(),
     ruleSetVersion: integer('rule_set_version').notNull(),
+    librarySnapshot: jsonb('library_snapshot').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
+    catalogSnapshot: jsonb('catalog_snapshot').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
+    templateSnapshot: jsonb('template_snapshot').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    ruleSetSnapshot: jsonb('rule_set_snapshot').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    engineVersions: jsonb('engine_versions').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    approvalEditsJson: jsonb('approval_edits_json').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
+    detectionsSnapshot: jsonb('detections_snapshot').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
+    linearSnapshot: jsonb('linear_snapshot').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
+    contractVersion: integer('contract_version').notNull().default(2),
+    libraryVersionFingerprint: text('library_version_fingerprint'),
+    restoreComplete: boolean('restore_complete').notNull().default(false),
     approvedByUserId: uuid('approved_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
     approvedAt: ts('approved_at').notNull().defaultNow(),
     reopenedAt: ts('reopened_at'),
@@ -381,5 +509,106 @@ export const takeoffApprovals = pgTable(
   (table) => [
     uniqueIndex('takeoff_approvals_id_organization_id_uq').on(table.id, table.organizationId),
     index('takeoff_approvals_analysis_idx').on(table.organizationId, table.analysisId, table.approvedAt),
+  ],
+);
+
+export const takeoffPlannerSymbolLibraryHistory = pgTable(
+  'takeoff_planner_symbol_library_history',
+  {
+    id: primaryId(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    officeId: uuid('office_id').notNull(),
+    libraryEntryId: uuid('library_entry_id')
+      .notNull()
+      .references(() => takeoffPlannerSymbolLibrary.id, { onDelete: 'restrict' }),
+    action: text('action').notNull(),
+    fromStatus: text('from_status'),
+    toStatus: text('to_status'),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    createdByUserId: uuid('created_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('takeoff_planner_symbol_library_history_entry_idx').on(table.organizationId, table.libraryEntryId),
+  ],
+);
+
+export const takeoffPlannerSymbolLibraryAliases = pgTable(
+  'takeoff_planner_symbol_library_aliases',
+  {
+    id: primaryId(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    officeId: uuid('office_id').notNull(),
+    libraryEntryId: uuid('library_entry_id')
+      .notNull()
+      .references(() => takeoffPlannerSymbolLibrary.id, { onDelete: 'restrict' }),
+    aliasKind: text('alias_kind').notNull(),
+    aliasValue: text('alias_value').notNull(),
+    retiredAt: ts('retired_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('takeoff_planner_symbol_library_aliases_active_uq')
+      .on(table.organizationId, table.officeId, table.aliasKind, table.aliasValue)
+      .where(sql`${table.retiredAt} IS NULL`),
+    index('takeoff_planner_symbol_library_aliases_entry_idx').on(table.organizationId, table.libraryEntryId),
+  ],
+);
+
+export const takeoffProjectOverrides = pgTable(
+  'takeoff_project_overrides',
+  {
+    id: primaryId(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
+    officeId: uuid('office_id').notNull(),
+    libraryEntryId: uuid('library_entry_id').references(() => takeoffPlannerSymbolLibrary.id, { onDelete: 'restrict' }),
+    signatureKind: text('signature_kind').$type<(typeof TAKEOFF_SIGNATURE_KINDS)[number]>(),
+    signature: text('signature'),
+    geometryHash: text('geometry_hash').notNull().default(''),
+    attrFingerprint: text('attr_fingerprint').notNull().default(''),
+    dynamicState: text('dynamic_state').notNull().default(''),
+    typeKey: text('type_key'),
+    exclude: boolean('exclude').notNull().default(false),
+    installStatusDefault: text('install_status_default').$type<(typeof TAKEOFF_INSTALL_STATUSES)[number]>(),
+    verificationStatus: text('verification_status')
+      .$type<(typeof TAKEOFF_LIBRARY_VERIFICATION_STATUSES)[number]>()
+      .notNull()
+      .default('proposed'),
+    verifiedByUserId: uuid('verified_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
+    verifiedAt: ts('verified_at'),
+    version: integer('version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('takeoff_project_overrides_entry_active_uq')
+      .on(table.organizationId, table.projectId, table.officeId, table.libraryEntryId)
+      .where(sql`${table.libraryEntryId} IS NOT NULL`),
+    uniqueIndex('takeoff_project_overrides_signature_active_uq')
+      .on(
+        table.organizationId,
+        table.projectId,
+        table.officeId,
+        table.signatureKind,
+        table.signature,
+        table.geometryHash,
+        table.attrFingerprint,
+        table.dynamicState,
+      )
+      .where(sql`${table.signature} IS NOT NULL AND btrim(${table.signature}) <> ''`),
+    index('takeoff_project_overrides_project_idx').on(table.organizationId, table.projectId),
+    index('takeoff_project_overrides_entry_idx').on(table.organizationId, table.libraryEntryId),
+    check(
+      'takeoff_project_overrides_install_status_known',
+      sql`${table.installStatusDefault} IS NULL OR ${table.installStatusDefault} IN ('new', 'existing', 'demolish', 'unknown')`,
+    ),
   ],
 );

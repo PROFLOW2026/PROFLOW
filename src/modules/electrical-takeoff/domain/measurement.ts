@@ -1,5 +1,8 @@
 import type { BoqLineKind, ComponentRole, MeasurementRule, MeasurementRuleSet } from './contracts';
 
+/** Office BOQ template formulas (closed list) — see `boq-template.ts`. */
+export { CLOSED_BOQ_FORMULA_KINDS, isClosedBoqFormulaKind, type ClosedBoqFormulaKind } from './boq-template';
+
 export const DEFAULT_RULE_SET: MeasurementRuleSet = {
   id: 'default-count-each-v1',
   name: 'ספירה לפי זיהוי (ברירת מחדל)',

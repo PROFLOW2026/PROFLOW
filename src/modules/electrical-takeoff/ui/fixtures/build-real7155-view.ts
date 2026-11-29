@@ -146,6 +146,7 @@ export function buildAnalysisViewFromWorkerResult(
     workerWarnings,
     workerStats: result.stats,
     legend: result.legend ?? [],
+    linear: result.linear ?? [],
     permissions: {
       canRun: true,
       canEdit: true,

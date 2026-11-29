@@ -7,13 +7,17 @@ import { createMockTakeoffApi, type TakeoffMockFixture } from './mock-api';
 import type { ProjectCloudFileBrowserActions } from '@/modules/external-storage/client/project-cloud-file-picker-types';
 import { TakeoffAnalysesList } from './takeoff-analyses-list';
 import { TakeoffWorkspace } from './takeoff-workspace';
+import type { TakeoffListDialog } from './takeoff-list-dialog';
 
 export type TakeoffSurface = 'main' | 'employee' | 'contractor';
+export type { TakeoffListDialog };
 
 export interface TakeoffShellProps {
   projectId: string;
   analysisId?: string;
   surface: TakeoffSurface;
+  /** Open upload wizard or office library from `?takeoff=new|library` (server-read). */
+  initialDialog?: TakeoffListDialog | null;
   /** Demo/dev: use in-memory API. Production pages pass `useProductionApi`. */
   useMockApi?: boolean;
   mockFixture?: TakeoffMockFixture;
@@ -31,6 +35,11 @@ function uploadBase(surface: TakeoffSurface): string {
   return '/api/takeoff/upload';
 }
 
+function libraryImportBase(surface: TakeoffSurface): string {
+  if (surface === 'contractor') return '/api/contractor/takeoff/library-import';
+  return '/api/takeoff/library-import';
+}
+
 function sourceBase(surface: TakeoffSurface): string {
   if (surface === 'contractor') return '/api/contractor/takeoff/source';
   return '/api/takeoff/source';
@@ -40,6 +49,7 @@ export function TakeoffShell({
   projectId,
   analysisId,
   surface,
+  initialDialog = null,
   useMockApi = false,
   mockFixture = 'default',
   cloudBrowserActions,
@@ -60,13 +70,16 @@ export function TakeoffShell({
             projectId={projectId}
             listPath={basePath}
             sourceApiBase={sourceBase(surface)}
+            libraryImportPath={libraryImportBase(surface)}
           />
         ) : (
           <TakeoffAnalysesList
             projectId={projectId}
             basePath={basePath}
             uploadApiBase={uploadApiBase}
+            libraryImportPath={libraryImportBase(surface)}
             cloudBrowserActions={cloudBrowserActions}
+            initialDialog={initialDialog}
           />
         )}
       </div>

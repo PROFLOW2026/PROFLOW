@@ -7,7 +7,15 @@ import os
 import tempfile
 from pathlib import Path
 
-from .convert import ConvertResult, convert_dwg_to_dxf
+from .convert import (
+    ConvertResult,
+    conversion_meta,
+    convert_dwg_to_dxf,
+    measure_export_parity,
+    meta_has_inventory,
+    result_from_meta,
+    _apply_measure,
+)
 
 TAKEOFF_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CACHE = TAKEOFF_ROOT / ".cache"
@@ -62,16 +70,29 @@ def ensure_dxf(dwg_path: str | Path, *, cache: Path | None = None) -> tuple[Path
     out = cache / f"{digest}.dxf"
     meta_path = cache / f"{digest}.meta.json"
     if out.is_file():
-        meta = {}
+        meta: dict = {}
         if meta_path.is_file():
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if meta_has_inventory(meta):
+            return out, result_from_meta(str(out), meta), True
+        # Keep the DXF. Old meta has no per-class inventory, so measure it.
         res = ConvertResult(
             dxf_path=str(out),
             unstable_objects=int(meta.get("unstable_objects", 0)),
             libredwg_version=meta.get("libredwg_version"),
-            stderr_tail=meta.get("stderr_tail", ""),
+            stderr_tail=str(meta.get("stderr_tail") or ""),
             convert_secs=float(meta.get("convert_secs", 0)),
             cache_hit=True,
+        )
+        measured = measure_export_parity(
+            dwg_path,
+            out,
+            dwg2dxf_stderr=res.stderr_tail,
+        )
+        _apply_measure(res, measured)
+        meta_path.write_text(
+            json.dumps(conversion_meta(str(dwg_path), res), ensure_ascii=False, indent=1),
+            encoding="utf-8",
         )
         return out, res, True
     sub = cache / f"_build_{digest[:12]}"
@@ -81,17 +102,7 @@ def ensure_dxf(dwg_path: str | Path, *, cache: Path | None = None) -> tuple[Path
 
     shutil.copy2(res.dxf_path, out)
     meta_path.write_text(
-        json.dumps(
-            {
-                "source": str(dwg_path),
-                "unstable_objects": res.unstable_objects,
-                "libredwg_version": res.libredwg_version,
-                "stderr_tail": res.stderr_tail[-500:],
-                "convert_secs": res.convert_secs,
-            },
-            ensure_ascii=False,
-            indent=1,
-        ),
+        json.dumps(conversion_meta(str(dwg_path), res), ensure_ascii=False, indent=1),
         encoding="utf-8",
     )
     res.cache_hit = False  # type: ignore[attr-defined]

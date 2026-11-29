@@ -175,6 +175,7 @@ export function buildPinsAnalysisView(): { view: AnalysisView; workerBase: Worke
     workerWarnings: [],
     workerStats: { plan_n: workerBase.length },
     legend: [],
+    linear: [],
     permissions: {
       canRun: true,
       canEdit: true,

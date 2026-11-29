@@ -1,27 +1,28 @@
 import { notFound } from 'next/navigation';
 import { requireExternalContext } from '@/modules/contractor-access';
 import { portalPageStackClass } from '@/modules/contractor-portal/ui/portal-surface';
+import { contractorHasTakeoffProjectView } from '@/modules/electrical-takeoff/application/access';
+import { parseTakeoffListDialog } from '@/modules/electrical-takeoff/ui/takeoff-list-dialog';
 import { TakeoffShell } from '@/modules/electrical-takeoff/ui/takeoff-shell';
-import { EXTERNAL_CAPABILITIES } from '@/shared/external';
 
 interface PageProps {
   params: Promise<{ projectId: string }>;
+  searchParams: Promise<{ takeoff?: string | string[] }>;
 }
 
-export default async function ContractorProjectTakeoffPage({ params }: PageProps) {
+export default async function ContractorProjectTakeoffPage({ params, searchParams }: PageProps) {
   const { projectId } = await params;
   const context = await requireExternalContext();
-  const grant = context.grants.find(
-    (g) =>
-      (g.projectId === projectId || g.projectId === null) &&
-      (g.capabilities.has(EXTERNAL_CAPABILITIES.DOCUMENT_VIEW) ||
-        g.capabilities.has(EXTERNAL_CAPABILITIES.DOCUMENT_UPLOAD)),
-  );
-  if (!grant) notFound();
+  if (!contractorHasTakeoffProjectView(context.grants, projectId)) notFound();
+  const query = await searchParams;
 
   return (
     <div className={portalPageStackClass}>
-      <TakeoffShell projectId={projectId} surface="contractor" />
+      <TakeoffShell
+        projectId={projectId}
+        surface="contractor"
+        initialDialog={parseTakeoffListDialog(query.takeoff)}
+      />
     </div>
   );
 }

@@ -154,6 +154,75 @@ describe('planConfirmReuse', () => {
     expect(plan.skipped[0]?.reason).toBe('legend_mismatch');
   });
 
+  it('treats a geometryHash mismatch as geometry_mismatch and does not retarget another insert', () => {
+    const plan = planConfirmReuse({
+      sourceDetections: [mark('layout:F0#1', { geometryHash: 'block:*geom:aaaaaaaa' })],
+      sourceEdits: [{ op: 'confirm', detectionIds: ['layout:F0#1'] }],
+      targetDetections: [
+        mark('layout:F0#1', { geometryHash: 'block:*geom:bbbbbbbb' }),
+        mark('layout:F0#2', { geometryHash: 'block:*geom:aaaaaaaa', x: 900, y: 900 }),
+      ],
+      targetEdits: [],
+    });
+    expect(plan.transferIds).toEqual([]);
+    expect(plan.skipped).toEqual([{ sourceId: 'layout:F0#1', reason: 'geometry_mismatch' }]);
+  });
+
+  it('skips when only one side carries a geometryHash', () => {
+    const plan = planConfirmReuse({
+      sourceDetections: [mark('layout:F0#1', { geometryHash: 'block:*geom:aaaaaaaa' })],
+      sourceEdits: [{ op: 'confirm', detectionIds: ['layout:F0#1'] }],
+      targetDetections: [mark('layout:F0#1')],
+      targetEdits: [],
+    });
+    expect(plan.transferIds).toEqual([]);
+    expect(plan.skipped[0]?.reason).toBe('geometry_mismatch');
+  });
+
+  it('transfers an agreeing geometryHash and skips two inserts on the same native as ambiguous_match', () => {
+    const agreed = planConfirmReuse({
+      sourceDetections: [mark('layout:F0#1', { geometryHash: 'block:*geom:aaaaaaaa', native: { x: 1, y: 2 } })],
+      sourceEdits: [{ op: 'confirm', detectionIds: ['layout:F0#1'] }],
+      targetDetections: [mark('layout:F0#1', { geometryHash: 'block:*geom:aaaaaaaa', native: { x: 1, y: 2 } })],
+      targetEdits: [],
+    });
+    expect(agreed.transferIds).toEqual(['layout:F0#1']);
+
+    const collision = planConfirmReuse({
+      sourceDetections: [mark('layout:F0#1', { geometryHash: 'block:*geom:aaaaaaaa', native: { x: 1, y: 2 } })],
+      sourceEdits: [{ op: 'confirm', detectionIds: ['layout:F0#1'] }],
+      targetDetections: [
+        mark('layout:F0#1', { geometryHash: 'block:*geom:aaaaaaaa', native: { x: 1, y: 2 } }),
+        mark('layout:F0#2', { geometryHash: 'block:*geom:aaaaaaaa', native: { x: 1, y: 2 } }),
+      ],
+      targetEdits: [],
+    });
+    expect(collision.transferIds).toEqual([]);
+    expect(collision.skipped).toEqual([{ sourceId: 'layout:F0#1', reason: 'ambiguous_match' }]);
+  });
+
+  it('does not transfer an unconfirm or a local exclusion', () => {
+    const unconfirmed = planConfirmReuse({
+      sourceDetections: [mark('layout:F0#1')],
+      sourceEdits: [
+        { op: 'confirm', detectionIds: ['layout:F0#1'] },
+        { op: 'unconfirm', detectionIds: ['layout:F0#1'] },
+      ],
+      targetDetections: [mark('layout:F0#1')],
+      targetEdits: [],
+    });
+    expect(unconfirmed.transferIds).toEqual([]);
+
+    const excluded = planConfirmReuse({
+      sourceDetections: [mark('layout:F0#1')],
+      sourceEdits: [{ op: 'set_boq_excluded', detectionId: 'layout:F0#1', excluded: true }],
+      targetDetections: [mark('layout:F0#1')],
+      targetEdits: [],
+    });
+    expect(excluded.transferIds).toEqual([]);
+    expect(buildReusedConfirmEdit(excluded.transferIds, '8d99eaa9-fc1d-43cc-a9c4-756bb19282f3')).toBeNull();
+  });
+
   it('leaves unverifiable marks untouched and summarizes skip reasons', () => {
     const plan = planConfirmReuse({
       sourceDetections: [mark('layout:F0#1')],

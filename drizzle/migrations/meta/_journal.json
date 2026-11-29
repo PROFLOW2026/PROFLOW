@@ -1499,6 +1499,27 @@
             "when": 1795324800000,
             "tag": "0217_external_professional_tools",
             "breakpoints": true
+        },
+        {
+            "idx": 214,
+            "version": "7",
+            "when": 1795852800000,
+            "tag": "0218_takeoff_design_offices",
+            "breakpoints": true
+        },
+        {
+            "idx": 215,
+            "version": "7",
+            "when": 1795939200000,
+            "tag": "0219_takeoff_library_relations",
+            "breakpoints": true
+        },
+        {
+            "idx": 216,
+            "version": "7",
+            "when": 1796025600000,
+            "tag": "0220_takeoff_boq_templates",
+            "breakpoints": true
         }
     ]
 }

@@ -38,6 +38,20 @@ describe('persistableWorkerJobStats', () => {
     });
     expect(JSON.stringify(stored)).not.toMatch(/Users|Desktop|takeoff-worker/i);
   });
+
+  it('persists conversion integrity and scanned sources for completeness gates', () => {
+    const result = {
+      stats: {},
+      engineVersions: { workerBuild: 'wave1' },
+      conversionIntegrity: 'unknown',
+      sourcesScanned: ['model', 'paper'],
+      conversionDropCount: 0,
+    } as unknown as WorkerResult;
+    const stored = persistableWorkerJobStats(result);
+    expect(stored.conversionIntegrity).toBe('unknown');
+    expect(stored.sourcesScanned).toBe('model,paper');
+    expect(stored.conversionDropCount).toBe(0);
+  });
 });
 
 describe('redactFilesystemPath', () => {

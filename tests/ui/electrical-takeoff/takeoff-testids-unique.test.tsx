@@ -27,6 +27,8 @@ const ALLOW_MULTIPLE = new Set([
   'takeoff-legend-save-library',
   // Guide panel + detection sheet can both show the safe-subset hint.
   'takeoff-confirm-safe-subset',
+  // One list row per exception-queue item.
+  'takeoff-exception-queue-item',
 ]);
 
 function isAllowedDuplicate(id: string): boolean {

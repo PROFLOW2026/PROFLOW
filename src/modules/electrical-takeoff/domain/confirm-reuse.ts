@@ -85,6 +85,31 @@ function sameGeometry(left: MatchMark, right: MatchMark): boolean {
   return true;
 }
 
+/** Both fingerprints must agree. A hash on only one side is not proof. Both absent keeps the id path. */
+function geometryHashSkip(source: MatchMark, target: MatchMark): ConfirmReuseSkipReason | null {
+  const left = source.geometryHash?.trim() ?? '';
+  const right = target.geometryHash?.trim() ?? '';
+  if (!left && !right) return null;
+  if (!left || !right || left !== right) return 'geometry_mismatch';
+  return null;
+}
+
+/** Same block fingerprint sitting on the same native point more than once. Do not pick one by id. */
+function sameInstanceCollision(source: MatchMark, targets: readonly MatchMark[]): boolean {
+  const hash = source.geometryHash?.trim() ?? '';
+  if (!hash || !source.native) return false;
+  let count = 0;
+  for (const target of targets) {
+    if ((target.geometryHash?.trim() ?? '') !== hash) continue;
+    if (target.signature !== source.signature || target.sheetKey !== source.sheetKey) continue;
+    if (!target.native) continue;
+    if (target.native.x !== source.native.x || target.native.y !== source.native.y) continue;
+    count += 1;
+    if (count > 1) return true;
+  }
+  return false;
+}
+
 function provenMatch(
   source: MatchMark,
   target: MatchMark,
@@ -93,9 +118,8 @@ function provenMatch(
 ): ConfirmReuseSkipReason | null {
   if (source.id !== target.id) return 'id_mismatch';
   if (source.signature !== target.signature) return 'signature_mismatch';
-  if (source.geometryHash && target.geometryHash && source.geometryHash !== target.geometryHash) {
-    return 'signature_mismatch';
-  }
+  const hashSkip = geometryHashSkip(source, target);
+  if (hashSkip) return hashSkip;
   if (!sameGeometry(source, target)) return 'geometry_mismatch';
   const legendSkip = legendCompatible(source, target, sourceLegend, targetLegend);
   if (legendSkip) return legendSkip;
@@ -110,6 +134,10 @@ function lastOpByDetection(edits: readonly TakeoffEdit[]): Map<string, TakeoffEd
   for (const edit of edits) {
     if (edit.op === 'confirm') {
       for (const id of edit.detectionIds) last.set(id, 'confirm');
+      continue;
+    }
+    if (edit.op === 'unconfirm') {
+      for (const id of edit.detectionIds) last.set(id, 'unconfirm');
       continue;
     }
     if (
@@ -133,7 +161,7 @@ function blockingTargetIds(edits: readonly TakeoffEdit[]): Set<string> {
   const blocked = new Set<string>();
   const last = lastOpByDetection(edits);
   for (const [id, op] of last) {
-    if (op === 'delete' || op === 'move' || op === 'assign_legend') blocked.add(id);
+    if (op === 'delete' || op === 'move' || op === 'assign_legend' || op === 'unconfirm') blocked.add(id);
   }
   return blocked;
 }
@@ -141,8 +169,12 @@ function blockingTargetIds(edits: readonly TakeoffEdit[]): Set<string> {
 export function confirmedDetectionIds(edits: readonly TakeoffEdit[]): string[] {
   const ids = new Set<string>();
   for (const edit of edits) {
-    if (edit.op !== 'confirm') continue;
-    for (const id of edit.detectionIds) ids.add(id);
+    if (edit.op === 'confirm') {
+      for (const id of edit.detectionIds) ids.add(id);
+    }
+    if (edit.op === 'unconfirm') {
+      for (const id of edit.detectionIds) ids.delete(id);
+    }
   }
   return [...ids];
 }
@@ -205,6 +237,10 @@ export function planConfirmReuse(input: {
     const mismatch = provenMatch(source, target, sourceLegend, targetLegend);
     if (mismatch) {
       skipped.push({ sourceId, reason: mismatch });
+      continue;
+    }
+    if (sameInstanceCollision(source, input.targetDetections)) {
+      skipped.push({ sourceId, reason: 'ambiguous_match' });
       continue;
     }
     transfer.add(target.id);

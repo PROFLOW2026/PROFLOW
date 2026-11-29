@@ -8,7 +8,13 @@ import type {
   TakeoffReviewReason,
   WorkerDetection,
 } from './contracts';
+import { isDetectionCountable } from './counting-policy';
 import { pointInPolygon } from './geometry';
+import {
+  isEligibleLibrarySuggestedPartial,
+  skipAmbiguousForLibraryMatch,
+  type LibraryQueueEligibilityDetection,
+} from './library-queue-eligibility';
 
 export type ApplyEditsContext = {
   readonly areas?: readonly TakeoffArea[];
@@ -18,6 +24,7 @@ export type ApplyEditsContext = {
 type MutableRow = {
   deleted: boolean;
   confirmed: boolean;
+  userUnconfirmed: boolean;
   userChangedType: boolean;
   userAdded: boolean;
   origin: DetectionOrigin;
@@ -40,6 +47,11 @@ type MutableRow = {
   maskB64: string | undefined;
   colorHex: string | undefined;
   userLabel: string | null;
+  geometryHash: string | undefined;
+  innerLeafCount: number | undefined;
+  attrPresence: WorkerDetection['attrPresence'];
+  dynamicPresence: WorkerDetection['dynamicPresence'];
+  paperSpace: boolean | undefined;
 };
 
 export function deriveNeedsReview(input: {
@@ -49,6 +61,12 @@ export function deriveNeedsReview(input: {
   readonly status: DetectionStatus;
   readonly userChangedType: boolean;
   readonly legendUnambiguous?: boolean;
+  readonly classifiedBy?: WorkerDetection['classifiedBy'];
+  readonly geometryHash?: string;
+  readonly installStatus?: EffectiveDetection['installStatus'];
+  readonly attrPresence?: EffectiveDetection['attrPresence'];
+  readonly dynamicPresence?: EffectiveDetection['dynamicPresence'];
+  readonly paperSpace?: boolean;
 }): boolean {
   if (input.status === 'confirmed') return false;
   if (
@@ -58,9 +76,29 @@ export function deriveNeedsReview(input: {
   ) {
     return false;
   }
+
+  const eligibilitySlice: LibraryQueueEligibilityDetection = {
+    status: input.status,
+    classifiedBy: input.classifiedBy,
+    geometryHash: input.geometryHash,
+    reasons: [...input.reasons],
+    installStatus: input.installStatus,
+    attrPresence: input.attrPresence,
+    dynamicPresence: input.dynamicPresence,
+    paperSpace: input.paperSpace,
+    typeKey: input.typeKey,
+    confidence: input.confidence,
+  };
+  if (isEligibleLibrarySuggestedPartial(eligibilitySlice)) return false;
+
+  let reasons = input.reasons;
+  if (skipAmbiguousForLibraryMatch(input)) {
+    reasons = reasons.filter((reason) => reason !== 'type_ambiguous');
+  }
+
   if (input.userChangedType && input.typeKey !== null && input.confidence !== 'none') return false;
   if (input.legendUnambiguous) {
-    return input.reasons.some(
+    return reasons.some(
       (reason) =>
         reason === 'possible_duplicate' ||
         reason === 'pdf_dwg_mismatch' ||
@@ -69,10 +107,22 @@ export function deriveNeedsReview(input: {
         reason === 'legend_text_undecodable',
     );
   }
-  if (input.reasons.length > 0) return true;
+  if (reasons.length > 0) return true;
   if (input.typeKey === null) return true;
   if (input.confidence === 'low' || input.confidence === 'none') return true;
   return false;
+}
+
+/** Every countable row that still needs review must have a matching exception-queue entry. */
+export function detectionsBlockingApproveWithoutQueue(
+  detections: readonly EffectiveDetection[],
+  queue: readonly { readonly detectionId?: string }[],
+): EffectiveDetection[] {
+  const queued = new Set(queue.map((item) => item.detectionId).filter(Boolean));
+  return detections.filter(
+    (detection) =>
+      isDetectionCountable(detection) && detection.needsReview && detection.status !== 'confirmed' && !queued.has(detection.id),
+  );
 }
 
 function detectionSource(d: WorkerDetection): EffectiveDetection['source'] {
@@ -85,6 +135,7 @@ function toRow(d: WorkerDetection): MutableRow {
   return {
     deleted: false,
     confirmed: false,
+    userUnconfirmed: false,
     userChangedType: false,
     userAdded: false,
     origin: 'auto',
@@ -107,6 +158,11 @@ function toRow(d: WorkerDetection): MutableRow {
     maskB64: d.maskB64,
     colorHex: d.colorHex,
     userLabel: null,
+    geometryHash: d.geometryHash,
+    innerLeafCount: d.innerLeafCount,
+    attrPresence: d.attrPresence,
+    dynamicPresence: d.dynamicPresence,
+    paperSpace: d.paperSpace,
   };
 }
 
@@ -144,11 +200,29 @@ export function applyEdits(
       case 'save_legend':
         break;
       case 'confirm': {
+        const actor = edit.actorType ?? 'user';
         for (const id of edit.detectionIds) {
           const row = byId.get(id);
           if (!row || row.deleted) continue;
+          if (row.confirmed) continue;
+          if (row.userUnconfirmed && actor === 'system' && edit.overrideUnconfirm !== true) continue;
           row.confirmed = true;
+          row.userUnconfirmed = false;
           row.status = 'confirmed';
+          row.reasons = row.reasons.filter((reason) => reason !== 'user_unconfirmed');
+        }
+        break;
+      }
+      case 'unconfirm': {
+        for (const id of edit.detectionIds) {
+          const row = byId.get(id);
+          if (!row || row.deleted) continue;
+          row.confirmed = false;
+          row.userUnconfirmed = true;
+          row.status = 'suggested';
+          if (!row.reasons.includes('user_unconfirmed')) {
+            row.reasons = ['user_unconfirmed', ...row.reasons];
+          }
         }
         break;
       }
@@ -184,6 +258,7 @@ export function applyEdits(
         byId.set(permanentId, {
           deleted: false,
           confirmed: false,
+          userUnconfirmed: false,
           userChangedType: false,
           userAdded: true,
           origin: 'user_added',
@@ -206,6 +281,11 @@ export function applyEdits(
           maskB64: undefined,
           colorHex: undefined,
           userLabel: null,
+          geometryHash: undefined,
+          innerLeafCount: undefined,
+          attrPresence: undefined,
+          dynamicPresence: undefined,
+          paperSpace: undefined,
         });
         break;
       }
@@ -247,6 +327,9 @@ export function applyEdits(
       case 'pair_sheets':
       case 'unpair_sheets':
       case 'confirm_plan_review':
+      case 'set_linear_excluded':
+      case 'set_linear_length':
+      case 'confirm_linear':
         break;
       default: {
         const _exhaustive: never = edit;
@@ -317,6 +400,11 @@ function toEffective(
     typeKey: row.typeKey,
     status: row.status,
     userChangedType: row.userChangedType,
+    classifiedBy: row.classifiedBy,
+    geometryHash: row.geometryHash,
+    attrPresence: row.attrPresence,
+    dynamicPresence: row.dynamicPresence,
+    paperSpace: row.paperSpace,
   });
   return {
     id,
@@ -343,8 +431,22 @@ function toEffective(
     ...(row.maskB64 ? { maskB64: row.maskB64 } : {}),
     ...(row.colorHex ? { colorHex: row.colorHex } : {}),
     ...(row.userLabel ? { userLabel: row.userLabel } : {}),
+    ...(row.geometryHash ? { geometryHash: row.geometryHash } : {}),
+    ...(row.innerLeafCount != null ? { innerLeafCount: row.innerLeafCount } : {}),
+    ...(row.attrPresence ? { attrPresence: row.attrPresence } : {}),
+    ...(row.dynamicPresence ? { dynamicPresence: row.dynamicPresence } : {}),
+    ...(row.paperSpace != null ? { paperSpace: row.paperSpace } : {}),
   };
 }
+
+export {
+  applyLinearEdits,
+  confirmedLinearIds,
+  foldLinearEdits,
+  isLegendLinearHold,
+  isLinearExcluded,
+  linearForBoq,
+} from './linear';
 
 /** Deleted detections can be listed for restore UI. */
 export function listDeletedDetectionIds(

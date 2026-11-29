@@ -96,7 +96,7 @@ export function TakeoffJobProgress({
     lastPollAtMs != null ? Math.max(0, Math.floor((clockMs - lastPollAtMs) / 1000)) : null;
 
   return (
-    <div className="flex flex-col gap-3" role="status" aria-live="polite">
+    <div className="flex flex-col gap-3" role="status" aria-live="polite" data-testid="takeoff-job-progress">
       <p className="text-sm font-medium text-[var(--pf-text-primary)]">{t('progress.title')}</p>
 
       {showTerminalError ? (

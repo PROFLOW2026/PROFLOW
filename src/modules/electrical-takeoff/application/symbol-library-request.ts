@@ -1,4 +1,5 @@
 import type { SymbolLibraryEntry } from '../domain/contracts';
+import { isCatalogAssignedTypeKey, isWorkerAutoMatchLibraryStatus } from '../domain/library';
 
 const SIGNATURE_KINDS = new Set<SymbolLibraryEntry['signatureKind']>(['pdf-shape', 'dwg-block', 'legend-key']);
 
@@ -12,6 +13,9 @@ export interface StoredSymbolLibraryRow {
   readonly typeKey: string;
   readonly label?: string | null;
   readonly createdAt: Date;
+  readonly verificationStatus?: string | null;
+  readonly retiredAt?: Date | null;
+  readonly geometryHash?: string | null;
 }
 
 /**
@@ -29,15 +33,23 @@ export function symbolLibraryForWorker(
     const typeKey = row.typeKey.trim();
     const plannerKey = row.plannerKey.trim();
     if (!signature || !typeKey || !plannerKey) continue;
+    if (row.retiredAt) continue;
+    if (!isWorkerAutoMatchLibraryStatus(row.verificationStatus)) continue;
+    if (!isCatalogAssignedTypeKey(typeKey)) continue;
     if (archivedTypeKeys.has(typeKey)) continue;
     const stored = splitStoredTemplate(row.template);
+    const geometryHash =
+      typeof row.geometryHash === 'string' && row.geometryHash.trim().length >= 8
+        ? row.geometryHash.trim()
+        : stored.geometryHash;
+    if (row.signatureKind === 'dwg-block' && !(geometryHash && geometryHash.length >= 8)) continue;
     out.push({
       id: row.id,
       plannerKey,
       signatureKind: row.signatureKind as SymbolLibraryEntry['signatureKind'],
       signature,
       ...(stored.template ? { template: stored.template } : {}),
-      ...(stored.geometryHash ? { geometryHash: stored.geometryHash } : {}),
+      ...(geometryHash ? { geometryHash } : {}),
       typeKey,
       ...(row.label?.trim() ? { label: row.label.trim() } : {}),
       createdAtIso: row.createdAt.toISOString(),

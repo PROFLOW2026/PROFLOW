@@ -51,5 +51,14 @@ export function persistableWorkerJobStats(result: WorkerResult): TakeoffPersiste
   stats.engineVersions = versions;
   const build = versions.workerBuild;
   stats.workerBuild = typeof build === 'string' && build.length > 0 ? build : 'unknown';
+  if (result.conversionIntegrity) {
+    stats.conversionIntegrity = result.conversionIntegrity;
+  }
+  if (result.sourcesScanned && result.sourcesScanned.length > 0) {
+    stats.sourcesScanned = result.sourcesScanned.join(',');
+  }
+  if (typeof result.conversionDropCount === 'number') {
+    stats.conversionDropCount = result.conversionDropCount;
+  }
   return stats;
 }

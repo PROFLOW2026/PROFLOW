@@ -50,7 +50,15 @@ def test_7155_sheet_counts(engine_result, layout):
     sheet_key = f"layout:{layout}"
     sheets = [s for s in engine_result.sheets if s.sheetKey == sheet_key]
     assert sheets, f"missing sheet {layout}"
-    got = len([d for d in engine_result.detections if d.sheetKey == sheet_key])
+    got = len(
+        [
+            d
+            for d in engine_result.detections
+            if d.sheetKey == sheet_key
+            and "legend_zone" not in (d.reasons or [])
+            and "paper_space_insert" not in (d.reasons or [])
+        ]
+    )
     exp_count, exp_hidden = EXPECT[layout]
     assert got == exp_count, f"{layout}: detections {got} != expected {exp_count} (dwg_deep items {gt_items})"
     assert sheets[0].hiddenByLayers == exp_hidden, f"hidden {sheets[0].hiddenByLayers} != {gt_hidden}"

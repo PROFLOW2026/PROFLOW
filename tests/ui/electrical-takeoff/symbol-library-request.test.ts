@@ -13,6 +13,7 @@ describe('planner symbol library sent on the next analysis', () => {
         template: { maskB64: 'AQID', colorHex: '#112233' },
         typeKey: 'control.switch',
         label: 'סמל ללא סווג',
+        verificationStatus: 'verified',
         createdAt: new Date('2026-11-15T08:00:00.000Z'),
       },
     ]);
@@ -57,6 +58,59 @@ describe('planner symbol library sent on the next analysis', () => {
     expect(entries).toEqual([]);
   });
 
+  it('omits verified unclassified DWG rows and DWG rows without geometryHash', () => {
+    const entries = symbolLibraryForWorker([
+      {
+        id: 'lib-unclassified',
+        plannerKey: '7155',
+        signatureKind: 'dwg-block',
+        signature: 'block:t1',
+        template: { geometryHash: 'block:*geom:aaaaaaaaaaaaaaaa' },
+        typeKey: 'unknown.unclassified',
+        verificationStatus: 'verified',
+        createdAt: new Date('2026-11-16T08:00:00.000Z'),
+      },
+      {
+        id: 'lib-no-hash',
+        plannerKey: '7155',
+        signatureKind: 'dwg-block',
+        signature: 'block:t2',
+        template: null,
+        typeKey: 'light.point',
+        verificationStatus: 'verified',
+        createdAt: new Date('2026-11-16T08:00:00.000Z'),
+      },
+    ]);
+    expect(entries).toEqual([]);
+  });
+
+  it('omits proposed and unverified rows from the worker payload', () => {
+    const entries = symbolLibraryForWorker([
+      {
+        id: 'lib-proposed',
+        plannerKey: '7155',
+        signatureKind: 'dwg-block',
+        signature: 'block:a',
+        template: { geometryHash: 'block:*geom:aaaaaaaaaaaaaaaa' },
+        typeKey: 'light.point',
+        verificationStatus: 'proposed',
+        createdAt: new Date('2026-11-16T08:00:00.000Z'),
+      },
+      {
+        id: 'lib-verified',
+        plannerKey: '7155',
+        signatureKind: 'dwg-block',
+        signature: 'block:b',
+        template: { geometryHash: 'block:*geom:bbbbbbbbbbbbbbbb' },
+        typeKey: 'light.point',
+        verificationStatus: 'verified',
+        createdAt: new Date('2026-11-16T08:00:00.000Z'),
+      },
+    ]);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.id).toBe('lib-verified');
+  });
+
   it('sends a saved DWG fingerprint and does not treat it as a PDF mask', () => {
     const hash = 'block:*geom:b73128bb00000000';
     const entry = symbolLibraryForWorker([
@@ -67,6 +121,7 @@ describe('planner symbol library sent on the next analysis', () => {
         signature: 'block:da3',
         template: { geometryHash: hash },
         typeKey: 'light.point',
+        verificationStatus: 'verified',
         createdAt: new Date('2026-11-16T08:00:00.000Z'),
       },
     ])[0];

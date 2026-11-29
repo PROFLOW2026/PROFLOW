@@ -1,6 +1,7 @@
 import type {
   AnalysisSummary,
   AnalysisView,
+  Boq,
   CatalogType,
   ExportKind,
   MeasurementRuleSet,
@@ -11,6 +12,7 @@ import type {
   TakeoffSourceKind,
   WorkerDetection,
 } from '../domain/contracts';
+import { diffApprovedBoq } from '../domain/revision-boq-diff';
 import {
   DEMO_ANALYSIS_ID,
   DEMO_PROJECT_ID,
@@ -35,10 +37,19 @@ import type { CatalogTypeArchiveInput, CatalogTypeCreateInput, CatalogTypeUpdate
 
 export { TakeoffRevisionConflictError };
 
+type MockApprovalSnapshot = {
+  id: string;
+  approvedAtIso: string;
+  reopenedAtIso: string | null;
+  ruleSetVersion: number;
+  boq: Boq;
+};
+
 type AnalysisRecord = {
   view: AnalysisView;
   workerBase: WorkerDetection[];
   edits: TakeoffEdit[];
+  approvals: MockApprovalSnapshot[];
 };
 
 type Store = {
@@ -69,7 +80,21 @@ function bumpRecord(record: AnalysisRecord, edits: TakeoffEdit[]): AnalysisRecor
     edits: mergedEdits,
   });
   view.summary.revision += edits.length;
-  return { view, workerBase: record.workerBase, edits: mergedEdits };
+  return { view, workerBase: record.workerBase, edits: mergedEdits, approvals: record.approvals };
+}
+
+function toApprovalSummaries(approvals: MockApprovalSnapshot[]) {
+  const chronological = [...approvals].sort((a, b) => a.approvedAtIso.localeCompare(b.approvedAtIso));
+  const indexById = new Map(chronological.map((row, index) => [row.id, index + 1]));
+  return [...approvals]
+    .sort((a, b) => b.approvedAtIso.localeCompare(a.approvedAtIso))
+    .map((row) => ({
+      id: row.id,
+      approvedAtIso: row.approvedAtIso,
+      reopenedAtIso: row.reopenedAtIso,
+      ruleSetVersion: row.ruleSetVersion,
+      sequence: indexById.get(row.id) ?? 1,
+    }));
 }
 
 export type TakeoffMockFixture = 'default' | 'real7155' | 'pins';
@@ -81,7 +106,7 @@ function freshStore(fixture: TakeoffMockFixture = 'default'): Store {
     workerBase: toWorkerBase(detections),
     edits: [],
   });
-  const record: AnalysisRecord = { view: demoView, workerBase: toWorkerBase(detections), edits: [] };
+  const record: AnalysisRecord = { view: demoView, workerBase: toWorkerBase(detections), edits: [], approvals: [] };
 
   const analyses = new Map([[demoView.summary.id, record]]);
   const projectList = [demoView.summary.id];
@@ -89,14 +114,14 @@ function freshStore(fixture: TakeoffMockFixture = 'default'): Store {
   if (fixture === 'real7155') {
     const { view, workerBase } = getReal7155Fixture();
     const realView = rebuildViewFromEdits({ view, workerBase, edits: [] });
-    analyses.set(REAL7155_ANALYSIS_ID, { view: realView, workerBase, edits: [] });
+    analyses.set(REAL7155_ANALYSIS_ID, { view: realView, workerBase, edits: [], approvals: [] });
     projectList.unshift(REAL7155_ANALYSIS_ID);
   }
 
   if (fixture === 'pins') {
     const { view, workerBase } = getPinsFixture();
     const pinsView = rebuildViewFromEdits({ view, workerBase, edits: [] });
-    analyses.set(PINS_ANALYSIS_ID, { view: pinsView, workerBase, edits: [] });
+    analyses.set(PINS_ANALYSIS_ID, { view: pinsView, workerBase, edits: [], approvals: [] });
     projectList.unshift(PINS_ANALYSIS_ID);
   }
 
@@ -176,13 +201,20 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
     },
 
     async createAnalysis(projectId: string, input: { name: string; plannerKey?: string }) {
+      const planner = (input.plannerKey ?? '').trim();
+      if (!planner || planner.toLowerCase() === 'unknown') {
+        const err = new Error('planner_key_required') as Error & { takeoffCode: string };
+        err.takeoffCode = 'planner_key_required';
+        throw err;
+      }
       const summary = buildEmptyAnalysisSummary(input.name);
-      if (input.plannerKey) summary.plannerKey = input.plannerKey;
+      summary.plannerKey = planner;
       const emptyBase = buildDemoAnalysisView(buildDemoDetections(0));
       const record: AnalysisRecord = {
         view: { ...emptyBase, summary, detections: [], files: [], sheets: [] },
         workerBase: [],
         edits: [],
+        approvals: [],
       };
       store.analyses.set(summary.id, record);
       const list = store.projectIndex.get(projectId) ?? [];
@@ -203,7 +235,11 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
     },
 
     async getTakeoffInputCapabilities() {
-      return { persistenceDefault: 'persistent' as const, canPickFromProjectCloud: false };
+      return {
+        persistenceDefault: 'persistent' as const,
+        canPickFromProjectCloud: false,
+        canManageLibrary: true,
+      };
     },
     async linkCloudFile(_analysisId: string, input: { fileName: string }) {
       return { fileId: `cloud-${input.fileName}`, kind: 'pdf' as const };
@@ -281,11 +317,19 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       if (!record.view.planReviewConfirmed) throw new TakeoffError('approval_blocked_plan_review');
       record.view.summary.status = 'approved';
       record.view.summary.approvedAtIso = new Date().toISOString();
-      record.view.boq = rebuildViewFromEdits({
+      const approvedBoq = rebuildViewFromEdits({
         view: { ...record.view, summary: { ...record.view.summary, status: 'approved' } },
         workerBase: record.workerBase,
         edits: record.edits,
       }).boq;
+      record.view.boq = { ...approvedBoq, state: 'approved' };
+      record.approvals.push({
+        id: `approval-${record.approvals.length + 1}-${Date.now()}`,
+        approvedAtIso: record.view.summary.approvedAtIso ?? new Date().toISOString(),
+        reopenedAtIso: null,
+        ruleSetVersion: record.view.ruleSet.version,
+        boq: structuredClone(record.view.boq),
+      });
       record.view.permissions.canEdit = false;
       record.view.summary.revision += 1;
       return structuredClone(record.view);
@@ -295,6 +339,8 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       const record = store.analyses.get(analysisId);
       if (!record) throw new Error('not_found');
       if (record.view.summary.revision !== expectedRevision) throw new TakeoffRevisionConflictError();
+      const latest = record.approvals.find((row) => row.reopenedAtIso == null);
+      if (latest) latest.reopenedAtIso = new Date().toISOString();
       record.view.summary.status = 'in_review';
       record.view.summary.approvedAtIso = null;
       record.view.boq.state = 'draft';
@@ -315,6 +361,66 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
           entries.filter((e) => e.id !== entryId),
         );
       }
+    },
+
+    async importOfficeLibrary(plannerKey: string, _fileIds: string[]) {
+      const list = store.libraries.get(plannerKey) ?? [];
+      const id = `proposed-${Date.now()}`;
+      list.push({
+        id,
+        plannerKey,
+        signatureKind: 'dwg-block',
+        signature: `block:mock-${id}`,
+        geometryHash: 'block:*geom:dddddddddddddddd',
+        typeKey: 'unknown.unclassified',
+        label: 'בלוק ייבוא לדוגמה',
+        verificationStatus: 'proposed',
+      });
+      store.libraries.set(plannerKey, list);
+      return { proposedCount: 1 };
+    },
+
+    async assignLibraryTypes(entryIds: string[], typeKey: string) {
+      let assignedCount = 0;
+      for (const [key, list] of store.libraries) {
+        store.libraries.set(
+          key,
+          list.map((e) => {
+            if (!entryIds.includes(e.id)) return e;
+            assignedCount += 1;
+            return {
+              ...e,
+              typeKey,
+              verificationStatus:
+                e.verificationStatus === 'verified' && typeKey === 'unknown.unclassified'
+                  ? ('proposed' as const)
+                  : e.verificationStatus,
+            };
+          }),
+        );
+      }
+      return { assignedCount };
+    },
+
+    async bulkVerifyLibrary(entryIds: string[]) {
+      let verifiedCount = 0;
+      for (const [key, list] of store.libraries) {
+        store.libraries.set(
+          key,
+          list.map((e) => {
+            if (!entryIds.includes(e.id)) return e;
+            if (e.verificationStatus !== 'proposed' && e.verificationStatus !== 'unverified') return e;
+            if (!e.typeKey || e.typeKey === 'unknown.unclassified') return e;
+            verifiedCount += 1;
+            return { ...e, verificationStatus: 'verified' as const };
+          }),
+        );
+      }
+      return { verifiedCount };
+    },
+
+    async listLibraryHistory(_entryId: string) {
+      return [];
     },
 
     async listRuleSets(_projectId: string) {
@@ -386,10 +492,40 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       return type;
     },
 
+    async listBoqTemplates() {
+      return [];
+    },
+
+    async saveBoqTemplate(input) {
+      return {
+        id: input.id ?? 'tmpl-mock',
+        name: input.name,
+        version: 1,
+        officeId: input.officeId ?? null,
+        updatedAtIso: new Date().toISOString(),
+      };
+    },
+
     async requestExport(_analysisId: string, kind: ExportKind) {
       const fileName =
         kind === 'xlsx' ? 'takeoff-boq.xlsx' : kind === 'boq-pdf' ? 'takeoff-boq.pdf' : 'takeoff-annotated.pdf';
       return { url: `/takeoff-fixtures/preview-light-g.png`, fileName };
+    },
+
+    async listAnalysisApprovals(analysisId: string) {
+      const record = store.analyses.get(analysisId);
+      if (!record) throw new Error('not_found');
+      return toApprovalSummaries(record.approvals);
+    },
+
+    async compareApprovalBoq(analysisId: string, previousApprovalId: string, nextApprovalId: string) {
+      const record = store.analyses.get(analysisId);
+      if (!record) throw new Error('not_found');
+      if (previousApprovalId === nextApprovalId) return [];
+      const previous = record.approvals.find((row) => row.id === previousApprovalId);
+      const next = record.approvals.find((row) => row.id === nextApprovalId);
+      if (!previous || !next) throw new Error('not_found');
+      return diffApprovedBoq(previous.boq, next.boq);
     },
   };
 }

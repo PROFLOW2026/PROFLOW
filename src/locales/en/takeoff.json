@@ -45,7 +45,8 @@
       "tooLarge": "File is too large.",
       "empty": "File is empty.",
       "noFiles": "Add at least one file.",
-      "failed": "Upload failed. Try again."
+      "failed": "Upload failed. Try again.",
+      "plannerKeyRequired": "Choose an office or planner key before creating an analysis."
     },
     "plannerKey": "Planner key",
     "plannerPlaceholder": "e.g. planner-7155",
@@ -143,7 +144,9 @@
     "symbolSize": "Marker size",
     "symbolSizeSmaller": "Smaller",
     "symbolSizeLarger": "Larger",
-    "symbolFocusZoomReset": "Reset"
+    "symbolFocusZoomReset": "Reset",
+    "linearOverlayShow": "Show runs",
+    "linearOverlayHide": "Hide runs"
   },
   "tools": {
     "navigate": "Navigate",
@@ -332,7 +335,16 @@
     "symbol_group_candidate": "Symbol group without a type",
     "drawing_noise": "Drawing noise",
     "sheet_unassigned": "Sheet not assigned",
-    "user_excluded": "Excluded from the BOQ"
+    "user_excluded": "Excluded from the BOQ",
+    "paper_space_insert": "Paper Space insert — not a primary count source",
+    "conversion_integrity_unknown": "DWG conversion completeness could not be verified",
+    "multi_accessory_unresolved": "Block contains multiple accessories — a verified split rule is required",
+    "user_unconfirmed": "Confirmation was withdrawn by the user",
+    "library_legend_direct_conflict": "Verified library type conflicts with the legend",
+    "possible_detail_duplicate": "Enlarged detail — not counted until explicitly included",
+    "same_floor_multi_sheet": "Same floor on multiple sheets — no silent merge",
+    "overview_viewport": "Overview viewport — not a primary count source",
+    "install_unknown": "Installation status unknown"
   },
   "catalogCategory": {
     "all": "All",
@@ -426,6 +438,7 @@
     "sideBoq": "Quantities",
     "sideReview": "Review",
     "sideSheet": "Sheet",
+    "sideRevisions": "Revisions",
     "statusLine": "{total} marks · {pending} to check",
     "reviewNow": "Check",
     "stepReview": "Check devices",
@@ -516,7 +529,45 @@
     "catalog_duplicate": "This accessory name already exists. Choose the existing type or a different name.",
     "catalog_invalid": "The accessory type could not be saved.",
     "catalog_type_archived": "This accessory type is archived. Restore it before saving it to the library.",
-    "forbidden": "You do not have permission for this action."
+    "forbidden": "You do not have permission for this action.",
+    "planner_key_required": "Choose an office or planner key before creating an analysis or saving to the library.",
+    "library_type_required": "Assign a catalog accessory type before verify. unknown.unclassified cannot be verified."
+  },
+  "boqTemplate": {
+    "title": "Office BOQ template",
+    "hint": "Section order and closed formulas for Excel/PDF export.",
+    "defaultName": "Office template",
+    "name": "Template name",
+    "save": "Save template",
+    "saveFailed": "Could not save template",
+    "invalid": "Invalid template structure",
+    "openFromRules": "BOQ template",
+    "addItem": "Add line",
+    "newItem": "New line",
+    "itemNumber": "Item number",
+    "description": "Description",
+    "unit": "Unit",
+    "typeKey": "Type key (comma-separated for N:1)",
+    "quantitySource": "Quantity source",
+    "quantitySourceOptions": {
+      "measured": "Measured",
+      "calculated": "Calculated",
+      "estimated": "Estimated",
+      "manual": "Manual"
+    },
+    "formula": "Formula",
+    "noFormula": "No formula",
+    "wastePercent": "Waste %",
+    "formulaList": "Closed formula list only — unknown formulas are rejected.",
+    "versionCount": "{count, plural, one {# saved template} other {# saved templates}}",
+    "formulas": {
+      "identity": "As measured",
+      "waste_percent": "Waste percent",
+      "round": "Round",
+      "bundle_ceil": "Bundle CEIL",
+      "sheet_multiplier": "Sheet multiplier",
+      "floor_multiplier": "Floor multiplier"
+    }
   },
   "rules": {
     "open": "Measurement rules",
@@ -539,7 +590,35 @@
     "open": "Symbol library",
     "title": "Planner symbol library",
     "planner": "Planner: {key}",
+    "plannerScope": "Planner scope",
+    "searchPlanner": "Search planner library",
+    "searchPlannerPlaceholder": "Symbol label or type key…",
     "empty": "No saved symbols yet",
+    "emptyTitle": "No saved symbols yet",
+    "emptyBody": "Symbols saved from past analyses will appear here. You can save from review when you have library manage permission.",
+    "emptySearchTitle": "No search results",
+    "emptySearchBody": "Try another term or clear the search field.",
+    "officeTitle": "Office catalog",
+    "officeSearch": "Search office catalog…",
+    "officeEmptyTitle": "Office catalog is empty",
+    "officeEmptyBody": "Import DWG/DXF block definitions (no INSERT required) or bulk-verify proposals. Rows are not auto-matched until verified.",
+    "officeEmptySearch": "No office catalog matches this search.",
+    "officeManageHint": "Managing the office catalog requires takeoff.library.manage.",
+    "officeWave2Hint": "DWG/DXF import scans block definitions only. New rows stay proposed until you verify them.",
+    "officeImport": "Import from analysis files",
+    "officeImportFiles": "Import DWG/DXF without an analysis",
+    "officeBulkAssign": "Assign type to selected ({count})",
+    "officeBulkVerify": "Verify selected ({count})",
+    "officeVerifyNeedsType": "Assign a catalog accessory type before verify. unknown.unclassified cannot be verified.",
+    "officeUnclassified": "Unclassified",
+    "officePreview": "Preview",
+    "officePreviewMask": "A shape template is stored for this block.",
+    "officeHistoryEmpty": "No version history for this row yet.",
+    "officeVersion": "version {version}",
+    "officePlannerKeyHint": "Planner / office key — no open analysis required",
+    "statusProposed": "Proposed",
+    "statusUnverified": "Unverified",
+    "statusVerified": "Verified",
     "delete": "Delete"
   },
   "scale": {
@@ -586,5 +665,91 @@
     "floorPlaceholder": "e.g. Level 2",
     "scaleRatio": "Scale denominator (1:N)",
     "verifyScale": "Confirm scale"
+  },
+  "completeness": {
+    "title": "Six completeness layers",
+    "conversionIntegrity": "Conversion integrity",
+    "exceptionCount": "{count} open exceptions",
+    "autoConfirmEligible": "Auto-confirm eligible — no block",
+    "autoConfirmBlocked": "Auto-confirm blocked for some items",
+    "produceAllowed": "Final BOQ production allowed (layer 6)",
+    "produceBlocked": "Production blocked — resolve exceptions and completeness",
+    "produceBlockedExceptions": "Open exceptions",
+    "produceBlockedConversion": "Conversion not verified",
+    "produceBlockedAction": "Approve/export blocked until exceptions and layer 6 are closed",
+    "fullCheckLabel": "Full-check mode (no auto-confirm)",
+    "fullCheckHint": "Local UI only in wave 3; server persistence in wave 4.",
+    "layer": {
+      "technical": "Technical",
+      "identification": "Identification",
+      "classification": "Classification",
+      "quantities": "Quantities",
+      "autoConfirmEligible": "Auto-confirm",
+      "finalProduce": "Final produce"
+    },
+    "status": {
+      "green": "OK",
+      "blocked": "Blocked",
+      "unknown": "Unknown"
+    },
+    "conversion": {
+      "ok": "OK",
+      "lossy": "Lossy",
+      "unknown": "Unverified"
+    }
+  },
+  "revisions": {
+    "title": "Approved BOQ comparison",
+    "hint": "Pick two approval snapshots to see added, removed, quantity or length (m) changes.",
+    "loadingApprovals": "Loading approvals…",
+    "loadFailed": "Could not load approval history",
+    "noApprovals": "No saved approvals for this analysis yet",
+    "previousApproval": "Earlier approval (base)",
+    "nextApproval": "Later approval",
+    "pickApproval": "Choose approval",
+    "approvalOption": "Approval #{index} · {date}{reopened}",
+    "reopenedTag": " · reopened",
+    "sameApproval": "Choose two different approvals to compare",
+    "filterKind": "Change type",
+    "refreshDiff": "Refresh diff",
+    "diffLoading": "Computing diff…",
+    "noChanges": "No changes between the two approvals",
+    "noFilterMatches": "No rows match the filter",
+    "qtyChange": "{previous} → {next}{unit}",
+    "unitMeters": " m",
+    "kind": {
+      "added": "Added",
+      "removed": "Removed",
+      "qty_changed": "Qty changed",
+      "length_changed": "Length changed"
+    }
+  },
+  "exceptionQueue": {
+    "title": "Exception queue",
+    "queueCount": "{shown} shown · {total} total",
+    "filterType": "Type (typeKey)",
+    "filterStatus": "Status",
+    "filterSheet": "Sheet",
+    "filterKind": "Exception kind",
+    "filterBoq": "BOQ line",
+    "filterBoqPlaceholder": "Type or text…",
+    "filterAny": "Any",
+    "statusSuggested": "Suggested",
+    "statusConfirmed": "Confirmed",
+    "emptyClear": "No open exceptions in queue",
+    "emptyFilter": "No items match filter",
+    "orphansTitle": "Orphan edits (need attention)",
+    "orphanRow": "Edit without target: {op}",
+    "kind": {
+      "hard_hold": "Hard hold",
+      "unclassified": "Unclassified",
+      "legend_conflict": "Legend conflict",
+      "conversion": "Conversion",
+      "orphan_edit": "Orphan edit",
+      "linear_unscaled": "Unscaled length",
+      "multi_accessory": "Multi accessory",
+      "detail_duplicate": "Detail duplicate",
+      "install_unknown": "Install unknown"
+    }
   }
 }

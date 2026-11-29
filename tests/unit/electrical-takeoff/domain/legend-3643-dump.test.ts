@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { classifyLegendText } from '@/modules/electrical-takeoff/domain/legend-identity';
+
+const DUMP_PATH = 'docs/audits/3643-legend-identity-dump-2026-11-21.json';
 
 type DumpRow = {
   key: string;
@@ -27,10 +29,16 @@ function collectRows(dump: Dump): DumpRow[] {
 }
 
 describe('3643 stored legend dump — auto vs manual without a new DWG run', () => {
-  it('classifies stored legend rows with the live legend-identity rules', () => {
-    const dump = JSON.parse(
-      readFileSync('docs/audits/3643-legend-identity-dump-2026-11-21.json', 'utf8'),
-    ) as Dump;
+  it('classifies representative 3643-style legend text with the live rules', () => {
+    expect(classifyLegendText('שקע יחיד')).toBe('device');
+    expect(classifyLegendText('כבל N2XY 3x2.5')).toBe('linear');
+    expect(classifyLegendText('ריתוך הארקת יסוד')).toBe('site_work');
+    expect(classifyLegendText('מיקום סופי של גוף תאורה')).toBe('note');
+    expect(classifyLegendText('תוצרת לפי מפרט')).toBe('note');
+  });
+
+  it.skipIf(!existsSync(DUMP_PATH))('classifies stored legend rows with the live legend-identity rules', () => {
+    const dump = JSON.parse(readFileSync(DUMP_PATH, 'utf8')) as Dump;
     expect(dump.geometric).toBe(1702);
     const rows = collectRows(dump);
     const bySignature = new Map<string, Set<string>>();

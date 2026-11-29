@@ -1,0 +1,29 @@
+"""Planner-library lookup. DWG matches require geometryHash equality when a hash is stored."""
+from __future__ import annotations
+
+from ..models import SymbolLibraryEntry, WorkerDetection
+from .legend_conflict import legend_key_signature
+
+
+def planner_library_index(library: list[SymbolLibraryEntry]) -> dict[tuple[str, str], SymbolLibraryEntry]:
+    out: dict[tuple[str, str], SymbolLibraryEntry] = {}
+    for e in library:
+        out[(e.signatureKind, e.signature)] = e
+        out[(e.signatureKind, e.signature.lower())] = e
+    return out
+
+
+def resolve_library_hit(
+    d: WorkerDetection,
+    lib: dict[tuple[str, str], SymbolLibraryEntry],
+) -> SymbolLibraryEntry | None:
+    lib_hit = lib.get((d.signatureKind, d.signature)) or lib.get((d.signatureKind, d.signature.lower()))
+    if lib_hit is not None and d.signatureKind == "dwg-block":
+        stored_hash = (lib_hit.geometryHash or "").strip()
+        current_hash = (d.geometryHash or "").strip()
+        if not stored_hash or stored_hash != current_hash:
+            lib_hit = None
+    if lib_hit is None and d.legendKey:
+        legend_sig = legend_key_signature(d.legendKey)
+        lib_hit = lib.get(("legend-key", legend_sig)) or lib.get(("legend-key", legend_sig.lower()))
+    return lib_hit

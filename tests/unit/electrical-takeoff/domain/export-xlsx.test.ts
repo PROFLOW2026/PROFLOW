@@ -7,6 +7,7 @@ import { mergeCatalog } from '@/modules/electrical-takeoff/domain/catalog';
 import { applyEdits } from '@/modules/electrical-takeoff/domain/edits';
 import { enrichDetectionsWithLegendIdentity } from '@/modules/electrical-takeoff/domain/legend-identity';
 import { DEFAULT_RULE_SET } from '@/modules/electrical-takeoff/domain/measurement';
+import { buildTemplateExportRows, parseBoqTemplateChapters } from '@/modules/electrical-takeoff/domain/boq-template';
 import type { WorkerLegendEntry } from '@/modules/electrical-takeoff/domain/contracts';
 import { getReal7155Fixture } from '@/modules/electrical-takeoff/ui/fixtures/real7155-fixture';
 import { sheetDto, workerDet } from './fixtures';
@@ -310,6 +311,89 @@ describe('exportTakeoffBoqXlsx', () => {
       approvedAtIso: new Date().toISOString(),
     });
     expect(buf.byteLength).toBeGreaterThan(1000);
+  });
+
+  it('orders template sheet rows by chapter and item number', async () => {
+    const catalog = mergeCatalog();
+    const template = parseBoqTemplateChapters({
+      chapters: [
+        {
+          id: 'ch-b',
+          title: 'ב',
+          sortOrder: 2,
+          items: [
+            {
+              id: 'i-b',
+              itemNumber: '2.0',
+              description: 'שני',
+              unit: "יח'",
+              sortOrder: 1,
+              quantitySource: 'measured',
+              mapping: { mode: '1:1', typeKey: 'power.socket.single' },
+            },
+          ],
+        },
+        {
+          id: 'ch-a',
+          title: 'א',
+          sortOrder: 1,
+          items: [
+            {
+              id: 'i-a',
+              itemNumber: '1.0',
+              description: 'ראשון',
+              unit: 'מ"א',
+              sortOrder: 1,
+              quantitySource: 'measured',
+              mapping: { mode: '1:1', typeKey: 'light.recessed' },
+            },
+          ],
+        },
+      ],
+    });
+    const boq = computeBoq({
+      detections: applyEdits(
+        [
+          workerDet({ id: 'a', sheetKey: 'p1', typeKey: 'light.recessed', confidence: 'high' }),
+          workerDet({ id: 'b', sheetKey: 'p1', typeKey: 'power.socket.single', confidence: 'high' }),
+        ],
+        [],
+      ),
+      sheets: [sheetDto({ sheetKey: 'p1' })],
+      areas: [],
+      catalog,
+      ruleSet: DEFAULT_RULE_SET,
+      linear: [],
+      state: 'draft',
+    });
+    const buf = await exportTakeoffBoqXlsx({
+      title: 'תבנית',
+      boq,
+      catalog,
+      detections: applyEdits(
+        [
+          workerDet({ id: 'a', sheetKey: 'p1', typeKey: 'light.recessed', confidence: 'high' }),
+          workerDet({ id: 'b', sheetKey: 'p1', typeKey: 'power.socket.single', confidence: 'high' }),
+        ],
+        [],
+      ),
+      sheets: [sheetDto({ sheetKey: 'p1' })],
+      template,
+    });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf as unknown as Parameters<typeof wb.xlsx.load>[0]);
+    const sheet = wb.getWorksheet('כתב כמויות לפי תבנית');
+    expect(sheet).toBeDefined();
+    const itemNumbers: string[] = [];
+    sheet?.eachRow((row, index) => {
+      if (index === 1) return;
+      itemNumbers.push(String(row.getCell(2).value ?? ''));
+    });
+    expect(itemNumbers[0]).toBe('1.0');
+    expect(itemNumbers[1]).toBe('2.0');
+    const ordered = buildTemplateExportRows(template, boq.lines);
+    expect(ordered[0]?.itemNumber).toBe('1.0');
+    expect(ordered[0]?.unit).toBe('מ"א');
   });
 
   it('writes an undetermined quantity as a dash, not zero', async () => {

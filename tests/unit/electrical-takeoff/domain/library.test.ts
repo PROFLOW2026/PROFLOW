@@ -8,6 +8,7 @@ import {
   legendKeySignature,
   legendTextLibrarySignature,
   shapeSignatureFromMaskB64,
+  shouldSkipReteachOfVerifiedBlock,
 } from '@/modules/electrical-takeoff/domain/library';
 import { workerDet } from './fixtures';
 
@@ -82,5 +83,20 @@ describe('library', () => {
     expect(fromText.signature).not.toBe(legendKeySignature('row:ffffffffffff'));
     expect(fromText.signature).not.toContain('12e');
     expect(findLibraryMatch([fromText], 'other-office', { signature: fromText.signature, signatureKind: 'legend-key' })).toBeNull();
+  });
+
+  it('does not re-teach a verified block by name when the office already verified it', () => {
+    expect(
+      shouldSkipReteachOfVerifiedBlock(
+        [{ signature: 'block:t20', verificationStatus: 'verified', retiredAt: null }],
+        'block:t20',
+      ),
+    ).toBe(true);
+    expect(
+      shouldSkipReteachOfVerifiedBlock(
+        [{ signature: 'block:t20', verificationStatus: 'unverified', retiredAt: null }],
+        'block:t20',
+      ),
+    ).toBe(false);
   });
 });

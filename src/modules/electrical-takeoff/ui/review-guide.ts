@@ -6,6 +6,10 @@ import { confirmIdentityKey, hasRealLegendConflict, visibleDetectionReasons } fr
 import { sameSymbolDetections } from './symbol-group';
 import { occurrenceFocusRect, symbolContextRect, symbolThumbnailRect } from './viewer/viewer-math';
 
+/**
+ * Guided review groups for marks that still need human action.
+ * In wave 3 the workspace scopes these via {@link buildExceptionAwareReviewGroups} so only exception-queue items are reviewed.
+ */
 /** Why a countable mark is in the guided review. Derived only from the engine fields already on the mark. */
 export type ReviewKind = 'missingType' | 'confirmType' | 'uncertain';
 

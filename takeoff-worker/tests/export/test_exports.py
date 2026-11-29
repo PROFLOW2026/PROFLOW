@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
+
+from pypdf import PdfReader
 
 from takeoff_worker.export.annotated_pdf import export_annotated_pdf
 from takeoff_worker.export.boq_pdf import export_boq_pdf
@@ -27,6 +30,38 @@ def test_boq_pdf_bytes(tmp_path):
     )
     assert pdf[:4] == b"%PDF"
     assert len(pdf) > 1200
+
+
+def test_boq_pdf_mixed_hebrew_latin_digits_codes():
+    pdf = export_boq_pdf(
+        ExportBoqPdfRequest(
+            title="[TEST-W6-A] כתב כמויות PIR",
+            subtitle="V10 / code ABC-12",
+            approved=True,
+            generatedAtIso="2026-11-29T00:00:00Z",
+            limitations=["Limitations / הגבלות"],
+            lines=[
+                BoqPdfLine(
+                    label="גלאי PIR TEST-W6-A",
+                    category="low_voltage",
+                    unit="יח'",
+                    quantity=12,
+                    status="מאושר",
+                    floor="F1",
+                    area="A-2",
+                )
+            ],
+        )
+    )
+    assert pdf[:4] == b"%PDF"
+    text = "\n".join((page.extract_text() or "") for page in PdfReader(BytesIO(pdf)).pages)
+    assert "PIR" in text
+    assert "TEST-W6-A" in text
+    assert "ABC-12" in text
+    assert "12" in text
+    assert "גלאי" in text
+    assert "כתב" in text
+    assert b"Helvetica" in pdf
 
 
 def test_annotated_pdf_overlay(tmp_path):

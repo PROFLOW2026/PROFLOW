@@ -1,6 +1,12 @@
 import { PROJECT_CAPABILITIES, assertProjectCapability, hasProjectCapability } from '@/modules/project-team';
 import { AuthorizationError } from '@/shared/errors';
-import { EXTERNAL_CAPABILITIES, externalGrantCovers, type ExternalContext } from '@/shared/external';
+import {
+  EXTERNAL_CAPABILITIES,
+  externalGrantCovers,
+  type ExternalCapability,
+  type ExternalContext,
+  type ExternalGrantView,
+} from '@/shared/external';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import type { OrgContext } from '@/shared/auth/context';
@@ -29,6 +35,36 @@ export function takeoffOrgScope(actor: TakeoffActor): { db: OrgContext['db']; or
   return { db: actor.context.db, organizationId };
 }
 
+function externalGrantCoversTakeoffCap(
+  grant: ExternalGrantView,
+  projectId: string,
+  cap: ExternalCapability,
+): boolean {
+  return externalGrantCovers(
+    grant,
+    {
+      organizationId: grant.organizationId,
+      projectId,
+      vendorId: grant.vendorId,
+      subcontractAgreementId: grant.subcontractAgreementId,
+    },
+    cap,
+  );
+}
+
+/**
+ * Contractor page/nav discovery: `ext.takeoff.view` covering this project.
+ * Never `ext.document.view` / `ext.document.upload` — those are infrastructure, not takeoff.
+ */
+export function contractorHasTakeoffProjectView(
+  grants: readonly ExternalGrantView[],
+  projectId: string,
+): boolean {
+  return grants.some((grant) =>
+    externalGrantCoversTakeoffCap(grant, projectId, EXTERNAL_CAPABILITIES.TAKEOFF_VIEW),
+  );
+}
+
 export async function authorizeTakeoffProject(actor: TakeoffActor, projectId: string, need: 'view' | 'manage'): Promise<void> {
   if (actor.kind === 'internal') {
     await assertProjectCapability(actor.context, projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
@@ -36,7 +72,7 @@ export async function authorizeTakeoffProject(actor: TakeoffActor, projectId: st
     return;
   }
   const cap = need === 'view' ? EXTERNAL_CAPABILITIES.TAKEOFF_VIEW : EXTERNAL_CAPABILITIES.TAKEOFF_MANAGE;
-  const ok = actor.context.grants.some((g) => externalGrantCovers(g, { organizationId: g.organizationId, projectId, vendorId: g.vendorId, subcontractAgreementId: g.subcontractAgreementId }, cap));
+  const ok = actor.context.grants.some((g) => externalGrantCoversTakeoffCap(g, projectId, cap));
   if (!ok) throw new AuthorizationError(`external:${cap}`);
 }
 
@@ -51,7 +87,7 @@ export async function loadPermissionFacts(
 ): Promise<TakeoffPermissionFacts> {
   if (actor.kind === 'internal') {
     const ctx = actor.context;
-  const projectView = await hasProjectCapability(ctx, input.projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
+    const projectView = await hasProjectCapability(ctx, input.projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
     return {
       external: false,
       canView: hasPermission(ctx, PERMISSIONS.TAKEOFF_VIEW) && projectView,
@@ -80,6 +116,7 @@ export async function loadPermissionFacts(
     canManageLibrary: covers(EXTERNAL_CAPABILITIES.TAKEOFF_LIBRARY_MANAGE),
     analysisApproved: input.analysisApproved,
     persistenceMode: input.persistenceMode,
+    // T1 — contractors have no raw project-folder read grant (same essential need as infra storage picker).
     canPickFromProjectCloud: false,
   };
 }
@@ -94,8 +131,15 @@ export async function assertAnalysisAccess(actor: TakeoffActor, analysisId: stri
     if (row.createdByPrincipalId !== principal) takeoffForbidden();
   }
   if (need === 'approve') {
-    if (actor.kind === 'internal') assertPermission(actor.context, PERMISSIONS.TAKEOFF_APPROVE);
-    else if (!actor.context.grants.some((g) => g.capabilities.has(EXTERNAL_CAPABILITIES.TAKEOFF_APPROVE))) takeoffForbidden();
+    if (actor.kind === 'internal') {
+      await assertProjectCapability(actor.context, row.projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
+      assertPermission(actor.context, PERMISSIONS.TAKEOFF_APPROVE);
+    } else {
+      const ok = actor.context.grants.some((g) =>
+        externalGrantCoversTakeoffCap(g, row.projectId, EXTERNAL_CAPABILITIES.TAKEOFF_APPROVE),
+      );
+      if (!ok) takeoffForbidden();
+    }
   } else {
     await authorizeTakeoffProject(actor, row.projectId, need === 'manage' ? 'manage' : 'view');
   }

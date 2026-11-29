@@ -9,8 +9,16 @@ import {
 import { assertAnalysisAccess, internalActorFrom, takeoffOrgScope, type TakeoffActor } from './access';
 import { buildAnalysisView } from './get-analysis-view';
 import { exportTakeoffBoqXlsx } from './export-xlsx';
+import { loadBoqTemplateDocumentForOfficeDb } from './boq-templates';
 import { takeoffDeps } from '../server';
-import { latestSuccessfulJob, listDetectionsForJob, listFilesForAnalysis, listSheetsForJob } from '../data/takeoff.repository';
+import {
+  findAnalysis,
+  latestSuccessfulJob,
+  listDetectionsForJob,
+  listFilesForAnalysis,
+  listSheetsForJob,
+} from '../data/takeoff.repository';
+import { buildTemplateExportRows } from '../domain/boq-template';
 import type { EffectiveDetection } from '../domain/contracts';
 import { sealJobToken } from './worker-token';
 import { takeoffNotFound } from '../domain/errors';
@@ -91,6 +99,9 @@ export async function buildExportBytes(
   await assertAnalysisAccess(actor, analysisId, 'view');
   const view = await buildAnalysisView(actor, analysisId);
   const { db, organizationId } = takeoffOrgScope(actor);
+  const analysisRow = await findAnalysis(db, organizationId, analysisId);
+  const template = await loadBoqTemplateDocumentForOfficeDb(db, organizationId, analysisRow?.officeId ?? null);
+
   if (kind === 'xlsx') {
     const buffer = await exportTakeoffBoqXlsx({
       title: view.summary.name,
@@ -99,6 +110,7 @@ export async function buildExportBytes(
       detections: view.detections,
       sheets: view.sheets,
       approvedAtIso: view.summary.approvedAtIso,
+      template,
     });
     return { bytes: new Uint8Array(buffer), fileName: `${view.summary.name}.xlsx`, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
   }
@@ -155,6 +167,29 @@ export async function buildExportBytes(
     return { bytes, fileName: `${view.summary.name}-annotated.pdf`, mimeType: 'application/pdf' };
   }
 
+  const pdfTemplateLines = template
+    ? buildTemplateExportRows(template, view.boq.lines).map((row) => ({
+        label: row.chapterTitle ? `${row.chapterTitle} — ${row.description}` : row.description,
+        category: row.chapterTitle || 'כללי',
+        unit: row.unit,
+        quantity: typeof row.quantity === 'number' ? row.quantity : 0,
+        floor: undefined,
+        area: undefined,
+        status: row.verified ? 'verified' : row.note ?? 'draft',
+      }))
+    : view.boq.lines.map((l) => {
+        const undetermined = isUndeterminedQuantityLine(l);
+        return {
+          label: l.label,
+          category: l.category,
+          unit: l.unit,
+          quantity: undetermined ? 0 : l.quantity,
+          floor: l.floor ?? undefined,
+          area: l.areaId ?? undefined,
+          status: undetermined ? 'כמות לא נקבעה' : l.verified ? 'verified' : 'draft',
+        };
+      });
+
   const boqBody = exportBoqPdfRequestSchema.parse({
     contractVersion: TAKEOFF_CONTRACT_VERSION,
     title: view.summary.name,
@@ -171,18 +206,7 @@ export async function buildExportBytes(
           ),
         ),
     ],
-    lines: view.boq.lines.map((l) => {
-      const undetermined = isUndeterminedQuantityLine(l);
-      return {
-        label: l.label,
-        category: l.category,
-        unit: l.unit,
-        quantity: undetermined ? 0 : l.quantity,
-        floor: l.floor ?? undefined,
-        area: l.areaId ?? undefined,
-        status: undetermined ? 'כמות לא נקבעה' : l.verified ? 'verified' : 'draft',
-      };
-    }),
+    lines: pdfTemplateLines,
   });
   const bytes = await takeoffDeps.worker.exportBoqPdf(boqBody);
   return { bytes, fileName: `${view.summary.name}-boq.pdf`, mimeType: 'application/pdf' };

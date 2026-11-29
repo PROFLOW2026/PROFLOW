@@ -79,6 +79,7 @@ export function externalAnalysisView(input: ExternalReviewSource): AnalysisView 
     workerWarnings: input.warnings,
     workerStats: {},
     legend: input.legend,
+    linear: [],
     permissions: {
       canRun: input.canEdit,
       canEdit: input.canEdit,

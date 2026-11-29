@@ -17,6 +17,24 @@ describe('applyEdits', () => {
     expect(once.find((d) => d.id === 'd2')?.needsReview).toBe(false);
   });
 
+  it('does not hold a library hash match for type_ambiguous alone', () => {
+    const out = applyEdits(
+      [
+        workerDet({
+          id: 'lib-hash',
+          sheetKey: 'p1',
+          classifiedBy: 'library',
+          geometryHash: 'block:*geom:aaaaaaaaaaaaaaaa',
+          typeKey: 'power.socket.single',
+          confidence: 'high',
+          reasons: ['type_ambiguous'],
+        }),
+      ],
+      [],
+    );
+    expect(out[0]?.needsReview).toBe(false);
+  });
+
   it('does not hold an unambiguous legend match only because the anonymous block was unresolved', () => {
     expect(
       deriveNeedsReview({
@@ -140,6 +158,61 @@ describe('applyEdits', () => {
         userChangedType: false,
       }),
     ).toBe(false);
+  });
+
+  it('keeps a user unconfirm sticky against a later system confirm', () => {
+    const out = applyEdits(base, [
+      { op: 'confirm', detectionIds: ['d1'], actorType: 'system' },
+      { op: 'unconfirm', detectionIds: ['d1'] },
+      { op: 'confirm', detectionIds: ['d1'], actorType: 'system' },
+    ]);
+    const row = out.find((d) => d.id === 'd1');
+    expect(row?.status).toBe('suggested');
+    expect(row?.reasons.includes('user_unconfirmed')).toBe(true);
+  });
+
+  it('lets the user re-confirm after unconfirm', () => {
+    const out = applyEdits(base, [
+      { op: 'confirm', detectionIds: ['d1'], actorType: 'system' },
+      { op: 'unconfirm', detectionIds: ['d1'] },
+      { op: 'confirm', detectionIds: ['d1'], actorType: 'user' },
+    ]);
+    const row = out.find((d) => d.id === 'd1');
+    expect(row?.status).toBe('confirmed');
+    expect(row?.reasons.includes('user_unconfirmed')).toBe(false);
+  });
+
+  it('does not double-apply confirm on an already confirmed row', () => {
+    const out = applyEdits(base, [
+      { op: 'confirm', detectionIds: ['d1'], actorType: 'user' },
+      { op: 'confirm', detectionIds: ['d1'], actorType: 'system' },
+    ]);
+    expect(out.filter((d) => d.id === 'd1')).toHaveLength(1);
+    expect(out.find((d) => d.id === 'd1')?.status).toBe('confirmed');
+  });
+
+  it('copies geometry and presence from the worker detection', () => {
+    const out = applyEdits(
+      [
+        workerDet({
+          id: 'd1',
+          sheetKey: 'p1',
+          geometryHash: 'block:*geom:aaaaaaaaaaaaaaaa',
+          innerLeafCount: 2,
+          attrPresence: 'present',
+          dynamicPresence: 'not_applicable',
+          paperSpace: false,
+        }),
+      ],
+      [],
+    );
+    expect(out.find((row) => row.id === 'd1')).toMatchObject({
+      geometryHash: 'block:*geom:aaaaaaaaaaaaaaaa',
+      innerLeafCount: 2,
+      attrPresence: 'present',
+      dynamicPresence: 'not_applicable',
+      paperSpace: false,
+    });
   });
 
   it('clears an exclude when the mark is reclassified to a real type', () => {

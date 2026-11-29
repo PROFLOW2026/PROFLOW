@@ -122,3 +122,68 @@ export function findLibraryMatch(
 export function libraryWinsOverLegend(entry: SymbolLibraryEntry | null): boolean {
   return entry !== null;
 }
+
+/** Import writes this until a person assigns a catalog type. Worker auto-match must not use it. */
+export const UNCLASSIFIED_LIBRARY_TYPE_KEY = 'unknown.unclassified';
+
+export type LibraryPersistProposal = {
+  readonly signature: string;
+  readonly geometryHash: string;
+  readonly typeKey: string;
+  readonly label: string;
+  readonly template: Record<string, unknown> | null;
+  readonly attrFingerprint: string;
+  readonly dynamicState: string;
+};
+
+export function buildProposedBlockLibraryRow(input: {
+  readonly plannerKey: string;
+  readonly proposal: {
+    readonly signature: string;
+    readonly geometryHash: string;
+    readonly label: string;
+    readonly blockName: string;
+    readonly attrTags: readonly string[];
+  };
+}): LibraryPersistProposal {
+  const label = input.proposal.label.trim() || input.proposal.blockName;
+  const attrFingerprint =
+    input.proposal.attrTags.length > 0 ? input.proposal.attrTags.slice().sort().join('|') : '';
+  return {
+    signature: input.proposal.signature,
+    geometryHash: input.proposal.geometryHash,
+    typeKey: UNCLASSIFIED_LIBRARY_TYPE_KEY,
+    label,
+    attrFingerprint,
+    dynamicState: '',
+    template: { geometryHash: input.proposal.geometryHash, attrTags: input.proposal.attrTags },
+  };
+}
+
+export function isWorkerAutoMatchLibraryStatus(status: string | null | undefined): boolean {
+  return status === 'verified';
+}
+
+export function isCatalogAssignedTypeKey(typeKey: string | null | undefined): boolean {
+  const key = typeKey?.trim() ?? '';
+  return key.length > 0 && key !== UNCLASSIFIED_LIBRARY_TYPE_KEY;
+}
+
+export type LibraryReteachRow = {
+  readonly signature: string;
+  readonly verificationStatus?: string | null;
+  readonly retiredAt?: Date | string | null;
+};
+
+/** Verified office blocks are not re-taught by a later library import of the same signature. */
+export function shouldSkipReteachOfVerifiedBlock(
+  existing: readonly LibraryReteachRow[],
+  signature: string,
+): boolean {
+  const sig = signature.trim();
+  if (!sig) return false;
+  return existing.some(
+    (row) =>
+      row.signature === sig && row.verificationStatus === 'verified' && (row.retiredAt == null || row.retiredAt === ''),
+  );
+}

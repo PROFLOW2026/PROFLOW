@@ -103,7 +103,11 @@ def main() -> None:
         sheetSelection=sheet_sel,
         catalog=catalog(), symbolLibrary=[],
         callback=WorkerCallback(progressUrl="x", resultUrl="x", artifactUrl="x", token="x"),
-        options=JobOptions(renderPreview=bool(pairs), previewMaxEdgePx=4096 if pairs else 2048),
+        options=JobOptions(
+            renderPreview=bool(pairs),
+            dwgRenderPreview=False,
+            previewMaxEdgePx=4096 if pairs else 2048,
+        ),
     )
     artifacts: dict[str, int] = {}
 

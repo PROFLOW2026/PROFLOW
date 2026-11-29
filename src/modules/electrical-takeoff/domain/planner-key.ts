@@ -17,6 +17,10 @@ export function normalizePlannerKey(raw: string | null | undefined): string {
   return ascii || UNKNOWN;
 }
 
+export function isUnknownPlannerKey(raw: string | null | undefined): boolean {
+  return normalizePlannerKey(raw) === UNKNOWN;
+}
+
 export function plannerKeysMatch(a: string, b: string): boolean {
   return normalizePlannerKey(a) === normalizePlannerKey(b);
 }

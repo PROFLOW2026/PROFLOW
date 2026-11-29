@@ -15,15 +15,18 @@ const cloudBrowserActions = createEmployeeProjectCloudBrowserActions({
 export function TakeoffEmployeeClient({
   projectId,
   analysisId,
+  initialDialog = null,
 }: {
   projectId: string;
   analysisId?: string;
+  initialDialog?: 'new' | 'library' | null;
 }) {
   return (
     <TakeoffShell
       projectId={projectId}
       analysisId={analysisId}
       surface="employee"
+      initialDialog={initialDialog}
       cloudBrowserActions={cloudBrowserActions}
     />
   );

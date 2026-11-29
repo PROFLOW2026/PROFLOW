@@ -23,6 +23,11 @@ ReviewReason = Literal[
     "drawing_noise",
     "sheet_unassigned",
     "user_excluded",
+    "paper_space_insert",
+    "conversion_integrity_unknown",
+    "multi_accessory_unresolved",
+    "user_unconfirmed",
+    "library_legend_direct_conflict",
 ]
 ElectricalCategory = Literal[
     "lighting", "emergency_lighting", "power", "communication", "low_voltage", "fire_detection",
@@ -115,9 +120,12 @@ class LegendRegionHint(_M):
 class JobOptions(_M):
     previewMaxEdgePx: int = 6000
     renderPreview: bool = True
+    """When false, skip worker PNG for DWG layouts (WASM viewer owns plan preview). PDF previews unchanged."""
+    dwgRenderPreview: bool = True
     useAi: bool = False
     legendRegionHints: list[LegendRegionHint] = Field(default_factory=list)
     resolveXrefByAnchor: bool = False
+    purpose: Literal["analysis", "library_import"] = "analysis"
 
 
 class WorkerJobRequest(_M):
@@ -211,6 +219,13 @@ class WorkerDetection(_M):
     twinId: Optional[str] = None
     maskB64: Optional[str] = None
     geometryHash: Optional[str] = None
+    innerLeafCount: Optional[int] = None
+    attrPresence: Optional[Literal["not_applicable", "absent", "unreadable", "present"]] = None
+    dynamicPresence: Optional[Literal["not_applicable", "absent", "unreadable", "present"]] = None
+    attrFingerprint: Optional[str] = None
+    dynamicState: Optional[str] = None
+    visibilityState: Optional[str] = None
+    paperSpace: Optional[bool] = None
     native: Optional[Native] = None
     candidateSheetKeys: list[str] = Field(default_factory=list)
     """Legend rows in this file whose block signature matches this insert. Never the block name."""
@@ -253,6 +268,8 @@ class WorkerLinear(_M):
     lengthMeters: Optional[float] = None
     lengthPreviewPx: float
     scaleVerified: bool
+    diameterMm: Optional[float] = None
+    attrPresence: Optional[Literal["not_applicable", "absent", "unreadable", "present"]] = None
 
 
 class WorkerWarning(_M):
@@ -284,6 +301,9 @@ class WorkerResult(_M):
     warnings: list[WorkerWarning] = Field(default_factory=list)
     errors: list[WorkerError] = Field(default_factory=list)
     stats: dict[str, float] = Field(default_factory=dict)
+    sourcesScanned: Optional[list[Literal["model", "viewports", "paper", "exploded", "xref"]]] = None
+    conversionIntegrity: Optional[Literal["ok", "lossy", "unknown"]] = None
+    conversionDropCount: Optional[int] = None
 
 
 class TypeStyle(_M):

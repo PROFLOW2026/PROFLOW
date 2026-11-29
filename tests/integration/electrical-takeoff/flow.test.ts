@@ -41,7 +41,7 @@ describe('electrical takeoff integration', () => {
 
     await database.asUser(owner.id, async (tx) => {
       const context = await resolveOrgContext(tx, { userId: owner.id, organizationId: orgId, locale: 'he' });
-      const analysis = await createAnalysisUseCase(context, projectId, { name: 'חשמל קומה 1' });
+      const analysis = await createAnalysisUseCase(context, projectId, { name: 'חשמל קומה 1', plannerKey: 'office-test' });
       const planBytes = new TextEncoder().encode('%PDF-1.4');
       const upload = await beginFileUploadUseCase(context, analysis.id, { name: 'plan.pdf', sizeBytes: planBytes.length, kind: 'pdf' });
       await handleTakeoffChunk({
@@ -124,7 +124,7 @@ describe('electrical takeoff integration', () => {
 
     await database.asUser(owner.id, async (tx) => {
       const context = await resolveOrgContext(tx, { userId: owner.id, organizationId: orgId, locale: 'he' });
-      const analysis = await createAnalysisUseCase(context, projectId, { name: '7155 pairing' });
+      const analysis = await createAnalysisUseCase(context, projectId, { name: '7155 pairing', plannerKey: 'office-test' });
       const legendBytes = new TextEncoder().encode('%PDF-1.4');
       const planBytes = new TextEncoder().encode('%PDF-1.4-plan');
       const dwgBytes = new TextEncoder().encode('AC1021');
@@ -292,7 +292,7 @@ describe('electrical takeoff integration', () => {
     let jobId = '';
     await database.asUser(owner.id, async (tx) => {
       const context = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-      const analysis = await createAnalysisUseCase(context, projectId, { name: '7155 ג' });
+      const analysis = await createAnalysisUseCase(context, projectId, { name: '7155 ג', plannerKey: 'office-test' });
       const pdf = await beginFileUploadUseCase(context, analysis.id, {
         name: '7155-A1-תאורה ג.pdf',
         sizeBytes: pdfBytes.length,

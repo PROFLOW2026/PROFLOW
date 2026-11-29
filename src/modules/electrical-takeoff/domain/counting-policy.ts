@@ -14,10 +14,41 @@ export function isUserExcludedFromBoq(detection: Pick<EffectiveDetection, 'reaso
 /**
  * Paired PDF+DWG plan: DWG is primary; PDF is verification.
  * `pdf_only` rows are excluded until the user confirms them (`status: confirmed`).
+ * Enlarged details and overview viewports stay out until an explicit include exists.
+ * There is no include edit yet, so those reasons are not countable.
+ * `same_floor_multi_sheet` stays countable — sheets are not merged and no floor multiplier is invented.
  */
 export function isDetectionCountable(d: EffectiveDetection): boolean {
   if (d.reasons.some((r) => ALWAYS_NON_COUNTABLE.has(r))) return false;
   if (d.reasons.includes('pdf_only') && d.status !== 'confirmed') return false;
+  if (d.reasons.includes('possible_detail_duplicate')) return false;
+  if (d.reasons.includes('overview_viewport')) return false;
+  return true;
+}
+
+/**
+ * Approved BOQ must not treat an unresolved multi-accessory block as quantity 1.
+ * Draft BOQ may still list it as an exception (needs review).
+ * `install_unknown` and installStatus `unknown` are not approved quantities.
+ * A missing status is not defaulted to `new`. Eligibility rejects that gap; this gate
+ * blocks only an explicit unknown so rows from before the field existed are not wiped.
+ */
+export function isApprovedQuantityAllowed(
+  d: Pick<EffectiveDetection, 'reasons' | 'installStatus' | 'innerLeafCount'>,
+  options?: { readonly officeSplitRuleVerified?: boolean },
+): boolean {
+  if (d.reasons.includes('multi_accessory_unresolved')) return false;
+  if (d.reasons.includes('paper_space_insert')) return false;
+  if (d.reasons.includes('install_unknown')) return false;
+  if (d.installStatus === 'unknown') return false;
+  const leaves = d.innerLeafCount ?? 0;
+  if (leaves > 1 && options?.officeSplitRuleVerified !== true) return false;
+  return true;
+}
+
+export function isBoqLineCountable(d: EffectiveDetection, state: 'draft' | 'approved'): boolean {
+  if (!isDetectionCountable(d)) return false;
+  if (state === 'approved' && !isApprovedQuantityAllowed(d)) return false;
   return true;
 }
 

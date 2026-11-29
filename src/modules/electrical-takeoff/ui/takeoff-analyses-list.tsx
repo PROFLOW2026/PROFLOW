@@ -1,14 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from '@/shared/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { Archive, ArchiveRestore, MoreVertical, Pencil, Plus, Trash2, FileSpreadsheet } from 'lucide-react';
+import { Archive, ArchiveRestore, Library, MoreVertical, Pencil, Plus, Trash2, FileSpreadsheet } from 'lucide-react';
 import type { AnalysisSummary } from '../domain/contracts';
 import { useTakeoffApi } from './api-provider';
 import type { ProjectCloudFileBrowserActions } from '@/modules/external-storage/client/project-cloud-file-picker-types';
 import { TakeoffUploadWizard } from './takeoff-upload-wizard';
+import { TakeoffLibraryDialog } from './takeoff-workspace-panels';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,62 +22,136 @@ export interface TakeoffAnalysesListProps {
   projectId: string;
   basePath: string;
   uploadApiBase: string;
+  libraryImportPath?: string;
   cloudBrowserActions?: ProjectCloudFileBrowserActions;
+  initialDialog?: 'new' | 'library' | null;
 }
 
 export function TakeoffAnalysesList({
   projectId,
   basePath,
   uploadApiBase,
+  libraryImportPath = '/api/takeoff/library-import',
   cloudBrowserActions,
+  initialDialog = null,
 }: TakeoffAnalysesListProps) {
   const t = useTranslations('takeoff');
   const api = useTakeoffApi();
   const router = useRouter();
   const [items, setItems] = useState<AnalysisSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(initialDialog === 'new');
   const [showArchived, setShowArchived] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(initialDialog === 'library');
+  const [libraryPlannerKey, setLibraryPlannerKey] = useState('');
+  const [canManageLibrary, setCanManageLibrary] = useState(false);
+
+  const setTakeoffDialog = (value: 'new' | 'library' | null) => {
+    setWizardOpen(value === 'new');
+    setLibraryOpen(value === 'library');
+    // Opening the office library is local state. Replacing the URL remounts the
+    // list during webpack compiles and drops the dialog before it paints.
+    if (value === 'library') return;
+    router.replace(value ? `${basePath}?takeoff=${value}` : basePath);
+  };
+
+  const plannerKeysForLibrary = useMemo(() => {
+    const keys = new Set<string>();
+    for (const row of items) {
+      const pk = row.plannerKey?.trim();
+      if (pk) keys.add(pk);
+    }
+    return [...keys].sort((a, b) => a.localeCompare(b, 'he'));
+  }, [items]);
+  const activeLibraryPlannerKey = libraryPlannerKey || plannerKeysForLibrary[0] || '';
+
+  useEffect(() => {
+    let cancelled = false;
+    void api
+      .getTakeoffInputCapabilities(projectId)
+      .then((caps) => {
+        if (!cancelled) setCanManageLibrary(Boolean(caps.canManageLibrary));
+      })
+      .catch(() => {
+        if (!cancelled) setCanManageLibrary(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, projectId]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
+    setListError(null);
     try {
       const list = await api.listAnalyses(projectId, { includeArchived: showArchived });
       const visible = showArchived ? list : list.filter((row) => !row.archivedAtIso);
       setItems(visible);
+    } catch (error) {
+      setListError(error instanceof Error ? error.message : 'list_failed');
     } finally {
       setLoading(false);
     }
   }, [api, projectId, showArchived]);
 
   useEffect(() => {
-    const run = () => void refresh();
-    const id = requestAnimationFrame(run);
-    return () => cancelAnimationFrame(id);
-  }, [refresh]);
+    let cancelled = false;
+    void (async () => {
+      setLoading(true);
+      setListError(null);
+      try {
+        const list = await api.listAnalyses(projectId, { includeArchived: showArchived });
+        if (cancelled) return;
+        const visible = showArchived ? list : list.filter((row) => !row.archivedAtIso);
+        setItems(visible);
+      } catch (error) {
+        if (cancelled) return;
+        setListError(error instanceof Error ? error.message : 'list_failed');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [api, projectId, showArchived]);
 
   const startNew = () => {
-    setWizardOpen(true);
+    setTakeoffDialog('new');
   };
 
   const statusLabel = (status: AnalysisSummary['status']) => t(`status.${status}`);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 p-4">
+    <div
+      className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 overflow-x-hidden p-4"
+      data-testid="takeoff-analyses-list"
+      data-library-open={libraryOpen ? '1' : '0'}
+    >
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-lg font-semibold text-[var(--pf-text-primary)]">{t('list.title')}</h1>
           <p className="text-sm text-[var(--pf-text-secondary)]">{t('list.subtitle')}</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
           <Button
             type="button"
             variant="secondary"
-            className="min-h-11"
+            className="min-h-11 w-full sm:w-auto"
             onClick={() => setShowArchived((v) => !v)}
           >
             {showArchived ? t('list.hideArchived') : t('list.showArchived')}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            data-testid="takeoff-open-library-list"
+            className="min-h-11 w-full sm:w-auto"
+            onClick={() => setTakeoffDialog('library')}
+          >
+            <Library className="size-4 shrink-0" aria-hidden />
+            {t('library.open')}
           </Button>
           <Button
             type="button"
@@ -206,15 +281,26 @@ export function TakeoffAnalysesList({
           uploadApiBase={uploadApiBase}
           cloudBrowserActions={cloudBrowserActions}
           onClose={() => {
-            setWizardOpen(false);
+            setTakeoffDialog(null);
             void refresh();
           }}
           onStarted={(analysisId) => {
-            setWizardOpen(false);
+            setTakeoffDialog(null);
             router.push(`${basePath}/${analysisId}`);
           }}
         />
       ) : null}
+
+      <TakeoffLibraryDialog
+        plannerKey={activeLibraryPlannerKey}
+        open={libraryOpen}
+        onClose={() => setTakeoffDialog(null)}
+        canManageLibrary={canManageLibrary}
+        plannerKeyOptions={plannerKeysForLibrary}
+        onPlannerKeyChange={setLibraryPlannerKey}
+        libraryImportPath={libraryImportPath}
+        allowPlannerKeyInput
+      />
     </div>
   );
 }

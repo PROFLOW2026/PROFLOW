@@ -130,3 +130,18 @@ def model_to_preview(
     px = (x - (reg.cx - hw)) / (2 * hw) * width_px
     py = ((reg.cy + hh) - y) / (2 * hh) * height_px
     return px, py
+
+
+def layout_paper_to_preview(
+    x: float,
+    y: float,
+    reg: ViewportRegion,
+    width_px: int,
+    height_px: int,
+) -> tuple[float, float]:
+    """Map paper-layout coordinates into the sheet preview using the viewport paper extents."""
+    pw = max(reg.paper_width, 1.0)
+    ph = max(reg.paper_height, 1.0)
+    px = min(max(x / pw * width_px, 0.0), float(width_px))
+    py = min(max((ph - y) / ph * height_px, 0.0), float(height_px))
+    return px, py

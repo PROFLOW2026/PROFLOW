@@ -27,6 +27,7 @@ import {
 } from './boq-warnings';
 import {
   countedBySource,
+  isBoqLineCountable,
   isDetectionCountable,
   pickTwinRepresentative,
   summarizeExclusions,
@@ -89,8 +90,8 @@ export function computeBoq(input: ComputeBoqInput): Boq {
     warnings.push(BOQ_WARNING_PDF_ONLY_NOT_COUNTED(exclusions.pdfOnly));
   }
 
-  const preTwinCountable = scopedDetections.filter((d) => isDetectionCountable(d));
-  const countable = selectCountableDetections(scopedDetections, twinMap);
+  const preTwinCountable = scopedDetections.filter((d) => isBoqLineCountable(d, input.state));
+  const countable = selectCountableDetections(scopedDetections, twinMap, input.state);
   const twinsCollapsed = Math.max(0, preTwinCountable.length - countable.length);
   const bySource = countedBySource(countable);
   let hiddenLayerEstimate = 0;
@@ -304,10 +305,11 @@ function bucketKey(mode: string, typeKey: string | null, floor: string | null, a
 function selectCountableDetections(
   detections: readonly EffectiveDetection[],
   twinIdByDetectionId: ReadonlyMap<string, string | undefined>,
+  state: 'draft' | 'approved',
 ): EffectiveDetection[] {
   const groups = new Map<string, EffectiveDetection[]>();
   for (const d of detections) {
-    if (!isDetectionCountable(d)) continue;
+    if (!isBoqLineCountable(d, state)) continue;
     const twin = twinIdByDetectionId.get(d.id);
     const gkey = twin ? `twin:${twin}` : `id:${d.id}`;
     const list = groups.get(gkey) ?? [];

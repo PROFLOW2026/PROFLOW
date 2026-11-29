@@ -130,7 +130,7 @@ describe('takeoff org cloud file store', () => {
       storageWriteExecutor = tx;
       try {
         const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-        const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'Org store' });
+        const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'Org store', plannerKey: 'office-test' });
         analysisId = analysis.id;
         const begun = await beginFileUploadUseCase(ctx, analysis.id, {
           name: 'plan.pdf',
@@ -199,7 +199,7 @@ describe('takeoff org cloud file store', () => {
       storageWriteExecutor = tx;
       try {
         const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-        const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'X' });
+        const analysis = await createAnalysisUseCase(ctx, projectId, { name: 'X', plannerKey: 'office-test' });
         expect(analysis.persistenceMode).toBe('ephemeral');
         const begun = await beginFileUploadUseCase(ctx, analysis.id, { name: 'plan.pdf', sizeBytes: 8, kind: 'pdf' });
         expect(begun.fileId).toBeTruthy();

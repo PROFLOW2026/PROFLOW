@@ -29,6 +29,12 @@ function makeApi(
     reopenAnalysis: vi.fn(),
     listLibrary: vi.fn(),
     deleteLibraryEntry: vi.fn(),
+    importOfficeLibrary: vi.fn(),
+    assignLibraryTypes: vi.fn(),
+    bulkVerifyLibrary: vi.fn(),
+    listLibraryHistory: vi.fn(),
+    listBoqTemplates: vi.fn(),
+    saveBoqTemplate: vi.fn(),
     listRuleSets: vi.fn(),
     saveRuleSet: vi.fn(),
     setAnalysisRuleSet: vi.fn(),
@@ -45,6 +51,8 @@ function makeApi(
     archiveAnalysis: vi.fn(),
     restoreAnalysis: vi.fn(),
     deleteAnalysis: vi.fn(),
+    listAnalysisApprovals: vi.fn(),
+    compareApprovalBoq: vi.fn(),
   };
 }
 

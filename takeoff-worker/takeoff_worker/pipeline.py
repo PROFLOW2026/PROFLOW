@@ -1,6 +1,7 @@
 """Takeoff worker orchestration (agent 3)."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -23,7 +24,14 @@ from .classify.counting_policy import boq_count_summary
 from .classify.pdf_legend_bridge import attach_mask_artifacts, integrate_pdf_legend_templates
 from .classify.symbol_groups import assign_symbol_group_labels
 from .classify.twin_vote import apply_twin_voting, side_stats, top_type_table
-from .engine_api import EngineOutput, LegendTemplate, PdfEngine, DwgEngine
+from .engine_api import (
+    EngineOutput,
+    LegendTemplate,
+    PdfEngine,
+    DwgEngine,
+    merge_conversion_integrity,
+    merge_sources_scanned,
+)
 from .merge.pdf_dwg import merge_pdf_dwg_pair
 from .merge.unpaired import apply_unpaired_pdf_policy
 from .merge.sheet_pair import filter_detections, index_dwg_by_sheet, pick_dwg_sheet_for_pdf
@@ -118,6 +126,57 @@ def run_job(
         except OSError as exc:
             errors.append(WorkerError(code="download_failed", message=str(exc), fileId=wf.fileId))
     timings["download"] = time.perf_counter() - t0
+
+    if getattr(request.options, "purpose", "analysis") == "library_import":
+        from takeoff_worker.dwg_engine.library_import import proposals_to_jsonable, scan_path
+
+        prog("extract", 12, "ייבוא הגדרות בלוק לספרייה")
+        proposals: list = []
+        for wf in request.files:
+            path = paths.get(wf.fileId)
+            if not path or wf.kind not in ("dwg", "dxf"):
+                warnings.append(
+                    WorkerWarning(
+                        code="library_import_skipped",
+                        severity="info",
+                        message=f"קובץ לא נסרק לייבוא ספרייה: {wf.name}",
+                        fileId=wf.fileId,
+                    )
+                )
+                continue
+            try:
+                proposals.extend(scan_path(path, wf.fileId, kind=wf.kind))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(WorkerError(code="library_import_failed", message=str(exc), fileId=wf.fileId))
+        deduped: list = []
+        seen_sig: set[str] = set()
+        for row in proposals:
+            if row.signature in seen_sig:
+                continue
+            seen_sig.add(row.signature)
+            deduped.append(row)
+        payload = proposals_to_jsonable(deduped)
+        artifact_bytes = json.dumps({"proposals": payload}, ensure_ascii=False).encode("utf-8")
+        artifacts["library_import_proposals.json"] = artifact_bytes
+        put_artifact("library_import_proposals.json", artifact_bytes, "application/json")
+        stats: dict[str, float] = {"library_proposed_count": float(len(deduped))}
+        finished = datetime.now(timezone.utc).isoformat()
+        status = "failed" if errors and not deduped else ("partial" if errors else "succeeded")
+        prog("done", 100, f"ייבוא ספרייה — {len(deduped)} הצעות")
+        return WorkerResult(
+            jobId=request.jobId,
+            status=status,
+            startedAtIso=started,
+            finishedAtIso=finished,
+            engineVersions=engine_versions,
+            sheets=[],
+            detections=[],
+            legend=[],
+            linear=[],
+            warnings=warnings,
+            errors=errors,
+            stats=stats,
+        )
 
     if pdf_engine is None or dwg_engine is None:
         try:
@@ -231,7 +290,9 @@ def run_job(
                 engine_versions.update(out.versions)
                 for name, data in out.artifacts.items():
                     artifacts[name] = data
-                    if request.options.renderPreview:
+                    if request.options.renderPreview and (
+                        wf.kind == "pdf" or getattr(request.options, "dwgRenderPreview", True)
+                    ):
                         put_artifact(name, data, "image/png")
         except Exception as exc:  # noqa: BLE001
             log.exception("file failed %s", wf.fileId)
@@ -251,6 +312,19 @@ def run_job(
         legend.extend(out.legend)
         linear.extend(out.linear)
         warnings.extend(out.warnings)
+
+    cad_files = [wf for wf in request.files if wf.kind in ("dwg", "dxf")]
+    sources_scanned = merge_sources_scanned(out.sourcesScanned for out in outputs.values())
+    conversion_integrity = merge_conversion_integrity(
+        (outputs[wf.fileId].conversionIntegrity if wf.fileId in outputs else None for wf in cad_files),
+        cad_file_count=len(cad_files),
+    )
+    drop_counts = [
+        outputs[wf.fileId].conversionDropCount
+        for wf in cad_files
+        if wf.fileId in outputs and outputs[wf.fileId].conversionDropCount is not None
+    ]
+    conversion_drop_count = sum(drop_counts) if drop_counts and len(drop_counts) == len(cad_files) else None
 
     dwg_legend = [e for e in legend if e.signatureKind == "dwg-block" or (e.key or "").startswith("block:")]
     legend = integrate_pdf_legend_templates(
@@ -471,4 +545,7 @@ def run_job(
         warnings=warnings,
         errors=errors,
         stats=stats,
+        sourcesScanned=sources_scanned,
+        conversionIntegrity=conversion_integrity,
+        conversionDropCount=conversion_drop_count,
     )

@@ -1,53 +1,25 @@
 """Apply catalog, legend, library to engine outputs."""
 from __future__ import annotations
 
-import hashlib
 import logging
 
 from ..models import CatalogType, Confidence, SymbolLibraryEntry, WorkerDetection, WorkerLegendEntry
+from .ambiguous_groups import AMBIGUOUS_GROUPS, skip_ambiguous_for_library_match
 from .indices import TypeHint, build_legend_indices
+from .legend_conflict import legend_key_signature, uncertain_legend_signatures
 from .legend_map import LegendMatch, match_legend_text
+from .library_match import planner_library_index, resolve_library_hit
 from .text_norm import normalize_legend_text
 
 log = logging.getLogger(__name__)
 
-
-def legend_key_signature(legend_key: str) -> str:
-    """Same identity the app stores: legend: + first 16 hex chars of SHA1(utf-8 key)."""
-    digest = hashlib.sha1(legend_key.strip().encode("utf-8", errors="replace")).hexdigest()[:16]
-    return f"legend:{digest}"
-
-
-def uncertain_legend_signatures(legend: list[WorkerLegendEntry]) -> set[str]:
-    """Several DWG legend rows on one block, without one agreed catalog type."""
-    grouped: dict[str, list[WorkerLegendEntry]] = {}
-    for row in legend:
-        if row.continuation or row.signatureKind != "dwg-block":
-            continue
-        if not str(row.decodedText or row.rawText or "").strip():
-            continue
-        sig = str(row.signature or "")
-        if not sig:
-            continue
-        grouped.setdefault(sig, []).append(row)
-    out: set[str] = set()
-    for sig, items in grouped.items():
-        if len(items) < 2:
-            continue
-        keys = {item.typeKey for item in items if item.typeKey}
-        if len(keys) <= 1:
-            continue
-        out.add(sig)
-        out.add(sig.lower())
-    return out
-
-
-def _planner_library_index(library: list[SymbolLibraryEntry]) -> dict[tuple[str, str], SymbolLibraryEntry]:
-    out: dict[tuple[str, str], SymbolLibraryEntry] = {}
-    for e in library:
-        out[(e.signatureKind, e.signature)] = e
-        out[(e.signatureKind, e.signature.lower())] = e
-    return out
+__all__ = [
+    "AMBIGUOUS_GROUPS",
+    "classify_detections",
+    "classify_legend_entries",
+    "legend_key_signature",
+    "uncertain_legend_signatures",
+]
 
 
 def _legend_match_text(row: WorkerLegendEntry) -> str:
@@ -72,7 +44,7 @@ def classify_legend_entries(
     ai_rows: dict[int, list] | None = None,
     library: list[SymbolLibraryEntry] | None = None,
 ) -> list[WorkerLegendEntry]:
-    lib = _planner_library_index(library or [])
+    lib = planner_library_index(library or [])
     result: list[WorkerLegendEntry] = []
     for row in entries:
         copy = row.model_copy(deep=True)
@@ -111,13 +83,6 @@ def classify_legend_entries(
     return result
 
 
-AMBIGUOUS_GROUPS: list[frozenset[str]] = [
-    frozenset({"light.recessed", "light.downlight", "light.surface"}),
-    frozenset({"control.switch.single", "control.switch.two_way"}),
-    frozenset({"power.socket.single", "power.socket.double", "power.socket.triple"}),
-]
-
-
 def _confidence_cap(a: Confidence, b: Confidence) -> Confidence:
     order: list[Confidence] = ["high", "medium", "low", "none"]
     return order[min(order.index(a), order.index(b))]
@@ -147,7 +112,7 @@ def classify_detections(
     library: list[SymbolLibraryEntry],
     legend: list[WorkerLegendEntry],
 ) -> list[WorkerDetection]:
-    lib = _planner_library_index(library)
+    lib = planner_library_index(library)
     indices = build_legend_indices(legend)
     uncertain = uncertain_legend_signatures(legend)
 
@@ -181,15 +146,7 @@ def classify_detections(
             out.append(d)
             continue
 
-        lib_hit = lib.get((d.signatureKind, d.signature)) or lib.get((d.signatureKind, d.signature.lower()))
-        if lib_hit is not None and d.signatureKind == "dwg-block":
-            stored_hash = (lib_hit.geometryHash or "").strip()
-            current_hash = (d.geometryHash or "").strip()
-            if not stored_hash or stored_hash != current_hash:
-                lib_hit = None
-        if lib_hit is None and d.legendKey:
-            legend_sig = legend_key_signature(d.legendKey)
-            lib_hit = lib.get(("legend-key", legend_sig)) or lib.get(("legend-key", legend_sig.lower()))
+        lib_hit = resolve_library_hit(d, lib)
         if lib_hit:
             d.typeKey = lib_hit.typeKey
             d.classifiedBy = "library"
@@ -231,11 +188,12 @@ def classify_detections(
             if "unclassified" not in reasons:
                 reasons.append("unclassified")
         else:
-            for group in AMBIGUOUS_GROUPS:
-                if d.typeKey in group:
-                    if "type_ambiguous" not in reasons:
-                        reasons.append("type_ambiguous")
-                    break
+            if not skip_ambiguous_for_library_match(d):
+                for group in AMBIGUOUS_GROUPS:
+                    if d.typeKey in group:
+                        if "type_ambiguous" not in reasons:
+                            reasons.append("type_ambiguous")
+                        break
         if d.confidence in ("low", "none") and d.typeKey is not None:
             if "low_confidence" not in reasons:
                 reasons.append("low_confidence")

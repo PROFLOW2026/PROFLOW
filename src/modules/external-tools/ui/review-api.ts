@@ -24,7 +24,11 @@ export function externalReviewApi(sessionId: string): TakeoffClientApi {
     deleteAnalysis: async () => undefined,
     createAnalysis: unavailable,
     getAnalysisView: () => readView(sessionId),
-    getTakeoffInputCapabilities: async () => ({ persistenceDefault: 'ephemeral', canPickFromProjectCloud: false }),
+    getTakeoffInputCapabilities: async () => ({
+      persistenceDefault: 'ephemeral',
+      canPickFromProjectCloud: false,
+      canManageLibrary: false,
+    }),
     beginFileUpload: unavailable,
     linkCloudFile: unavailable,
     purgeEphemeralTakeoff: async () => {
@@ -65,6 +69,10 @@ export function externalReviewApi(sessionId: string): TakeoffClientApi {
     },
     listLibrary: async () => [] as SymbolLibraryEntry[],
     deleteLibraryEntry: unavailable,
+    importOfficeLibrary: unavailable,
+    assignLibraryTypes: unavailable,
+    bulkVerifyLibrary: unavailable,
+    listLibraryHistory: async () => [],
     listRuleSets: async () => [] as MeasurementRuleSet[],
     saveRuleSet: unavailable,
     setAnalysisRuleSet: () => readView(sessionId),
@@ -73,6 +81,10 @@ export function externalReviewApi(sessionId: string): TakeoffClientApi {
     createCatalogType: unavailable,
     updateCatalogType: unavailable,
     archiveCatalogType: unavailable,
+    listBoqTemplates: async () => [],
+    saveBoqTemplate: unavailable,
+    listAnalysisApprovals: async () => [],
+    compareApprovalBoq: unavailable,
     requestExport: async (_analysisId: string, kind: 'xlsx' | 'boq-pdf' | 'annotated-pdf') => {
       const fileName = kind === 'xlsx' ? 'external-boq.xlsx' : kind === 'boq-pdf' ? 'external-boq.pdf' : 'external-annotated.pdf';
       return { url: `/api/tools/external/sessions/${sessionId}/export?format=${kind}`, fileName };

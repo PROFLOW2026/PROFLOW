@@ -334,6 +334,12 @@ export function enrichDetectionsWithLegendIdentity(
       status: detection.status,
       userChangedType,
       legendUnambiguous: identity.unambiguous,
+      classifiedBy,
+      geometryHash: detection.geometryHash,
+      installStatus: detection.installStatus,
+      attrPresence: detection.attrPresence,
+      dynamicPresence: detection.dynamicPresence,
+      paperSpace: detection.paperSpace,
     });
     return {
       ...detection,

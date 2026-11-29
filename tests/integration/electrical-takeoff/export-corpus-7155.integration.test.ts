@@ -34,7 +34,7 @@ describe('buildExportBytes after corpus ingest', () => {
     let analysisId = '';
     await database.asUser(owner.id, async (tx) => {
       const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-      const analysis = await createAnalysisUseCase(ctx, projectId, { name: '7155 export' });
+      const analysis = await createAnalysisUseCase(ctx, projectId, { name: '7155 export', plannerKey: 'office-test' });
       analysisId = analysis.id;
     });
 

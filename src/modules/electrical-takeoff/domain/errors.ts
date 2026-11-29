@@ -17,6 +17,8 @@ export const TAKEOFF_MESSAGES_HE: Record<TakeoffErrorCode, string> = {
   catalog_duplicate: 'שם האביזר כבר קיים בארגון. בחרו שם אחר.',
   catalog_invalid: 'לא ניתן לשמור את סוג האביזר.',
   catalog_type_archived: 'סוג האביזר בארכיון. שחזרו אותו לפני שמירה לספרייה.',
+  planner_key_required: 'יש לבחור משרד או מפתח מתכנן לפני יצירת ניתוח או שמירה לספרייה.',
+  library_type_required: 'יש לשייך סוג אביזר מהקטלוג לפני אימות. לא מאמתים unknown.unclassified.',
 };
 
 export class TakeoffError extends DomainRuleError {

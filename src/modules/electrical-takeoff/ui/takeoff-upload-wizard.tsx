@@ -41,6 +41,7 @@ export function TakeoffUploadWizard({
   const t = useTranslations('takeoff');
   const api = useTakeoffApi();
   const inputRef = useRef<HTMLInputElement>(null);
+  const plannerInputRef = useRef<HTMLInputElement>(null);
   const [analysisId, setAnalysisId] = useState<string | null>(null);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -77,15 +78,33 @@ export function TakeoffUploadWizard({
     });
   }, [api, projectId]);
 
+  const readPlannerKey = useCallback((): string => {
+    return plannerKey.trim() || plannerInputRef.current?.value.trim() || '';
+  }, [plannerKey]);
+
+  const requirePlannerKey = useCallback((): boolean => {
+    const value = readPlannerKey();
+    if (!value) {
+      setFormError(t('upload.errors.plannerKeyRequired'));
+      return false;
+    }
+    if (value !== plannerKey) setPlannerKey(value);
+    return true;
+  }, [plannerKey, readPlannerKey, t]);
+
   const ensureAnalysisId = useCallback(async (): Promise<string> => {
     if (analysisId) return analysisId;
+    const key = readPlannerKey();
+    if (!key) {
+      throw new Error('planner_key_required');
+    }
     const summary = await api.createAnalysis(projectId, {
       name: t('list.defaultName'),
-      plannerKey: plannerKey.trim() || undefined,
+      plannerKey: key,
     });
     setAnalysisId(summary.id);
     return summary.id;
-  }, [analysisId, api, plannerKey, projectId, t]);
+  }, [analysisId, api, projectId, readPlannerKey, t]);
 
   const addFiles = useCallback(
     (list: FileList | File[]) => {
@@ -116,10 +135,23 @@ export function TakeoffUploadWizard({
     if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
   };
 
-  const uploadAll = async (aid: string): Promise<string[]> => {
+  const collectPendingFiles = (current: PendingFile[]): PendingFile[] => {
+    if (current.length) return current;
+    const list = inputRef.current?.files;
+    if (!list?.length) return [];
+    const next: PendingFile[] = [];
+    for (const file of Array.from(list)) {
+      const v = validateTakeoffFile(file);
+      if (!v.ok) continue;
+      next.push({ source: 'upload', file, name: file.name, kind: v.kind, progress: 0, fileId: null, error: null });
+    }
+    return next;
+  };
+
+  const uploadAll = async (aid: string, rows: PendingFile[]): Promise<string[]> => {
     const ids: string[] = [];
-    for (let i = 0; i < files.length; i += 1) {
-      const row = files[i]!;
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i]!;
       if (row.source === 'cloud' && row.fileId) {
         ids.push(row.fileId);
         continue;
@@ -164,23 +196,26 @@ export function TakeoffUploadWizard({
   };
 
   const runAnalysis = async () => {
-    if (!files.length) {
+    if (!requirePlannerKey()) return;
+    const pending = collectPendingFiles(files);
+    if (!pending.length) {
       setFormError(t('upload.errors.noFiles'));
       return;
     }
+    if (pending !== files) setFiles(pending);
     setBusy(true);
     try {
       const aid = await ensureAnalysisId();
-      const fileIds = await uploadAll(aid);
-      const pdfId = files.find((f) => f.name === pairPdfName)?.fileId;
-      const dwgId = files.find((f) => f.name === pairDwgName)?.fileId;
+      const fileIds = await uploadAll(aid, pending);
+      const pdfId = pending.find((f) => f.name === pairPdfName)?.fileId;
+      const dwgId = pending.find((f) => f.name === pairDwgName)?.fileId;
       const pairing = pdfId && dwgId ? [{ pdfFileId: pdfId, dwgFileId: dwgId }] : undefined;
-      const included = files
+      const included = pending
         .filter((f) => f.fileId && (selectedSheets.has(f.name) || selectedSheets.has(f.fileId)))
         .map((f) => f.fileId!);
       const sheetKeys = included.length ? included : fileIds;
       const sheetSelection = buildWizardSheetSelection(
-        files.map((f) => ({ fileId: f.fileId, kind: f.kind, name: f.name })),
+        pending.map((f) => ({ fileId: f.fileId, kind: f.kind, name: f.name })),
         selectedSheets,
         dwgLayouts,
       );
@@ -225,6 +260,7 @@ export function TakeoffUploadWizard({
   const dwgFiles = files.filter((f) => f.kind === 'dwg' || f.kind === 'dxf');
 
   const linkCloudFile = async (ref: ProjectCloudFileRef) => {
+    if (!requirePlannerKey()) return;
     setCloudLinkBusy(true);
     setFormError(null);
     try {
@@ -261,10 +297,15 @@ export function TakeoffUploadWizard({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal>
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal
+      data-testid="takeoff-upload-wizard"
+    >
       <div className="flex max-h-[92dvh] w-full min-w-0 max-w-[min(32rem,100vw)] flex-col overflow-x-hidden overflow-y-hidden rounded-t-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] sm:rounded-xl">
-        <header className="flex items-center justify-between border-b border-[var(--pf-border-default)] px-4 py-3">
-          <h2 className="text-base font-semibold">{t('upload.title')}</h2>
+        <header className="flex min-w-0 items-center justify-between gap-2 border-b border-[var(--pf-border-default)] px-4 py-3">
+          <h2 className="min-w-0 truncate text-base font-semibold">{t('upload.title')}</h2>
           <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={onClose} aria-label={t('common.close')}>
             <X className="size-4" />
           </Button>
@@ -285,20 +326,23 @@ export function TakeoffUploadWizard({
             />
           ) : (
             <>
-              <div
-                className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--pf-border-strong)] bg-[var(--pf-bg-muted)] p-4 text-center"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={onDrop}
-                onClick={() => inputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click();
-                }}
-              >
-                <Upload className="size-6 text-[var(--pf-text-muted)]" />
-                <p className="text-sm text-[var(--pf-text-secondary)]">{t('upload.dropHint')}</p>
-                <p className="text-xs text-[var(--pf-text-muted)]">{t('upload.typesHint')}</p>
+              <div className="flex flex-col gap-2">
+                <div
+                  data-testid="takeoff-upload-dropzone"
+                  className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--pf-border-strong)] bg-[var(--pf-bg-muted)] p-4 text-center"
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={onDrop}
+                  onClick={() => inputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click();
+                  }}
+                >
+                  <Upload className="size-6 text-[var(--pf-text-muted)]" />
+                  <p className="text-sm text-[var(--pf-text-secondary)]">{t('upload.dropHint')}</p>
+                  <p className="text-xs text-[var(--pf-text-muted)]">{t('upload.typesHint')}</p>
+                </div>
                 <input
                   ref={inputRef}
                   data-testid="takeoff-upload-input"
@@ -308,7 +352,6 @@ export function TakeoffUploadWizard({
                   accept=".pdf,.dwg,.dxf,application/pdf"
                   onChange={(e) => {
                     if (e.target.files?.length) addFiles(e.target.files);
-                    e.target.value = '';
                   }}
                 />
               </div>
@@ -349,11 +392,14 @@ export function TakeoffUploadWizard({
               ) : null}
               <label className="text-xs font-medium text-[var(--pf-text-secondary)]">{t('upload.plannerKey')}</label>
               <input
+                ref={plannerInputRef}
                 data-testid="takeoff-planner-key"
                 className="min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
-                value={plannerKey}
+                defaultValue=""
                 onChange={(e) => setPlannerKey(e.target.value)}
                 placeholder={t('upload.plannerPlaceholder')}
+                required
+                aria-required="true"
               />
               <label className="text-xs font-medium text-[var(--pf-text-secondary)]">{t('upload.ruleSet')}</label>
               <select
@@ -398,6 +444,7 @@ export function TakeoffUploadWizard({
                 {files.map((f, idx) => (
                   <li
                     key={`${f.name}-${idx}`}
+                    data-testid="takeoff-pending-file"
                     className="flex min-w-0 flex-col gap-1 rounded-md border border-[var(--pf-border-default)] px-3 py-2 text-sm"
                   >
                     <span className="flex min-w-0 items-center justify-between gap-2">
@@ -487,7 +534,7 @@ export function TakeoffUploadWizard({
           )}
         </div>
         {!jobId ? (
-          <footer className="flex gap-2 border-t border-[var(--pf-border-default)] p-4">
+          <footer className="flex min-w-0 flex-wrap gap-2 border-t border-[var(--pf-border-default)] p-4">
             <Button type="button" variant="secondary" className="min-h-11 flex-1" onClick={onClose}>
               {t('common.cancel')}
             </Button>
@@ -495,7 +542,7 @@ export function TakeoffUploadWizard({
               type="button"
               data-testid="takeoff-start-analysis"
               className="min-h-11 flex-1"
-              disabled={busy || !files.length}
+              disabled={busy}
               onClick={() => void runAnalysis()}
             >
               {t('upload.analyze')}

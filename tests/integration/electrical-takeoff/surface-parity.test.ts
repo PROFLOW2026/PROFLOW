@@ -49,7 +49,7 @@ describe('takeoff three-surface parity (integration)', () => {
 
     await database.asUser(owner.id, async (tx) => {
       const ownerCtx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
-      const analysis = await createAnalysisUseCase(ownerCtx, projectId, { name: 'Parity run' });
+      const analysis = await createAnalysisUseCase(ownerCtx, projectId, { name: 'Parity run', plannerKey: 'office-test' });
       analysisId = analysis.id;
       const begun = await beginFileUploadUseCase(ownerCtx, analysis.id, {
         name: 'plan.pdf',

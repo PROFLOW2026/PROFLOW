@@ -1,4 +1,5 @@
-import { applyEdits, type ApplyEditsContext } from '../domain/edits';
+import { applyEdits, applyLinearEdits, type ApplyEditsContext } from '../domain/edits';
+import { linearForBoq } from '../domain/linear';
 import { computeBoq, type ComputeBoqInput } from '../domain/boq-engine';
 import { enrichDetectionsWithLegendIdentity } from '../domain/legend-identity';
 import { applyLegendZonePolicy } from '../domain/legend-zone-policy';
@@ -97,7 +98,7 @@ export function rebuildViewFromEdits(input: {
     areas,
     catalog: input.view.catalog,
     ruleSet: input.view.ruleSet,
-    linear: [],
+    linear: linearForBoq(input.view.linear ?? [], input.edits),
     state: input.view.summary.status === 'approved' ? 'approved' : 'draft',
     floorBySheet: buildFloorMap({ ...input.view, sheets }),
     twinIdByDetectionId,
@@ -110,6 +111,7 @@ export function rebuildViewFromEdits(input: {
     sheets,
     areas,
     detections,
+    linear: applyLinearEdits(input.view.linear ?? [], input.edits),
     boq,
     appliedEdits: [...input.edits],
     planReviewConfirmed: planReviewConfirmed(input.edits),

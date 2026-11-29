@@ -54,6 +54,24 @@ export const reviewReasonSchema = z.enum([
   'sheet_unassigned',
   /** User marked this plan symbol as not a BOQ item. The geometry stays; quantities do not. */
   'user_excluded',
+  /** Paper-space INSERT — exception, not a primary quantity source. */
+  'paper_space_insert',
+  /** DWG conversion could not prove how many objects were dropped. */
+  'conversion_integrity_unknown',
+  /** Nested inserts: more than one accessory; no verified office split rule. */
+  'multi_accessory_unresolved',
+  /** User reversed an auto/manual confirm. System must not re-confirm unless the user overrides. */
+  'user_unconfirmed',
+  /** Verified library type disagrees with a single unambiguous legend row. */
+  'library_legend_direct_conflict',
+  /** Enlarged detail / typical callout — not counted until the user includes it. */
+  'possible_detail_duplicate',
+  /** Same floor appears on more than one issued sheet — no silent merge. */
+  'same_floor_multi_sheet',
+  /** Overview viewport when an issued layout sheet exists — not a primary count. */
+  'overview_viewport',
+  /** Installation status unknown — may appear in draft, never in an approved BOQ. */
+  'install_unknown',
 ]);
 export type TakeoffReviewReason = z.infer<typeof reviewReasonSchema>;
 
@@ -166,8 +184,23 @@ export const symbolLibraryEntrySchema = z.object({
   typeKey: z.string().min(1),
   label: z.string().optional(),
   createdAtIso: z.string().optional(),
+  /** Present on planner library rows from the database; omitted on worker payloads. */
+  verificationStatus: z.enum(['unverified', 'proposed', 'verified']).optional(),
+  /** Office library version after assign/verify; omitted on worker payloads. */
+  version: z.number().int().positive().optional(),
 });
 export type SymbolLibraryEntry = z.infer<typeof symbolLibraryEntrySchema>;
+
+export const libraryHistoryRowSchema = z.object({
+  id: z.string(),
+  libraryEntryId: z.string(),
+  action: z.string(),
+  fromStatus: z.string().nullable(),
+  toStatus: z.string().nullable(),
+  payload: z.record(z.string(), z.unknown()),
+  createdAtIso: z.string(),
+});
+export type LibraryHistoryRow = z.infer<typeof libraryHistoryRowSchema>;
 
 /** A rule decides how detections become priced quantities. Default rule set = count every detection once. */
 export const measurementRuleSchema = z.object({
@@ -239,6 +272,8 @@ export const workerJobRequestSchema = z.object({
     .object({
       previewMaxEdgePx: z.number().int().min(1000).max(12000).default(6000),
       renderPreview: z.boolean().default(true),
+      /** Skip worker DWG viewport PNG when the WASM plan viewer is shown. */
+      dwgRenderPreview: z.boolean().default(true),
       /** AI legend/text reading. Off unless the Owner configured a provider (cost). */
       useAi: z.boolean().default(false),
       legendRegionHints: z
@@ -246,8 +281,16 @@ export const workerJobRequestSchema = z.object({
         .default([]),
       /** External sessions only. Project jobs omit this and keep the previous xref load. */
       resolveXrefByAnchor: z.boolean().optional(),
+      /** `library_import` scans block definitions without requiring INSERT. Default remains plan analysis. */
+      purpose: z.enum(['analysis', 'library_import']).optional(),
     })
-    .default({ previewMaxEdgePx: 6000, renderPreview: true, useAi: false, legendRegionHints: [] }),
+    .default({
+      previewMaxEdgePx: 6000,
+      renderPreview: true,
+      dwgRenderPreview: true,
+      useAi: false,
+      legendRegionHints: [],
+    }),
   catalog: z.array(catalogTypeSchema),
   symbolLibrary: z.array(symbolLibraryEntrySchema).default([]),
   callback: workerCallbackSchema,
@@ -328,6 +371,14 @@ export const workerDetectionSchema = z.object({
   maskB64: z.string().optional(),
   /** Fingerprint of the DWG block definition. Rotation, scale and mirror of an insert do not change it. */
   geometryHash: z.string().min(8).optional(),
+  /** Distinct inner INSERT names when the definition is a real multi-accessory group. Absent on older jobs. */
+  innerLeafCount: z.number().int().nonnegative().optional(),
+  attrPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
+  dynamicPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
+  attrFingerprint: z.string().optional(),
+  dynamicState: z.string().optional(),
+  visibilityState: z.string().optional(),
+  paperSpace: z.boolean().optional(),
   native: z.object({ x: z.number(), y: z.number() }).optional(), // pdf pt (unrotated page) or dwg model units
   /** Partial sheets that contain this symbol when the sheet itself was not chosen. */
   candidateSheetKeys: z.array(z.string()).optional(),
@@ -374,6 +425,9 @@ export const workerLinearSchema = z.object({
   lengthMeters: z.number().nonnegative().nullable(), // null when scale is unverified
   lengthPreviewPx: z.number().nonnegative(),
   scaleVerified: z.boolean(),
+  /** Millimetres from ATTRIB/layer text when readable. Absent ≠ invented. */
+  diameterMm: z.number().positive().nullable().optional(),
+  attrPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
 });
 export type WorkerLinear = z.infer<typeof workerLinearSchema>;
 
@@ -404,6 +458,11 @@ export const workerResultSchema = z.object({
   warnings: z.array(workerWarningSchema).default([]),
   errors: z.array(z.object({ code: z.string(), message: z.string(), fileId: z.string().optional(), sheetKey: z.string().optional() })).default([]),
   stats: z.record(z.string(), z.number()).default({}),
+  /** Which geometric sources the engine actually scanned. Absent on older jobs. */
+  sourcesScanned: z.array(z.enum(['model', 'viewports', 'paper', 'exploded', 'xref'])).optional(),
+  /** `unknown` when LibreDWG/ezdxf cannot count dropped objects. Never treat missing as healthy. */
+  conversionIntegrity: z.enum(['ok', 'lossy', 'unknown']).optional(),
+  conversionDropCount: z.number().int().nonnegative().nullable().optional(),
 });
 export type WorkerResult = z.infer<typeof workerResultSchema>;
 
@@ -479,6 +538,12 @@ export const effectiveDetectionSchema = z.object({
   colorHex: z.string().optional(),
   /** User-chosen bill-of-quantities name. Does not change the counted quantity. */
   userLabel: z.string().nullable().optional(),
+  geometryHash: z.string().min(8).optional(),
+  innerLeafCount: z.number().int().nonnegative().optional(),
+  attrPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
+  dynamicPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
+  paperSpace: z.boolean().optional(),
+  installStatus: z.enum(['new', 'existing', 'demolish', 'unknown']).optional(),
 });
 export type EffectiveDetection = z.infer<typeof effectiveDetectionSchema>;
 
@@ -594,6 +659,7 @@ export const analysisSummarySchema = z.object({
   approvedAtIso: z.string().nullable(),
   persistenceMode: takeoffPersistenceModeSchema.default('persistent'),
   archivedAtIso: z.string().nullable().optional(),
+  officeId: z.string().uuid().nullable().optional(),
 });
 export type AnalysisSummary = z.infer<typeof analysisSummarySchema>;
 
@@ -613,6 +679,15 @@ export const takeoffEditSchema = z.discriminatedUnion('op', [
     detectionIds: z.array(z.string()).min(1),
     /** Set when this confirm was copied from a prior analysis of the same DWG. */
     reusedFromAnalysisId: z.string().uuid().optional(),
+    actorType: z.enum(['user', 'system']).optional(),
+    libraryEntryId: z.string().uuid().optional(),
+    knowledgeVersion: z.string().optional(),
+    /** User explicitly re-confirms after `unconfirm`. Required for system to override a sticky unconfirm. */
+    overrideUnconfirm: z.boolean().optional(),
+  }),
+  z.object({
+    op: z.literal('unconfirm'),
+    detectionIds: z.array(z.string()).min(1),
   }),
   z.object({ op: z.literal('delete'), detectionId: z.string() }),
   z.object({ op: z.literal('restore'), detectionId: z.string() }),
@@ -646,8 +721,90 @@ export const takeoffEditSchema = z.discriminatedUnion('op', [
   }),
   /** Separate from per-item review: the user checked the plan for devices the engine missed. */
   z.object({ op: z.literal('confirm_plan_review'), confirmed: z.boolean() }),
+  /** Drop a linear run from the BOQ. The geometry stays on the plan. */
+  z.object({ op: z.literal('set_linear_excluded'), linearId: z.string().min(1), excluded: z.boolean() }),
+  /**
+   * User-verified length audit. The number is stored on the run.
+   * It becomes BOQ metres only when that run's scale is already verified.
+   */
+  z.object({
+    op: z.literal('set_linear_length'),
+    linearId: z.string().min(1),
+    lengthMeters: z.number().finite().nonnegative(),
+  }),
+  /** Confirm linear measurements. Does not invent metres or a scale. */
+  z.object({ op: z.literal('confirm_linear'), linearIds: z.array(z.string().min(1)).min(1) }),
 ]);
 export type TakeoffEdit = z.infer<typeof takeoffEditSchema>;
+
+export const completenessLayerStatusSchema = z.enum(['green', 'blocked', 'unknown']);
+export type CompletenessLayerStatus = z.infer<typeof completenessLayerStatusSchema>;
+
+export const completenessSnapshotSchema = z.object({
+  technical: completenessLayerStatusSchema,
+  identification: completenessLayerStatusSchema,
+  classification: completenessLayerStatusSchema,
+  quantities: completenessLayerStatusSchema,
+  autoConfirmEligible: completenessLayerStatusSchema,
+  finalProduce: completenessLayerStatusSchema,
+  conversionIntegrity: z.enum(['ok', 'lossy', 'unknown']),
+  /**
+   * Measured objects dropped in DWG conversion. Omitted when the worker did not count.
+   * A positive count blocks produce even if `conversionIntegrity` is `ok`.
+   * `0` does not promote `unknown`.
+   */
+  conversionDropCount: z.number().int().nonnegative().optional(),
+  linearIngestEnabled: z.boolean(),
+  templateRequiresLengths: z.boolean(),
+  autoConfirmEnabled: z.boolean(),
+});
+export type CompletenessSnapshotDto = z.infer<typeof completenessSnapshotSchema>;
+
+export const exceptionQueueKindSchema = z.enum([
+  'hard_hold',
+  'unclassified',
+  'legend_conflict',
+  'conversion',
+  'orphan_edit',
+  'linear_unscaled',
+  'multi_accessory',
+  'detail_duplicate',
+  'install_unknown',
+]);
+export type ExceptionQueueKind = z.infer<typeof exceptionQueueKindSchema>;
+export const exceptionQueueItemSchema = z.object({
+  id: z.string(),
+  kind: exceptionQueueKindSchema,
+  detectionId: z.string().optional(),
+  linearId: z.string().optional(),
+  sheetKey: z.string().optional(),
+  reason: reviewReasonSchema.optional(),
+  message: z.string(),
+});
+export type ExceptionQueueItem = z.infer<typeof exceptionQueueItemSchema>;
+
+export const revisionBoqDiffKindSchema = z.enum(['added', 'removed', 'qty_changed', 'length_changed']);
+export const revisionBoqDiffRowSchema = z.object({
+  kind: revisionBoqDiffKindSchema,
+  itemKey: z.string(),
+  typeKey: z.string().nullable().optional(),
+  floorLabel: z.string().nullable().optional(),
+  previousQty: z.number().nullable(),
+  nextQty: z.number().nullable(),
+  previousLengthMeters: z.number().nullable().optional(),
+  nextLengthMeters: z.number().nullable().optional(),
+});
+export type RevisionBoqDiffRow = z.infer<typeof revisionBoqDiffRowSchema>;
+
+export const takeoffApprovalSummarySchema = z.object({
+  id: z.string().uuid(),
+  approvedAtIso: z.string(),
+  reopenedAtIso: z.string().nullable(),
+  ruleSetVersion: z.number().int(),
+  /** 1-based order among approvals for this analysis (oldest = 1). */
+  sequence: z.number().int().positive(),
+});
+export type TakeoffApprovalSummary = z.infer<typeof takeoffApprovalSummarySchema>;
 
 /** Everything the review screen needs in one round trip. `revision` is the optimistic-concurrency token. */
 export const analysisViewSchema = z.object({
@@ -666,6 +823,8 @@ export const analysisViewSchema = z.object({
   workerStats: z.record(z.string(), z.union([z.number(), z.string(), z.record(z.string(), z.string())])).default({}),
   /** Legend rows from the latest ingested job. Empty on older analyses. */
   legend: z.array(workerLegendEntrySchema).default([]),
+  /** Linear runs from the latest ingested job. Empty until Wave 2 ingest is wired. */
+  linear: z.array(workerLinearSchema).default([]),
   permissions: z.object({
     canRun: z.boolean(),
     canEdit: z.boolean(),
@@ -679,6 +838,9 @@ export const analysisViewSchema = z.object({
   appliedEdits: z.array(takeoffEditSchema).optional(),
   /** True only after an explicit plan-completeness confirmation that later quantity edits have not cleared. */
   planReviewConfirmed: z.boolean().optional(),
+  completeness: completenessSnapshotSchema.optional(),
+  exceptionQueue: z.array(exceptionQueueItemSchema).optional(),
+  orphanEdits: z.array(takeoffEditSchema).optional(),
 });
 export type AnalysisView = z.infer<typeof analysisViewSchema>;
 
@@ -698,6 +860,7 @@ export interface TakeoffClientApi {
   getTakeoffInputCapabilities(projectId: string): Promise<{
     persistenceDefault: TakeoffPersistenceMode;
     canPickFromProjectCloud: boolean;
+    canManageLibrary: boolean;
   }>;
   beginFileUpload(analysisId: string, input: { name: string; sizeBytes: number; kind: TakeoffSourceKind }): Promise<{ fileId: string; chunkBytes: number }>;
   linkCloudFile(
@@ -724,6 +887,12 @@ export interface TakeoffClientApi {
   reopenAnalysis(analysisId: string, expectedRevision: number): Promise<AnalysisView>;
   listLibrary(plannerKey: string): Promise<SymbolLibraryEntry[]>;
   deleteLibraryEntry(entryId: string): Promise<void>;
+  /** Scan DWG/DXF block definitions into proposed library rows. Does not require INSERT. */
+  importOfficeLibrary(plannerKey: string, fileIds: string[]): Promise<{ proposedCount: number }>;
+  /** Assign a catalog type to office-library rows. Does not verify. */
+  assignLibraryTypes(entryIds: string[], typeKey: string): Promise<{ assignedCount: number }>;
+  bulkVerifyLibrary(entryIds: string[]): Promise<{ verifiedCount: number }>;
+  listLibraryHistory(entryId: string): Promise<LibraryHistoryRow[]>;
   listRuleSets(projectId: string): Promise<MeasurementRuleSet[]>;
   saveRuleSet(projectId: string, ruleSet: MeasurementRuleSet): Promise<MeasurementRuleSet>;
   setAnalysisRuleSet(analysisId: string, ruleSetId: string, expectedRevision: number): Promise<AnalysisView>;
@@ -732,9 +901,36 @@ export interface TakeoffClientApi {
   createCatalogType(input: CatalogTypeCreateInput): Promise<CatalogType>;
   updateCatalogType(input: CatalogTypeUpdateInput): Promise<CatalogType>;
   archiveCatalogType(input: CatalogTypeArchiveInput): Promise<CatalogType>;
+  listBoqTemplates(): Promise<TakeoffBoqTemplateSummary[]>;
+  saveBoqTemplate(input: TakeoffBoqTemplateDraft): Promise<TakeoffBoqTemplateSummary>;
   /** Returns a same-origin download URL (permission-checked route). */
   requestExport(analysisId: string, kind: ExportKind): Promise<{ url: string; fileName: string }>;
+  /** Immutable approval snapshots for this analysis (newest first). */
+  listAnalysisApprovals(analysisId: string): Promise<TakeoffApprovalSummary[]>;
+  /** Layer-1 BOQ diff between two approval snapshots (previous → next). */
+  compareApprovalBoq(
+    analysisId: string,
+    previousApprovalId: string,
+    nextApprovalId: string,
+  ): Promise<RevisionBoqDiffRow[]>;
 }
+
+export type TakeoffBoqTemplateSummary = {
+  readonly id: string;
+  readonly name: string;
+  readonly version: number;
+  readonly updatedAtIso: string;
+  readonly officeId: string | null;
+  /** Present on list/save for template editors; omitted on lightweight client caches when unused. */
+  readonly chaptersJson?: unknown;
+};
+
+export type TakeoffBoqTemplateDraft = {
+  readonly id?: string;
+  readonly name: string;
+  readonly officeId?: string | null;
+  readonly chaptersJson: unknown;
+};
 
 /** Typed domain errors the UI must handle (mapped by the server layer). */
 export const TAKEOFF_ERROR_CODES = [
@@ -751,5 +947,7 @@ export const TAKEOFF_ERROR_CODES = [
   'catalog_duplicate',
   'catalog_invalid',
   'catalog_type_archived',
+  'planner_key_required',
+  'library_type_required',
 ] as const;
 export type TakeoffErrorCode = (typeof TAKEOFF_ERROR_CODES)[number];

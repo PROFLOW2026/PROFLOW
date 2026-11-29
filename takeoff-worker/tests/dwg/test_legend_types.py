@@ -42,6 +42,11 @@ def _analyze(path: Path, library=None):
     )
 
 
+def _plan_dets(dets):
+    """Quantity detections only — legend-table inserts stay tagged, not counted."""
+    return [d for d in dets if "legend_zone" not in (d.reasons or [])]
+
+
 def test_short_block_names_stay_untyped(tmp_path: Path):
     doc = ezdxf.new("R2010", setup=True)
     doc.layers.add("S-LIGHT")
@@ -93,7 +98,7 @@ def test_legend_hebrew_assigns_type_and_leaves_unnamed_block(tmp_path: Path):
     out = _analyze(p)
 
     by_block: dict[str, list] = {}
-    for det in out.detections:
+    for det in _plan_dets(out.detections):
         by_block.setdefault(det.blockName, []).append(det)
 
     assert len(by_block["SO1"]) == 2
@@ -141,7 +146,7 @@ def test_library_wins_over_legend(tmp_path: Path):
         )
     ]
     out = _analyze(p, library=lib)
-    so = [d for d in out.detections if d.blockName == "SO1"]
+    so = [d for d in _plan_dets(out.detections) if d.blockName == "SO1"]
     assert len(so) == 1
     assert so[0].typeKey == "light.recessed"
     assert so[0].classifiedBy == "library"
@@ -166,7 +171,7 @@ def test_library_wins_over_legend(tmp_path: Path):
         )
     ]
     kept = _analyze(p, library=wrong_shape)
-    kept_so = [d for d in kept.detections if d.blockName == "SO1"]
+    kept_so = [d for d in _plan_dets(kept.detections) if d.blockName == "SO1"]
     assert kept_so[0].typeKey != "light.recessed"
     assert other_planner_is_not_in_this_library[0].plannerKey != lib[0].plannerKey
 

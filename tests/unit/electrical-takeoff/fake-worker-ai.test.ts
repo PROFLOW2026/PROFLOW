@@ -34,7 +34,14 @@ describe('fake worker useAi', () => {
       symbolLibrary: [],
       pairing: [],
       sheetSelection: [],
-      options: { previewMaxEdgePx: 6000, renderPreview: true, useAi: true, legendRegionHints: [] },
+      options: {
+        previewMaxEdgePx: 6000,
+        renderPreview: true,
+        dwgRenderPreview: true,
+        useAi: true,
+        legendRegionHints: [],
+        purpose: 'analysis',
+      },
       callback: {
         progressUrl: 'http://127.0.0.1/progress',
         resultUrl: 'http://127.0.0.1/result',

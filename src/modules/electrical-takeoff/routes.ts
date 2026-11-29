@@ -1,10 +1,15 @@
 import 'server-only';
 
 import { requireExternalContext } from '@/modules/contractor-access';
+import { EXTERNAL_CAPABILITIES, externalGrantCovers } from '@/shared/external';
+import { hasPermission } from '@/shared/permissions/assert';
+import { PERMISSIONS } from '@/shared/permissions/catalog';
+import { importOfficeLibraryBytesAuthorized } from './application/library-import';
+import { TakeoffError } from './domain/errors';
 import { fileRouteError, readRequestBytes } from '@/modules/evidence/http';
 import { requireSession, runInOrgContext } from '@/shared/auth/session';
 import { getAdminDb } from '@/shared/db';
-import { TAKEOFF_CHUNK_BYTES, findArtifact, findFile } from './data/takeoff.repository';
+import { TAKEOFF_CHUNK_BYTES, TAKEOFF_MAX_FILE_BYTES, findArtifact, findFile } from './data/takeoff.repository';
 import { handleTakeoffChunk, TAKEOFF_UPLOAD_HEADERS } from './application/chunk-upload';
 import { resolveTakeoffFileStoreForAnalysis } from './application/takeoff-persistence';
 import {
@@ -47,6 +52,7 @@ export async function handleInternalTakeoffUpload(request: Request, fileId: stri
     const result = await runInOrgContext(session.user.id, session.activeOrganizationId, async (context) => {
       const file = await findFile(context.db, context.organizationId, fileId);
       if (!file) throw new Error('not_found');
+      await assertAnalysisAccess(internalActorFrom(context), file.analysisId, 'manage');
       const store = await resolveTakeoffFileStoreForAnalysis(context.db, context.organizationId, file.analysisId);
       return handleTakeoffChunk({
         db: context.db,
@@ -78,6 +84,7 @@ export async function handleExternalTakeoffUpload(request: Request, fileId: stri
     if (!orgId) return new Response(null, { status: 403 });
     const file = await findFile(external.db, orgId, fileId);
     if (!file) return new Response(null, { status: 404 });
+    await assertAnalysisAccess(externalActorFrom(external), file.analysisId, 'manage');
     const store = await resolveTakeoffFileStoreForAnalysis(external.db, orgId, file.analysisId);
     const result = await handleTakeoffChunk({
       db: external.db,
@@ -392,6 +399,79 @@ function logTakeoffExportFailure(kind: ExportKind, error: unknown): void {
   if (typeof digest === 'string' && digest.startsWith('NEXT_')) return;
   const e = error instanceof Error ? error : new Error(String(error));
   console.error(`[takeoff-export] kind=${kind} ${e.name}: ${e.message}\n${(e.stack ?? '').split('\n').slice(1, 8).join('\n')}`);
+}
+
+function libraryKindFromName(name: string): 'dwg' | 'dxf' | null {
+  const lower = name.trim().toLowerCase();
+  if (lower.endsWith('.dwg')) return 'dwg';
+  if (lower.endsWith('.dxf')) return 'dxf';
+  return null;
+}
+
+async function parseLibraryImportForm(request: Request) {
+  const form = await request.formData();
+  const plannerKey = String(form.get('plannerKey') ?? '').trim();
+  const uploads = form.getAll('files').filter((item): item is File => item instanceof File);
+  const files = [];
+  for (const file of uploads) {
+    const kind = libraryKindFromName(file.name);
+    if (!kind) throw new TakeoffError('file_type_unsupported');
+    if (file.size <= 0) continue;
+    if (file.size > TAKEOFF_MAX_FILE_BYTES) throw new TakeoffError('file_too_large');
+    const bytes = Buffer.from(await file.arrayBuffer());
+    files.push({
+      fileId: `libsrc-${crypto.randomUUID()}`,
+      name: file.name,
+      kind,
+      bytes,
+    });
+  }
+  return { plannerKey, files };
+}
+
+export async function handleInternalLibraryImport(request: Request): Promise<Response> {
+  try {
+    const session = await requireSession();
+    if (!session.activeOrganizationId) return new Response(null, { status: 403 });
+    const { plannerKey, files } = await parseLibraryImportForm(request);
+    const result = await runInOrgContext(session.user.id, session.activeOrganizationId, async (context) => {
+      if (!hasPermission(context, PERMISSIONS.TAKEOFF_LIBRARY_MANAGE)) throw new TakeoffError('forbidden');
+      return importOfficeLibraryBytesAuthorized(context, plannerKey, files);
+    });
+    return Response.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (error) {
+    return fileRouteError(error);
+  }
+}
+
+export async function handleExternalLibraryImport(request: Request): Promise<Response> {
+  try {
+    const external = await requireExternalContext();
+    const organizationId = external.grants[0]?.organizationId;
+    if (!organizationId) return new Response(null, { status: 403 });
+    const allowed = external.grants.some((grant) =>
+      externalGrantCovers(
+        grant,
+        {
+          organizationId: grant.organizationId,
+          projectId: grant.projectId,
+          vendorId: grant.vendorId,
+          subcontractAgreementId: grant.subcontractAgreementId,
+        },
+        EXTERNAL_CAPABILITIES.TAKEOFF_LIBRARY_MANAGE,
+      ),
+    );
+    if (!allowed) return new Response(null, { status: 403 });
+    const { plannerKey, files } = await parseLibraryImportForm(request);
+    const result = await importOfficeLibraryBytesAuthorized(
+      { db: external.db, organizationId },
+      plannerKey,
+      files,
+    );
+    return Response.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (error) {
+    return fileRouteError(error);
+  }
 }
 
 export async function handleExternalExportDownload(request: Request, analysisId: string, kind: ExportKind): Promise<Response> {

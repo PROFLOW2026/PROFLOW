@@ -40,8 +40,11 @@
   gap: 1rem;
 }
 
-[data-pf-design='v9'] [data-pf-slot='sidebar'] {
-  border-inline-end: 1px solid var(--pf-border-subtle);
+/* Nested: Turbopack's Tailwind parser rejects the same descendant selector when it is written flat. */
+[data-pf-design='v9'] {
+  [data-pf-slot='sidebar'] {
+    border-inline-end: 1px solid var(--pf-border-subtle);
+  }
 }
 
 [data-pf-design='v9'] .pf-design-hero,

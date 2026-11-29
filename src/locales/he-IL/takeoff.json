@@ -45,7 +45,8 @@
       "tooLarge": "הקובץ גדול מדי.",
       "empty": "הקובץ ריק.",
       "noFiles": "הוסיפו לפחות קובץ אחד.",
-      "failed": "ההעלאה נכשלה. נסו שוב."
+      "failed": "ההעלאה נכשלה. נסו שוב.",
+      "plannerKeyRequired": "יש לבחור משרד או מפתח מתכנן לפני יצירת ניתוח."
     },
     "plannerKey": "מפתח מתכנן",
     "plannerPlaceholder": "לדוגמה planner-7155",
@@ -143,7 +144,9 @@
     "symbolSize": "גודל הסמן",
     "symbolSizeSmaller": "הקטנה",
     "symbolSizeLarger": "הגדלה",
-    "symbolFocusZoomReset": "איפוס"
+    "symbolFocusZoomReset": "איפוס",
+    "linearOverlayShow": "הצג תוואים",
+    "linearOverlayHide": "הסתר תוואים"
   },
   "tools": {
     "navigate": "ניווט",
@@ -332,7 +335,16 @@
     "symbol_group_candidate": "קבוצת סמל ללא סוג",
     "drawing_noise": "רעש שרטוט",
     "sheet_unassigned": "לא משויך לגיליון",
-    "user_excluded": "הוחרג מכתב הכמויות"
+    "user_excluded": "הוחרג מכתב הכמויות",
+    "paper_space_insert": "בלוק ב-Paper Space — לא מקור ספירה ראשי",
+    "conversion_integrity_unknown": "שלמות המרת DWG לא ניתנת לאימות",
+    "multi_accessory_unresolved": "בלוק עם כמה אביזרים — נדרש כלל פיצול מאומת",
+    "user_unconfirmed": "האישור בוטל על ידי המשתמש",
+    "library_legend_direct_conflict": "סתירה בין ספרייה מאומתת למקרא",
+    "possible_detail_duplicate": "פרט מוגדל — לא נספר עד הכללה מפורשת",
+    "same_floor_multi_sheet": "אותה קומה בכמה גיליונות — אין איחוד שקט",
+    "overview_viewport": "מבט כללי — לא מקור ספירה ראשי",
+    "install_unknown": "סטטוס התקנה לא ידוע"
   },
   "catalogCategory": {
     "all": "הכל",
@@ -426,6 +438,7 @@
     "sideBoq": "כמויות",
     "sideReview": "בקרה",
     "sideSheet": "גיליון",
+    "sideRevisions": "רוויזיות",
     "statusLine": "{total} סימונים · {pending} לבדיקה",
     "reviewNow": "בדיקה",
     "stepReview": "בדיקת אביזרים",
@@ -516,7 +529,45 @@
     "catalog_duplicate": "שם האביזר כבר קיים בארגון. בחרו את הסוג הקיים או שם אחר.",
     "catalog_invalid": "לא ניתן לשמור את סוג האביזר.",
     "catalog_type_archived": "סוג האביזר בארכיון. שחזרו אותו לפני שמירה לספרייה.",
-    "forbidden": "אין הרשאה לפעולה זו."
+    "forbidden": "אין הרשאה לפעולה זו.",
+    "planner_key_required": "יש לבחור משרד או מפתח מתכנן לפני יצירת ניתוח או שמירה לספרייה.",
+    "library_type_required": "יש לשייך סוג אביזר מהקטלוג לפני אימות. לא מאמתים unknown.unclassified."
+  },
+  "boqTemplate": {
+    "title": "תבנית כתב כמויות למשרד",
+    "hint": "סעיפים, נוסחאות סגורות וסדר ייצוא Excel/PDF.",
+    "defaultName": "תבנית משרד",
+    "name": "שם התבנית",
+    "save": "שמירת תבנית",
+    "saveFailed": "שמירת התבנית נכשלה",
+    "invalid": "מבנה התבנית אינו תקין",
+    "openFromRules": "תבנית כתב כמויות",
+    "addItem": "הוספת סעיף",
+    "newItem": "סעיף חדש",
+    "itemNumber": "מספר סעיף",
+    "description": "תיאור",
+    "unit": "יחידה",
+    "typeKey": "מפתח סוג (או מספר מפתחות ל-N:1)",
+    "quantitySource": "מקור כמות",
+    "quantitySourceOptions": {
+      "measured": "מדיד",
+      "calculated": "מחושב",
+      "estimated": "משוער",
+      "manual": "ידני"
+    },
+    "formula": "נוסחה",
+    "noFormula": "ללא נוסחה",
+    "wastePercent": "אחוז פחת",
+    "formulaList": "נוסחאות מותרות בלבד — אין ניחוש אוטומטי.",
+    "versionCount": "{count, plural, one {# תבנית שמורה} other {# תבניות שמורות}}",
+    "formulas": {
+      "identity": "כמות כפי שנמדדה",
+      "waste_percent": "פחת (אחוז)",
+      "round": "עיגול",
+      "bundle_ceil": "קומפלט — תקרת חבילות",
+      "sheet_multiplier": "מכפיל גיליון",
+      "floor_multiplier": "מכפיל קומה"
+    }
   },
   "rules": {
     "open": "כללי מדידה",
@@ -539,7 +590,35 @@
     "open": "ספריית סמלים",
     "title": "ספריית סמלים של המתכנן",
     "planner": "מתכנן: {key}",
+    "plannerScope": "היקף מתכנן",
+    "searchPlanner": "חיפוש בספריית המתכנן",
+    "searchPlannerPlaceholder": "שם סמל או מפתח סוג…",
     "empty": "אין סמלים שמורים",
+    "emptyTitle": "אין עדיין סמלים שמורים",
+    "emptyBody": "סמלים שנשמרו מניתוחים קודמים יופיעו כאן. אפשר לשמור סמל מתוך סקירת הניתוח כשיש הרשאת ניהול ספרייה.",
+    "emptySearchTitle": "אין תוצאות לחיפוש",
+    "emptySearchBody": "נסו מילה אחרת או נקו את שדה החיפוש.",
+    "officeTitle": "קטלוג משרד",
+    "officeSearch": "חיפוש בקטלוג המשרד…",
+    "officeEmptyTitle": "קטלוג המשרד ריק",
+    "officeEmptyBody": "ייבאו הגדרות בלוק מ-DWG/DXF (בלי INSERT) או אשרו הצעות מהרשימה. השורות לא ייכנסו להתאמה אוטומטית עד אימות מרוכז.",
+    "officeEmptySearch": "אין התאמות בקטלוג המשרד לחיפוש הזה.",
+    "officeManageHint": "ניהול קטלוג המשרד דורש הרשאת takeoff.library.manage.",
+    "officeWave2Hint": "ייבוא DWG/DXF סורק הגדרות בלוק בלבד. שורות חדשות נשמרות כהצעה עד אימות.",
+    "officeImport": "ייבוא מקבצי הניתוח",
+    "officeImportFiles": "ייבוא מ-DWG/DXF בלי ניתוח",
+    "officeBulkAssign": "שיוך סוג לנבחרים ({count})",
+    "officeBulkVerify": "אימות נבחרים ({count})",
+    "officeVerifyNeedsType": "יש לשייך סוג אביזר מהקטלוג לפני אימות. לא מאמתים unknown.unclassified.",
+    "officeUnclassified": "לא מסווג",
+    "officePreview": "תצוגה מקדימה",
+    "officePreviewMask": "תבנית צורה שמורה לבלוק זה.",
+    "officeHistoryEmpty": "אין עדיין היסטוריית גרסאות לשורה זו.",
+    "officeVersion": "גרסה {version}",
+    "officePlannerKeyHint": "מפתח מתכנן / משרד — בלי לפתוח ניתוח",
+    "statusProposed": "הצעה",
+    "statusUnverified": "לא מאומת",
+    "statusVerified": "מאומת",
     "delete": "מחק"
   },
   "scale": {
@@ -586,5 +665,91 @@
     "floorPlaceholder": "לדוגמה קומה 2",
     "scaleRatio": "מכנה קנה מידה (1:N)",
     "verifyScale": "אשר קנה מידה"
+  },
+  "completeness": {
+    "title": "שש שכבות שלמות",
+    "conversionIntegrity": "שלמות המרה",
+    "exceptionCount": "{count} חריגים פתוחים",
+    "autoConfirmEligible": "כשירים לאישור אוטומטי — ללא חסימה",
+    "autoConfirmBlocked": "אישור אוטומטי חסום לחלק מהפריטים",
+    "produceAllowed": "הפקת כתב כמויות מאושרת לפי שכבת 6",
+    "produceBlocked": "הפקה חסומה — יש לטפל בחריגים ובשלמות",
+    "produceBlockedExceptions": "חריגים פתוחים",
+    "produceBlockedConversion": "שלמות המרה לא מאומתת",
+    "produceBlockedAction": "לא ניתן לאשר או לייצא לפני סגירת חריגים ושכבת 6",
+    "fullCheckLabel": "מצב בדיקה מלאה (ללא אישור אוטומטי)",
+    "fullCheckHint": "מקומי בלבד בגל 3 — בגל 4 יישמר בשרת. כל הזיהויים יידרשו לבדיקה ידנית.",
+    "layer": {
+      "technical": "טכני",
+      "identification": "זיהוי",
+      "classification": "סיווג",
+      "quantities": "כמויות",
+      "autoConfirmEligible": "כשירות לאישור",
+      "finalProduce": "הפקה סופית"
+    },
+    "status": {
+      "green": "תקין",
+      "blocked": "חסום",
+      "unknown": "לא ידוע"
+    },
+    "conversion": {
+      "ok": "תקין",
+      "lossy": "עם אובדן",
+      "unknown": "לא אומת"
+    }
+  },
+  "revisions": {
+    "title": "השוואת אישורי כתב כמויות",
+    "hint": "בחרו שני snapshots מאושרים לראות נוסף, הוסר, שינוי כמות או שינוי אורך (מ\"א).",
+    "loadingApprovals": "טוען אישורים…",
+    "loadFailed": "לא ניתן לטעון היסטוריית אישורים",
+    "noApprovals": "עדיין אין אישורים שמורים לניתוח זה",
+    "previousApproval": "אישור קודם (בסיס)",
+    "nextApproval": "אישור חדש",
+    "pickApproval": "בחרו אישור",
+    "approvalOption": "אישור #{index} · {date}{reopened}",
+    "reopenedTag": " · נפתח מחדש",
+    "sameApproval": "יש לבחור שני אישורים שונים להשוואה",
+    "filterKind": "סוג שינוי",
+    "refreshDiff": "רענון הפרש",
+    "diffLoading": "מחשב הפרש…",
+    "noChanges": "אין שינויים בין שני האישורים",
+    "noFilterMatches": "אין שורות לפי המסנן",
+    "qtyChange": "{previous} → {next}{unit}",
+    "unitMeters": " מ\"א",
+    "kind": {
+      "added": "נוסף",
+      "removed": "הוסר",
+      "qty_changed": "שינוי כמות",
+      "length_changed": "שינוי אורך"
+    }
+  },
+  "exceptionQueue": {
+    "title": "תור חריגים",
+    "queueCount": "{shown} מוצגים · {total} בסך הכל",
+    "filterType": "סוג (typeKey)",
+    "filterStatus": "סטטוס",
+    "filterSheet": "גיליון",
+    "filterKind": "סוג חריג",
+    "filterBoq": "שורת כתב כמויות",
+    "filterBoqPlaceholder": "סוג או טקסט…",
+    "filterAny": "הכל",
+    "statusSuggested": "מוצע",
+    "statusConfirmed": "מאושר",
+    "emptyClear": "אין חריגים פתוחים בתור",
+    "emptyFilter": "אין פריטים לפי המסנן",
+    "orphansTitle": "עריכות יתומות (דורשות טיפול)",
+    "orphanRow": "עריכה ללא יעד: {op}",
+    "kind": {
+      "hard_hold": "עצירה קשה",
+      "unclassified": "לא מסווג",
+      "legend_conflict": "סתירת מקרא",
+      "conversion": "המרה",
+      "orphan_edit": "עריכה יתומה",
+      "linear_unscaled": "אורך ללא קנה מידה",
+      "multi_accessory": "כמה אביזרים",
+      "detail_duplicate": "פרט מוגדל",
+      "install_unknown": "התקנה לא ידועה"
+    }
   }
 }

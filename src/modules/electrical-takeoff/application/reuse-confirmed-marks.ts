@@ -83,7 +83,7 @@ export async function applyConfirmReusePlans(
   const edits: TakeoffEdit[] = [];
   for (const plan of plans) {
     const edit = buildReusedConfirmEdit(plan.transferIds, plan.sourceAnalysisId);
-    if (edit) edits.push(edit);
+    if (edit?.op === 'confirm') edits.push(edit);
   }
   if (edits.length === 0) {
     return { transferred: 0, skipped: 0, sourceAnalysisIds: [] };
@@ -112,7 +112,10 @@ export async function applyConfirmReusePlans(
   };
 }
 
-/** After a worker ingest: copy proven confirms from older analyses of the same source file. Idempotent. */
+/**
+ * After a worker ingest: copy proven confirms from older analyses of the same source file.
+ * Idempotent. Unconfirm and local exclusions stay on the source analysis.
+ */
 export async function reuseConfirmedMarksFromPriorAnalyses(
   db: DbExecutor,
   organizationId: string,
