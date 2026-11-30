@@ -16,8 +16,9 @@ import {
 import {
   assignLibraryEntryType,
   attachPlannerLibraryOfficeId,
-  ensureDesignOfficeForPlannerKey,
+  findDesignOffice,
   findFile,
+  findOfficeIdByPlannerKey,
   insertLibraryHistory,
   listLibrary,
   listLibraryEntriesByIds,
@@ -25,9 +26,9 @@ import {
   upsertLibraryEntry,
   verifyLibraryEntries,
 } from '../data/takeoff.repository';
-import { resolveTakeoffFileStoreForAnalysis } from './takeoff-persistence';
 import { asServiceRoleWrite } from '@/shared/db/service-role-write';
-import { scanLibraryProposalsFromFiles, type LibraryScanFileInput } from './library-import-scan';
+import { type LibraryScanFileInput } from './library-import-scan';
+import { scanLibraryProposalsFromTakeoffFiles, startLibraryImportFromBuffers } from './library-import-job';
 import { loadCatalogForOrg } from './org-catalog';
 import type { LibraryHistoryRow } from '../domain/contracts';
 
@@ -77,12 +78,7 @@ async function persistProposedRows(
   const existing = await listLibrary(context.db, context.organizationId, planner);
   let proposedCount = 0;
   await asServiceRoleWrite(context.db, async () => {
-    const officeId = await ensureDesignOfficeForPlannerKey(
-      context.db,
-      context.organizationId,
-      planner,
-      context.userId,
-    );
+    const officeId = await findOfficeIdByPlannerKey(context.db, context.organizationId, planner);
     if (officeId) {
       await attachPlannerLibraryOfficeId(context.db, context.organizationId, planner, officeId);
     }
@@ -118,31 +114,37 @@ export async function importOfficeLibraryUseCase(
   plannerKey: string,
   fileIds: string[],
 ): Promise<{ proposedCount: number }> {
-  const planner = normalizePlannerKey(plannerKey);
+  let resolved = plannerKey;
+  try {
+    const office = await findDesignOffice(context.db, context.organizationId, plannerKey);
+    if (office) resolved = office.slug;
+  } catch {
+    resolved = plannerKey;
+  }
+  const planner = normalizePlannerKey(resolved);
   if (isUnknownPlannerKey(planner)) {
     throw new TakeoffError('planner_key_required');
   }
   assertPermission(context, PERMISSIONS.TAKEOFF_LIBRARY_MANAGE);
   if (fileIds.length === 0) return { proposedCount: 0 };
 
-  const scanInputs: LibraryScanFileInput[] = [];
+  const scanInputs: { fileId: string; name: string; kind: 'dwg' | 'dxf'; analysisId: string; sizeBytes: number; sha256?: string | null }[] = [];
 
   for (const fileId of fileIds) {
     const file = await findFile(context.db, context.organizationId, fileId);
     if (!file || file.uploadState !== 'complete') continue;
     if (file.kind !== 'dwg' && file.kind !== 'dxf') continue;
-    const store = await resolveTakeoffFileStoreForAnalysis(context.db, context.organizationId, file.analysisId);
-    const stream = await store.openReadStream({ organizationId: context.organizationId, fileId, rangeHeader: null });
-    const bytes = Buffer.from(await new Response(stream.body).arrayBuffer());
     scanInputs.push({
       fileId: file.id,
       name: file.name,
       kind: file.kind,
-      bytes,
+      analysisId: file.analysisId,
+      sizeBytes: file.sizeBytes,
+      sha256: file.sha256,
     });
   }
 
-  const proposals = await scanLibraryProposalsFromFiles(scanInputs);
+  const proposals = await scanLibraryProposalsFromTakeoffFiles(context.organizationId, scanInputs);
   return {
     proposedCount: await persistProposedRows(
       context,
@@ -152,26 +154,47 @@ export async function importOfficeLibraryUseCase(
   };
 }
 
+export async function persistLibraryImportProposals(
+  context: { organizationId: string; userId?: string },
+  plannerKey: string,
+  proposals: readonly {
+    fileId: string;
+    signature: string;
+    geometryHash: string;
+    label: string;
+    blockName: string;
+    attrTags: readonly string[];
+  }[],
+  files: readonly Pick<LibraryScanFileInput, 'fileId' | 'name'>[],
+): Promise<number> {
+  const planner = normalizePlannerKey(plannerKey);
+  if (isUnknownPlannerKey(planner)) throw new TakeoffError('planner_key_required');
+  const { getAdminDb, withTransaction } = await import('@/shared/db/client');
+  return withTransaction(getAdminDb(), async (tx) =>
+    persistProposedRows(
+      { db: tx, organizationId: context.organizationId, userId: context.userId },
+      planner,
+      proposedRowsWithImportSource(planner, proposals, files),
+    ),
+  );
+}
+
 /** Scan uploaded DWG/DXF bytes into proposed library rows — no analysis or project required. */
 export async function importOfficeLibraryBytesUseCase(
   context: OrgContext,
   plannerKey: string,
   files: readonly LibraryScanFileInput[],
-): Promise<{ proposedCount: number }> {
+): Promise<{ jobId: string; proposedCount: number }> {
   const planner = normalizePlannerKey(plannerKey);
   if (isUnknownPlannerKey(planner)) {
     throw new TakeoffError('planner_key_required');
   }
   assertPermission(context, PERMISSIONS.TAKEOFF_LIBRARY_MANAGE);
-  if (files.length === 0) return { proposedCount: 0 };
-  const proposals = await scanLibraryProposalsFromFiles(files);
-  return {
-    proposedCount: await persistProposedRows(
-      context,
-      planner,
-      proposedRowsWithImportSource(planner, proposals, files),
-    ),
-  };
+  if (files.length === 0) return { jobId: '', proposedCount: 0 };
+  const job = await startLibraryImportFromBuffers(context.organizationId, planner, files, {
+    userId: context.userId,
+  });
+  return { jobId: job.jobId, proposedCount: 0 };
 }
 
 /** Permission already checked by the caller (internal action or contractor grant). */
@@ -179,20 +202,17 @@ export async function importOfficeLibraryBytesAuthorized(
   context: LibraryWriteCtx,
   plannerKey: string,
   files: readonly LibraryScanFileInput[],
-): Promise<{ proposedCount: number }> {
+): Promise<{ jobId: string; proposedCount: number }> {
   const planner = normalizePlannerKey(plannerKey);
   if (isUnknownPlannerKey(planner)) {
     throw new TakeoffError('planner_key_required');
   }
-  if (files.length === 0) return { proposedCount: 0 };
-  const proposals = await scanLibraryProposalsFromFiles(files);
-  return {
-    proposedCount: await persistProposedRows(
-      context,
-      planner,
-      proposedRowsWithImportSource(planner, proposals, files),
-    ),
-  };
+  if (files.length === 0) return { jobId: '', proposedCount: 0 };
+  const job = await startLibraryImportFromBuffers(context.organizationId, planner, files, {
+    officeId: undefined,
+    userId: context.userId,
+  });
+  return { jobId: job.jobId, proposedCount: 0 };
 }
 
 export async function assignLibraryTypesUseCase(
@@ -216,12 +236,7 @@ export async function assignLibraryTypesUseCase(
   const planner = normalizePlannerKey(rows[0]?.plannerKey);
   if (!isUnknownPlannerKey(planner)) {
     await asServiceRoleWrite(context.db, async () => {
-      const officeId = await ensureDesignOfficeForPlannerKey(
-        context.db,
-        context.organizationId,
-        planner,
-        context.userId,
-      );
+      const officeId = await findOfficeIdByPlannerKey(context.db, context.organizationId, planner);
       if (officeId) {
         await attachPlannerLibraryOfficeId(context.db, context.organizationId, planner, officeId);
       }
@@ -291,12 +306,7 @@ export async function bulkVerifyLibraryUseCase(
   const planner = normalizePlannerKey(rows[0]?.plannerKey);
   if (!isUnknownPlannerKey(planner)) {
     await asServiceRoleWrite(context.db, async () => {
-      const officeId = await ensureDesignOfficeForPlannerKey(
-        context.db,
-        context.organizationId,
-        planner,
-        context.userId,
-      );
+      const officeId = await findOfficeIdByPlannerKey(context.db, context.organizationId, planner);
       if (officeId) {
         await attachPlannerLibraryOfficeId(context.db, context.organizationId, planner, officeId);
       }

@@ -1,12 +1,17 @@
 import { createHash } from 'node:crypto';
 import { BOQ_XLSX_DRAFT_BANNER } from '@/modules/electrical-takeoff/domain/boq-warnings';
+import { takeoffEditSchema } from '@/modules/electrical-takeoff/domain/contracts';
+import { isQuantityIdentityLine } from '@/modules/electrical-takeoff/domain/legend-identity';
+import { canApproveManuallyAfterReview } from '@/modules/electrical-takeoff/domain/produce-fail-closed';
+import { TAKEOFF_MESSAGES_HE } from '@/modules/electrical-takeoff/domain/errors';
 import { externalAnalysisView, type ExternalReviewSource } from './review-view';
 import { externalAnnotatedPdfFromSession, externalBoqPdfRequest, externalWorkerRequest } from './worker-request';
 import type { WorkerJobRequest } from '@/modules/electrical-takeoff/domain/contracts';
 import { manualChoiceKey, resolveExternalXrefFile, type XrefIdentity } from '../domain/identity';
-import { partCount, type ExternalSessionService } from '../domain/session-service';
+import { partCount, type ExternalSessionService, type ToolSession } from '../domain/session-service';
 import { sessionReadable } from '../domain/session-rules';
 import { sessionDisplayMessage } from '../domain/takeoff-poll';
+import { isAnalysisDrawingName } from '../domain/local-files';
 
 export interface ToolActor {
   organizationId: string;
@@ -52,6 +57,40 @@ function own(service: ExternalSessionService, sessionId: string, actor: ToolActo
 /** Excel keeps the existing draft banner until the temporary approval, and keeps real warnings after it. */
 export function externalExportBanner(reviewedAt: Date | null, warnings: readonly string[]): string[] {
   return reviewedAt ? [...warnings] : [BOQ_XLSX_DRAFT_BANNER, ...warnings];
+}
+
+function sessionReviewView(session: ToolSession, sessionId: string, now: Date) {
+  const payload = session.resultPayload;
+  if (!payload || typeof payload !== 'object') return null;
+  const record = payload as {
+    sheets?: unknown;
+    detections?: unknown;
+    legend?: unknown;
+    warnings?: unknown;
+  };
+  return externalAnalysisView({
+    sessionId,
+    revision: session.revision,
+    reviewedAt: session.reviewedAt,
+    updatedAt: session.resultStoredAt ?? now,
+    files: [...session.files.values()].map((file) => ({
+      id: file.logicalId,
+      name: file.relativePath,
+      kind: file.relativePath.toLowerCase().endsWith('.pdf') || file.role === 'pdf'
+        ? 'pdf'
+        : file.relativePath.toLowerCase().endsWith('.dxf') || file.role === 'dxf'
+          ? 'dxf'
+          : 'dwg',
+      size: file.size,
+      sha256: file.sha256,
+    })),
+    sheets: (Array.isArray(record.sheets) ? record.sheets : []) as ExternalReviewSource['sheets'],
+    detections: (Array.isArray(record.detections) ? record.detections : []) as ExternalReviewSource['detections'],
+    legend: (Array.isArray(record.legend) ? record.legend : []) as ExternalReviewSource['legend'],
+    warnings: (Array.isArray(record.warnings) ? record.warnings : []) as ExternalReviewSource['warnings'],
+    edits: session.edits.flatMap((edit) => (edit.op && typeof edit.op === 'object' ? [edit.op as never] : [])),
+    canEdit: sessionReadable({ status: session.status, expiresAt: session.expiresAt, closedAt: session.closedAt, now }),
+  });
 }
 
 export function dispatchExternalTools(service: ExternalSessionService, command: ToolCommand, now = new Date()): ToolResult {
@@ -167,6 +206,8 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
       if (command.workerSupportsExternal === false) return { status: 503, body: { error: 'worker_capability' } };
       const files = [...session.files.values()];
       if (files.length === 0 || files.some((file) => !file.sha256)) return { status: 422, body: { error: 'files_unlocked' } };
+      const analysisFiles = files.filter((file) => isAnalysisDrawingName(file.relativePath));
+      if (analysisFiles.length === 0) return { status: 422, body: { error: 'no_drawings' } };
       if (session.status !== 'uploading' && session.status !== 'failed') return { status: 409, body: { error: 'conflict' } };
       const job = service.analyze(sessionId, requestId, `job-${requestId}`);
       if (!job.created || !command.origin) return { status: job.created ? 202 : 200, body: job };
@@ -175,7 +216,7 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
         sessionId,
         jobId: job.workerJobId,
         origin: command.origin,
-        files: files.map((file) => ({
+        files: analysisFiles.map((file) => ({
           logicalId: file.logicalId,
           name: file.relativePath,
           size: file.size,
@@ -187,12 +228,27 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
     }
 
     if (command.method === 'POST' && action === 'edits') {
-      const rawSeq = Number(command.body?.seq);
-      const seq = Number.isInteger(rawSeq) && rawSeq > 0 && rawSeq <= 2147483647 ? rawSeq : session.revision;
+      if (!actor.canTakeoff) return { status: 403, body: { error: 'forbidden' } };
       const expected = Number(command.body?.expectedRevision);
       if (expected !== session.revision) return { status: 409, body: { error: 'revision' } };
+      const rawOps = Array.isArray(command.body?.ops)
+        ? command.body.ops
+        : command.body?.op !== undefined
+          ? [command.body.op]
+          : [];
+      const parsed: { seq?: number; op: unknown }[] = [];
+      for (const [index, raw] of rawOps.entries()) {
+        const result = takeoffEditSchema.safeParse(raw);
+        if (!result.success) return { status: 422, body: { error: 'invalid_op' } };
+        const rawSeq = Array.isArray(command.body?.ops) ? Number.NaN : Number(command.body?.seq);
+        const seq =
+          Number.isInteger(rawSeq) && rawSeq > 0 && rawSeq <= 2147483647
+            ? rawSeq
+            : session.revision + index;
+        parsed.push({ seq, op: result.data });
+      }
       const before = session.reviewedAt;
-      service.edit(sessionId, seq, command.body?.op ?? null);
+      service.editMany(sessionId, parsed);
       return {
         status: 200,
         body: { revision: session.revision, reviewedAt: session.reviewedAt, clearedApproval: before !== null && session.reviewedAt === null },
@@ -212,46 +268,47 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
       if (session.status === 'expired' || !sessionReadable({ status: session.status, expiresAt: session.expiresAt, closedAt: session.closedAt, now })) {
         return { status: 410, body: { error: 'gone' } };
       }
-      const payload = session.resultPayload;
-      if (!payload || typeof payload !== 'object') {
+      const view = sessionReviewView(session, sessionId, now);
+      if (!view) {
         const persistFailed = session.status === 'ready' || session.status === 'reviewed';
         return { status: 409, body: { error: persistFailed ? 'result_unreadable' : 'result_missing' } };
       }
-      const record = payload as {
-        sheets?: unknown;
-        detections?: unknown;
-        legend?: unknown;
-        warnings?: unknown;
-      };
-      const view = externalAnalysisView({
-        sessionId,
-        revision: session.revision,
-        reviewedAt: session.reviewedAt,
-        updatedAt: session.resultStoredAt ?? now,
-        files: [...session.files.values()].map((file) => ({
-          id: file.logicalId,
-          name: file.relativePath,
-          kind: file.relativePath.toLowerCase().endsWith('.pdf') || file.role === 'pdf'
-            ? 'pdf'
-            : file.relativePath.toLowerCase().endsWith('.dxf') || file.role === 'dxf'
-              ? 'dxf'
-              : 'dwg',
-          size: file.size,
-          sha256: file.sha256,
-        })),
-        sheets: (Array.isArray(record.sheets) ? record.sheets : []) as ExternalReviewSource['sheets'],
-        detections: (Array.isArray(record.detections) ? record.detections : []) as ExternalReviewSource['detections'],
-        legend: (Array.isArray(record.legend) ? record.legend : []) as ExternalReviewSource['legend'],
-        warnings: (Array.isArray(record.warnings) ? record.warnings : []) as ExternalReviewSource['warnings'],
-        edits: session.edits.flatMap((edit) => (edit.op && typeof edit.op === 'object' ? [edit.op as never] : [])),
-        canEdit: sessionReadable({ status: session.status, expiresAt: session.expiresAt, closedAt: session.closedAt, now }),
-      });
       return { status: 200, body: view as unknown as Record<string, unknown> };
     }
 
     if (command.method === 'POST' && action === 'review') {
+      if (!actor.canTakeoff) return { status: 403, body: { error: 'forbidden' } };
       if (session.reviewedAt) return { status: 200, body: { reviewedAt: session.reviewedAt.toISOString() } };
       if (session.status !== 'ready') return { status: 409, body: { error: 'conflict' } };
+      const view = sessionReviewView(session, sessionId, now);
+      if (!view) return { status: 409, body: { error: 'result_unreadable' } };
+      const planReviewConfirmed = Boolean(view.planReviewConfirmed);
+      const hasQuantityLine = view.boq.lines.some(isQuantityIdentityLine);
+      if (
+        !canApproveManuallyAfterReview({
+          unclassifiedCount: view.boq.unclassifiedCount,
+          needsReviewCount: view.boq.needsReviewCount,
+          planReviewConfirmed,
+          hasQuantityLine,
+        })
+      ) {
+        return {
+          status: 409,
+          body: {
+            error: 'incomplete',
+            unclassifiedCount: view.boq.unclassifiedCount,
+            needsReviewCount: view.boq.needsReviewCount,
+            planReviewConfirmed,
+            hasQuantityLine,
+            message: planReviewConfirmed
+              ? TAKEOFF_MESSAGES_HE.approval_blocked_review
+              : TAKEOFF_MESSAGES_HE.approval_blocked_plan_review,
+            messageKey: planReviewConfirmed
+              ? 'takeoff.errors.approval_blocked_review'
+              : 'takeoff.errors.approval_blocked_plan_review',
+          },
+        };
+      }
       service.review(sessionId, now);
       return { status: 200, body: { reviewedAt: now.toISOString() } };
     }
@@ -351,6 +408,7 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
     if (code === 'conflict') return { status: 409, body: { error: code } };
     if (code === 'gone') return { status: 410, body: { error: code } };
     if (code === 'terminal_token' || code === 'progress_token') return { status: 401, body: { error: code } };
+    if (code === 'content_conflict') return { status: 409, body: { error: code } };
     if (code === 'storage_unavailable' || code === 'result_persist_failed') {
       return { status: 503, body: { error: code } };
     }

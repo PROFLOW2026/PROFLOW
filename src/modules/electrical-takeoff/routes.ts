@@ -9,7 +9,21 @@ import { TakeoffError } from './domain/errors';
 import { fileRouteError, readRequestBytes } from '@/modules/evidence/http';
 import { requireSession, runInOrgContext } from '@/shared/auth/session';
 import { getAdminDb } from '@/shared/db';
-import { TAKEOFF_CHUNK_BYTES, TAKEOFF_MAX_FILE_BYTES, findArtifact, findFile } from './data/takeoff.repository';
+import { TAKEOFF_CHUNK_BYTES, TAKEOFF_MAX_FILE_BYTES, findArtifact, findDesignOffice, findFile } from './data/takeoff.repository';
+import {
+  applyLibraryImportProgress,
+  applyLibraryImportResult,
+  completeLibraryImportFile,
+  createLibraryImportJob,
+  getLibraryImportJobPublic,
+  libraryImportTokenMatches,
+  loadLibraryImportMeta,
+  putLibraryImportPart,
+  readLibraryImportFileBytes,
+  startLibraryImportJob,
+  storeLibraryImportArtifact,
+  LIBRARY_IMPORT_PART_BYTES,
+} from './application/library-import-job';
 import { handleTakeoffChunk, TAKEOFF_UPLOAD_HEADERS } from './application/chunk-upload';
 import { resolveTakeoffFileStoreForAnalysis } from './application/takeoff-persistence';
 import {
@@ -411,12 +425,15 @@ function libraryKindFromName(name: string): 'dwg' | 'dxf' | null {
 async function parseLibraryImportForm(request: Request) {
   const form = await request.formData();
   const plannerKey = String(form.get('plannerKey') ?? '').trim();
+  const officeId = String(form.get('officeId') ?? '').trim();
   const uploads = form.getAll('files').filter((item): item is File => item instanceof File);
   const files = [];
   for (const file of uploads) {
     const kind = libraryKindFromName(file.name);
     if (!kind) throw new TakeoffError('file_type_unsupported');
     if (file.size <= 0) continue;
+    /** Direct FormData must fit a Vercel request body. Larger DWG files use takeoff storage + fileIds. */
+    if (file.size > 3_500_000) throw new TakeoffError('file_too_large');
     if (file.size > TAKEOFF_MAX_FILE_BYTES) throw new TakeoffError('file_too_large');
     const bytes = Buffer.from(await file.arrayBuffer());
     files.push({
@@ -426,17 +443,32 @@ async function parseLibraryImportForm(request: Request) {
       bytes,
     });
   }
-  return { plannerKey, files };
+  return { plannerKey, officeId, files };
+}
+
+async function plannerKeyForLibraryImport(
+  db: DbExecutor,
+  organizationId: string,
+  plannerKey: string,
+  officeId: string,
+): Promise<string> {
+  if (officeId) {
+    const office = await findDesignOffice(db, organizationId, officeId);
+    if (!office) throw new TakeoffError('not_found');
+    return office.slug;
+  }
+  return plannerKey;
 }
 
 export async function handleInternalLibraryImport(request: Request): Promise<Response> {
   try {
     const session = await requireSession();
     if (!session.activeOrganizationId) return new Response(null, { status: 403 });
-    const { plannerKey, files } = await parseLibraryImportForm(request);
+    const { plannerKey, officeId, files } = await parseLibraryImportForm(request);
     const result = await runInOrgContext(session.user.id, session.activeOrganizationId, async (context) => {
       if (!hasPermission(context, PERMISSIONS.TAKEOFF_LIBRARY_MANAGE)) throw new TakeoffError('forbidden');
-      return importOfficeLibraryBytesAuthorized(context, plannerKey, files);
+      const key = await plannerKeyForLibraryImport(context.db, context.organizationId, plannerKey, officeId);
+      return importOfficeLibraryBytesAuthorized(context, key, files);
     });
     return Response.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
@@ -462,10 +494,11 @@ export async function handleExternalLibraryImport(request: Request): Promise<Res
       ),
     );
     if (!allowed) return new Response(null, { status: 403 });
-    const { plannerKey, files } = await parseLibraryImportForm(request);
+    const { plannerKey, officeId, files } = await parseLibraryImportForm(request);
+    const key = await plannerKeyForLibraryImport(external.db, organizationId, plannerKey, officeId);
     const result = await importOfficeLibraryBytesAuthorized(
       { db: external.db, organizationId },
-      plannerKey,
+      key,
       files,
     );
     return Response.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -493,6 +526,150 @@ export async function handleExternalExportDownload(request: Request, analysisId:
     });
   } catch (error) {
     logTakeoffExportFailure(kind, error);
+    return fileRouteError(error);
+  }
+}
+
+export async function handleLibraryImportWorker(
+  request: Request,
+  organizationId: string,
+  jobId: string,
+  action: string,
+  fileId?: string,
+): Promise<Response> {
+  try {
+    const meta = await loadLibraryImportMeta(organizationId, jobId);
+    if (!meta) return new Response(null, { status: 404 });
+    if (!libraryImportTokenMatches(meta, bearer(request))) return new Response(null, { status: 401 });
+    if (request.method === 'GET' && action === 'file' && fileId) {
+      const stored = await readLibraryImportFileBytes(meta, fileId);
+      if (!stored) return new Response(null, { status: 404 });
+      return new Response(Buffer.from(stored.bytes), {
+        headers: {
+          'Content-Type': stored.contentType,
+          'Content-Length': String(stored.bytes.byteLength),
+          'Cache-Control': 'private, no-store',
+        },
+      });
+    }
+    if (request.method === 'POST' && action === 'artifact') {
+      const form = await request.formData();
+      const file = form.get('file');
+      const bytes = file instanceof Blob ? new Uint8Array(await file.arrayBuffer()) : new Uint8Array();
+      await storeLibraryImportArtifact(organizationId, jobId, bytes);
+      return Response.json({ ok: true });
+    }
+    if (request.method === 'POST' && action === 'progress') {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      await applyLibraryImportProgress(organizationId, jobId, body);
+      return Response.json({ ok: true });
+    }
+    if (request.method === 'POST' && action === 'result') {
+      const body = await request.json().catch(() => null);
+      await applyLibraryImportResult(organizationId, jobId, body);
+      return Response.json({ ok: true });
+    }
+    return new Response(null, { status: 404 });
+  } catch (error) {
+    return fileRouteError(error);
+  }
+}
+
+async function withLibraryImportAuth<T>(
+  request: Request,
+  work: (input: { organizationId: string; userId?: string; db: DbExecutor }) => Promise<T>,
+): Promise<T> {
+  try {
+    const session = await requireSession();
+    if (session.activeOrganizationId) {
+      return runInOrgContext(session.user.id, session.activeOrganizationId, async (context) => {
+        if (!hasPermission(context, PERMISSIONS.TAKEOFF_LIBRARY_MANAGE)) throw new TakeoffError('forbidden');
+        return work({ organizationId: context.organizationId, userId: context.userId, db: context.db });
+      });
+    }
+  } catch (error) {
+    if (error instanceof TakeoffError) throw error;
+  }
+  const external = await requireExternalContext();
+  const organizationId = external.grants[0]?.organizationId;
+  if (!organizationId) throw new TakeoffError('forbidden');
+  const allowed = external.grants.some((grant) =>
+    externalGrantCovers(
+      grant,
+      {
+        organizationId: grant.organizationId,
+        projectId: grant.projectId,
+        vendorId: grant.vendorId,
+        subcontractAgreementId: grant.subcontractAgreementId,
+      },
+      EXTERNAL_CAPABILITIES.TAKEOFF_LIBRARY_MANAGE,
+    ),
+  );
+  if (!allowed) throw new TakeoffError('forbidden');
+  return work({ organizationId, userId: external.authUserId, db: external.db });
+}
+
+export async function handleLibraryImportJobs(request: Request, segments: readonly string[]): Promise<Response> {
+  try {
+    const [jobId, filesWord, fileId, leaf] = segments;
+    if (request.method === 'POST' && !jobId) {
+      const body = (await request.json().catch(() => null)) as {
+        officeId?: string;
+        plannerKey?: string;
+        files?: { name: string; sizeBytes?: number; size?: number }[];
+      } | null;
+      const result = await withLibraryImportAuth(request, async ({ organizationId, userId, db }) => {
+        const key = await plannerKeyForLibraryImport(
+          db,
+          organizationId,
+          String(body?.plannerKey ?? ''),
+          String(body?.officeId ?? ''),
+        );
+        const created = await createLibraryImportJob({
+          organizationId,
+          userId,
+          officeId: body?.officeId,
+          plannerKey: key,
+          files: (body?.files ?? []).map((file) => ({
+            name: file.name,
+            sizeBytes: Number(file.sizeBytes ?? file.size ?? 0),
+          })),
+        });
+        return { ...created.public, partSize: LIBRARY_IMPORT_PART_BYTES };
+      });
+      return Response.json(result, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
+    }
+    if (!jobId) return new Response(null, { status: 404 });
+    if (request.method === 'GET' && !filesWord) {
+      const result = await withLibraryImportAuth(request, ({ organizationId }) =>
+        getLibraryImportJobPublic(organizationId, jobId),
+      );
+      return Response.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
+    if (request.method === 'POST' && filesWord === 'start') {
+      const result = await withLibraryImportAuth(request, ({ organizationId }) =>
+        startLibraryImportJob(organizationId, jobId),
+      );
+      return Response.json(result, { status: 202, headers: { 'Cache-Control': 'private, no-store' } });
+    }
+    if (request.method === 'PUT' && filesWord === 'files' && fileId && leaf === 'part') {
+      const partIndex = Number(new URL(request.url).searchParams.get('partIndex') ?? '');
+      const claimed = new URL(request.url).searchParams.get('sha256') ?? undefined;
+      const bytes = await readRequestBytes(request, LIBRARY_IMPORT_PART_BYTES);
+      const result = await withLibraryImportAuth(request, ({ organizationId }) =>
+        putLibraryImportPart({ organizationId, jobId, fileId, partIndex, bytes, sha256: claimed }),
+      );
+      return Response.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
+    if (request.method === 'POST' && filesWord === 'files' && fileId && leaf === 'complete') {
+      const body = (await request.json().catch(() => null)) as { sha256?: string } | null;
+      await withLibraryImportAuth(request, ({ organizationId }) =>
+        completeLibraryImportFile({ organizationId, jobId, fileId, sha256: String(body?.sha256 ?? '') }),
+      );
+      return Response.json({ ok: true }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
+    return new Response(null, { status: 404 });
+  } catch (error) {
     return fileRouteError(error);
   }
 }

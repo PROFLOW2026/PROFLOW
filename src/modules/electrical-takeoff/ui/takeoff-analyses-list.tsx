@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useClientReady } from '@/shared/ui/use-client-ready';
+import { useTakeoffListDialog, writeTakeoffListDialog } from './takeoff-list-dialog-store';
 import { useRouter } from '@/shared/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
@@ -40,20 +42,22 @@ export function TakeoffAnalysesList({
   const router = useRouter();
   const [items, setItems] = useState<AnalysisSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [wizardOpen, setWizardOpen] = useState(initialDialog === 'new');
   const [showArchived, setShowArchived] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
-  const [libraryOpen, setLibraryOpen] = useState(initialDialog === 'library');
   const [libraryPlannerKey, setLibraryPlannerKey] = useState('');
   const [canManageLibrary, setCanManageLibrary] = useState(false);
+  const clientReady = useClientReady();
+  const dialog = useTakeoffListDialog(initialDialog);
+  const wizardOpen = dialog === 'new';
+  const libraryOpen = dialog === 'library';
+  const dialogOpenedAtRef = useRef(0);
 
   const setTakeoffDialog = (value: 'new' | 'library' | null) => {
-    setWizardOpen(value === 'new');
-    setLibraryOpen(value === 'library');
-    // Opening the office library is local state. Replacing the URL remounts the
-    // list during webpack compiles and drops the dialog before it paints.
-    if (value === 'library') return;
-    router.replace(value ? `${basePath}?takeoff=${value}` : basePath);
+    if (value === null && dialogOpenedAtRef.current > 0 && Date.now() - dialogOpenedAtRef.current < 450) {
+      return;
+    }
+    if (value === 'new' || value === 'library') dialogOpenedAtRef.current = Date.now();
+    writeTakeoffListDialog(value);
   };
 
   const plannerKeysForLibrary = useMemo(() => {
@@ -127,7 +131,9 @@ export function TakeoffAnalysesList({
     <div
       className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 overflow-x-hidden p-4"
       data-testid="takeoff-analyses-list"
+      data-client-ready={clientReady ? '1' : '0'}
       data-library-open={libraryOpen ? '1' : '0'}
+      data-wizard-open={wizardOpen ? '1' : '0'}
     >
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -157,6 +163,7 @@ export function TakeoffAnalysesList({
             type="button"
             data-testid="takeoff-new-analysis"
             className="min-h-11 w-full sm:w-auto"
+            disabled={!clientReady}
             onClick={startNew}
           >
             <Plus className="size-4" />
@@ -188,6 +195,7 @@ export function TakeoffAnalysesList({
                 <button
                   type="button"
                   className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-start hover:bg-[var(--pf-action-subtle-hover)]"
+                  data-testid="takeoff-analysis-open"
                   onClick={() => router.push(`${basePath}/${row.id}`)}
                 >
                   <span className="min-w-0 flex-1 truncate font-medium text-[var(--pf-text-primary)]">

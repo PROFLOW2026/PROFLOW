@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { ANON_KEY, E2E_SUPABASE_SERVICE_ROLE_KEY, SEED_PASSWORD, SEED_USERS } from './config';
+import { createHarnessBlobStore } from './auth-stub-storage';
 
 /**
  * A local stand-in for the subset of GoTrue that ProjectFlow actually calls.
@@ -98,9 +99,6 @@ function sessionPayload(user: StubUser) {
   };
 }
 
-/** In-process blob store for e2e document upload/OCR without cloud storage. */
-const e2eBlobs = new Map<string, { bytes: Buffer; contentType: string }>();
-
 function send(response: ServerResponse, status: number, body: unknown): void {
   const payload = body === null ? '' : JSON.stringify(body);
   response.writeHead(status, {
@@ -159,33 +157,32 @@ function bearerUser(request: IncomingMessage): StubUser | null {
   return email ? (users.get(email) ?? null) : null;
 }
 
-export function startAuthStub(port: number): Promise<() => Promise<void>> {
+export async function startAuthStub(port: number): Promise<() => Promise<void>> {
+  const started = await listenAuthStub(port);
+  return started.stop;
+}
+
+/** Starts the GoTrue + in-memory storage stub. Port 0 binds an ephemeral port. */
+export function listenAuthStub(port: number): Promise<{ stop: () => Promise<void>; port: number }> {
+  const store = createHarnessBlobStore();
   const server = createServer((request, response) => {
     void (async () => {
       const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+      const reply = {
+        send: (status: number, body: unknown) => send(response, status, body),
+        sendBinary: (status: number, body: Buffer, contentType: string) =>
+          sendBinary(response, status, body, contentType),
+      };
 
-      // E2E storage (browser PUT + server downloadBytes) - outside GoTrue paths.
-      if (url.pathname.startsWith('/e2e-storage/')) {
-        if (request.method === 'OPTIONS') return send(response, 204, null);
-        const key = decodeURIComponent(url.pathname.replace(/^\/e2e-storage\//, ''));
-        if (!key) return send(response, 400, { message: 'missing key' });
-        if (request.method === 'PUT') {
-          const bytes = await readRawBody(request);
-          const contentType = String(request.headers['content-type'] ?? 'application/octet-stream');
-          e2eBlobs.set(key, { bytes, contentType });
-          return send(response, 200, { ok: true, key, size: bytes.length });
-        }
-        if (request.method === 'GET') {
-          const blob = e2eBlobs.get(key);
-          if (!blob) return send(response, 404, { message: 'not found' });
-          return sendBinary(response, 200, blob.bytes, blob.contentType);
-        }
-        if (request.method === 'DELETE') {
-          e2eBlobs.delete(key);
-          return send(response, 204, null);
-        }
-        return send(response, 405, { message: 'method not allowed' });
-      }
+      try {
+        const handledStorage = await store.handle({
+          method: request.method ?? 'GET',
+          url,
+          headers: request.headers,
+          readRawBody: () => readRawBody(request),
+          reply,
+        });
+        if (handledStorage) return;
 
       const path = url.pathname.replace(/^\/auth\/v1/, '');
 
@@ -307,18 +304,23 @@ export function startAuthStub(port: number): Promise<() => Promise<void>> {
       if (path === '/recover' || path === '/resend') return send(response, 200, {});
 
       return send(response, 404, { message: `unhandled auth route: ${path}` });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'stub error';
+        return send(response, 500, { message });
+      }
     })();
   });
 
   return new Promise((resolve) => {
     server.listen(port, '127.0.0.1', () => {
-      resolve(
-        () =>
-          new Promise<void>((done) => {
-            server.closeAllConnections?.();
-            server.close(() => done());
-          }),
-      );
+      const address = server.address();
+      const boundPort = typeof address === 'object' && address ? address.port : port;
+      const stop = () =>
+        new Promise<void>((done) => {
+          server.closeAllConnections?.();
+          server.close(() => done());
+        });
+      resolve({ stop, port: boundPort });
     });
   });
 }

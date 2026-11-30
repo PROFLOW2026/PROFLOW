@@ -84,6 +84,16 @@ export function createHttpTakeoffWorkerClient(): TakeoffWorkerClient {
       const data = (await res.json()) as { workerJobId?: string };
       return { accepted: true, workerJobId: data.workerJobId ?? request.jobId };
     },
+    async getJob(workerJobId) {
+      if (!base || !secret) return null;
+      const res = await fetch(`${base}/v1/jobs/${workerJobId}`, {
+        headers: { 'x-takeoff-secret': secret },
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) return null;
+      const data = (await res.json()) as { status?: string; result?: unknown };
+      return { status: String(data.status ?? 'queued'), result: data.result };
+    },
     async cancel(workerJobId) {
       if (!base || !secret) return;
       await fetch(`${base}/v1/jobs/${workerJobId}`, { method: 'DELETE', headers: { 'x-takeoff-secret': secret } });

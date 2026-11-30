@@ -3,6 +3,7 @@ import 'server-only';
 import { markProjectDocumentStored } from '@/modules/evidence/application/document-records';
 import { externalProviderFileStore } from '@/modules/evidence/server';
 import { runCommittedStorageWrite } from '@/modules/external-storage/server';
+import { DomainRuleError } from '@/shared/errors';
 import { takeoffNotFound } from '../domain/errors';
 import type { TakeoffFileStore } from '../ports';
 import { findArtifactByJobAndName, findFile } from '../data/takeoff.repository';
@@ -42,28 +43,36 @@ export function createOrgCloudTakeoffFileStore(): TakeoffFileStore {
     },
 
     async finalize(input) {
-      const stored = await runCommittedStorageWrite(async (db) => {
-        const put = await externalProviderFileStore.put({
-          organizationId: input.organizationId,
-          projectId: input.projectId,
-          documentId: input.fileId,
-          folder: 'plans',
-          fileName: input.fileName,
-          mimeType: input.mimeType,
-          bytes: input.bytes,
+      try {
+        const stored = await runCommittedStorageWrite(async (db) => {
+          const put = await externalProviderFileStore.put({
+            organizationId: input.organizationId,
+            projectId: input.projectId,
+            documentId: input.fileId,
+            folder: 'plans',
+            fileName: input.fileName,
+            mimeType: input.mimeType,
+            bytes: input.bytes,
+          });
+          await markProjectDocumentStored(db, {
+            organizationId: input.organizationId,
+            documentId: input.fileId,
+            fileName: input.fileName,
+            mimeType: input.mimeType,
+            stored: put,
+            uploadedByUserId: null,
+          });
+          return put;
         });
-        await markProjectDocumentStored(db, {
-          organizationId: input.organizationId,
-          documentId: input.fileId,
-          fileName: input.fileName,
-          mimeType: input.mimeType,
-          stored: put,
-          uploadedByUserId: null,
-        });
-        return put;
-      });
-      chunkParts.delete(input.fileId);
-      return { documentId: input.fileId, sizeBytes: stored.sizeBytes };
+        chunkParts.delete(input.fileId);
+        return { documentId: input.fileId, sizeBytes: stored.sizeBytes };
+      } catch (error) {
+        if (error instanceof DomainRuleError) throw error;
+        throw new DomainRuleError(
+          error instanceof Error ? error.message : 'Takeoff org storage failed',
+          'externalStorage.errors.operationFailed',
+        );
+      }
     },
 
     async openReadStream(input) {

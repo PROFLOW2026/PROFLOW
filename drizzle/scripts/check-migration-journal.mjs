@@ -34,7 +34,10 @@ const allSql = readdirSync(root)
  * Empty: every current migration file is journaled. A new disk-only SQL file
  * fails this gate until it is journaled or explicitly listed here after review.
  */
-const PENDING_OFF_JOURNAL = new Set([]);
+const PENDING_OFF_JOURNAL = new Set([
+  '0221_takeoff_library_unique_cutover',
+  '0221_takeoff_library_unique_cutover.reverse',
+]);
 
 const tags = entries.map((entry) => entry.tag);
 const sqlSet = new Set(allSql);

@@ -16,7 +16,7 @@ import { dispatchExternalTools, type ToolCommand, type ToolResult } from '../app
 import { artifactObjectKey, partObjectKey, resultObjectKey } from '../domain/object-keys';
 import { ExternalSessionService, type ToolSession } from '../domain/session-service';
 import { objectsReadyToDelete, type SessionStatus } from '../domain/session-rules';
-import { getExternalObject, putExternalObject, removeExternalObject } from './object-store';
+import { getExternalObject, putExternalObjectIdempotent, removeExternalObject } from './object-store';
 
 function num(value: unknown): number {
   return typeof value === 'number' ? value : Number(value ?? 0);
@@ -146,18 +146,14 @@ async function persistSessionBlobs(db: DbExecutor, session: ToolSession): Promis
     for (const [index, part] of file.parts) {
       if (!part.locked || !part.bytes) continue;
       const key = partObjectKey(session.organizationId, session.id, file.logicalId, index);
-      await putExternalObject(key, part.bytes);
-      const stored = await getExternalObject(key);
-      if (!stored || stored.byteLength !== part.bytes.byteLength) throw new Error('bytes_missing');
+      await putExternalObjectIdempotent(key, part.bytes);
       await recordObject(db, session, key, 'locked');
     }
   }
   if (session.resultPayload && typeof session.resultPayload === 'object') {
     const key = resultObjectKey(session.organizationId, session.id);
     const encoded = new TextEncoder().encode(JSON.stringify(session.resultPayload));
-    await putExternalObject(key, encoded, 'application/json');
-    const stored = await getExternalObject(key);
-    if (!stored) throw new Error('result_persist_failed');
+    await putExternalObjectIdempotent(key, encoded, 'application/json');
     session.resultStoredAt = session.resultStoredAt ?? new Date();
     await recordObject(db, session, key, 'result');
   }
@@ -165,7 +161,7 @@ async function persistSessionBlobs(db: DbExecutor, session: ToolSession): Promis
 
 async function persistArtifact(db: DbExecutor, session: ToolSession, artifact: { name: string; bytes: Uint8Array; mime: string }): Promise<void> {
   const key = artifactObjectKey(session.organizationId, session.id, artifact.name);
-  await putExternalObject(key, artifact.bytes, artifact.mime);
+  await putExternalObjectIdempotent(key, artifact.bytes, artifact.mime);
   await recordObject(db, session, key, 'result');
 }
 
@@ -281,15 +277,17 @@ export async function saveExternalSession(
     }
   }
 
-  for (const edit of session.edits) {
+  if (session.edits.length > 0) {
     await db
       .insert(externalToolEdits)
-      .values({
-        sessionId: session.id,
-        seq: edit.seq,
-        op: edit.op,
-        revisionAfter: edit.revisionAfter,
-      })
+      .values(
+        session.edits.map((edit) => ({
+          sessionId: session.id,
+          seq: edit.seq,
+          op: (edit.op ?? {}) as Record<string, unknown>,
+          revisionAfter: edit.revisionAfter,
+        })),
+      )
       .onConflictDoNothing();
   }
 
@@ -352,12 +350,29 @@ export async function runPersistedExternalCommand(command: ToolCommand): Promise
     }
     return last;
   } catch (error) {
-    const code = error instanceof Error ? error.message : 'invalid';
-    if (code === 'storage_unavailable' || code === 'result_persist_failed' || code === 'bytes_missing') {
-      return { status: 503, body: { error: code } };
-    }
+    const mapped = persistFailure(error);
+    if (mapped) return mapped;
     throw error;
   }
+}
+
+function persistFailure(error: unknown): ToolResult | null {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'content_conflict' || /already exists/i.test(message)) {
+    return { status: 409, body: { error: 'content_conflict' } };
+  }
+  if (message === 'bytes_missing' || message === 'hash_mismatch') {
+    return { status: 422, body: { error: message } };
+  }
+  if (
+    message === 'storage_unavailable' ||
+    message === 'result_persist_failed' ||
+    message.startsWith('storage_unavailable') ||
+    /could not create an upload url/i.test(message)
+  ) {
+    return { status: 503, body: { error: 'storage_unavailable' } };
+  }
+  return null;
 }
 
 /** Deletes storage, then the temporary rows, only after close/cancel/expiry, the upload window, and every stream lease. */

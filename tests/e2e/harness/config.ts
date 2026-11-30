@@ -11,7 +11,7 @@
 
 export const DATABASE_PORT = Number(process.env.E2E_DATABASE_PORT ?? 55432);
 export const AUTH_PORT = 55321;
-export const APP_PORT = 3100;
+export const APP_PORT = Number(process.env.PLAYWRIGHT_APP_PORT ?? 3100);
 
 export const DATABASE_URL = `postgres://postgres@127.0.0.1:${DATABASE_PORT}/postgres`;
 export const AUTH_URL = `http://127.0.0.1:${AUTH_PORT}`;

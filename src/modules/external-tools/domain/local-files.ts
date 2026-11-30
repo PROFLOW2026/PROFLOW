@@ -3,7 +3,9 @@ export const LOCAL_DEPTH_LIMIT = 8;
 export const LOCAL_TOTAL_LIMIT = 150 * 1024 * 1024;
 export const LOCAL_FILE_LIMIT_BYTES = 250 * 1024 * 1024;
 
-const DRAWING = new Set(['dwg', 'dxf', 'pdf', 'ctb']);
+const ANALYSIS_DRAWING = new Set(['dwg', 'dxf', 'pdf']);
+const COMPANION = new Set(['ctb', 'stb', 'pcp', 'pc3', 'bak']);
+const DRAWING = new Set([...ANALYSIS_DRAWING, ...COMPANION]);
 
 export interface LocalFileRow {
   readonly logicalId: string;
@@ -19,6 +21,15 @@ export function extensionOf(name: string): string {
 
 export function isDrawingName(name: string): boolean {
   return DRAWING.has(extensionOf(name));
+}
+
+/** DWG/DXF/PDF sent to the Worker. CTB and other companions are stored but not analyzed. */
+export function isAnalysisDrawingName(name: string): boolean {
+  return ANALYSIS_DRAWING.has(extensionOf(name));
+}
+
+export function isCompanionName(name: string): boolean {
+  return COMPANION.has(extensionOf(name));
 }
 
 /** Rejects parent segments and absolute paths. Depth is the number of folders. */

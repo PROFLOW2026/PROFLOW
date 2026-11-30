@@ -285,12 +285,21 @@ export class ExternalSessionService {
   }
 
   edit(sessionId: string, seq: number, op: unknown): void {
+    this.editMany(sessionId, [{ seq, op }]);
+  }
+
+  /** One persist cycle for a family classify / batch confirm / exclude. Duplicate seq is skipped. */
+  editMany(sessionId: string, rows: readonly { seq?: number; op: unknown }[]): void {
     const session = this.require(sessionId);
-    if (session.edits.some((row) => row.seq === seq)) return;
+    if (rows.length === 0) return;
     session.reviewedAt = null;
     session.status = statusAfterEdit(session.status);
-    session.revision += 1;
-    session.edits.push({ seq, op, revisionAfter: session.revision });
+    for (const row of rows) {
+      const seq = Number.isInteger(row.seq) && (row.seq as number) > 0 ? (row.seq as number) : session.revision;
+      if (session.edits.some((existing) => existing.seq === seq)) continue;
+      session.revision += 1;
+      session.edits.push({ seq, op: row.op, revisionAfter: session.revision });
+    }
   }
 
   owns(sessionId: string, actor: { organizationId: string; userId: string | null; principalId: string | null }): boolean {

@@ -5,7 +5,7 @@ export const TAKEOFF_MESSAGES_HE: Record<TakeoffErrorCode, string> = {
   revision_conflict: 'הניתוח עודכן על ידי משתמש אחר. רענן ונסה שוב.',
   analysis_locked_approved: 'הניתוח אושר ואינו ניתן לעריכה. פתח מחדש כדי להמשיך.',
   file_type_unsupported: 'סוג הקובץ אינו נתמך. העלה PDF, DWG או DXF בלבד.',
-  file_too_large: 'הקובץ גדול מדי לניתוח.',
+  file_too_large: 'הקובץ גדול מדי להעלאה ישירה. לקבצים גדולים העלו בחלקים לניתוח ואז ייבאו מהקבצים שנשמרו.',
   worker_unavailable: 'שירות הניתוח אינו זמין כרגע. פנה למנהל המערכת.',
   job_failed: 'הניתוח נכשל. התוצאות הקודמות והעריכות נשמרו.',
   forbidden: 'אין הרשאה לפעולה זו.',
@@ -17,7 +17,8 @@ export const TAKEOFF_MESSAGES_HE: Record<TakeoffErrorCode, string> = {
   catalog_duplicate: 'שם האביזר כבר קיים בארגון. בחרו שם אחר.',
   catalog_invalid: 'לא ניתן לשמור את סוג האביזר.',
   catalog_type_archived: 'סוג האביזר בארכיון. שחזרו אותו לפני שמירה לספרייה.',
-  planner_key_required: 'יש לבחור משרד או מפתח מתכנן לפני יצירת ניתוח או שמירה לספרייה.',
+  planner_key_required: 'יש לבחור משרד תכנון לפני שמירה לספריית יועץ.',
+  office_required: 'יש לבחור משרד תכנון לפני ייבוא או שמירה לספריית יועץ.',
   library_type_required: 'יש לשייך סוג אביזר מהקטלוג לפני אימות. לא מאמתים unknown.unclassified.',
 };
 

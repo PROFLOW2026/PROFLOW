@@ -10,11 +10,13 @@ import type {
   MeasurementRule,
   MeasurementRuleSet,
   SymbolLibraryEntry,
+  TakeoffDesignOffice,
 } from '../domain/contracts';
 import { isCatalogAssignedTypeKey } from '../domain/library';
 import { DEFAULT_RULE_SET } from '../domain/measurement';
 import { useTakeoffApi } from './api-provider';
 import { blurSelectOnWheel } from './blur-select-on-wheel';
+import { importLibraryFilesIndependent } from './library-import-client';
 import { TakeoffBoqTemplateDialog } from './takeoff-boq-template-dialog';
 import { TakeoffTypePicker, type TakeoffCatalogMutations } from './takeoff-type-picker';
 
@@ -450,7 +452,6 @@ export function TakeoffLibraryDialog({
   open,
   onClose,
   canManageLibrary,
-  plannerKeyOptions,
   onPlannerKeyChange,
   importFileIds,
   libraryImportPath = '/api/takeoff/library-import',
@@ -482,9 +483,15 @@ export function TakeoffLibraryDialog({
   const [history, setHistory] = useState<LibraryHistoryRow[]>([]);
   const [typedPlannerKey, setTypedPlannerKey] = useState(plannerKey);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [importProgress, setImportProgress] = useState<string | null>(null);
+  const [offices, setOffices] = useState<TakeoffDesignOffice[]>([]);
+  const [selectedOfficeId, setSelectedOfficeId] = useState('');
+  const [newOfficeName, setNewOfficeName] = useState('');
+
+  const libraryScope = selectedOfficeId || plannerKey.trim();
 
   const reload = () => {
-    const key = plannerKey.trim();
+    const key = libraryScope;
     if (!key) return Promise.resolve();
     return Promise.all([api.listLibrary(key), api.listCatalog()])
       .then(([library, types]) => {
@@ -496,7 +503,15 @@ export function TakeoffLibraryDialog({
 
   useEffect(() => {
     if (!open) return;
-    const key = plannerKey.trim();
+    void api.listDesignOffices().then((rows) => {
+      setOffices(rows);
+      setSelectedOfficeId((current) => current || rows.find((row) => row.isDefault)?.id || rows[0]?.id || '');
+    }).catch(() => undefined);
+  }, [api, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const key = libraryScope;
     if (!key) return;
     void Promise.all([api.listLibrary(key), api.listCatalog()])
       .then(([library, types]) => {
@@ -504,7 +519,7 @@ export function TakeoffLibraryDialog({
         setCatalog(types);
       })
       .catch(() => undefined);
-  }, [api, open, plannerKey]);
+  }, [api, libraryScope, open]);
 
   useEffect(() => {
     if (!expandedId) return;
@@ -570,10 +585,24 @@ export function TakeoffLibraryDialog({
     void work()
       .then(() => reload())
       .catch((caught: unknown) => {
-        setActionError(caught instanceof Error ? caught.message : t('library.officeVerifyNeedsType'));
+        const rawMessage = caught instanceof Error ? caught.message : '';
+        if (/[\u0590-\u05FF]/.test(rawMessage)) {
+          setActionError(rawMessage);
+          return;
+        }
+        const rawCode =
+          caught && typeof caught === 'object' && 'takeoffCode' in caught
+            ? String((caught as { takeoffCode: string }).takeoffCode)
+            : rawMessage.startsWith('takeoff.errors.')
+              ? rawMessage.slice('takeoff.errors.'.length)
+              : rawMessage;
+        const code = rawCode.replace(/^(takeoff\.errors\.|errors\.)+/, '');
+        const translated = code ? t(`errors.${code}` as never) : '';
+        setActionError(translated && !translated.startsWith('errors.') ? translated : t('library.importFailed'));
       })
       .finally(() => {
         setBusy(false);
+        setImportProgress(null);
       });
   };
 
@@ -586,50 +615,107 @@ export function TakeoffLibraryDialog({
       aria-modal
       aria-labelledby="takeoff-library-dialog-title"
     >
-      <div className="flex max-h-[90dvh] w-full min-w-0 max-w-2xl flex-col overflow-hidden overflow-x-hidden rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4">
+      <div className="flex h-[min(90dvh,100%)] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)]">
+        <div className="shrink-0 border-b border-[var(--pf-border-default)] p-4">
         <h2 id="takeoff-library-dialog-title" className="text-base font-semibold text-[var(--pf-text-primary)]">
           {t('library.title')}
         </h2>
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
-          {plannerKeyOptions && plannerKeyOptions.length > 0 && onPlannerKeyChange ? (
-            <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
+        <div className="mt-2 flex min-w-0 flex-col gap-2">
+          {offices.length > 0 ? (
+            <label className="flex min-w-0 flex-col gap-1 text-xs">
               <span className="font-medium text-[var(--pf-text-secondary)]">{t('library.plannerScope')}</span>
               <select
                 data-testid="takeoff-library-planner-select"
                 className="min-h-11 w-full min-w-0 rounded-md border border-[var(--pf-border-default)] px-2 text-sm"
-                value={plannerKey}
+                value={selectedOfficeId}
                 onWheel={blurSelectOnWheel}
                 onChange={(e) => {
-                  setTypedPlannerKey(e.target.value);
-                  onPlannerKeyChange(e.target.value);
+                  setSelectedOfficeId(e.target.value);
+                  const office = offices.find((row) => row.id === e.target.value);
+                  if (office && onPlannerKeyChange) onPlannerKeyChange(office.id);
                 }}
               >
-                {plannerKeyOptions.map((key) => (
-                  <option key={key} value={key}>
-                    {key}
+                {offices.map((office) => (
+                  <option key={office.id} value={office.id}>
+                    {office.name}
+                    {office.isDefault ? ` (${t('library.officeDefault')})` : ''}
                   </option>
                 ))}
               </select>
             </label>
           ) : (
-            <p className="min-w-0 text-xs text-[var(--pf-text-muted)]">{t('library.planner', { key: plannerKey })}</p>
+            <p className="min-w-0 text-xs text-[var(--pf-text-muted)]">{t('library.officeNone')}</p>
           )}
+          {allowPlannerKeyInput ? (
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+              <input
+                data-testid="takeoff-library-planner-input"
+                className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--pf-border-default)] px-3 text-sm font-normal text-[var(--pf-text-primary)]"
+                value={newOfficeName || typedPlannerKey}
+                onChange={(e) => {
+                  setNewOfficeName(e.target.value);
+                  setTypedPlannerKey(e.target.value);
+                }}
+                placeholder={t('library.officePlannerKeyHint')}
+              />
+              <Button
+                type="button"
+                data-testid="takeoff-office-create"
+                className="min-h-11 shrink-0"
+                disabled={busy || !(newOfficeName || typedPlannerKey).trim()}
+                onClick={() => {
+                  const name = (newOfficeName || typedPlannerKey).trim();
+                  if (!name) return;
+                  runBusy(async () => {
+                    const created = await api.createDesignOffice({ name });
+                    setOffices((prev) => [...prev, created]);
+                    setSelectedOfficeId(created.id);
+                    setNewOfficeName('');
+                    if (onPlannerKeyChange) onPlannerKeyChange(created.id);
+                  });
+                }}
+              >
+                {t('library.officeCreate')}
+              </Button>
+            </div>
+          ) : null}
+          {selectedOfficeId && canManageLibrary ? (
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-11"
+                disabled={busy}
+                onClick={() => {
+                  const name = window.prompt(t('library.officeRename'), offices.find((row) => row.id === selectedOfficeId)?.name ?? '');
+                  if (!name?.trim()) return;
+                  runBusy(async () => {
+                    const updated = await api.renameDesignOffice(selectedOfficeId, name.trim());
+                    setOffices((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+                  });
+                }}
+              >
+                {t('library.officeRename')}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-11"
+                disabled={busy || offices.find((row) => row.id === selectedOfficeId)?.isDefault}
+                onClick={() => {
+                  runBusy(async () => {
+                    const updated = await api.setDefaultDesignOffice(selectedOfficeId);
+                    setOffices((prev) => prev.map((row) => ({ ...row, isDefault: row.id === updated.id })));
+                  });
+                }}
+              >
+                {t('library.officeDefault')}
+              </Button>
+            </div>
+          ) : null}
         </div>
-        {allowPlannerKeyInput && onPlannerKeyChange ? (
-          <label className="mt-2 flex min-w-0 flex-col gap-1 text-xs font-medium text-[var(--pf-text-secondary)]">
-            {t('library.officePlannerKeyHint')}
-            <input
-              data-testid="takeoff-library-planner-input"
-              className="min-h-11 w-full min-w-0 rounded-md border border-[var(--pf-border-default)] px-3 text-sm font-normal text-[var(--pf-text-primary)]"
-              value={typedPlannerKey}
-              onChange={(e) => setTypedPlannerKey(e.target.value)}
-              onBlur={() => {
-                const next = typedPlannerKey.trim();
-                if (next && next !== plannerKey) onPlannerKeyChange(next);
-              }}
-            />
-          </label>
-        ) : null}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
         <label className="mt-3 flex min-w-0 flex-col gap-1 text-xs font-medium text-[var(--pf-text-secondary)]">
           {t('library.searchPlanner')}
           <input
@@ -641,7 +727,7 @@ export function TakeoffLibraryDialog({
             className="min-h-11 w-full min-w-0 rounded-md border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] px-3 text-sm font-normal text-[var(--pf-text-primary)]"
           />
         </label>
-        <ul className="mt-2 max-h-28 min-h-[3rem] overflow-y-auto overflow-x-hidden rounded-md border border-[var(--pf-border-default)] p-1">
+        <ul className="mt-2 min-h-[3rem] overflow-x-hidden rounded-md border border-[var(--pf-border-default)] p-1">
           {filteredEntries.length === 0 ? (
             <li className="flex min-w-0 flex-col gap-1 px-2 py-3">
               <p className="text-sm font-medium text-[var(--pf-text-secondary)]">
@@ -703,20 +789,31 @@ export function TakeoffLibraryDialog({
           onToggleSelect={toggleSelect}
           onImportAnalysis={() => {
             if (importIds.length === 0) return;
-            runBusy(() => api.importOfficeLibrary(plannerKey, [...importIds]));
+            runBusy(() => api.importOfficeLibrary(libraryScope, [...importIds]).then(() => reload()));
           }}
           onPickFiles={(files) => {
-            const form = new FormData();
-            form.set('plannerKey', plannerKey);
-            for (const file of files) form.append('files', file);
+            if (!selectedOfficeId && !plannerKey.trim()) {
+              setActionError(t('errors.office_required'));
+              return;
+            }
             runBusy(async () => {
-              const response = await fetch(libraryImportPath, { method: 'POST', body: form, credentials: 'same-origin' });
-              if (!response.ok) throw new Error('library_import_failed');
+              setImportProgress(t('library.importing'));
+              await importLibraryFilesIndependent({
+                libraryImportPath,
+                officeId: selectedOfficeId || undefined,
+                plannerKey: plannerKey || undefined,
+                files,
+                onProgress: (state) => {
+                  setImportProgress(state.message || t('library.importing'));
+                },
+              });
+              setImportProgress(null);
+              await reload();
             });
           }}
           onBulkAssign={() => {
             if (selectedIds.size === 0 || !isCatalogAssignedTypeKey(bulkTypeKey)) return;
-            runBusy(() => api.assignLibraryTypes([...selectedIds], bulkTypeKey));
+            runBusy(() => api.assignLibraryTypes([...selectedIds], bulkTypeKey).then(() => reload()));
           }}
           onRowAssign={(id, typeKey) => {
             if (!isCatalogAssignedTypeKey(typeKey)) return;
@@ -734,12 +831,20 @@ export function TakeoffLibraryDialog({
             runBusy(async () => {
               await api.bulkVerifyLibrary(ids);
               setSelectedIds(new Set());
+              await reload();
             });
           }}
         />
+        </div>
+        <div className="shrink-0 border-t border-[var(--pf-border-default)] p-4">
+          {busy ? (
+            <p className="mb-2 text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-library-import-progress">
+              {importProgress ?? t('library.importing')}
+            </p>
+          ) : null}
         <Button
           type="button"
-          className="mt-4 min-h-11 w-full shrink-0"
+          className="min-h-11 w-full"
           onClick={() => {
             setSelectedIds(new Set());
             setActionError(null);
@@ -751,6 +856,7 @@ export function TakeoffLibraryDialog({
         >
           {t('common.close')}
         </Button>
+        </div>
       </div>
     </div>
   );

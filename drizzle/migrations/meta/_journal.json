@@ -1520,6 +1520,13 @@
             "when": 1796025600000,
             "tag": "0220_takeoff_boq_templates",
             "breakpoints": true
+        },
+        {
+            "idx": 217,
+            "version": "7",
+            "when": 1796112000000,
+            "tag": "0222_takeoff_approval_library_use",
+            "breakpoints": true
         }
     ]
 }

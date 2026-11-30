@@ -6,7 +6,13 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { pressableClassName } from '@/components/ui/pressable';
 import { cn } from '@/shared/ui/cn';
-import { indexLocalFiles, isDrawingName, type IndexedLocalFile, type LocalFileRow } from '../domain/local-files';
+import {
+  indexLocalFiles,
+  isAnalysisDrawingName,
+  isDrawingName,
+  type IndexedLocalFile,
+  type LocalFileRow,
+} from '../domain/local-files';
 import { applyXrefReportState, manualChoiceKey, xrefReportsEqual } from '../domain/identity';
 import { PART_SIZE } from '../domain/session-rules';
 import {
@@ -18,8 +24,11 @@ import {
 import { ExternalReview } from './external-review';
 import type { InflatedZipFile } from '../domain/inflate-zip';
 import { zipEntryAllowed } from '../domain/zip-policy';
+import { completeUploadErrorMessage } from '../domain/upload-errors';
 import { collectExternalToolsCloudTreeAction } from './cloud-source-actions';
 import { ExternalCloudPicker, type ExternalCloudPick } from './external-cloud-picker';
+import { bindFileInputChange } from '@/shared/ui/bind-file-input-change';
+import { useClientReady } from '@/shared/ui/use-client-ready';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
@@ -49,22 +58,11 @@ const Viewer = dynamic(
 );
 
 function firstHostId(list: readonly LocalFileRow[]): string | null {
-  const drawing = list.find((row) => isDrawingName(row.name));
-  return drawing?.logicalId ?? list[0]?.logicalId ?? null;
+  const drawing = list.find((row) => isAnalysisDrawingName(row.name));
+  return drawing?.logicalId ?? null;
 }
 
-function resetFileInput(input: HTMLInputElement | null) {
-  if (input) input.value = '';
-}
-
-/** Snapshot first: FileList is live, and clearing the input empties it. */
-function takeInputFiles(input: HTMLInputElement): File[] {
-  const files = Array.from(input.files ?? []);
-  resetFileInput(input);
-  return files;
-}
-
-const fileAccept = '.dwg,.dxf,.pdf,.ctb,.zip';
+const fileAccept = '.dwg,.dxf,.pdf,.ctb,.stb,.pcp,.pc3,.bak,.zip';
 
 export function ExternalToolsHome({
   canView,
@@ -101,6 +99,11 @@ export function ExternalToolsHome({
   const takeoffFolderRef = useRef<HTMLInputElement>(null);
   const takeoffZipRef = useRef<HTMLInputElement>(null);
   const cloudPurposeRef = useRef<'view' | 'takeoff'>('view');
+  const startViewRef = useRef<(list?: FileList | File[]) => Promise<void>>(async () => undefined);
+  const startTakeoffRef = useRef<(list?: FileList | File[]) => Promise<void>>(async () => undefined);
+  const takeoffLockRef = useRef(false);
+  const viewLockRef = useRef(false);
+  const clientReady = useClientReady();
   const handleXrefReport = useCallback(
     (next: readonly { blockName: string; savedPath: string }[]) => {
       const files = rows.map((row) => ({ logicalId: row.logicalId, relativePath: row.relativePath }));
@@ -172,7 +175,8 @@ export function ExternalToolsHome({
   }
 
   async function startView(list?: FileList | File[]) {
-    if (!canView || busy) return;
+    if (!canView || viewLockRef.current) return;
+    viewLockRef.current = true;
     setBusy('view');
     setNotice(null);
     try {
@@ -184,6 +188,7 @@ export function ExternalToolsHome({
       }
       openHost(nextHost, source);
     } finally {
+      viewLockRef.current = false;
       setBusy(null);
     }
   }
@@ -268,7 +273,8 @@ export function ExternalToolsHome({
         body: JSON.stringify({ sha256: hash }),
       });
       if (!completeResponse.ok) {
-        fail('אימות הקובץ נכשל. תוכן חסר לא נחשב להעלאה שהצליחה.');
+        const payload = (await completeResponse.json().catch(() => null)) as { error?: string } | null;
+        fail(completeUploadErrorMessage(payload?.error, completeResponse.status));
         return;
       }
     }
@@ -278,7 +284,14 @@ export function ExternalToolsHome({
       body: JSON.stringify({ requestId: crypto.randomUUID() }),
     });
     if (!analyzeResponse.ok) {
-      fail('הקבצים ננעלו, והשיגור לניתוח נכשל.');
+      const payload = (await analyzeResponse.json().catch(() => null)) as { error?: string } | null;
+      fail(
+        payload?.error === 'no_drawings'
+          ? completeUploadErrorMessage('no_drawings', analyzeResponse.status)
+          : payload?.error === 'worker_capability'
+            ? 'שירות הניתוח אינו תומך בכלים החיצוניים כרגע.'
+            : 'הקבצים ננעלו, והשיגור לניתוח נכשל.',
+      );
       return;
     }
     for (let attempt = 0; attempt < EXTERNAL_TAKEOFF_POLL_LIMIT; attempt += 1) {
@@ -352,11 +365,28 @@ export function ExternalToolsHome({
   }
 
   async function startTakeoff(list?: FileList | File[]) {
-    if (!canTakeoff || busy) return;
+    if (!canTakeoff || takeoffLockRef.current) return;
+    const picked = list ? Array.from(list) : [];
+    if (picked.length) {
+      setRows(
+        picked.map((file) => ({
+          logicalId: crypto.randomUUID(),
+          relativePath: file.webkitRelativePath || file.name,
+          name: file.name,
+          bytes: new Uint8Array(),
+        })),
+      );
+    }
+    takeoffLockRef.current = true;
     setBusy('takeoff');
     setNotice(null);
     try {
-      const source = list ? await loadRows(list) : rows;
+      const loaded = picked.length ? await collectFiles(picked) : rows;
+      if (picked.length && loaded.length === 0) {
+        setNotice('בחרו תוכנית כדי להפיק כתב כמויות.');
+        return;
+      }
+      const source = picked.length ? await adoptRows(loaded) : loaded;
       const nextHost = firstHostId(source);
       if (!nextHost) {
         setNotice('בחרו תוכנית כדי להפיק כתב כמויות.');
@@ -365,9 +395,29 @@ export function ExternalToolsHome({
       setHostId(nextHost);
       await runTakeoff(source, nextHost, list ? [] : choices);
     } finally {
+      takeoffLockRef.current = false;
       setBusy(null);
     }
   }
+
+  useEffect(() => {
+    startViewRef.current = startView;
+    startTakeoffRef.current = startTakeoff;
+  });
+
+  useEffect(() => {
+    const unbind = [
+      bindFileInputChange(viewFilesRef.current, (files) => void startViewRef.current(files)),
+      bindFileInputChange(viewFolderRef.current, (files) => void startViewRef.current(files)),
+      bindFileInputChange(viewZipRef.current, (files) => void startViewRef.current(files)),
+      bindFileInputChange(takeoffFilesRef.current, (files) => void startTakeoffRef.current(files)),
+      bindFileInputChange(takeoffFolderRef.current, (files) => void startTakeoffRef.current(files)),
+      bindFileInputChange(takeoffZipRef.current, (files) => void startTakeoffRef.current(files)),
+    ];
+    return () => {
+      for (const stop of unbind) stop();
+    };
+  }, [canView, canTakeoff]);
 
   function onViewCardClick() {
     if (rows.length > 0) {
@@ -493,7 +543,12 @@ export function ExternalToolsHome({
   );
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 overflow-x-hidden" dir="rtl">
+    <div
+      className="flex min-w-0 flex-col gap-4 overflow-x-hidden"
+      dir="rtl"
+      data-testid="external-tools-home"
+      data-client-ready={clientReady ? '1' : '0'}
+    >
       <header className="min-w-0">
         <h1 className="text-xl font-semibold">כלים מקצועיים</h1>
         <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">שתי פעולות נפרדות: צפייה בתוכנית, או הפקת כתב כמויות.</p>
@@ -562,10 +617,6 @@ export function ExternalToolsHome({
               type="file"
               multiple
               accept={fileAccept}
-              onChange={(event) => {
-                const files = takeInputFiles(event.target);
-                if (files.length > 0) void startView(files);
-              }}
             />
             <input
               ref={viewFolderRef}
@@ -573,20 +624,12 @@ export function ExternalToolsHome({
               type="file"
               multiple
               {...{ webkitdirectory: '', directory: '' }}
-              onChange={(event) => {
-                const files = takeInputFiles(event.target);
-                if (files.length > 0) void startView(files);
-              }}
             />
             <input
               ref={viewZipRef}
               className="sr-only"
               type="file"
               accept=".zip"
-              onChange={(event) => {
-                const files = takeInputFiles(event.target);
-                if (files.length > 0) void startView(files);
-              }}
             />
           </section>
         ) : null}
@@ -622,6 +665,7 @@ export function ExternalToolsHome({
                 type="button"
                 variant="ghost"
                 disabled={busy !== null}
+                data-testid="external-tools-takeoff-folder"
                 onClick={() => takeoffFolderRef.current?.click()}
               >
                 בחירת תיקייה לכתב כמויות
@@ -647,35 +691,25 @@ export function ExternalToolsHome({
             </div>
             <input
               ref={takeoffFilesRef}
+              data-testid="external-tools-takeoff-files"
               className="sr-only"
               type="file"
               multiple
               accept={fileAccept}
-              onChange={(event) => {
-                const files = takeInputFiles(event.target);
-                if (files.length > 0) void startTakeoff(files);
-              }}
             />
             <input
               ref={takeoffFolderRef}
+              data-testid="external-tools-takeoff-folder-input"
               className="sr-only"
               type="file"
               multiple
               {...{ webkitdirectory: '', directory: '' }}
-              onChange={(event) => {
-                const files = takeInputFiles(event.target);
-                if (files.length > 0) void startTakeoff(files);
-              }}
             />
             <input
               ref={takeoffZipRef}
               className="sr-only"
               type="file"
               accept=".zip"
-              onChange={(event) => {
-                const files = takeInputFiles(event.target);
-                if (files.length > 0) void startTakeoff(files);
-              }}
             />
           </section>
         ) : null}
@@ -722,7 +756,11 @@ export function ExternalToolsHome({
       {indexed.length > 0 ? (
         <ul className="flex min-w-0 flex-col gap-2">
           {indexed.map((row) => (
-            <li key={row.logicalId} className="min-w-0 rounded-md border border-[var(--pf-border-default)] p-3">
+            <li
+              key={row.logicalId}
+              data-testid="external-tools-selected-file"
+              className="min-w-0 rounded-md border border-[var(--pf-border-default)] p-3"
+            >
               <p className="break-words text-sm">{row.relativePath}</p>
               {canView ? (
                 <Button type="button" variant="secondary" className="mt-2" onClick={() => openHost(row.logicalId)}>

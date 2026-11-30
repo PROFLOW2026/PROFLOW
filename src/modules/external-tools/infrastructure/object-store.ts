@@ -1,8 +1,13 @@
 import 'server-only';
 
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { getStoragePort, StorageNotConfiguredError } from '@/shared/ports/storage';
+
+export function sha256Hex(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
 
 function vercelRuntime(): boolean {
   return process.env.VERCEL === '1';
@@ -73,6 +78,27 @@ export async function putExternalObject(
   const file = diskPath(root, key);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, bytes);
+}
+
+/** Write only when missing. Skip when size+SHA256 match. Refuse a different object. */
+export async function putExternalObjectIdempotent(
+  key: string,
+  bytes: Uint8Array,
+  contentType = 'application/octet-stream',
+): Promise<'written' | 'unchanged'> {
+  const existing = await getExternalObject(key);
+  if (existing) {
+    if (existing.byteLength === bytes.byteLength && sha256Hex(existing) === sha256Hex(bytes)) {
+      return 'unchanged';
+    }
+    throw new Error('content_conflict');
+  }
+  await putExternalObject(key, bytes, contentType);
+  const stored = await getExternalObject(key);
+  if (!stored || stored.byteLength !== bytes.byteLength || sha256Hex(stored) !== sha256Hex(bytes)) {
+    throw new Error('bytes_missing');
+  }
+  return 'written';
 }
 
 export async function getExternalObject(key: string): Promise<Uint8Array | null> {

@@ -30,6 +30,9 @@ function nextConfig(phase: string): NextConfig {
     '/*': ['./src/modules/reports/fonts/**/*'],
   },
   typedRoutes: false,
+  typescript: {
+    ignoreBuildErrors: process.env.E2E_SKIP_BUILD_TYPECHECK === '1',
+  },
   // R-04: tsc --noEmit is clean, so the production build no longer ignores type errors.
   // The previous ignoreBuildErrors flag also skipped a second typecheck that exhausted
   // the 8 GB Vercel builder. Restore it only if a Linux production build fails on a

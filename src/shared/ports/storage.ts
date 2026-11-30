@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { publicEnv } from '@/shared/env/public';
 import { serverEnv } from '@/shared/env/server';
 
@@ -54,8 +55,17 @@ export interface StoragePort {
   ): Promise<Array<SignedUrl | null>>;
   /** Server-side byte fetch for OCR and other private processing. */
   downloadBytes(key: string): Promise<DownloadedObject>;
-  /** Server-side byte write. Same tenant-prefixed keys as buildKey. */
-  putBytes?(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  /**
+   * Server-side byte write. Same tenant-prefixed keys as buildKey.
+   * Default is idempotent: identical SHA skips, different bytes throw content_conflict.
+   * `replace: true` is for mutable job metadata only — never for verified drawings.
+   */
+  putBytes?(
+    key: string,
+    bytes: Uint8Array,
+    contentType: string,
+    options?: { replace?: boolean },
+  ): Promise<void>;
   remove(key: string): Promise<void>;
 }
 
@@ -213,21 +223,34 @@ class SupabaseStorageAdapter implements StoragePort {
     };
   }
 
-  async putBytes(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
-    const upload = await this.createUploadUrl(key);
-    const headers: Record<string, string> = {
-      'Content-Type': contentType || 'application/octet-stream',
-      'x-upsert': 'true',
-    };
-    if (upload.token) headers.Authorization = `Bearer ${upload.token}`;
-    const response = await fetch(upload.url, {
-      method: 'PUT',
-      headers,
-      body: Buffer.from(bytes),
+  async putBytes(
+    key: string,
+    bytes: Uint8Array,
+    contentType: string,
+    options?: { replace?: boolean },
+  ): Promise<void> {
+    const supabase = await this.client();
+    const body = Buffer.from(bytes);
+    const { error } = await supabase.storage.from(this.bucket).upload(key, body, {
+      contentType: contentType || 'application/octet-stream',
+      upsert: Boolean(options?.replace),
     });
-    if (!response.ok) {
-      throw new Error(`Could not store the file: ${response.status}`);
+    if (!error) return;
+    if (options?.replace) {
+      throw new Error(`storage_unavailable: ${error.message}`);
     }
+    if (!isAlreadyExistsStorageError(error)) {
+      throw new Error(`storage_unavailable: ${error.message}`);
+    }
+    const existing = await this.downloadBytes(key).catch(() => null);
+    if (
+      existing &&
+      existing.size === bytes.byteLength &&
+      sha256Hex(existing.bytes) === sha256Hex(bytes)
+    ) {
+      return;
+    }
+    throw new Error('content_conflict');
   }
 
   async remove(key: string): Promise<void> {
@@ -296,6 +319,16 @@ class E2eHarnessStorageAdapter implements StoragePort {
   }
 }
 
+function sha256Hex(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function isAlreadyExistsStorageError(error: { message?: string; statusCode?: string | number }): boolean {
+  const message = (error.message ?? '').toLowerCase();
+  const status = String(error.statusCode ?? '');
+  return status === '409' || message.includes('already exists') || message.includes('duplicate');
+}
+
 function envTruthy(value: string | undefined): boolean {
   if (!value) return false;
   const normalized = value.trim().toLowerCase();
@@ -317,8 +350,9 @@ export function getStoragePort(): StoragePort {
   }
 
   const env = serverEnv();
-  const url = publicEnv.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.SUPABASE_STORAGE_URL?.trim() || publicEnv.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey =
+    process.env.SUPABASE_STORAGE_SERVICE_ROLE_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY;
   const bucket = env.SUPABASE_STORAGE_BUCKET;
 
   instance =

@@ -23,6 +23,10 @@ export function externalReviewApi(sessionId: string): TakeoffClientApi {
     restoreAnalysis: async () => undefined,
     deleteAnalysis: async () => undefined,
     createAnalysis: unavailable,
+    listDesignOffices: async () => [],
+    createDesignOffice: unavailable,
+    renameDesignOffice: unavailable,
+    setDefaultDesignOffice: unavailable,
     getAnalysisView: () => readView(sessionId),
     getTakeoffInputCapabilities: async () => ({
       persistenceDefault: 'ephemeral',
@@ -42,15 +46,13 @@ export function externalReviewApi(sessionId: string): TakeoffClientApi {
       if (!response.ok) throw new Error('cancel_failed');
     },
     applyEdits: async (_analysisId: string, edits: TakeoffEdit[], expectedRevision: number) => {
-      for (const [index, op] of edits.entries()) {
-        const response = await fetch(`/api/tools/external/sessions/${sessionId}/edits`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ seq: expectedRevision + index, expectedRevision: expectedRevision + index, op }),
-        });
-        if (response.status === 409) throw new Error('revision_conflict');
-        if (!response.ok) throw new Error('edit_failed');
-      }
+      const response = await fetch(`/api/tools/external/sessions/${sessionId}/edits`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ expectedRevision, ops: edits }),
+      });
+      if (response.status === 409) throw new Error('revision_conflict');
+      if (!response.ok) throw new Error('edit_failed');
       return readView(sessionId);
     },
     approveAnalysis: async () => {

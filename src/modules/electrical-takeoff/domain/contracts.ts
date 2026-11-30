@@ -463,6 +463,8 @@ export const workerResultSchema = z.object({
   /** `unknown` when LibreDWG/ezdxf cannot count dropped objects. Never treat missing as healthy. */
   conversionIntegrity: z.enum(['ok', 'lossy', 'unknown']).optional(),
   conversionDropCount: z.number().int().nonnegative().nullable().optional(),
+  /** Present on `purpose: library_import` jobs. Absent on analysis results and older workers. */
+  libraryProposals: z.array(z.record(z.string(), z.unknown())).nullish(),
 });
 export type WorkerResult = z.infer<typeof workerResultSchema>;
 
@@ -526,6 +528,8 @@ export const effectiveDetectionSchema = z.object({
   legendRowIds: z.array(z.string()).optional(),
   legendKey: z.string().optional(),
   classifiedBy: z.enum(['library', 'dwg_block_map', 'legend_text', 'ai', 'shape_cluster', 'none']).optional(),
+  /** Present on an approval snapshot when this detection used an office-library row. */
+  libraryEntryId: z.string().min(1).optional(),
   identitySource: identitySourceSchema.optional(),
   originalText: z.string().nullable().optional(),
   legendLabel: z.string().nullable().optional(),
@@ -846,6 +850,12 @@ export type AnalysisView = z.infer<typeof analysisViewSchema>;
 
 export type ExportKind = 'xlsx' | 'boq-pdf' | 'annotated-pdf';
 
+export type TakeoffDesignOffice = {
+  readonly id: string;
+  readonly name: string;
+  readonly isDefault: boolean;
+};
+
 /** What server actions expose. Server actions implement it (Agent 5); the UI consumes it (Agent 4). */
 export interface TakeoffClientApi {
   listAnalyses(projectId: string, options?: { includeArchived?: boolean }): Promise<AnalysisSummary[]>;
@@ -853,7 +863,14 @@ export interface TakeoffClientApi {
   archiveAnalysis(analysisId: string): Promise<void>;
   restoreAnalysis(analysisId: string): Promise<void>;
   deleteAnalysis(analysisId: string): Promise<void>;
-  createAnalysis(projectId: string, input: { name: string; plannerKey?: string }): Promise<AnalysisSummary>;
+  createAnalysis(
+    projectId: string,
+    input: { name: string; plannerKey?: string; officeId?: string | null },
+  ): Promise<AnalysisSummary>;
+  listDesignOffices(): Promise<TakeoffDesignOffice[]>;
+  createDesignOffice(input: { name: string }): Promise<TakeoffDesignOffice>;
+  renameDesignOffice(officeId: string, name: string): Promise<TakeoffDesignOffice>;
+  setDefaultDesignOffice(officeId: string): Promise<TakeoffDesignOffice>;
   /** Includes `workerWarnings` and `workerStats` from the latest successful job (default empty). */
   getAnalysisView(analysisId: string): Promise<AnalysisView>;
   /** Registers a file slot; bytes go through the chunk transport (see upload-transport). */
@@ -948,6 +965,7 @@ export const TAKEOFF_ERROR_CODES = [
   'catalog_invalid',
   'catalog_type_archived',
   'planner_key_required',
+  'office_required',
   'library_type_required',
 ] as const;
 export type TakeoffErrorCode = (typeof TAKEOFF_ERROR_CODES)[number];

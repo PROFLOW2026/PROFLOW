@@ -82,8 +82,26 @@ export async function ingestFakeWorkerResult(db: DbExecutor, request: WorkerJobR
 export function createFakeTakeoffWorkerClient(db: DbExecutor): TakeoffWorkerClient {
   return {
     async dispatch(request) {
+      if (request.options?.purpose === 'library_import') {
+        return { accepted: true, workerJobId: request.jobId };
+      }
       await ingestFakeWorkerResult(db, request);
       return { accepted: true, workerJobId: request.jobId };
+    },
+    async getJob(workerJobId) {
+      return {
+        status: 'succeeded',
+        result: {
+          contractVersion: TAKEOFF_CONTRACT_VERSION,
+          jobId: workerJobId,
+          status: 'succeeded',
+          startedAtIso: new Date().toISOString(),
+          finishedAtIso: new Date().toISOString(),
+          sheets: [],
+          detections: [],
+          libraryProposals: [],
+        },
+      };
     },
     async cancel() {},
     async exportAnnotatedPdf() {

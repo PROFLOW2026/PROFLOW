@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 
-import { BOQ_XLSX_DRAFT_BANNER } from '../domain/boq-warnings';
+import { BOQ_WARNING_DRAFT, BOQ_XLSX_DRAFT_BANNER } from '../domain/boq-warnings';
 import type { Boq, CatalogType, EffectiveDetection, SheetDto } from '../domain/contracts';
 import { isUserExcludedFromBoq } from '../domain/counting-policy';
 import {
@@ -132,6 +132,13 @@ export async function exportTakeoffBoqXlsx(input: ExportTakeoffXlsxInput): Promi
   const wb = new ExcelJS.Workbook();
   wb.creator = 'ProjectFlow';
   wb.created = new Date();
+  if (input.boq.state !== 'approved') {
+    wb.title = BOQ_XLSX_DRAFT_BANNER;
+    const status = wb.addWorksheet('סטטוס טיוטה', { views: [{ rightToLeft: true }] });
+    status.columns = [{ header: 'סטטוס', key: 'item', width: 80 }];
+    status.addRow({ item: BOQ_WARNING_DRAFT });
+    status.addRow({ item: BOQ_XLSX_DRAFT_BANNER });
+  }
 
   const summaryLines = input.template
     ? sortBoqLinesByTemplate(input.template, input.boq.lines)

@@ -20,8 +20,8 @@ import {
   findAnalysis,
   findJob,
   insertAnalysis,
-  findDefaultOfficeId,
-  ensureDesignOfficeForPlannerKey,
+  findDesignOffice,
+  findOfficeIdByPlannerKey,
   insertApproval,
   insertFile,
   insertJob,
@@ -70,6 +70,7 @@ import { runCommittedStorageWrite } from '@/modules/external-storage/server';
 import { assertOrgStorage } from '../server';
 import {
   resolvePersistenceModeForNewAnalysis,
+  storagePortTakeoffSourcesEnabled,
   TAKEOFF_PERSISTENCE,
 } from './takeoff-persistence';
 import { linkTakeoffCloudFileUseCase, type LinkTakeoffCloudFileClientInput } from './link-takeoff-cloud-file';
@@ -88,6 +89,7 @@ import {
 } from './org-catalog';
 import { archivedCatalogKeys, catalogForWorker } from '../domain/catalog';
 import { takeoffBoqApprovalBlocked } from '../domain/legend-identity';
+import { stampLibraryEntryIds, usedLibrarySnapshot } from '../domain/library-approval-snapshot';
 import { loadBoqTemplateDocumentForOfficeDb } from './boq-templates';
 
 function internalActor(context: OrgContext): TakeoffActor {
@@ -169,23 +171,27 @@ export async function getTakeoffInputCapabilitiesUseCase(
 export async function createAnalysisUseCase(
   context: OrgContext,
   projectId: string,
-  input: { name: string; plannerKey?: string },
+  input: { name: string; plannerKey?: string; officeId?: string | null },
 ): Promise<AnalysisSummary> {
   await authorizeTakeoffProject(internalActor(context), projectId, 'manage');
-  const plannerKey = normalizePlannerKey(input.plannerKey);
-  if (isUnknownPlannerKey(plannerKey)) {
-    throw new TakeoffError('planner_key_required');
+  let plannerKey = 'unknown';
+  let officeId: string | null = null;
+  if (input.officeId) {
+    const office = await findDesignOffice(context.db, context.organizationId, input.officeId);
+    if (!office) throw new TakeoffError('not_found');
+    officeId = office.id;
+    plannerKey = office.slug;
+  } else if (input.plannerKey && !isUnknownPlannerKey(input.plannerKey)) {
+    plannerKey = normalizePlannerKey(input.plannerKey);
+    officeId = await findOfficeIdByPlannerKey(context.db, context.organizationId, plannerKey);
   }
   const persistenceMode = await resolvePersistenceModeForNewAnalysis(context);
-  const officeId =
-    (await ensureDesignOfficeForPlannerKey(context.db, context.organizationId, plannerKey, context.userId)) ??
-    (await findDefaultOfficeId(context.db, context.organizationId));
   const row = await insertAnalysis(context.db, {
     organizationId: context.organizationId,
     projectId,
     name: input.name,
     plannerKey,
-    officeId: officeId ?? undefined,
+    officeId,
     createdByUserId: context.userId,
     createdByActorType: 'internal',
     persistenceMode,
@@ -241,7 +247,11 @@ export async function beginFileUploadUseCase(
     uploadedByUserId: context.userId,
     uploadState: 'pending',
   });
-  if (analysis.persistenceMode === TAKEOFF_PERSISTENCE.persistent && process.env.TAKEOFF_FILE_STORE !== 'memory') {
+  if (
+    analysis.persistenceMode === TAKEOFF_PERSISTENCE.persistent &&
+    process.env.TAKEOFF_FILE_STORE !== 'memory' &&
+    !storagePortTakeoffSourcesEnabled()
+  ) {
     await assertOrgStorage(context.db, context.organizationId);
     await runCommittedStorageWrite(async (db) => {
       const connection = await externalProviderFileStore.resolveConnection(context.organizationId);
@@ -557,7 +567,14 @@ export async function approveAnalysisUseCase(context: OrgContext, analysisId: st
   if (bumped === null) takeoffRevisionConflict();
   const view = preview;
   const libraryRows = await listLibrary(context.db, context.organizationId, analysis.plannerKey);
-  const librarySnapshot = libraryRows.map((row) => ({
+  const boqDetections = stampLibraryEntryIds(
+    view.detections.filter((detection) =>
+      view.boq.lines.some((line) => line.detectionIds.includes(detection.id)),
+    ),
+    libraryRows,
+  );
+  const usedLibraryRows = usedLibrarySnapshot(libraryRows, boqDetections);
+  const librarySnapshot = usedLibraryRows.map((row) => ({
     id: row.id,
     officeId: row.officeId,
     plannerKey: row.plannerKey,
@@ -575,10 +592,9 @@ export async function approveAnalysisUseCase(context: OrgContext, analysisId: st
     learnedFromAnalysisId: row.learnedFromAnalysisId,
     learnedFromJobId: row.learnedFromJobId,
   }));
-  const libraryVersionFingerprint = createHash('sha256').update(JSON.stringify(librarySnapshot)).digest('hex');
-  const boqDetections = view.detections.filter((detection) =>
-    view.boq.lines.some((line) => line.detectionIds.includes(detection.id)),
-  );
+  const libraryVersionFingerprint = librarySnapshot.length
+    ? createHash('sha256').update(JSON.stringify(librarySnapshot)).digest('hex')
+    : '';
   const templateDoc = await loadBoqTemplateDocumentForOfficeDb(
     context.db,
     context.organizationId,
@@ -629,7 +645,14 @@ export async function reopenAnalysisUseCase(context: OrgContext, analysisId: str
 }
 
 export async function listLibraryUseCase(context: OrgContext, plannerKey: string): Promise<SymbolLibraryEntry[]> {
-  const rows = await listLibrary(context.db, context.organizationId, plannerKey);
+  let key = plannerKey;
+  try {
+    const office = await findDesignOffice(context.db, context.organizationId, plannerKey);
+    if (office) key = office.slug;
+  } catch {
+    key = plannerKey;
+  }
+  const rows = await listLibrary(context.db, context.organizationId, key);
   return rows.map((r) => {
     const stored = splitStoredTemplate(r.template);
     return {

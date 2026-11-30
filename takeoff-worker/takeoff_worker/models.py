@@ -5,7 +5,7 @@ Owner: lead. Add optional fields only; never rename/remove/retype without the le
 """
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -304,6 +304,7 @@ class WorkerResult(_M):
     sourcesScanned: Optional[list[Literal["model", "viewports", "paper", "exploded", "xref"]]] = None
     conversionIntegrity: Optional[Literal["ok", "lossy", "unknown"]] = None
     conversionDropCount: Optional[int] = None
+    libraryProposals: Optional[list[dict[str, Any]]] = None
 
 
 class TypeStyle(_M):

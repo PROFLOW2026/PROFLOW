@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { bindFileInputChange } from '@/shared/ui/bind-file-input-change';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Cloud, Upload, X } from 'lucide-react';
@@ -9,6 +10,7 @@ import type {
   ProjectCloudFileBrowserActions,
   ProjectCloudFileRef,
 } from '@/modules/external-storage/client/project-cloud-file-picker-types';
+import type { TakeoffDesignOffice } from '../domain/contracts';
 import { useTakeoffApi } from './api-provider';
 import { uploadFileInChunks, validateTakeoffFile, type ChunkUploadProgress } from './upload-client';
 import { TakeoffJobProgress } from './takeoff-job-progress';
@@ -47,6 +49,9 @@ export function TakeoffUploadWizard({
   const [jobId, setJobId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [useOfficeLibrary, setUseOfficeLibrary] = useState(false);
+  const [offices, setOffices] = useState<TakeoffDesignOffice[]>([]);
+  const [officeId, setOfficeId] = useState('');
   const [plannerKey, setPlannerKey] = useState('');
   const [useAi, setUseAi] = useState(false);
   const [ruleSetId, setRuleSetId] = useState<string>('');
@@ -66,6 +71,8 @@ export function TakeoffUploadWizard({
     ruleSetId?: string;
     useAi: boolean;
   } | null>(null);
+  const addFilesRef = useRef<(list: FileList | File[]) => void>(() => undefined);
+  const openedAtRef = useRef(0);
 
   useEffect(() => {
     void api.listRuleSets(projectId).then((rows) => {
@@ -76,6 +83,11 @@ export function TakeoffUploadWizard({
       setCanPickFromCloud(caps.canPickFromProjectCloud);
       setEphemeralMode(caps.persistenceDefault === 'ephemeral');
     });
+    void api.listDesignOffices().then((rows) => {
+      setOffices(rows);
+      const current = rows.find((row) => row.isDefault) ?? rows[0];
+      if (current) setOfficeId(current.id);
+    }).catch(() => undefined);
   }, [api, projectId]);
 
   const readPlannerKey = useCallback((): string => {
@@ -83,6 +95,8 @@ export function TakeoffUploadWizard({
   }, [plannerKey]);
 
   const requirePlannerKey = useCallback((): boolean => {
+    if (!useOfficeLibrary) return true;
+    if (officeId) return true;
     const value = readPlannerKey();
     if (!value) {
       setFormError(t('upload.errors.plannerKeyRequired'));
@@ -90,21 +104,26 @@ export function TakeoffUploadWizard({
     }
     if (value !== plannerKey) setPlannerKey(value);
     return true;
-  }, [plannerKey, readPlannerKey, t]);
+  }, [officeId, plannerKey, readPlannerKey, t, useOfficeLibrary]);
 
   const ensureAnalysisId = useCallback(async (): Promise<string> => {
     if (analysisId) return analysisId;
-    const key = readPlannerKey();
-    if (!key) {
-      throw new Error('planner_key_required');
+    let selectedOfficeId = useOfficeLibrary ? officeId : null;
+    if (useOfficeLibrary && !selectedOfficeId) {
+      const name = readPlannerKey();
+      if (!name) throw new Error('planner_key_required');
+      const created = await api.createDesignOffice({ name });
+      selectedOfficeId = created.id;
+      setOffices((prev) => [...prev, created]);
+      setOfficeId(created.id);
     }
     const summary = await api.createAnalysis(projectId, {
       name: t('list.defaultName'),
-      plannerKey: key,
+      ...(selectedOfficeId ? { officeId: selectedOfficeId } : {}),
     });
     setAnalysisId(summary.id);
     return summary.id;
-  }, [analysisId, api, projectId, readPlannerKey, t]);
+  }, [analysisId, api, officeId, projectId, readPlannerKey, t, useOfficeLibrary]);
 
   const addFiles = useCallback(
     (list: FileList | File[]) => {
@@ -129,6 +148,24 @@ export function TakeoffUploadWizard({
     },
     [t],
   );
+
+  useEffect(() => {
+    addFilesRef.current = addFiles;
+  }, [addFiles]);
+
+  useEffect(() => {
+    openedAtRef.current = Date.now();
+  }, []);
+
+  useEffect(() => {
+    if (jobId) return;
+    return bindFileInputChange(inputRef.current, (list) => addFilesRef.current(list));
+  }, [jobId]);
+
+  const requestClose = () => {
+    if (Date.now() - openedAtRef.current < 450) return;
+    onClose();
+  };
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -233,8 +270,8 @@ export function TakeoffUploadWizard({
       if (useAi) {
         setFormError(null);
       }
-    } catch {
-      setFormError(t('upload.errors.failed'));
+    } catch (error) {
+      setFormError(error instanceof Error && error.message.trim() ? error.message : t('upload.errors.failed'));
       setBusy(false);
     }
   };
@@ -303,10 +340,17 @@ export function TakeoffUploadWizard({
       aria-modal
       data-testid="takeoff-upload-wizard"
     >
-      <div className="flex max-h-[92dvh] w-full min-w-0 max-w-[min(32rem,100vw)] flex-col overflow-x-hidden overflow-y-hidden rounded-t-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] sm:rounded-xl">
+      <div className="flex max-h-[min(92dvh,100%)] w-full min-w-0 max-w-[min(32rem,100vw)] flex-col overflow-hidden rounded-t-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] sm:rounded-xl">
         <header className="flex min-w-0 items-center justify-between gap-2 border-b border-[var(--pf-border-default)] px-4 py-3">
           <h2 className="min-w-0 truncate text-base font-semibold">{t('upload.title')}</h2>
-          <Button type="button" variant="ghost" className="min-h-11 min-w-11" onClick={onClose} aria-label={t('common.close')}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 min-w-11"
+            data-testid="takeoff-wizard-close"
+            onClick={requestClose}
+            aria-label={t('common.close')}
+          >
             <X className="size-4" />
           </Button>
         </header>
@@ -350,9 +394,6 @@ export function TakeoffUploadWizard({
                   className="sr-only"
                   multiple
                   accept=".pdf,.dwg,.dxf,application/pdf"
-                  onChange={(e) => {
-                    if (e.target.files?.length) addFiles(e.target.files);
-                  }}
                 />
               </div>
               {canPickFromCloud && cloudBrowserActions ? (
@@ -386,21 +427,65 @@ export function TakeoffUploadWizard({
                 </p>
               ) : null}
               {formError ? (
-                <p className="text-sm text-[var(--pf-status-danger-fg)]" role="alert">
+                <p className="text-sm text-[var(--pf-status-danger-fg)]" role="alert" data-testid="takeoff-upload-error">
                   {formError}
                 </p>
               ) : null}
-              <label className="text-xs font-medium text-[var(--pf-text-secondary)]">{t('upload.plannerKey')}</label>
-              <input
-                ref={plannerInputRef}
-                data-testid="takeoff-planner-key"
-                className="min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
-                defaultValue=""
-                onChange={(e) => setPlannerKey(e.target.value)}
-                placeholder={t('upload.plannerPlaceholder')}
-                required
-                aria-required="true"
-              />
+              <fieldset className="flex flex-col gap-2 rounded-md border border-[var(--pf-border-default)] p-3">
+                <legend className="px-1 text-xs font-medium text-[var(--pf-text-secondary)]">{t('upload.plannerKey')}</legend>
+                <p className="text-xs text-[var(--pf-text-muted)]">{t('upload.officeHint')}</p>
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="takeoff-office-mode"
+                    data-testid="takeoff-mode-regular"
+                    checked={!useOfficeLibrary}
+                    onChange={() => setUseOfficeLibrary(false)}
+                  />
+                  {t('upload.modeRegular')}
+                </label>
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="takeoff-office-mode"
+                    data-testid="takeoff-mode-office"
+                    checked={useOfficeLibrary}
+                    onChange={() => setUseOfficeLibrary(true)}
+                  />
+                  {t('upload.modeOffice')}
+                </label>
+                {useOfficeLibrary ? (
+                  <div className="flex flex-col gap-2">
+                    {offices.length > 0 ? (
+                      <select
+                        className="min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
+                        value={officeId}
+                        onWheel={blurSelectOnWheel}
+                        onChange={(e) => setOfficeId(e.target.value)}
+                        data-testid="takeoff-office-select"
+                      >
+                        <option value="">{t('upload.officeSelectPlaceholder')}</option>
+                        {offices.map((office) => (
+                          <option key={office.id} value={office.id}>
+                            {office.name}
+                            {office.isDefault ? ` (${t('library.officeDefault')})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                    <input
+                      ref={plannerInputRef}
+                      data-testid="takeoff-planner-key"
+                      className="min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
+                      defaultValue=""
+                      onChange={(e) => setPlannerKey(e.target.value)}
+                      placeholder={t('upload.officeCreateName')}
+                    />
+                  </div>
+                ) : (
+                  <input ref={plannerInputRef} data-testid="takeoff-planner-key" type="hidden" value="" readOnly />
+                )}
+              </fieldset>
               <label className="text-xs font-medium text-[var(--pf-text-secondary)]">{t('upload.ruleSet')}</label>
               <select
                 className="min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
@@ -545,7 +630,7 @@ export function TakeoffUploadWizard({
               disabled={busy}
               onClick={() => void runAnalysis()}
             >
-              {t('upload.analyze')}
+              {busy ? t('upload.busy') : t('upload.analyze')}
             </Button>
           </footer>
         ) : null}

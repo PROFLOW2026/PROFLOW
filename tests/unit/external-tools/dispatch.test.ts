@@ -122,6 +122,41 @@ describe('external tools commands', () => {
     expect(done.body.status).toBe('ready');
     const session = opened.service.sessions.get(opened.sessionId)!;
     session.status = 'ready';
+    session.resultPayload = {
+      sheets: [{
+        sheetKey: 'model',
+        fileId: 'host',
+        name: 'plan',
+        kind: 'dwg_model',
+        index: 0,
+        widthPx: 1000,
+        heightPx: 800,
+        previewArtifact: null,
+        scale: { ratio: null, metersPerPreviewPx: null, verified: false, source: 'none' },
+        analyzed: 'full',
+        xrefsMissing: [],
+        hiddenByLayers: 0,
+      }],
+      detections: [{
+        id: 'model#1',
+        sheetKey: 'model',
+        fileId: 'host',
+        source: 'dwg',
+        x: 120,
+        y: 80,
+        w: 16,
+        h: 16,
+        signature: 'block-a',
+        signatureKind: 'dwg-block',
+        rawClass: 'BLOCK-A',
+        typeKey: null,
+        classifiedBy: 'none',
+        confidence: 'high',
+        reasons: [],
+      }],
+      legend: [],
+      warnings: [],
+    };
     const before = dispatchExternalTools(opened.service, {
       method: 'GET',
       segments: ['sessions', opened.sessionId, 'export'],
@@ -129,7 +164,33 @@ describe('external tools commands', () => {
       body: { warnings: ['חסר רקע'] },
     });
     expect(before.body.banner).toContain(BOQ_XLSX_DRAFT_BANNER);
-    dispatchExternalTools(opened.service, { method: 'POST', segments: ['sessions', opened.sessionId, 'review'], actor });
+    const blocked = dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['sessions', opened.sessionId, 'review'],
+      actor,
+    });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error).toBe('incomplete');
+    const edited = dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['sessions', opened.sessionId, 'edits'],
+      actor,
+      body: {
+        expectedRevision: session.revision,
+        ops: [
+          { op: 'reclassify', detectionId: 'model#1', typeKey: 'socket', saveToLibrary: false },
+          { op: 'confirm', detectionIds: ['model#1'] },
+          { op: 'confirm_plan_review', confirmed: true },
+        ],
+      },
+    });
+    expect(edited.status).toBe(200);
+    const reviewed = dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['sessions', opened.sessionId, 'review'],
+      actor,
+    });
+    expect(reviewed.status).toBe(200);
     const after = dispatchExternalTools(opened.service, {
       method: 'GET',
       segments: ['sessions', opened.sessionId, 'export'],
@@ -138,6 +199,34 @@ describe('external tools commands', () => {
     });
     expect(after.body.banner).toEqual(['חסר רקע']);
     expect(externalExportBanner(new Date(), ['חסר רקע'])).not.toContain(BOQ_XLSX_DRAFT_BANNER);
+  });
+
+  it('rejects review without takeoff permission and skips duplicate seq on retry', () => {
+    const opened = openSession();
+    const session = opened.service.sessions.get(opened.sessionId)!;
+    session.status = 'ready';
+    session.resultPayload = { sheets: [], detections: [], legend: [], warnings: [] };
+    const forbidden = dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['sessions', opened.sessionId, 'review'],
+      actor: { ...actor, canTakeoff: false },
+    });
+    expect(forbidden.status).toBe(403);
+    const first = dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['sessions', opened.sessionId, 'edits'],
+      actor,
+      body: {
+        expectedRevision: session.revision,
+        ops: [{ op: 'confirm_plan_review', confirmed: true }],
+      },
+    });
+    expect(first.status).toBe(200);
+    const revision = session.revision;
+    opened.service.editMany(opened.sessionId, [
+      { seq: session.edits[0]?.seq, op: { op: 'confirm_plan_review', confirmed: true } },
+    ]);
+    expect(session.revision).toBe(revision);
   });
 
   it('keeps a live stream from being purged and ignores progress after cancel', () => {
@@ -280,7 +369,9 @@ describe('external tools commands', () => {
     const draftItems = draftBook.getWorksheet('אזהרות ומגבלות')?.getColumn(1).values.join('\n') ?? '';
     const approvedItems = approvedBook.getWorksheet('אזהרות ומגבלות')?.getColumn(1).values.join('\n') ?? '';
     expect(draftItems).toContain(BOQ_XLSX_DRAFT_BANNER);
+    expect(draftBook.getWorksheet('סטטוס טיוטה')).toBeDefined();
     expect(approvedItems).not.toContain(BOQ_XLSX_DRAFT_BANNER);
+    expect(approvedBook.getWorksheet('סטטוס טיוטה')).toBeUndefined();
     expect(approvedItems).toContain('חסר רקע');
     const request = externalWorkerRequest({
       sessionId: 'session-1',

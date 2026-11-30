@@ -106,21 +106,34 @@ export async function insertAnalysis(
   db: DbExecutor,
   row: typeof takeoffAnalyses.$inferInsert,
 ): Promise<typeof takeoffAnalyses.$inferSelect> {
-  const [created] = await db.insert(takeoffAnalyses).values(row).returning();
+  const values = Object.fromEntries(
+    Object.entries(row).filter(([, value]) => value !== undefined),
+  ) as typeof takeoffAnalyses.$inferInsert;
+  const [created] = await db.insert(takeoffAnalyses).values(values).returning();
   if (!created) throw new Error('insertAnalysis failed');
   return created;
 }
 
 /** Default office for a new analysis. Returns null when 0218 is not applied yet. */
+const OFFICE_ID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function findDesignOffice(
   db: DbExecutor,
   organizationId: string,
   officeId: string,
 ): Promise<typeof takeoffDesignOffices.$inferSelect | null> {
+  const key = officeId.trim();
+  if (!key) return null;
   const [row] = await db
     .select()
     .from(takeoffDesignOffices)
-    .where(and(eq(takeoffDesignOffices.organizationId, organizationId), eq(takeoffDesignOffices.id, officeId)))
+    .where(
+      and(
+        eq(takeoffDesignOffices.organizationId, organizationId),
+        OFFICE_ID_RE.test(key) ? eq(takeoffDesignOffices.id, key) : eq(takeoffDesignOffices.slug, key),
+      ),
+    )
     .limit(1);
   return row ?? null;
 }
@@ -901,6 +914,64 @@ export async function findOfficeIdByPlannerKey(
   } catch {
     return null;
   }
+}
+
+export async function listDesignOffices(db: DbExecutor, organizationId: string) {
+  try {
+    return await db
+      .select()
+      .from(takeoffDesignOffices)
+      .where(eq(takeoffDesignOffices.organizationId, organizationId))
+      .orderBy(desc(takeoffDesignOffices.isDefault), desc(takeoffDesignOffices.updatedAt));
+  } catch {
+    return [];
+  }
+}
+
+export async function insertDesignOffice(
+  db: DbExecutor,
+  row: {
+    organizationId: string;
+    name: string;
+    slug: string;
+    isDefault: boolean;
+    createdByUserId?: string | null;
+  },
+): Promise<typeof takeoffDesignOffices.$inferSelect> {
+  const [created] = await db.insert(takeoffDesignOffices).values(row).returning();
+  if (!created) throw new Error('insertDesignOffice failed');
+  return created;
+}
+
+export async function updateDesignOfficeName(
+  db: DbExecutor,
+  organizationId: string,
+  officeId: string,
+  name: string,
+): Promise<typeof takeoffDesignOffices.$inferSelect | null> {
+  const [row] = await db
+    .update(takeoffDesignOffices)
+    .set({ name, updatedAt: new Date() })
+    .where(and(eq(takeoffDesignOffices.organizationId, organizationId), eq(takeoffDesignOffices.id, officeId)))
+    .returning();
+  return row ?? null;
+}
+
+export async function setDefaultDesignOffice(
+  db: DbExecutor,
+  organizationId: string,
+  officeId: string,
+): Promise<typeof takeoffDesignOffices.$inferSelect | null> {
+  await db
+    .update(takeoffDesignOffices)
+    .set({ isDefault: false, updatedAt: new Date() })
+    .where(and(eq(takeoffDesignOffices.organizationId, organizationId), eq(takeoffDesignOffices.isDefault, true)));
+  const [row] = await db
+    .update(takeoffDesignOffices)
+    .set({ isDefault: true, updatedAt: new Date() })
+    .where(and(eq(takeoffDesignOffices.organizationId, organizationId), eq(takeoffDesignOffices.id, officeId)))
+    .returning();
+  return row ?? null;
 }
 
 /** Open (or reuse) the design office for a planner key. Never creates slug `unknown`. */

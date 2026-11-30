@@ -7,6 +7,7 @@ import type {
   MeasurementRuleSet,
   SymbolLibraryEntry,
   TakeoffClientApi,
+  TakeoffDesignOffice,
   TakeoffEdit,
   TakeoffJobDto,
   TakeoffSourceKind,
@@ -58,6 +59,7 @@ type Store = {
   jobs: Map<string, TakeoffJobDto>;
   libraries: Map<string, SymbolLibraryEntry[]>;
   ruleSets: MeasurementRuleSet[];
+  offices: TakeoffDesignOffice[];
 };
 
 function toWorkerBase(detections: ReturnType<typeof buildDemoDetections>, fileId = 'file-demo-pdf') {
@@ -131,6 +133,7 @@ function freshStore(fixture: TakeoffMockFixture = 'default'): Store {
     jobs: new Map(),
     libraries: new Map([['planner-demo', []], ['7155_light_g', []]]),
     ruleSets: [demoView.ruleSet],
+    offices: [{ id: 'office-demo', name: 'משרד הדגמה', isDefault: true }],
   };
 }
 
@@ -200,15 +203,12 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       store.analyses.delete(analysisId);
     },
 
-    async createAnalysis(projectId: string, input: { name: string; plannerKey?: string }) {
-      const planner = (input.plannerKey ?? '').trim();
-      if (!planner || planner.toLowerCase() === 'unknown') {
-        const err = new Error('planner_key_required') as Error & { takeoffCode: string };
-        err.takeoffCode = 'planner_key_required';
-        throw err;
-      }
+    async createAnalysis(projectId: string, input: { name: string; plannerKey?: string; officeId?: string | null }) {
+      const office = input.officeId ? store.offices.find((row) => row.id === input.officeId) : null;
+      const planner = office ? office.id : (input.plannerKey ?? '').trim() || 'unknown';
       const summary = buildEmptyAnalysisSummary(input.name);
       summary.plannerKey = planner;
+      summary.officeId = office?.id ?? input.officeId ?? null;
       const emptyBase = buildDemoAnalysisView(buildDemoDetections(0));
       const record: AnalysisRecord = {
         view: { ...emptyBase, summary, detections: [], files: [], sheets: [] },
@@ -220,6 +220,36 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       const list = store.projectIndex.get(projectId) ?? [];
       store.projectIndex.set(projectId, [summary.id, ...list]);
       return summary;
+    },
+
+    async listDesignOffices() {
+      return [...store.offices];
+    },
+
+    async createDesignOffice(input: { name: string }) {
+      const office: TakeoffDesignOffice = {
+        id: `office-${Date.now()}`,
+        name: input.name.trim() || 'משרד',
+        isDefault: store.offices.length === 0,
+      };
+      store.offices.push(office);
+      return office;
+    },
+
+    async renameDesignOffice(officeId: string, name: string) {
+      const index = store.offices.findIndex((row) => row.id === officeId);
+      if (index < 0) throw new Error('not_found');
+      const current = store.offices[index]!;
+      const next = { ...current, name: name.trim() || current.name };
+      store.offices[index] = next;
+      return next;
+    },
+
+    async setDefaultDesignOffice(officeId: string) {
+      const office = store.offices.find((row) => row.id === officeId);
+      if (!office) throw new Error('not_found');
+      store.offices = store.offices.map((row) => ({ ...row, isDefault: row.id === officeId }));
+      return { ...office, isDefault: true };
     },
 
     async getAnalysisView(analysisId: string) {

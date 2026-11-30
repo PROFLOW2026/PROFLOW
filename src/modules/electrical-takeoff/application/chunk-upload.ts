@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { DomainRuleError } from '@/shared/errors';
 import { TakeoffError } from '../domain/errors';
 import { assertMagicMatchesDeclared } from './magic-bytes';
 import type { TakeoffChunkSession, TakeoffFileStore } from '../ports';
@@ -78,15 +79,24 @@ export async function handleTakeoffChunk(input: ChunkUploadInput): Promise<{ don
     const row = await findFile(input.db, input.organizationId, input.fileId);
     const fileName = row?.name ?? `${input.fileId}.bin`;
     const mimeType = row?.mimeType ?? mimeForKind(input.kind);
-    const stored = await input.store.finalize({
-      organizationId: input.organizationId,
-      projectId: input.projectId,
-      fileId: input.fileId,
-      fileName,
-      mimeType,
-      sha256,
-      bytes: new Uint8Array(all),
-    });
+    let stored: { documentId?: string };
+    try {
+      stored = await input.store.finalize({
+        organizationId: input.organizationId,
+        projectId: input.projectId,
+        fileId: input.fileId,
+        fileName,
+        mimeType,
+        sha256,
+        bytes: new Uint8Array(all),
+      });
+    } catch (error) {
+      if (error instanceof TakeoffError || error instanceof DomainRuleError) throw error;
+      throw new DomainRuleError(
+        error instanceof Error ? error.message : 'Takeoff storage failed',
+        'externalStorage.errors.operationFailed',
+      );
+    }
     await updateFileUpload(input.db, input.organizationId, input.fileId, {
       uploadState: 'complete',
       sha256,

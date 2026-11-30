@@ -43,9 +43,15 @@ export interface TakeoffFileStore {
   }): Promise<{ body: ReadableStream<Uint8Array>; contentType: string; contentLength: number | null }>;
 }
 
+export interface TakeoffWorkerJobState {
+  readonly status: string;
+  readonly result?: unknown;
+}
+
 export interface TakeoffWorkerClient {
   dispatch(request: WorkerJobRequest): Promise<{ accepted: boolean; workerJobId?: string }>;
   cancel(workerJobId: string): Promise<void>;
+  getJob?(workerJobId: string): Promise<TakeoffWorkerJobState | null>;
   exportAnnotatedPdf(body: unknown): Promise<Uint8Array>;
   exportBoqPdf(body: unknown): Promise<Uint8Array>;
 }

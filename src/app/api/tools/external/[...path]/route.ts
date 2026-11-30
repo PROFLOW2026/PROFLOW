@@ -10,6 +10,7 @@ import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { hasPermission } from '@/shared/permissions/assert';
 import { requireExternalContext } from '@/modules/contractor-access';
 import { holdsOrgTool, ORG_TOOL_TAKEOFF, ORG_TOOL_VIEWER } from '@/modules/external-tools/domain/permissions';
+import { resolveTakeoffWorkerFileOrigin } from '@/modules/electrical-takeoff/application/export-download';
 
 export const runtime = 'nodejs';
 
@@ -114,7 +115,7 @@ async function handle(request: Request, segments: readonly string[]): Promise<Re
     token: request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? null,
     query: Object.fromEntries(url.searchParams.entries()),
     workerSupportsExternal: true,
-    origin: url.origin,
+    origin: resolveTakeoffWorkerFileOrigin() || url.origin,
   });
   if (result.bytes) {
     const providerFileId = typeof result.body.providerFileId === 'string' ? result.body.providerFileId : '';

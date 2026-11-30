@@ -19,6 +19,10 @@ function makeApi(
   return {
     listAnalyses: vi.fn(),
     createAnalysis: vi.fn(),
+    listDesignOffices: vi.fn(),
+    createDesignOffice: vi.fn(),
+    renameDesignOffice: vi.fn(),
+    setDefaultDesignOffice: vi.fn(),
     getAnalysisView: vi.fn(),
     beginFileUpload: vi.fn(),
     startAnalysis: vi.fn(),

@@ -10,6 +10,12 @@ import {
   listLibraryHistoryUseCase,
 } from './application/library-import';
 import { listBoqTemplatesUseCase, saveBoqTemplateUseCase } from './application/boq-templates';
+import {
+  createDesignOfficeUseCase,
+  listDesignOfficesUseCase,
+  renameDesignOfficeUseCase,
+  setDefaultDesignOfficeUseCase,
+} from './application/design-offices';
 import type {
   AnalysisSummary,
   AnalysisView,
@@ -27,6 +33,7 @@ import type {
   TakeoffSourceKind,
   RevisionBoqDiffRow,
   TakeoffApprovalSummary,
+  TakeoffDesignOffice,
 } from './domain/contracts';
 import {
   compareApprovalBoqUseCase,
@@ -98,9 +105,25 @@ export async function deleteAnalysisAction(analysisId: string): Promise<void> {
 
 export async function createAnalysis(
   projectId: string,
-  input: { name: string; plannerKey?: string },
+  input: { name: string; plannerKey?: string; officeId?: string | null },
 ): Promise<AnalysisSummary> {
   return withOrg((ctx) => createAnalysisUseCase(ctx, projectId, input));
+}
+
+export async function listDesignOffices(): Promise<TakeoffDesignOffice[]> {
+  return withOrg((ctx) => listDesignOfficesUseCase(ctx));
+}
+
+export async function createDesignOffice(input: { name: string }): Promise<TakeoffDesignOffice> {
+  return withOrg((ctx) => createDesignOfficeUseCase(ctx, input));
+}
+
+export async function renameDesignOffice(officeId: string, name: string): Promise<TakeoffDesignOffice> {
+  return withOrg((ctx) => renameDesignOfficeUseCase(ctx, officeId, name));
+}
+
+export async function setDefaultDesignOffice(officeId: string): Promise<TakeoffDesignOffice> {
+  return withOrg((ctx) => setDefaultDesignOfficeUseCase(ctx, officeId));
 }
 
 export async function getAnalysisView(analysisId: string): Promise<AnalysisView> {

@@ -27,10 +27,11 @@ describe('QA wave 2 — unknown plannerKey', () => {
     });
   });
 
-  it('createAnalysisUseCase guards unknown plannerKey before insert', () => {
+  it('createAnalysisUseCase allows unknown plannerKey for a regular BOQ without an office', () => {
     const src = readFileSync(join(repoRoot, 'src/modules/electrical-takeoff/application/use-cases.ts'), 'utf8');
-    expect(src).toMatch(/const plannerKey = normalizePlannerKey\(input\.plannerKey\)/);
-    expect(src).toMatch(/if \(isUnknownPlannerKey\(plannerKey\)\) \{\s*\n\s*throw new TakeoffError\('planner_key_required'\)/);
+    const fn = src.slice(src.indexOf('export async function createAnalysisUseCase'), src.indexOf('export async function linkTakeoffCloudFile'));
+    expect(fn).toMatch(/let plannerKey = 'unknown'/);
+    expect(fn).not.toMatch(/throw new TakeoffError\('planner_key_required'\)/);
   });
 
   it('persistLibraryFromReclassify guards unknown plannerKey', () => {

@@ -176,6 +176,7 @@ def run_job(
             warnings=warnings,
             errors=errors,
             stats=stats,
+            libraryProposals=payload,
         )
 
     if pdf_engine is None or dwg_engine is None:

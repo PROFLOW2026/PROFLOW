@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { takeoffNotFound } from '../domain/errors';
 import type { TakeoffFileStore } from '../ports';
 import { resetTakeoffOrgFileStoreForTests } from './takeoff-org-file-store';
+import { resetTakeoffStoragePortFileStoreForTests } from './takeoff-storage-port-file-store';
 
 type BlobRecord = {
   bytes: Uint8Array;
@@ -20,6 +21,7 @@ export function resetTakeoffFileStoreForTests(): void {
   chunkParts.clear();
   blobs.clear();
   resetTakeoffOrgFileStoreForTests();
+  resetTakeoffStoragePortFileStoreForTests();
 }
 
 function mimeForKind(kind: string): string {
