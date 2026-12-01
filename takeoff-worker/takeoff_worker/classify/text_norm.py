@@ -27,7 +27,11 @@ _CONJ_VAV = re.compile(r"(?<![\u0590-\u05FF])ו(?=[\u0590-\u05FF]{3,})")
 
 
 def _tokenize_mixed(s: str) -> list[str]:
-    return re.findall(r"[\u0590-\u05FF]+|[A-Za-z]+|\d+(?:[./]\d+)?|[^\s]+", s)
+    # Keep quoted Hebrew abbreviations (טל"כ, כנ"ל) as one token so reverse cannot split them.
+    return re.findall(
+        r"[\u0590-\u05FF]+(?:[\"״'][\u0590-\u05FF]+)*|[A-Za-z]+|\d+(?:[./]\d+)?|[^\s]+",
+        s,
+    )
 
 
 def reverse_visual_hebrew(s: str) -> str:
@@ -70,6 +74,7 @@ def _expand_switch_maor(t: str) -> str:
 
 
 _ABBREV: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r'טל["״\']כ'), "טלוויזיה"),
     (re.compile(r'ג"ג'), "גמר גימור"),
     (re.compile(r'ת"ד'), "תאורה דלקת"),
     (re.compile(r"ת''ד"), "תאורה דלקת"),

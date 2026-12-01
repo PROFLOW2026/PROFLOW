@@ -36,7 +36,7 @@ export type LegendIdentity = {
 const NOTE_MARKERS = ['בקומות', 'גישור', 'מעבר', 'קומה'] as const;
 const HEBREW = /[\u0590-\u05FF]/;
 const DEVICE_NOUN =
-  /שקע|בית\s*תקע|מפסק|מפסח|לחצן|נקוד(?:ה|ת)?\s*(?:מאור|תאור|חשמל|טלפון|תקשורת|כח|כוח)|נקודה\s+ל|גוף(?:\s*תאור)?|ג["״']?ת\b|תאורת|חיישן|פעמון|מאור|חירום|תריס|פנדל|לוח|ממסר|מנתק|מאריך|קופס|גלאי|מאוורר|שנאי|ממיר|דוד/;
+  /שקע|בית\s*תקע|מפסק|מפסח|לחצן|נקוד(?:ה|ת)?\s*(?:מאור|תאור|חשמל|טלפון|תקשורת|כח|כוח)|נקודה\s+ל|גוף(?:\s*תאור)?|ג["״']?ת\b|תאורת|חיישן|פעמון|מאור|חירום|תריס|פנדל|לוח|ממסר|מנתק|מאריך|קופס|גלאי|מאוורר|שנאי|ממיר|דוד|טלוויזיה|טלויזיה|טל["״']?כ|רשת|מטען/;
 const LINEAR_CODE = /\bN2XY\b|\bN2XH\b|\bN2XSY\b|\bNHXMH\b|\bNYY\b|\bNYM\b|\bXLPE\b|\+\s*\d+\s*CU\b/i;
 const LINEAR_WORD = /כבל|מוליך|תעלה|צנרת|מגש|שרוול/;
 const CROSS_SECTION = /\(\s*\d+\s*[xX×]\s*\d+(?:\.\d+)?|\b\d+\s*[xX×]\s*\d+(?:\.\d+)?(?:\s*(?:mm|ממ))/i;
@@ -140,8 +140,6 @@ function rowIdsForDetection(
 ): string[] {
   if (detection.legendRowIds && detection.legendRowIds.length > 0) return detection.legendRowIds;
   if (detection.legendKey?.trim()) return [detection.legendKey.trim()];
-  // Older payloads had no legendRowIds; use the worker signature already stored on the mark.
-  if (detection.legendRowIds && detection.legendRowIds.length === 0) return [];
   const sig = detection.signature?.trim();
   if (!sig) return [];
   const rows = index.bySignature.get(sig) ?? index.bySignature.get(sig.toLowerCase()) ?? [];

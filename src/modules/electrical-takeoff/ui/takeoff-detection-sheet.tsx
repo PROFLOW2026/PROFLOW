@@ -13,6 +13,7 @@ import {
   detectionTwinLabel,
   legendConflictOnDetection,
   legendDisplayText,
+  librarySaveBlockReason,
   visibleDetectionReasons,
 } from './takeoff-analysis-view';
 import { isUserExcludedFromBoq } from '../domain/counting-policy';
@@ -42,6 +43,7 @@ export function TakeoffDetectionSheet({
   groupSize,
   defaultApplyToGroup = false,
   canManageLibrary = false,
+  externalSession = false,
   canManageCatalog = false,
   catalogMutations,
   onCatalogSaved,
@@ -67,6 +69,8 @@ export function TakeoffDetectionSheet({
   /** When the mark belongs to a symbol group, applying the type covers that group. */
   defaultApplyToGroup?: boolean;
   canManageLibrary?: boolean;
+  /** Ephemeral / professional-tools session: office library save is not available. */
+  externalSession?: boolean;
   canManageCatalog?: boolean;
   catalogMutations?: TakeoffCatalogMutations;
   onCatalogSaved?: (type: CatalogType) => void;
@@ -104,7 +108,13 @@ export function TakeoffDetectionSheet({
       : t(`confidence.${detection.confidence}`);
 
   const twin = detectionTwinLabel(detection);
-  const libraryAllowed = canManageLibrary && canSaveReclassifyToLibrary(detection, pick || null);
+  const libraryBlock = librarySaveBlockReason({
+    detection,
+    typeKey: pick || null,
+    canManageLibrary,
+    externalSession,
+  });
+  const libraryAllowed = libraryBlock === null && canSaveReclassifyToLibrary(detection, pick || null);
   const matchedLegend = legendRows.filter((row) => detection.legendRowIds?.includes(row.key));
   const reasons = visibleDetectionReasons(detection);
   const selectedTypeKey = pick || detection.typeKey || null;
@@ -412,7 +422,21 @@ export function TakeoffDetectionSheet({
             {t('detection.saveToLibrary')}
           </label>
           {!libraryAllowed ? (
-            <p className="text-xs text-[var(--pf-text-muted)]">{t('detection.libraryRequiresLegend')}</p>
+            <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-library-block-reason">
+              {t(
+                libraryBlock === 'noType'
+                  ? 'detection.libraryNeedsType'
+                  : libraryBlock === 'noSignature'
+                    ? 'detection.libraryNeedsSignature'
+                    : libraryBlock === 'manualMark'
+                      ? 'detection.libraryManualMark'
+                      : libraryBlock === 'noPermission'
+                        ? 'detection.libraryNoPermission'
+                        : libraryBlock === 'externalPath'
+                          ? 'detection.libraryExternalPath'
+                          : 'detection.libraryRequiresLegend',
+              )}
+            </p>
           ) : (
             <p className="text-xs text-[var(--pf-text-muted)]">{t('detection.libraryMaskHint')}</p>
           )}
@@ -459,7 +483,7 @@ export function TakeoffDetectionSheet({
                   disabled={conflict && !explicitGroup}
                   onChange={() => setApplyToGroup(true)}
                 />
-                {t('detection.applyToSymbolGroup', { count: safeGroupCount })}
+                {t('detection.applyToSymbolGroup', { count: groupSize })}
               </label>
               {conflict ? (
                 <label className="flex min-h-11 items-start gap-2 text-sm">
@@ -481,14 +505,19 @@ export function TakeoffDetectionSheet({
                   </span>
                 </label>
               ) : null}
+              <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="takeoff-family-size">
+                {t('detection.familySize', { count: groupSize })}
+              </p>
               <p className="text-xs text-[var(--pf-text-secondary)]">
                 {groupPreview.inseparableConflict
                   ? t('detection.confirmInseparable', { count: groupSize })
-                  : groupOn
-                    ? t('guide.appliesGroup', { count: count })
-                    : t('guide.appliesOne')}
+                  : !selectedTypeKey
+                    ? t('detection.pickTypeToApplyFamily', { count: groupSize })
+                    : groupOn
+                      ? t('detection.eligibleToConfirm', { count: safeGroupCount })
+                      : t('guide.appliesOne')}
               </p>
-              {blockedGroupCount > 0 && !groupPreview.inseparableConflict ? (
+              {selectedTypeKey && blockedGroupCount > 0 && !groupPreview.inseparableConflict ? (
                 <p className="text-xs text-[var(--pf-status-warning-fg)]" data-testid="takeoff-confirm-safe-subset">
                   {t('detection.confirmSafeSubset', { safe: safeGroupCount, blocked: blockedGroupCount })}
                 </p>

@@ -31,6 +31,7 @@ function collectRows(dump: Dump): DumpRow[] {
 describe('3643 stored legend dump — auto vs manual without a new DWG run', () => {
   it('classifies representative 3643-style legend text with the live rules', () => {
     expect(classifyLegendText('שקע יחיד')).toBe('device');
+    expect(classifyLegendText('נקודת טל"כ כולל כבל')).toBe('device');
     expect(classifyLegendText('כבל N2XY 3x2.5')).toBe('linear');
     expect(classifyLegendText('ריתוך הארקת יסוד')).toBe('site_work');
     expect(classifyLegendText('מיקום סופי של גוף תאורה')).toBe('note');

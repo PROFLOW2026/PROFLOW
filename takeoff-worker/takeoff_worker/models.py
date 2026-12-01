@@ -260,6 +260,7 @@ class WorkerLegendEntry(_M):
     confidence: Optional[Confidence] = None
     count: Optional[int] = None
     continuation: bool = False
+    continuesFrom: Optional[str] = None
 
 
 class WorkerLinear(_M):

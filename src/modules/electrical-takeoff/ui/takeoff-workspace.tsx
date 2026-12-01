@@ -46,6 +46,7 @@ import {
   hasBlockingWorkerWarnings,
   legendConflictOnDetection,
   legendDisplayText,
+  symbolGlyphCacheKey,
 } from './takeoff-analysis-view';
 import {
   buildExcludeFromBoqEdits,
@@ -129,7 +130,7 @@ export function TakeoffWorkspace({
   const [focusMode, setFocusMode] = useState<'split' | 'plan' | 'table'>('split');
   const [sideTab, setSideTab] = useState<'boq' | 'review' | 'sheet' | 'revisions'>('boq');
   const [legendLibraryType, setLegendLibraryType] = useState('');
-  const [cadGlyphsBySheet, setCadGlyphsBySheet] = useState<Record<string, Record<string, string>>>({});
+  const [cadGlyphs, setCadGlyphs] = useState<Record<string, string>>({});
   const [planFocusNonce, setPlanFocusNonce] = useState(0);
   const [fullCheckMode, setFullCheckMode] = useState(false);
   const [exceptionFilter, setExceptionFilter] = useState<ExceptionQueueFilter>(emptyExceptionQueueFilter);
@@ -210,6 +211,7 @@ export function TakeoffWorkspace({
                 nativeX: mark.native.x,
                 nativeY: mark.native.y,
                 signature: mark.signature,
+                geometryHash: mark.geometryHash,
                 colorHex: state.view ? colorForDetection(mark, state.view.catalog) : undefined,
               },
             ]
@@ -218,14 +220,10 @@ export function TakeoffWorkspace({
     [sheetDetections, state.view],
   );
   const sheetLiveKey = sheet ? `${sheet.fileId}:${sheet.sheetKey}` : '';
-  const cadGlyphs = cadGlyphsBySheet[sheetLiveKey] ?? {};
   const mergeCadGlyphs = useCallback((glyphs: Record<string, string>) => {
-    if (!sheetLiveKey) return;
-    setCadGlyphsBySheet((current) => ({
-      ...current,
-      [sheetLiveKey]: { ...(current[sheetLiveKey] ?? {}), ...glyphs },
-    }));
-  }, [sheetLiveKey]);
+    if (Object.keys(glyphs).length === 0) return;
+    setCadGlyphs((current) => ({ ...current, ...glyphs }));
+  }, []);
   const showDwgPlan = Boolean(
     sourceApiBase &&
       sheet &&
@@ -825,6 +823,7 @@ export function TakeoffWorkspace({
               marks={dwgMarks}
               focusId={shownOccurrenceId ?? state.selectedDetectionId ?? activeGuide?.focusId ?? null}
               onSymbolGlyphs={mergeCadGlyphs}
+              knownGlyphKeys={Object.keys(cadGlyphs)}
               externalPlan={externalPlan}
               backgroundRefs={(sheet.xrefRefs?.length ? sheet.xrefRefs : sheet.xrefsMissing) ?? []}
               areas={state.view.areas.filter((area) => area.sheetKey === sheet.sheetKey)}
@@ -990,7 +989,7 @@ export function TakeoffWorkspace({
                 planSvgMarkup={(() => {
                   const shown = view.detections.find((item) => item.id === (shownOccurrenceId ?? guideFocus.id));
                   if (!shown) return null;
-                  return cadGlyphs[shown.signature ? `sig:${shown.signature}` : shown.id] ?? cadGlyphs[shown.id] ?? null;
+                  return cadGlyphs[symbolGlyphCacheKey(shown)] ?? cadGlyphs[shown.signature ? `sig:${shown.signature}` : shown.id] ?? cadGlyphs[shown.id] ?? null;
                 })()}
                 catalog={view.catalog}
                 suggestions={typeSuggestions(
@@ -1010,6 +1009,7 @@ export function TakeoffWorkspace({
                 )}
                 readOnly={readOnly}
                 canManageLibrary={view.permissions.canManageLibrary}
+                externalSession={Boolean(externalPlan) || view.permissions.canPurgeEphemeral}
                 canManageCatalog={view.permissions.canManageLibrary}
                 catalogMutations={catalogMutations}
                 onCatalogSaved={onCatalogSaved}
@@ -1157,7 +1157,7 @@ export function TakeoffWorkspace({
                           <TakeoffSymbolGlyph
                             detection={sample}
                             sheet={hostSheet}
-                            svgMarkup={cadGlyphs[sample.signature ? `sig:${sample.signature}` : sample.id] ?? cadGlyphs[sample.id]}
+                            svgMarkup={cadGlyphs[symbolGlyphCacheKey(sample)] ?? cadGlyphs[sample.signature ? `sig:${sample.signature}` : sample.id] ?? cadGlyphs[sample.id]}
                             mode="thumb"
                             highlight={false}
                             className="size-10 shrink-0"
@@ -1313,6 +1313,7 @@ export function TakeoffWorkspace({
           groupSize={selectedSymbolGroup.length}
           defaultApplyToGroup={selectedSymbolGroup.length > 1 && !legendConflictOnDetection(selected)}
           canManageLibrary={view.permissions.canManageLibrary}
+          externalSession={Boolean(externalPlan) || view.permissions.canPurgeEphemeral}
           canManageCatalog={view.permissions.canManageLibrary}
           catalogMutations={catalogMutations}
           onCatalogSaved={onCatalogSaved}

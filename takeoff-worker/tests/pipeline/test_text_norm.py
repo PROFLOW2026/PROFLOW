@@ -68,7 +68,8 @@ def test_residential_legend_phrases():
         ("נקודת מאור", "light.point"),
         ("תאורת חירום", "light.emergency"),
         ("נקודת תקשורת", "comm.data"),
-        ("פנדל", "other.junction_box"),
+        ("פנדל", "light.pendant"),
+        ("תאורת פנדל", "light.pendant"),
     ]
     for phrase, key in cases:
         match = match_legend_text(phrase, catalog)

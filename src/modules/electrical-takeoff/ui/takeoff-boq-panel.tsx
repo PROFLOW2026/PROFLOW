@@ -16,7 +16,9 @@ function identityCopyKey(source: string | undefined): 'identityLegend' | 'identi
   return null;
 }
 
-function glyphKey(detection: Pick<EffectiveDetection, 'id' | 'signature'>): string {
+function glyphKey(detection: Pick<EffectiveDetection, 'id' | 'signature' | 'geometryHash'>): string {
+  const geom = detection.geometryHash?.trim();
+  if (geom) return `geom:${geom}`;
   return detection.signature ? `sig:${detection.signature}` : detection.id;
 }
 

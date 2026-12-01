@@ -13,7 +13,12 @@ import { classifyLegendText, isLegendNoteText } from '../domain/legend-identity'
 import { detectionDisplayLabel } from './boq-display';
 import { defaultReviewScope, type ReviewGroup, type TypeSuggestion } from './review-guide';
 import { symbolIdentityLabel } from './review-guide';
-import { canSaveReclassifyToLibrary, legendConflictOnDetection, legendDisplayText } from './takeoff-analysis-view';
+import {
+  canSaveReclassifyToLibrary,
+  legendConflictOnDetection,
+  legendDisplayText,
+  librarySaveBlockReason,
+} from './takeoff-analysis-view';
 import { resolveSaveReviewPlan } from './save-review-action';
 import { TakeoffTypePicker, type TakeoffCatalogMutations } from './takeoff-type-picker';
 import { TakeoffSymbolGlyph } from './takeoff-symbol-glyph';
@@ -50,6 +55,7 @@ export function TakeoffReviewGuide({
   onExcludeFromBoq,
   onRestoreToBoq,
   canManageLibrary = false,
+  externalSession = false,
   canManageCatalog = false,
   catalogMutations,
   onCatalogSaved,
@@ -74,6 +80,7 @@ export function TakeoffReviewGuide({
   onExcludeFromBoq?: (choice: ReviewExcludeRequest) => void;
   onRestoreToBoq?: (choice: ReviewExcludeRequest) => void;
   canManageLibrary?: boolean;
+  externalSession?: boolean;
   canManageCatalog?: boolean;
   catalogMutations?: TakeoffCatalogMutations;
   onCatalogSaved?: (type: CatalogType) => void;
@@ -132,7 +139,13 @@ export function TakeoffReviewGuide({
       current.originalText?.trim() ||
       detectionDisplayLabel(current, catalog, t('detection.unclassified')),
   );
-  const libraryAllowed = canManageLibrary && canSaveReclassifyToLibrary(current, pick || null);
+  const libraryBlock = librarySaveBlockReason({
+    detection: current,
+    typeKey: pick || null,
+    canManageLibrary,
+    externalSession,
+  });
+  const libraryAllowed = libraryBlock === null && canSaveReclassifyToLibrary(current, pick || null);
   const canConfirm = canSaveReviewIdentity(pick || null, current, form.rename);
   const excluded = isUserExcludedFromBoq(current);
   const groupPreview = resolveSaveReviewPlan({
@@ -426,7 +439,7 @@ export function TakeoffReviewGuide({
               disabled={conflict && !form.explicitGroup}
               onChange={() => setForm((cur) => ({ ...cur, scope: 'group' }))}
             />
-            {t('guide.scopeGroup', { count: groupPreview.includedCount })}
+            {t('guide.scopeGroup', { count: group.occurrences })}
           </label>
           {conflict ? (
             <label className="flex min-h-11 items-start gap-2 text-sm">
@@ -451,14 +464,19 @@ export function TakeoffReviewGuide({
               </span>
             </label>
           ) : null}
+          <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="takeoff-family-size">
+            {t('detection.familySize', { count: group.occurrences })}
+          </p>
           <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="takeoff-guide-scope-note">
             {groupPreview.inseparableConflict
               ? t('detection.confirmInseparable', { count: group.occurrences })
-              : scope === 'one'
-                ? t('guide.appliesOne')
-                : t('guide.appliesGroup', { count: scopeCount })}
+              : !pick
+                ? t('detection.pickTypeToApplyFamily', { count: group.occurrences })
+                : scope === 'one'
+                  ? t('guide.appliesOne')
+                  : t('detection.eligibleToConfirm', { count: scopeCount })}
           </p>
-          {groupPreview.skippedCount > 0 && !groupPreview.inseparableConflict ? (
+          {pick && groupPreview.skippedCount > 0 && !groupPreview.inseparableConflict ? (
             <p className="text-xs text-[var(--pf-status-warning-fg)]" data-testid="takeoff-confirm-safe-subset">
               {t('detection.confirmSafeSubset', {
                 safe: groupPreview.includedCount,
@@ -486,6 +504,25 @@ export function TakeoffReviewGuide({
         />
         {t('detection.saveToLibrary')}
       </label>
+      {!libraryAllowed ? (
+        <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-library-block-reason">
+          {t(
+            libraryBlock === 'noType'
+              ? 'detection.libraryNeedsType'
+              : libraryBlock === 'noSignature'
+                ? 'detection.libraryNeedsSignature'
+                : libraryBlock === 'manualMark'
+                  ? 'detection.libraryManualMark'
+                  : libraryBlock === 'noPermission'
+                    ? 'detection.libraryNoPermission'
+                    : libraryBlock === 'externalPath'
+                      ? 'detection.libraryExternalPath'
+                      : 'detection.libraryRequiresLegend',
+          )}
+        </p>
+      ) : (
+        <p className="text-xs text-[var(--pf-text-muted)]">{t('detection.libraryMaskHint')}</p>
+      )}
 
       {excluded ? (
         <div className="mt-2 space-y-2">

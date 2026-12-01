@@ -32,6 +32,7 @@ import {
   symbolFrame,
   symbolGlyphStrokes,
   symbolGlyphSvg,
+  symbolGlyphCacheKey,
   type CadNativeSample,
   type CadSheetMark,
 } from '../../domain/cad-sheet-frame';
@@ -185,6 +186,7 @@ export function TakeoffDwgPlan({
   onSelectMark,
   onPlanClick,
   onSymbolGlyphs,
+  knownGlyphKeys,
   externalPlan,
 }: {
   url: string;
@@ -208,6 +210,8 @@ export function TakeoffDwgPlan({
   onSelectMark?: (id: string) => void;
   onPlanClick?: (x: number, y: number) => void;
   onSymbolGlyphs?: (glyphs: Record<string, string>) => void;
+  /** Family keys already cached for this workspace. Skip recomputing them. */
+  knownGlyphKeys?: readonly string[];
   /** External review only. Project screens omit this and keep the existing background load. */
   externalPlan?: ExternalPlanSource;
 }) {
@@ -780,6 +784,12 @@ export function TakeoffDwgPlan({
       );
       if (svg) {
         const next: Record<string, string> = { [active.id]: svg };
+        const family = symbolGlyphCacheKey({
+          id: active.id,
+          signature: source?.signature,
+          geometryHash: source?.geometryHash,
+        });
+        next[family] = svg;
         if (source?.signature) next[`sig:${source.signature}`] = svg;
         onSymbolGlyphs(next);
       }
@@ -800,22 +810,23 @@ export function TakeoffDwgPlan({
       const point = toDisplay(mark.nativeX, mark.nativeY, sheet, activeIds, model);
       return point ? [{ ...mark, ...point }] : [];
     });
+    const known = new Set(knownGlyphKeys ?? []);
     const seen = new Set<string>();
     const glyphs: Record<string, string> = {};
     for (const mark of placed) {
-      const key = mark.signature || mark.id;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const family = symbolGlyphCacheKey(mark);
+      if (seen.has(family) || known.has(family)) continue;
+      seen.add(family);
       const box = symbolFrame(segments, mark.x, mark.y, placed, mark.id, architecturalRef.current);
       if (!isPlausibleSymbolBox(box)) continue;
       const svg = symbolGlyphSvg(symbolGlyphStrokes(segments, box, architecturalRef.current), box, '#111827');
       if (!svg) continue;
+      glyphs[family] = svg;
       glyphs[mark.id] = svg;
       if (mark.signature) glyphs[`sig:${mark.signature}`] = svg;
-      if (Object.keys(glyphs).length >= 48) break;
     }
     if (Object.keys(glyphs).length > 0) onSymbolGlyphs(glyphs);
-  }, [activeIds, marks, onSymbolGlyphs, phase, sheet, viewToken]);
+  }, [activeIds, knownGlyphKeys, marks, onSymbolGlyphs, phase, sheet, viewToken]);
 
   useEffect(() => {
     const renderer = rendererRef.current;

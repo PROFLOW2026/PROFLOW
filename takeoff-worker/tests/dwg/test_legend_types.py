@@ -6,7 +6,12 @@ from pathlib import Path
 import ezdxf
 
 from takeoff_worker.dwg_engine import DwgEngine
-from takeoff_worker.classify.legend_map import is_socket_bank, stated_socket_count
+from takeoff_worker.classify.legend_map import (
+    apply_continuation_type,
+    continuation_attribute,
+    is_socket_bank,
+    stated_socket_count,
+)
 from takeoff_worker.classify.text_norm import normalize_legend_text
 from takeoff_worker.dwg_engine.legend_types import (
     accepted_legend_rows,
@@ -212,6 +217,14 @@ def test_single_phase_outlet_is_not_three_phase():
     assert mapped("לוח") is None
     assert mapped("לוח גנרטור") is None
     assert mapped("ראשי") is None
+    assert mapped("בית תקע כח ישר ללוח") == "power.socket.dedicated"
+    assert mapped("בית תקע כח תלת פאזי") == "power.socket.three_phase"
+    assert mapped("תאורת קיר עם כיסוי מוגן מים") == "light.wall"
+    assert mapped("תאורה פנדל תלוי") == "light.pendant"
+    assert mapped("בית תקע לטלוויזיה") == "comm.tv"
+    assert mapped('נקודת טל"כ') == "comm.tv"
+    assert mapped("בית תקע כח משולב עם שקעים אחרים") is None
+    assert mapped("CAR CHARGER") is None
     notes = [
         dict(signature="block:s1", rawText="בקומות המבנה", decodedText="בקומות המבנה"),
         dict(signature="block:lt", rawText="לטבעת גישור", decodedText="לטבעת גישור"),
@@ -220,6 +233,11 @@ def test_single_phase_outlet_is_not_three_phase():
     kept = accepted_legend_rows(notes, catalog)
     assert [row["signature"] for row in kept] == ["block:da3"]
     assert "block:da3" not in type_map_from_legend_rows(notes, catalog)
+    tv_kept = accepted_legend_rows(
+        [dict(signature="block:9e", rawText='נקודת טל"כ כולל כבל', decodedText='נקודת טל"כ כולל כבל')],
+        catalog,
+    )
+    assert tv_kept[0]["signature"] == "block:9e"
 
 
 def test_socket_bank_signature_is_review_not_a_type():
@@ -284,6 +302,117 @@ def test_switch_light_wording_maps_after_generic_normalize():
     rows = [dict(signature="block:SW", rawText="מפסק מאור", decodedText="מפסק מאור")]
     mapped = type_map_from_legend_rows(rows, catalog)
     assert mapped["block:SW"][0] == "control.switch.single"
+
+
+def test_continuation_inherits_source_type_when_attribute_is_certain():
+    catalog = load_default_catalog()
+    rows = [
+        dict(
+            signature="block:8e",
+            rawText="בית תקע כח ישר ללוח",
+            decodedText="בית תקע כח ישר ללוח",
+            continuation=False,
+        ),
+        dict(
+            signature="block:80e",
+            rawText='כנ"ל אך מוגן מים',
+            decodedText='כנ"ל אך מוגן מים',
+            continuation=True,
+            continuesFrom="block:8e",
+        ),
+        dict(
+            signature="block:SO",
+            rawText="בית תקע בתקרה",
+            decodedText="בית תקע בתקרה",
+            continuation=False,
+        ),
+        dict(
+            signature="block:45e",
+            rawText='כנ"ל אך כפול',
+            decodedText='כנ"ל אך כפול',
+            continuation=True,
+            continuesFrom="block:SO",
+        ),
+    ]
+    mapped = type_map_from_legend_rows(rows, catalog)
+    assert mapped["block:8e"][0] == "power.socket.dedicated"
+    assert continuation_attribute('כנ"ל אך מוגן מים') == "ip"
+    assert apply_continuation_type("power.socket.dedicated", "ip") is None
+    assert "block:80e" not in mapped
+    assert mapped["block:SO"][0] == "power.socket.single"
+    assert continuation_attribute('כנ"ל אך כפול') == "double"
+    assert mapped["block:45e"][0] == "power.socket.double"
+
+
+def test_block_without_legend_stays_untyped(tmp_path: Path):
+    doc = ezdxf.new("R2010", setup=True)
+    doc.layers.add("ELC")
+    doc.layers.add("S-LIGHT")
+    doc.styles.add("HEB", font="heb.shx")
+    msp = doc.modelspace()
+    for name in ("SO1", "SW1", "LAMP", "BARE"):
+        blk = doc.blocks.new(name)
+        blk.add_circle((0, 0), 1)
+    msp.add_blockref("SO1", (200, 20), dxfattribs={"layer": "ELC"})
+    msp.add_text("שקע כוח", height=3.5, dxfattribs={"insert": (150, 20), "style": "HEB", "height": 3.5})
+    msp.add_blockref("SW1", (200, 40), dxfattribs={"layer": "S-LIGHT"})
+    msp.add_text("מפסק יחיד", height=3.5, dxfattribs={"insert": (150, 40), "style": "HEB", "height": 3.5})
+    msp.add_blockref("LAMP", (200, 60), dxfattribs={"layer": "ELC"})
+    msp.add_text("גוף תאורה שקוע", height=3.5, dxfattribs={"insert": (150, 60), "style": "HEB", "height": 3.5})
+    msp.add_blockref("BARE", (70, 20), dxfattribs={"layer": "S-LIGHT"})
+    p = tmp_path / "no-legend-block.dxf"
+    _sheet(doc, p)
+    out = _analyze(p)
+    bare = [d for d in _plan_dets(out.detections) if d.blockName == "BARE"]
+    assert bare
+    assert all(d.typeKey is None for d in bare)
+    assert all(not d.legendRowIds for d in bare)
+
+
+def test_legend_binds_tv_cable_latin_and_continuation(tmp_path: Path):
+    doc = ezdxf.new("R2010", setup=True)
+    doc.layers.add("ELC")
+    doc.styles.add("HEB", font="heb.shx")
+    msp = doc.modelspace()
+    names = ("TV1", "SO1", "SO2", "SO3", "CHG1", "WALL1")
+    for name in names:
+        blk = doc.blocks.new(name)
+        blk.add_circle((0, 0), 1)
+    rows = [
+        ("SO1", 20, "בית תקע כח ישר ללוח"),
+        ("SO2", 40, 'כנ"ל אך מוגן מים'),
+        ("SO3", 60, "בית תקע בתקרה"),
+        ("TV1", 80, 'נקודת טל"כ בית תקע לטלוויזיה כולל כבל'),
+        ("WALL1", 100, "תאורת קיר עם כיסוי מוגן מים"),
+        ("CHG1", 120, "CAR CHARGER POINT"),
+    ]
+    for name, y, text in rows:
+        msp.add_blockref(name, (200, y), dxfattribs={"layer": "ELC"})
+        msp.add_text(text, height=3.5, dxfattribs={"insert": (150, y), "style": "HEB", "height": 3.5})
+    msp.add_blockref("TV1", (40, 80), dxfattribs={"layer": "ELC"})
+    msp.add_blockref("SO1", (40, 20), dxfattribs={"layer": "ELC"})
+    msp.add_blockref("WALL1", (40, 100), dxfattribs={"layer": "ELC"})
+    msp.add_blockref("CHG1", (40, 120), dxfattribs={"layer": "ELC"})
+    p = tmp_path / "bind.dxf"
+    _sheet(doc, p)
+    out = _analyze(p)
+    by_block: dict[str, list] = {}
+    for det in _plan_dets(out.detections):
+        by_block.setdefault(det.blockName, []).append(det)
+    tv = by_block["TV1"]
+    assert tv
+    assert all(d.legendRowIds for d in tv)
+    assert {d.typeKey for d in tv} == {"comm.tv"}
+    wall = by_block["WALL1"]
+    assert {d.typeKey for d in wall} == {"light.wall"}
+    so1 = by_block["SO1"]
+    assert {d.typeKey for d in so1} == {"power.socket.dedicated"}
+    charger = by_block["CHG1"]
+    assert all(d.legendRowIds for d in charger)
+    assert all(d.typeKey is None for d in charger)
+    legend_by_sig = {row.signature.lower(): row for row in out.legend}
+    assert legend_by_sig["block:so2"].continuation is True
+    assert legend_by_sig["block:so2"].typeKey is None
 
 
 def test_unique_legend_row_ids_and_library_does_not_override_conflict(tmp_path: Path):

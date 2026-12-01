@@ -53,11 +53,26 @@ export function aiAssistState(view: AnalysisView): 'on' | 'off' | 'unavailable' 
  * detection. The server reads the symbol signature; a hand-added mark has none.
  * App surface (employee / contractor) is not a gate.
  */
-export function canSaveReclassifyToLibrary(detection: AnalysisView['detections'][number], typeKey: string | null): boolean {
-  if (!typeKey?.trim()) return false;
-  if (detection.source === 'manual') return false;
-  return Boolean(detection.signature?.trim());
+export type LibrarySaveBlockReason = 'noType' | 'noSignature' | 'manualMark' | 'noPermission' | 'externalPath';
+
+export function librarySaveBlockReason(input: {
+  detection: Pick<AnalysisView['detections'][number], 'source' | 'signature'>;
+  typeKey: string | null;
+  canManageLibrary: boolean;
+  externalSession?: boolean;
+}): LibrarySaveBlockReason | null {
+  if (input.detection.source === 'manual') return 'manualMark';
+  if (!input.detection.signature?.trim()) return 'noSignature';
+  if (!input.typeKey?.trim()) return 'noType';
+  if (!input.canManageLibrary) return input.externalSession ? 'externalPath' : 'noPermission';
+  return null;
 }
+
+export function canSaveReclassifyToLibrary(detection: AnalysisView['detections'][number], typeKey: string | null): boolean {
+  return librarySaveBlockReason({ detection, typeKey, canManageLibrary: true }) === null;
+}
+
+export { symbolGlyphCacheKey } from '../domain/cad-sheet-frame';
 
 /** One reclassify per id. Library save stays off for a hand mark or a detection with no signature. */
 export function buildGroupReclassifyEdits(

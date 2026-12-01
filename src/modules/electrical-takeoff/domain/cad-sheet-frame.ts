@@ -33,8 +33,22 @@ export type CadSheetMark = {
   nativeX: number;
   nativeY: number;
   signature?: string | null;
+  geometryHash?: string | null;
   colorHex?: string;
 };
+
+/** One glyph per geometric family. Same block name with a different hash stays separate. */
+export function symbolGlyphCacheKey(mark: {
+  id: string;
+  signature?: string | null;
+  geometryHash?: string | null;
+}): string {
+  const geom = mark.geometryHash?.trim();
+  if (geom) return `geom:${geom}`;
+  const sig = mark.signature?.trim();
+  if (sig) return `sig:${sig}`;
+  return mark.id;
+}
 
 export type CadSheetFrame = {
   space: string;

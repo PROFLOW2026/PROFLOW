@@ -12,6 +12,7 @@ import {
   solveModelWindow,
   planExtent,
   symbolFrame,
+  symbolGlyphCacheKey,
   symbolGlyphStrokes,
   symbolGlyphSvg,
   textMatchesSheet,
@@ -195,5 +196,15 @@ describe('cad sheet frame', () => {
     expect((around[0] + around[2]) / 2).toBe(400);
     expect(around[2] - around[0]).toBeGreaterThan(20 * 7);
     expect(around[2] - around[0]).toBeLessThan(841 * 0.3);
+  });
+});
+
+describe('symbolGlyphCacheKey', () => {
+  it('keys one glyph per geometry, then signature, and does not mix different hashes', () => {
+    expect(symbolGlyphCacheKey({ id: 'a', signature: 'block:6e', geometryHash: 'abc' })).toBe('geom:abc');
+    expect(symbolGlyphCacheKey({ id: 'b', signature: 'block:6e', geometryHash: 'abc' })).toBe('geom:abc');
+    expect(symbolGlyphCacheKey({ id: 'c', signature: 'block:6e', geometryHash: 'def' })).toBe('geom:def');
+    expect(symbolGlyphCacheKey({ id: 'd', signature: 'block:6e' })).toBe('sig:block:6e');
+    expect(symbolGlyphCacheKey({ id: 'e' })).toBe('e');
   });
 });

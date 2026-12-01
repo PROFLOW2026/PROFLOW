@@ -338,10 +338,11 @@ def _rows_from_legend_run(
     coords = [item[along] for item in ordered]
     gaps = [b - a for a, b in zip(coords, coords[1:]) if b - a > 0.5]
     pitch = _median(gaps, med_h * 2)
-    band = max(med_h * 0.8, min(pitch * 0.45, med_h * 2.2))
+    band = max(med_h * 1.1, min(pitch * 0.55, med_h * 3.0))
     near = max(med_h * 0.4, 2.0)
     attached_by_id = _assign_texts_axis(ordered, texts, along=along, band=band, near=near, far=reach)
     built: list[dict] = []
+    last_described_sig: str | None = None
     for ins in ordered:
         attached = attached_by_id.get(id(ins), [])
         if not attached:
@@ -350,10 +351,13 @@ def _rows_from_legend_run(
         text = str(row.get("decodedText") or row.get("rawText") or "")
         if _is_continuation(text):
             row["continuation"] = True
+            if last_described_sig:
+                row["continuesFrom"] = last_described_sig
             built.append(row)
             continue
         if not _is_description(text, str(ins.get("block_name") or "")):
             continue
+        last_described_sig = str(row.get("signature") or "") or None
         built.append(row)
     described = [row for row in built if not row.get("continuation")]
     if len(described) < 3 or len(described) / len(col) < 0.5:
@@ -361,13 +365,14 @@ def _rows_from_legend_run(
     return built
 
 
-_CONTINUATION = re.compile(r"(?i)^(כנ[\"'״׳]?ל|as above|ditto|same)\b")
 _HEBREW_CHAR = re.compile(r"[\u0590-\u05FF]")
 _LATIN_WORD = re.compile(r"[A-Za-z]{2,}")
 
 
 def _is_continuation(text: str) -> bool:
-    return bool(_CONTINUATION.match(" ".join(text.split())))
+    from ..classify.legend_map import is_legend_continuation
+
+    return is_legend_continuation(text)
 
 
 def _is_description(text: str, block_name: str) -> bool:
@@ -548,15 +553,46 @@ def _assign_texts_axis(
     near: float,
     far: float,
 ) -> dict[int, list[dict]]:
+    """Each text belongs to at most one symbol. Midpoints stop a neighbour stealing a line."""
     cross = "x" if along == "y" else "y"
+    ordered = sorted(col, key=lambda item: item[along])
+    bounds: dict[int, tuple[float, float]] = {}
+    for i, ins in enumerate(ordered):
+        lo = (ordered[i - 1][along] + ins[along]) / 2.0 if i else ins[along] - band
+        hi = (ins[along] + ordered[i + 1][along]) / 2.0 if i + 1 < len(ordered) else ins[along] + band
+        bounds[id(ins)] = (lo, hi)
     buckets: dict[int, list[dict]] = {id(ins): [] for ins in col}
-    for text in texts:
+    used: set[int] = set()
+    for ti, text in enumerate(texts):
         best = None
         best_d = 1e18
         for ins in col:
+            lo, hi = bounds[id(ins)]
+            if text[along] < lo or text[along] > hi:
+                continue
             along_d = abs(text[along] - ins[along])
             cross_d = abs(text[cross] - ins[cross])
             if along_d > band or cross_d < near or cross_d > far:
+                continue
+            dist = along_d * 4.0 + cross_d
+            if dist < best_d:
+                best, best_d = ins, dist
+        if best is not None:
+            buckets[id(best)].append(text)
+            used.add(ti)
+    extra_band = band * 1.6
+    for ti, text in enumerate(texts):
+        if ti in used:
+            continue
+        best = None
+        best_d = 1e18
+        for ins in col:
+            lo, hi = bounds[id(ins)]
+            if text[along] < lo or text[along] > hi:
+                continue
+            along_d = abs(text[along] - ins[along])
+            cross_d = abs(text[cross] - ins[cross])
+            if along_d > extra_band or cross_d < near or cross_d > far:
                 continue
             dist = along_d * 4.0 + cross_d
             if dist < best_d:
@@ -568,11 +604,19 @@ def _assign_texts_axis(
         picked = buckets[id(ins)]
         if not picked:
             continue
-        nearest = min(picked, key=lambda item: (abs(item[along] - ins[along]), abs(item[cross] - ins[cross])))
-        side = 1 if nearest[cross] >= ins[cross] else -1
+        left = [item for item in picked if item[cross] < ins[cross] - near]
+        right = [item for item in picked if item[cross] > ins[cross] + near]
+        chosen = _prefer_legend_side(
+            [(0, t[cross], t["raw"], t.get("font", ""), t.get("big", "")) for t in right],
+            [(0, t[cross], t["raw"], t.get("font", ""), t.get("big", "")) for t in left],
+        )
+        side = 1 if chosen and chosen[0][1] >= ins[cross] else -1
+        if not chosen:
+            nearest = min(picked, key=lambda item: (abs(item[along] - ins[along]), abs(item[cross] - ins[cross])))
+            side = 1 if nearest[cross] >= ins[cross] else -1
         row = [item for item in picked if (1 if item[cross] >= ins[cross] else -1) == side]
         row.sort(key=lambda item: item[along])
-        out[id(ins)] = row[:6]
+        out[id(ins)] = row[:8]
     return out
 
 

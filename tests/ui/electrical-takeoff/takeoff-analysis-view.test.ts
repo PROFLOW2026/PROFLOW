@@ -7,6 +7,7 @@ import {
   detectionsSharingBoqItem,
   detectionTwinLabel,
   hasBlockingWorkerWarnings,
+  librarySaveBlockReason,
   workerWarningsForView,
 } from '@/modules/electrical-takeoff/ui/takeoff-analysis-view';
 
@@ -34,6 +35,54 @@ describe('takeoff-analysis-view helpers', () => {
     expect(canSaveReclassifyToLibrary({ ...d, signature: null, rawClass: 'L7' }, 'light.recessed')).toBe(false);
     expect(canSaveReclassifyToLibrary({ ...d, source: 'manual', signature: 'shape:x', rawClass: 'L7' }, 'light.recessed')).toBe(false);
     expect(canSaveReclassifyToLibrary({ ...d, rawClass: 'L7' }, null)).toBe(false);
+  });
+
+  it('explains the real reason a library save is blocked', () => {
+    const view = buildDemoAnalysisView();
+    const d = view.detections[0]!;
+    expect(
+      librarySaveBlockReason({
+        detection: { ...d, signature: 'block:6e', source: 'dwg' },
+        typeKey: null,
+        canManageLibrary: true,
+      }),
+    ).toBe('noType');
+    expect(
+      librarySaveBlockReason({
+        detection: { ...d, signature: 'block:6e', source: 'dwg' },
+        typeKey: 'power.socket.single',
+        canManageLibrary: true,
+      }),
+    ).toBeNull();
+    expect(
+      librarySaveBlockReason({
+        detection: { ...d, signature: null, source: 'dwg' },
+        typeKey: 'power.socket.single',
+        canManageLibrary: true,
+      }),
+    ).toBe('noSignature');
+    expect(
+      librarySaveBlockReason({
+        detection: { ...d, signature: 'block:6e', source: 'manual' },
+        typeKey: 'power.socket.single',
+        canManageLibrary: true,
+      }),
+    ).toBe('manualMark');
+    expect(
+      librarySaveBlockReason({
+        detection: { ...d, signature: 'block:6e', source: 'dwg' },
+        typeKey: 'power.socket.single',
+        canManageLibrary: false,
+      }),
+    ).toBe('noPermission');
+    expect(
+      librarySaveBlockReason({
+        detection: { ...d, signature: 'block:6e', source: 'dwg' },
+        typeKey: 'power.socket.single',
+        canManageLibrary: false,
+        externalSession: true,
+      }),
+    ).toBe('externalPath');
   });
 
   it('limits set_label to the same BOQ item, not a similar accessory', () => {

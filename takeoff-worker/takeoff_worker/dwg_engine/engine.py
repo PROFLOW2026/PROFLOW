@@ -7,7 +7,7 @@ import os
 import shutil
 import tempfile
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import replace
 from pathlib import Path
 
@@ -610,6 +610,7 @@ class DwgEngine:
                 file_id, legend_rows, legend_types, block_counts, bank_sigs
             )
             _attach_legend_row_ids(detections, legend_entries)
+            _expand_legend_zone_neighbors(detections)
 
             stats["detections"] = float(len(detections))
             _copy_ctx_profile(ctx, stats)
@@ -756,6 +757,7 @@ class DwgEngine:
                     confidence=hit[1] if hit else ("none" if is_bank else None),
                     reasons=reasons,
                     continuation=bool(row.get("continuation")),
+                    continuesFrom=row.get("continuesFrom") or None,
                 )
             )
         return out
@@ -883,11 +885,41 @@ def _attach_legend_row_ids(detections: list[WorkerDetection], legend: list[Worke
         det.legendRowIds = list(dict.fromkeys(ids))
 
 
+_LEGEND_ZONE_RADIUS = 12.0
+# Preview units of an already-tagged legend cell. Native 12.0 is too small after
+# viewport scale (a cell pair can be 70+ model units / ~1.3 preview units).
+_LEGEND_CELL_PREVIEW_RADIUS = 2.0
+
+
 def _is_legend_anchor(x: float, y: float, anchors: list[tuple[float, float]]) -> bool:
     for ax, ay in anchors:
-        if abs(x - ax) <= 12.0 and abs(y - ay) <= 12.0:
+        if abs(x - ax) <= _LEGEND_ZONE_RADIUS and abs(y - ay) <= _LEGEND_ZONE_RADIUS:
             return True
     return False
+
+
+def _expand_legend_zone_neighbors(detections: list[WorkerDetection]) -> None:
+    """Tag leftover symbols that sit in an already-tagged legend cell.
+
+    One pass from existing legend_zone seeds on the same sheet. Does not walk
+    outward, and does not match by handle or block name.
+    """
+    by_sheet: dict[str, list[WorkerDetection]] = defaultdict(list)
+    for det in detections:
+        by_sheet[det.sheetKey].append(det)
+    for group in by_sheet.values():
+        seeds = [(det.x, det.y) for det in group if "legend_zone" in (det.reasons or [])]
+        if not seeds:
+            continue
+        for det in group:
+            if "legend_zone" in (det.reasons or []):
+                continue
+            if any(
+                abs(det.x - sx) <= _LEGEND_CELL_PREVIEW_RADIUS
+                and abs(det.y - sy) <= _LEGEND_CELL_PREVIEW_RADIUS
+                for sx, sy in seeds
+            ):
+                det.reasons.append("legend_zone")
 
 
 def _mark_legend_zone(vis: list, anchors: list[tuple[float, float]], layout_name: str):

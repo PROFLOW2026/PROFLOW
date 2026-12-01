@@ -3,7 +3,15 @@ from __future__ import annotations
 
 import hashlib
 
-from ..classify.legend_map import is_socket_bank, match_legend_text
+import re
+
+from ..classify.legend_map import (
+    apply_continuation_type,
+    continuation_attribute,
+    is_legend_continuation,
+    is_socket_bank,
+    match_legend_text,
+)
 from ..classify.text_norm import normalize_legend_text
 from ..models import CatalogType
 
@@ -29,7 +37,32 @@ def legend_match_text(row: dict) -> str:
     return ""
 
 
-_NOTE_MARKERS = ("בקומות", "גישור", "כבל", "מעבר", "קומה")
+_NOTE_MARKERS = ("בקומות", "גישור", "מעבר")
+_DEVICE_NOUN = re.compile(
+    r"שקע|בית\s*תקע|מפסק|מפסח|לחצן|נקוד(?:ה|ת)?\s*(?:מאור|תאור|חשמל|טלפון|תקשורת|כח|כוח)|"
+    r"נקודה\s+ל|גוף(?:\s*תאור)?|ג[\"״']?ת\b|תאורת|חיישן|פעמון|מאור|חירום|תריס|פנדל|"
+    r"לוח|ממסר|מנתק|מאריך|קופס|גלאי|מאוורר|שנאי|ממיר|דוד|טלוויזיה|טלויזיה|טל[\"״']?כ|רשת|מטען"
+)
+_LINEAR_WORD = re.compile(r"כבל|מוליך|תעלה|צנרת|מגש|שרוול")
+_INSTRUCTION_PREFIX = re.compile(r"^(?:מיקום סופי|במידה\s*ו|הכנה\s+ל|גובה אותיות|יש להתקין|לפי תוכנית|עפ[\"״']י תוכנית)")
+_SITE_WORK = re.compile(r"ריתוך|הארקת\s*יסוד|טבעת\s*הארק|פס\s*הארק|שו[וו]ה\s*פוטנציאל")
+
+
+def _row_kind(text: str) -> str:
+    folded = " ".join((text or "").split())
+    if not folded:
+        return "note"
+    if _INSTRUCTION_PREFIX.search(folded):
+        return "note"
+    if _SITE_WORK.search(folded):
+        return "site_work"
+    if _DEVICE_NOUN.search(folded):
+        return "device"
+    if _LINEAR_WORD.search(folded):
+        return "linear"
+    if any(marker in folded.casefold() for marker in _NOTE_MARKERS):
+        return "note"
+    return "device"
 
 
 def legend_row_is_description(row: dict, catalog: list[CatalogType]) -> bool:
@@ -37,15 +70,13 @@ def legend_row_is_description(row: dict, catalog: list[CatalogType]) -> bool:
     text = legend_match_text(row)
     if not text.strip():
         return False
-    folded = text.casefold()
-    if any(marker in folded for marker in _NOTE_MARKERS):
+    if _row_kind(text) != "device":
         return False
     return match_legend_text(text, catalog) is not None
 
 
 def _is_note(row: dict) -> bool:
-    text = legend_match_text(row).casefold()
-    return any(marker in text for marker in _NOTE_MARKERS)
+    return _row_kind(legend_match_text(row)) == "note"
 
 
 def accepted_legend_rows(rows: list[dict], catalog: list[CatalogType]) -> list[dict]:
@@ -108,8 +139,12 @@ def type_map_from_legend_rows(
     """signature → (typeKey, confidence). Conflicting or uncertain texts stay unmapped."""
     uncertain = uncertain_block_signatures(rows, catalog)
     grouped: dict[str, list] = {}
+    by_sig: dict[str, dict] = {}
     for row in rows:
-        if row.get("continuation"):
+        sig = str(row.get("signature") or "")
+        if sig:
+            by_sig.setdefault(sig, row)
+        if row.get("continuation") or is_legend_continuation(legend_match_text(row)):
             continue
         text = legend_match_text(row)
         if not text.strip():
@@ -117,7 +152,6 @@ def type_map_from_legend_rows(
         match = match_legend_text(text, catalog)
         if match is None or not match.type_key:
             continue
-        sig = str(row.get("signature") or "")
         if not sig or sig in uncertain or sig.lower() in uncertain:
             continue
         grouped.setdefault(sig, []).append(match)
@@ -135,6 +169,22 @@ def type_map_from_legend_rows(
             continue
         out[sig] = (best.type_key, conf)
         out[sig.lower()] = (best.type_key, conf)
+
+    for row in rows:
+        if not (row.get("continuation") or is_legend_continuation(legend_match_text(row))):
+            continue
+        sig = str(row.get("signature") or "")
+        if not sig or sig in out or sig in uncertain or sig.lower() in uncertain:
+            continue
+        source_sig = str(row.get("continuesFrom") or "")
+        source = out.get(source_sig) or out.get(source_sig.lower())
+        if source is None:
+            continue
+        inherited = apply_continuation_type(source[0], continuation_attribute(legend_match_text(row)))
+        if not inherited:
+            continue
+        out[sig] = (inherited, source[1])
+        out[sig.lower()] = (inherited, source[1])
     return out
 
 

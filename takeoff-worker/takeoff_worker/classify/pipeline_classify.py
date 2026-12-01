@@ -7,7 +7,13 @@ from ..models import CatalogType, Confidence, SymbolLibraryEntry, WorkerDetectio
 from .ambiguous_groups import AMBIGUOUS_GROUPS, skip_ambiguous_for_library_match
 from .indices import TypeHint, build_legend_indices
 from .legend_conflict import legend_key_signature, uncertain_legend_signatures
-from .legend_map import LegendMatch, match_legend_text
+from .legend_map import (
+    LegendMatch,
+    apply_continuation_type,
+    continuation_attribute,
+    is_legend_continuation,
+    match_legend_text,
+)
 from .library_match import planner_library_index, resolve_library_hit
 from .text_norm import normalize_legend_text
 
@@ -49,15 +55,28 @@ def classify_legend_entries(
     for row in entries:
         copy = row.model_copy(deep=True)
         text = _legend_match_text(row)
+        continuation = bool(row.continuation) or is_legend_continuation(text)
 
-        match = match_legend_text(text, catalog) if text else None
-        if ai_rows and row.rowIndex is not None and row.rowIndex in ai_rows:
+        match = None if continuation else (match_legend_text(text, catalog) if text else None)
+        if not continuation and ai_rows and row.rowIndex is not None and row.rowIndex in ai_rows:
             for ar in ai_rows[row.rowIndex]:
                 if ar.suggested_type_key:
                     match = LegendMatch(ar.suggested_type_key, ar.confidence, 0.0)
                     break
 
-        if match:
+        if continuation:
+            source_sig = (row.continuesFrom or "").strip()
+            source = next((item for item in result if source_sig and item.signature == source_sig), None)
+            inherited = apply_continuation_type(
+                source.typeKey if source else None,
+                continuation_attribute(text),
+            )
+            copy.typeKey = inherited
+            copy.confidence = source.confidence if inherited and source else "low"
+            copy.continuation = True
+            if source_sig:
+                copy.continuesFrom = source_sig
+        elif match:
             copy.typeKey = match.type_key
             copy.confidence = match.confidence
             if match.ambiguous and copy.confidence != "low":
@@ -66,7 +85,7 @@ def classify_legend_entries(
             copy.typeKey = None
             copy.confidence = "none" if "legend_text_undecodable" in copy.reasons else "low"
 
-        if text:
+        if text and not continuation:
             text_sig = legend_key_signature(text)
             lib_hit = lib.get(("legend-key", text_sig)) or lib.get(("legend-key", text_sig.lower()))
             if lib_hit:

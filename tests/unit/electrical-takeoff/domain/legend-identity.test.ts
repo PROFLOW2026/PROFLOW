@@ -22,6 +22,50 @@ function legend(partial: Partial<WorkerLegendEntry> & Pick<WorkerLegendEntry, 'k
 }
 
 describe('resolveLegendIdentity', () => {
+  it('binds a legend row by signature when the worker left legendRowIds empty', () => {
+    const detection = applyEdits(
+      [
+        workerDet({
+          id: 'a',
+          sheetKey: 'p1',
+          typeKey: null,
+          classifiedBy: 'none',
+          signature: 'block:9e',
+          legendRowIds: [],
+          reasons: ['unclassified'],
+        }),
+      ],
+      [],
+    )[0]!;
+    const identity = resolveLegendIdentity(detection, [
+      legend({ key: 'row:tv', decodedText: 'נקודת טל"כ בית תקע לטלוויזיה', signature: 'block:9e' }),
+    ]);
+    expect(identity.unambiguous).toBe(true);
+    expect(identity.originalText).toBe('נקודת טל"כ בית תקע לטלוויזיה');
+  });
+
+  it('does not invent a legend description for a block with no legend row', () => {
+    const detection = applyEdits(
+      [
+        workerDet({
+          id: 'a',
+          sheetKey: 'p1',
+          typeKey: null,
+          classifiedBy: 'none',
+          signature: 'block:6e',
+          legendRowIds: [],
+          reasons: ['unclassified'],
+        }),
+      ],
+      [],
+    )[0]!;
+    const identity = resolveLegendIdentity(detection, [
+      legend({ key: 'row:tv', decodedText: 'נקודת טל"כ', signature: 'block:9e' }),
+    ]);
+    expect(identity.originalText).toBeNull();
+    expect(identity.unambiguous).toBe(false);
+  });
+
   it('uses the planner legend text when one description matches the symbol', () => {
     const detection = applyEdits(
       [workerDet({ id: 'a', sheetKey: 'p1', typeKey: null, classifiedBy: 'none', legendRowIds: ['row:1'], reasons: ['unclassified', 'legend_unmapped'] })],

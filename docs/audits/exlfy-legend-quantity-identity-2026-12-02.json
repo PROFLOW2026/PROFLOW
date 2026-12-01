@@ -1,0 +1,1159 @@
+{
+  "saved": {
+    "detections": 1717,
+    "plan": 1607,
+    "legend_zone": 110,
+    "plan_typed": 179,
+    "plan_untyped": 1428,
+    "linears": 388,
+    "needles": {
+      "9e": {
+        "all": 8,
+        "plan": 7,
+        "legend_zone": 1,
+        "types": {
+          "NONE": 7
+        }
+      },
+      "8e": {
+        "all": 13,
+        "plan": 12,
+        "legend_zone": 1,
+        "types": {
+          "NONE": 12
+        }
+      },
+      "80e": {
+        "all": 21,
+        "plan": 20,
+        "legend_zone": 1,
+        "types": {
+          "NONE": 20
+        }
+      },
+      "222e": {
+        "all": 17,
+        "plan": 16,
+        "legend_zone": 1,
+        "types": {
+          "power.socket.ip": 16
+        }
+      },
+      "12e": {
+        "all": 20,
+        "plan": 18,
+        "legend_zone": 2,
+        "types": {
+          "comm.phone": 18
+        }
+      },
+      "1e": {
+        "all": 86,
+        "plan": 85,
+        "legend_zone": 1,
+        "types": {
+          "NONE": 85
+        }
+      },
+      "6ae": {
+        "all": 7,
+        "plan": 6,
+        "legend_zone": 1,
+        "types": {
+          "power.socket.single": 6
+        }
+      },
+      "8-3e": {
+        "all": 1,
+        "plan": 0,
+        "legend_zone": 1,
+        "types": {}
+      },
+      "25-3e": {
+        "all": 1,
+        "plan": 0,
+        "legend_zone": 1,
+        "types": {}
+      },
+      "6e": {
+        "all": 55,
+        "plan": 55,
+        "legend_zone": 0,
+        "types": {
+          "NONE": 55
+        }
+      }
+    }
+  },
+  "now": {
+    "detections": 1717,
+    "plan": 1594,
+    "legend_zone": 123,
+    "plan_typed": 451,
+    "plan_untyped": 1143,
+    "linears": 388,
+    "needles": {
+      "9e": {
+        "all": 8,
+        "plan": 7,
+        "legend_zone": 1,
+        "types": {
+          "comm.tv": 7
+        }
+      },
+      "8e": {
+        "all": 13,
+        "plan": 12,
+        "legend_zone": 1,
+        "types": {
+          "power.socket.dedicated": 12
+        }
+      },
+      "80e": {
+        "all": 21,
+        "plan": 20,
+        "legend_zone": 1,
+        "types": {
+          "NONE": 20
+        }
+      },
+      "222e": {
+        "all": 17,
+        "plan": 16,
+        "legend_zone": 1,
+        "types": {
+          "light.wall": 16
+        }
+      },
+      "12e": {
+        "all": 20,
+        "plan": 18,
+        "legend_zone": 2,
+        "types": {
+          "comm.phone": 18
+        }
+      },
+      "1e": {
+        "all": 86,
+        "plan": 85,
+        "legend_zone": 1,
+        "types": {
+          "light.pendant": 85
+        }
+      },
+      "6ae": {
+        "all": 7,
+        "plan": 6,
+        "legend_zone": 1,
+        "types": {
+          "NONE": 6
+        }
+      },
+      "8-3e": {
+        "all": 1,
+        "plan": 0,
+        "legend_zone": 1,
+        "types": {}
+      },
+      "25-3e": {
+        "all": 1,
+        "plan": 0,
+        "legend_zone": 1,
+        "types": {}
+      },
+      "6e": {
+        "all": 55,
+        "plan": 55,
+        "legend_zone": 0,
+        "types": {
+          "NONE": 55
+        }
+      }
+    }
+  },
+  "identity": {
+    "shared": 1696,
+    "onlySaved": 0,
+    "onlyNow": 0,
+    "statusChanges": [
+      {
+        "sheet": "layout:F0",
+        "handle": "270F0",
+        "block": "gndc",
+        "xy": [
+          82.887,
+          65.048
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:F0",
+        "handle": "270F1",
+        "block": "gndd",
+        "xy": [
+          82.887,
+          68.147
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:F0",
+        "handle": "270F9",
+        "block": "lightning_box",
+        "xy": [
+          82.709,
+          79.397
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": "other.junction_box"
+      },
+      {
+        "sheet": "layout:F0",
+        "handle": "27479",
+        "block": "*u167",
+        "xy": [
+          345.492,
+          62.165
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:F0",
+        "handle": "274E8",
+        "block": "45ee",
+        "xy": [
+          346.814,
+          65.76
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:F0",
+        "handle": "2A66C",
+        "block": "3-1l",
+        "xy": [
+          307.073,
+          13.009
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:F0",
+        "handle": "2A693",
+        "block": "5-e-l",
+        "xy": [
+          307.734,
+          42.997
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": "light.exit_sign"
+      },
+      {
+        "sheet": "layout:F0",
+        "handle": "2A69F",
+        "block": "light fixture cover (left) two-sided",
+        "xy": [
+          307.912,
+          41.53
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:F0",
+        "handle": "2A6A0",
+        "block": "light fixture cover  one-sided",
+        "xy": [
+          307.955,
+          39.782
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:M1",
+        "handle": "248ED",
+        "block": "rikuzmonim",
+        "xy": [
+          705.85,
+          473.925
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:M1",
+        "handle": "2490A",
+        "block": "*u204",
+        "xy": [
+          704.613,
+          488.236
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:M1",
+        "handle": "252D0",
+        "block": "8-l",
+        "xy": [
+          705.974,
+          480.266
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": null,
+        "after_type": null
+      },
+      {
+        "sheet": "layout:M1",
+        "handle": "252D2",
+        "block": "4-l",
+        "xy": [
+          705.966,
+          486.838
+        ],
+        "before_zone": false,
+        "after_zone": true,
+        "before_type": "light.emergency",
+        "after_type": null
+      }
+    ],
+    "lostPlanInstallations": [],
+    "gainedPlanInstallations": [],
+    "needleStatus": {}
+  },
+  "linears": {
+    "saved": 388,
+    "now": 388,
+    "savedHandles": 388,
+    "nowHandles": 388,
+    "onlySaved": [],
+    "onlyNow": []
+  },
+  "legendRowCount": {
+    "savedWarning": 118,
+    "now": 130
+  },
+  "phrases": {
+    "1e": "light.pendant",
+    "6ae": null,
+    "8e": "power.socket.dedicated",
+    "80e": "power.socket.ip",
+    "8-3e": "power.socket.three_phase",
+    "25-3e": "power.socket.three_phase"
+  },
+  "legendNeedles": [
+    {
+      "block": "gndd",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        6437.827,
+        9144.488,
+        6461.827,
+        9168.488
+      ],
+      "text": "עליה ברזל עגול 01 מ''מ לגג עבור הכנה",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "270F1",
+          "xy": [
+            82.887,
+            68.147
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "30e",
+      "type": "other.junction_box",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        6419.833,
+        9498.16,
+        6443.833,
+        9522.16
+      ],
+      "text": "קופסה פטיש להארקת יסוד חתך הכבל לפי המסומן בתכנית",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "26FBB",
+          "xy": [
+            82.015,
+            53.648
+          ],
+          "type": "other.junction_box"
+        }
+      ]
+    },
+    {
+      "block": "12e",
+      "type": "comm.phone",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        9686.824,
+        9484.28,
+        9710.824,
+        9508.28
+      ],
+      "text": "נקודה לטלפון חוץ",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "274A0",
+          "xy": [
+            345.711,
+            94.812
+          ],
+          "type": "comm.phone"
+        },
+        {
+          "sheet": "layout:F6",
+          "handle": "269D4",
+          "xy": [
+            167.023,
+            71.879
+          ],
+          "type": "comm.phone"
+        }
+      ]
+    },
+    {
+      "block": "fd-panel",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11060.337,
+        7990.444,
+        11084.337,
+        8014.444
+      ],
+      "text": "מיקום סופי עפ\"י תוכנית יועץ בטיחות אספקה והתקנה ע\"י קבלן חשמל לוח פיקוד כבאים וציוד נלווה לפי תקן 0221 חלק 3",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27611",
+          "xy": [
+            307.003,
+            115.459
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "fd-alarm2",
+      "type": null,
+      "continuation": true,
+      "continuesFrom": "block:fd-panel",
+      "textBox": [
+        11061.381,
+        8060.383,
+        11085.381,
+        8084.383
+      ],
+      "text": "כנ\"ל אך פאנל משנה הזנה חשמל ישירה",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27618",
+          "xy": [
+            307.054,
+            112.592
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "t-fire",
+      "type": "comm.phone",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11062.548,
+        8373.792,
+        11086.548,
+        8397.792
+      ],
+      "text": "חשמל -מיקום סופי עפ\"י תוכנית יועץ בטיחות טלפון כבאים - ע\"פי           אספקה והתקנה  ע\"י קבלן",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "275CA",
+          "xy": [
+            307.11,
+            99.743
+          ],
+          "type": "comm.phone"
+        }
+      ]
+    },
+    {
+      "block": "02aa",
+      "type": null,
+      "continuation": true,
+      "continuesFrom": "block:fmg",
+      "textBox": [
+        11062.05,
+        8473.715,
+        11086.05,
+        8497.715
+      ],
+      "text": "כנ\"ל",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27610",
+          "xy": [
+            307.086,
+            95.647
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "nfpa72",
+      "type": "comm.phone",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11062.761,
+        9115.056,
+        11086.761,
+        9139.056
+      ],
+      "text": "מיקום סופי עפ\"י תוכנית יועץ בטיחות שקע טלפון כבאים - ע\"פי            ע\"י קבלן חשמל",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "275C7",
+          "xy": [
+            307.121,
+            69.354
+          ],
+          "type": "comm.phone"
+        }
+      ]
+    },
+    {
+      "block": "9-l",
+      "type": null,
+      "continuation": true,
+      "continuesFrom": "block:10-L",
+      "textBox": [
+        11028.932,
+        10243.946,
+        11052.932,
+        10267.946
+      ],
+      "text": "כנ\"ל אך דו תכליתי",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2A66F",
+          "xy": [
+            305.48,
+            23.073
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "door control",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11852.665,
+        7154.497,
+        11876.665,
+        7178.497
+      ],
+      "text": "דלת או כל אביזר אחר , צינור בקוטר 02 מ\"מ + חוט משיכה לקופסת חיבורים הכנה למקודד לפתיחת דלת \\ קורא כרטיסים \\ פנקוד \\ פנטל \\ לחצן לפתיחת",
+      "legendInserts": []
+    },
+    {
+      "block": "r-1",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11853.899,
+        7229.383,
+        11877.899,
+        7253.383
+      ],
+      "text": "צינור 02­ + חוט משיכה לאביזר נעילה חשמלי. הכנה לאינטרקום , צינור 52­ + חוט משיכה לתעלת הרשת.",
+      "legendInserts": []
+    },
+    {
+      "block": "t",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11853.025,
+        7387.066,
+        11877.025,
+        7411.066
+      ],
+      "text": "גובה התקנה 061=י\\בצמוד לתכנית מז\"א הכנה לטרמוסטט",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27516",
+          "xy": [
+            345.435,
+            140.196
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "co",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11847.664,
+        7564.125,
+        11871.664,
+        7588.125
+      ],
+      "text": "לוודא גובה על תקנה מול תכנית מז\"א חיישן םב צינור 02­ ללוח מפוחים",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2751A",
+          "xy": [
+            345.176,
+            132.937
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "cgf",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11845.411,
+        7627.44,
+        11869.411,
+        7651.44
+      ],
+      "text": "נקודה עבור עמדת טעינה בג מהירה - לפי תכנית מיקום סופי בתיאום מול ספק המערכת",
+      "legendInserts": []
+    },
+    {
+      "block": "car charger",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11846.978,
+        7696.694,
+        11870.978,
+        7720.694
+      ],
+      "text": "צינור תקשורת קוטר 61 עד ללוח טעינת רכבים צינור קוטר 52 עד ללוח טעינת רכבים נקודת הכנה למטען רכב חשמל בגובה 051=י ס\"מ",
+      "legendInserts": []
+    },
+    {
+      "block": "11e",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11846.026,
+        7890.112,
+        11870.026,
+        7914.112
+      ],
+      "text": "כאשר השליטה על הוונטה היא ע\"י מפסק דו קוטבי הכנה לונטה ע\"י 4 מוליכים בחיבור ישיר",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2750D",
+          "xy": [
+            345.096,
+            119.572
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "12e",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11858.717,
+        8494.08,
+        11882.717,
+        8518.08
+      ],
+      "text": "מפני הריצוף או כמסומן בתוכנית. קו נפרד לכל נקודה מקופסת ההסתעפות 5.0ס2ס3 ממ\"ר ובית תקע תקן \"בזק\", מותקן תה\"ט בגובה 06=י ס\"מ נקודה לטלפון חוץ, קופסא שקועה בקיר ב",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "274A0",
+          "xy": [
+            345.711,
+            94.812
+          ],
+          "type": "comm.phone"
+        },
+        {
+          "sheet": "layout:F6",
+          "handle": "269D4",
+          "xy": [
+            167.023,
+            71.879
+          ],
+          "type": "comm.phone"
+        }
+      ]
+    },
+    {
+      "block": "9e",
+      "type": "comm.tv",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11858.34,
+        8583.715,
+        11882.34,
+        8607.715
+      ],
+      "text": "מקופסת טל\"כ דירתית. הקופסא מותקנת תה\"ט בגובה 06=י ס\"מ מפני הריצוף הכוללת בית תקע לטלויזיה, צינור פ\"נ בקוטר 52 מ\"מ עם כבל קואקסיאלי נקודה לטלויזיה מרכזית או בכבל",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2749F",
+          "xy": [
+            345.693,
+            91.137
+          ],
+          "type": "comm.tv"
+        }
+      ]
+    },
+    {
+      "block": "2pole",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11848.354,
+        8747.592,
+        11872.354,
+        8771.592
+      ],
+      "text": "מפסק בטחון 2-קוטבי או 02ס\"מ מתחת לתקרה פריקה במידה ומתוכננת.",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2753D",
+          "xy": [
+            345.209,
+            84.419
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "33e",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11859.986,
+        8798.435,
+        11883.986,
+        8822.435
+      ],
+      "text": "הכנה לתנור חימום צינור    מ\"מ +מוליכים גמר בשקע מ\"מ בגובה 02ס\"מ מתקרה",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27478",
+          "xy": [
+            345.773,
+            82.334
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "25w-3e",
+      "type": null,
+      "continuation": true,
+      "continuesFrom": "block:33e",
+      "textBox": [
+        11861.271,
+        8825.213,
+        11885.271,
+        8849.213
+      ],
+      "text": "כנ\"ל אך מוגן מים",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2757E",
+          "xy": [
+            345.835,
+            81.236
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "25-3e",
+      "type": "power.socket.three_phase",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11862.255,
+        8862.209,
+        11886.255,
+        8886.209
+      ],
+      "text": "25ש בית תקע כח      תלת פאזי",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2757C",
+          "xy": [
+            345.883,
+            79.72
+          ],
+          "type": "power.socket.three_phase"
+        }
+      ]
+    },
+    {
+      "block": "8-3e",
+      "type": "power.socket.three_phase",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11857.239,
+        8904.209,
+        11881.239,
+        8928.209
+      ],
+      "text": "16ש בית תקע כח      תלת פאזי",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2749D",
+          "xy": [
+            345.64,
+            77.998
+          ],
+          "type": "power.socket.three_phase"
+        }
+      ]
+    },
+    {
+      "block": "6ae",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11854.191,
+        8985.888,
+        11878.191,
+        9009.888
+      ],
+      "text": "עם שקעים אחרים בית תקע כח משולב",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27489",
+          "xy": [
+            345.492,
+            74.649
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "80e",
+      "type": null,
+      "continuation": true,
+      "continuesFrom": "block:6ae",
+      "textBox": [
+        11858.131,
+        9031.904,
+        11882.131,
+        9055.904
+      ],
+      "text": "כנ\"ל אך מוגן מים",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "2749A",
+          "xy": [
+            345.683,
+            72.763
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "8e",
+      "type": "power.socket.dedicated",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11854.16,
+        9084.77,
+        11878.16,
+        9108.77
+      ],
+      "text": "בית תקע כח ישר ללוח",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27497",
+          "xy": [
+            345.49,
+            70.596
+          ],
+          "type": "power.socket.dedicated"
+        }
+      ]
+    },
+    {
+      "block": "45ae",
+      "type": null,
+      "continuation": true,
+      "continuesFrom": "block:8e",
+      "textBox": [
+        11859.317,
+        9147.965,
+        11883.317,
+        9171.965
+      ],
+      "text": "כנ\"ל אך בית תקע כח",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27547",
+          "xy": [
+            345.74,
+            68.005
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "45e",
+      "type": null,
+      "continuation": true,
+      "continuesFrom": "block:8e",
+      "textBox": [
+        11820.284,
+        9202.345,
+        11844.284,
+        9226.345
+      ],
+      "text": "כנ\"ל אך כפול/משולש",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "274E7",
+          "xy": [
+            343.848,
+            65.775
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "18sv",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11855.111,
+        9633.878,
+        11879.111,
+        9657.878
+      ],
+      "text": "לחצן וילון חשמלי, הכנת צינור",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "27529",
+          "xy": [
+            345.537,
+            48.084
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "14ee",
+      "type": null,
+      "continuation": true,
+      "continuesFrom": null,
+      "textBox": [
+        11848.665,
+        10120.769,
+        11872.665,
+        10144.769
+      ],
+      "text": "במידה ומותקנת וונטה או מאוורר כנ\"ל מוגן מים יש להתקין מספק דו קוטבי",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "274EB",
+          "xy": [
+            345.224,
+            28.123
+          ],
+          "type": null
+        }
+      ]
+    },
+    {
+      "block": "222e",
+      "type": "light.wall",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11852.986,
+        10305.553,
+        11876.986,
+        10329.553
+      ],
+      "text": "תאורה קירי )ארמטורה( וכיסוי מוגן מים 002=י ס\"מ נק' לתאורה קירית, צינור 02­ + מוליכים 5.1 ממ\"ר. סיום בגוף",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "274E0",
+          "xy": [
+            345.434,
+            20.547
+          ],
+          "type": "light.wall"
+        }
+      ]
+    },
+    {
+      "block": "2e",
+      "type": "light.wall",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11851.323,
+        10427.473,
+        11875.323,
+        10451.473
+      ],
+      "text": "אחרת כמסומן בתוכנית תאורה קירי )ארמטורה( בגובה 002=י ס\"מ נק' לתאורה קירית, צינור 02­ + מוליכים 5.1 ממ\"ר. סיום בגוף",
+      "legendInserts": [
+        {
+          "sheet": "layout:F0",
+          "handle": "274A5",
+          "xy": [
+            345.353,
+            15.549
+          ],
+          "type": "light.wall"
+        }
+      ]
+    },
+    {
+      "block": "1e",
+      "type": "light.pendant",
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        11851.801,
+        10503.127,
+        11875.801,
+        10527.127
+      ],
+      "text": "תאורה פנדל תלוי ובית נורה מפלסטיק נק' לתאורה תקרתית, צינור 02­ + מוליכים 5.1 ממ\"ר, סיום בגוף",
+      "legendInserts": [
+        {
+          "sheet": "layout:IEC",
+          "handle": "274A4",
+          "xy": [
+            158.641,
+            28.338
+          ],
+          "type": "light.pendant"
+        }
+      ]
+    },
+    {
+      "block": "donat",
+      "type": null,
+      "continuation": false,
+      "continuesFrom": null,
+      "textBox": [
+        7896.793,
+        10235.177,
+        7920.793,
+        10259.177
+      ],
+      "text": "H=160 יחידה פנימית הכנה טרמוסטט",
+      "legendInserts": []
+    }
+  ]
+}

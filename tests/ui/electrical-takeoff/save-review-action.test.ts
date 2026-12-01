@@ -32,6 +32,39 @@ function detection(patch: Partial<EffectiveDetection> & Pick<EffectiveDetection,
 }
 
 describe('resolveSaveReviewPlan', () => {
+  it('classifies all 55 identical unmarked sockets after a type is chosen', () => {
+    const marks = Array.from({ length: 55 }, (_, index) =>
+      detection({
+        id: `p1#${index + 1}`,
+        signature: 'block:6e',
+        rawClass: '6e',
+        typeKey: null,
+        reasons: ['unclassified'],
+        legendRowIds: [],
+      }),
+    );
+    const before = resolveSaveReviewPlan({
+      selected: marks[0]!,
+      detections: marks,
+      applyToGroup: true,
+      typeKey: null,
+      confirm: true,
+      saveToLibrary: false,
+    });
+    expect(before.includedCount).toBe(1);
+    expect(before.skippedUncertain).toBe(54);
+    const after = resolveSaveReviewPlan({
+      selected: marks[0]!,
+      detections: marks,
+      applyToGroup: true,
+      typeKey: 'power.socket.single',
+      confirm: true,
+      saveToLibrary: false,
+    });
+    expect(after.includedCount).toBe(55);
+    expect(after.skippedCount).toBe(0);
+  });
+
   it('includes every identical lighting-point mark in a group confirm', () => {
     const marks = Array.from({ length: 85 }, (_, index) =>
       detection({

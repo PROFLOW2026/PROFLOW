@@ -416,6 +416,7 @@ export const workerLegendEntrySchema = z.object({
   confidence: confidenceSchema.optional(),
   count: z.number().int().nonnegative().nullish(),
   continuation: z.boolean().optional(),
+  continuesFrom: z.string().optional(),
 });
 export type WorkerLegendEntry = z.infer<typeof workerLegendEntrySchema>;
 

@@ -39,6 +39,8 @@ describe('takeoff locale catalogs (ar / ru)', () => {
   const ruFlat = leafStrings(ru as Record<string, unknown>);
 
   it('matches English key set', () => {
+    const heFlat = leafStrings(he as Record<string, unknown>);
+    expect([...heFlat.keys()].sort()).toEqual([...enFlat.keys()].sort());
     expect([...arFlat.keys()].sort()).toEqual([...enFlat.keys()].sort());
     expect([...ruFlat.keys()].sort()).toEqual([...enFlat.keys()].sort());
   });
