@@ -414,6 +414,21 @@ describe('0218–0220 on the real journal schema (isolated PGlite)', () => {
       }
       expect(errorText(emptyRule)).toMatch(/rule_set_snapshot|rule-set/i);
 
+      await db.execute(sql`
+        INSERT INTO public.takeoff_approvals (
+          organization_id, project_id, analysis_id, boq_json, detections_hash,
+          file_versions_json, rule_set_version, restore_complete,
+          library_snapshot, catalog_snapshot, detections_snapshot, approval_edits_json,
+          linear_snapshot, rule_set_snapshot, engine_versions, template_snapshot
+        ) VALUES (
+          ${organization.id}::uuid, ${projectId}::uuid, ${analysis.id}::uuid,
+          ${`{"lines":[${deviceLine}]}`}::jsonb, 'geom-only', '{}'::jsonb, 1, true,
+          '[]'::jsonb, '[{"key":"power.socket.single"}]'::jsonb,
+          '[{"id":"d1","geometryHash":"block:*geom:aaaaaaaa"}]'::jsonb, '[]'::jsonb,
+          '[]'::jsonb, '{"id":"default-count-each-v1","version":1}'::jsonb, '{}'::jsonb, '{}'::jsonb
+        )
+      `);
+
       let missingLibrary: unknown;
       try {
         await db.execute(sql`
@@ -426,7 +441,7 @@ describe('0218–0220 on the real journal schema (isolated PGlite)', () => {
             ${organization.id}::uuid, ${projectId}::uuid, ${analysis.id}::uuid,
             ${`{"lines":[${deviceLine}]}`}::jsonb, 'lib-hash', '{}'::jsonb, 1, true,
             '[]'::jsonb, '[{"key":"power.socket.single"}]'::jsonb,
-            '[{"id":"d1","geometryHash":"block:*geom:aaaaaaaa"}]'::jsonb, '[]'::jsonb,
+            '[{"id":"d1","classifiedBy":"library","geometryHash":"block:*geom:aaaaaaaa"}]'::jsonb, '[]'::jsonb,
             '[]'::jsonb, '{"id":"default-count-each-v1","version":1}'::jsonb, '{}'::jsonb, '{}'::jsonb
           )
         `);

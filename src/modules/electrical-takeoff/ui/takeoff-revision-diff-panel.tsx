@@ -20,6 +20,16 @@ export function TakeoffRevisionDiffPanel({
   analysisId: string;
   catalog: readonly CatalogType[];
 }) {
+  return <TakeoffRevisionDiffPanelInner key={analysisId} analysisId={analysisId} catalog={catalog} />;
+}
+
+function TakeoffRevisionDiffPanelInner({
+  analysisId,
+  catalog,
+}: {
+  analysisId: string;
+  catalog: readonly CatalogType[];
+}) {
   const t = useTranslations('takeoff');
   const api = useTakeoffApi();
   const [approvals, setApprovals] = useState<TakeoffApprovalSummary[]>([]);
@@ -28,13 +38,16 @@ export function TakeoffRevisionDiffPanel({
   const [previousId, setPreviousId] = useState('');
   const [nextId, setNextId] = useState('');
   const [diffRows, setDiffRows] = useState<RevisionBoqDiffRow[] | null>(null);
-  const [diffBusy, setDiffBusy] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [responseKey, setResponseKey] = useState('');
   const [kindFilter, setKindFilter] = useState<string>('');
+  const comparable = Boolean(previousId && nextId && previousId !== nextId);
+  const requestKey = comparable ? `${previousId}::${nextId}::${refreshNonce}` : '';
+  const diffBusy = Boolean(requestKey) && responseKey !== requestKey;
+  const visibleDiffRows = requestKey && responseKey === requestKey ? diffRows : null;
 
   useEffect(() => {
     let cancelled = false;
-    setLoadingApprovals(true);
-    setLoadError(false);
     void api
       .listAnalysisApprovals(analysisId)
       .then((rows) => {
@@ -60,33 +73,30 @@ export function TakeoffRevisionDiffPanel({
   }, [analysisId, api]);
 
   useEffect(() => {
-    if (!previousId || !nextId || previousId === nextId) {
-      setDiffRows(null);
-      return;
-    }
+    if (!requestKey) return;
     let cancelled = false;
-    setDiffBusy(true);
     void api
       .compareApprovalBoq(analysisId, previousId, nextId)
       .then((rows) => {
-        if (!cancelled) setDiffRows(rows);
+        if (cancelled) return;
+        setDiffRows(rows);
+        setResponseKey(requestKey);
       })
       .catch(() => {
-        if (!cancelled) setDiffRows([]);
-      })
-      .finally(() => {
-        if (!cancelled) setDiffBusy(false);
+        if (cancelled) return;
+        setDiffRows([]);
+        setResponseKey(requestKey);
       });
     return () => {
       cancelled = true;
     };
-  }, [analysisId, api, nextId, previousId]);
+  }, [analysisId, api, nextId, previousId, requestKey]);
 
   const filteredRows = useMemo(() => {
-    if (!diffRows) return [];
-    if (!kindFilter) return diffRows;
-    return diffRows.filter((row) => row.kind === kindFilter);
-  }, [diffRows, kindFilter]);
+    if (!visibleDiffRows) return [];
+    if (!kindFilter) return visibleDiffRows;
+    return visibleDiffRows.filter((row) => row.kind === kindFilter);
+  }, [kindFilter, visibleDiffRows]);
 
   const approvalLabel = (row: TakeoffApprovalSummary) =>
     t('revisions.approvalOption', {
@@ -180,25 +190,21 @@ export function TakeoffRevisionDiffPanel({
               disabled={!previousId || !nextId || previousId === nextId || diffBusy}
               loading={diffBusy}
               onClick={() => {
-                if (!previousId || !nextId || previousId === nextId) return;
-                setDiffBusy(true);
-                void api
-                  .compareApprovalBoq(analysisId, previousId, nextId)
-                  .then(setDiffRows)
-                  .finally(() => setDiffBusy(false));
+                if (!requestKey) return;
+                setRefreshNonce((n) => n + 1);
               }}
             >
               {t('revisions.refreshDiff')}
             </Button>
           </div>
 
-          {diffBusy && diffRows === null ? (
+          {diffBusy ? (
             <p className="text-xs text-[var(--pf-text-muted)]">{t('revisions.diffLoading')}</p>
           ) : null}
 
-          {diffRows && !diffBusy && filteredRows.length === 0 ? (
+          {visibleDiffRows && !diffBusy && filteredRows.length === 0 ? (
             <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-revision-diff-no-changes">
-              {diffRows.length === 0 ? t('revisions.noChanges') : t('revisions.noFilterMatches')}
+              {visibleDiffRows.length === 0 ? t('revisions.noChanges') : t('revisions.noFilterMatches')}
             </p>
           ) : null}
 

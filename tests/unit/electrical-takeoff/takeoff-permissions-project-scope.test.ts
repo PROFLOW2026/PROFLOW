@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthorizationError } from '@/shared/errors';
 import { EXTERNAL_CAPABILITIES, type ExternalContext, type ExternalGrantView } from '@/shared/external';
 import type { OrgContext } from '@/shared/auth/context';
-import { TakeoffError } from '@/modules/electrical-takeoff/domain/errors';
+import type { TakeoffError } from '@/modules/electrical-takeoff/domain/errors';
 import { resolveTakeoffPermissions } from '@/modules/electrical-takeoff/domain/permissions';
 
 const PROJECT_A = '00000000-0000-4000-8000-0000000000aa';

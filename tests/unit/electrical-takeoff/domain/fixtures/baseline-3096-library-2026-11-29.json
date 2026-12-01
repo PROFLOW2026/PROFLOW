@@ -1,0 +1,20 @@
+{
+  "pir_geometry_hashes_first_pass": [
+    "block:*geom:704f218234814037"
+  ],
+  "library_geometry_hash_used": "block:*geom:704f218234814037",
+  "conversionIntegrity": "lossy",
+  "conversionDropCount": null,
+  "detections": 64,
+  "classified_library": 22,
+  "pir_library_hits": 22,
+  "pir_with_geometry_hash": 22,
+  "pir_reason_counts": {
+    "possible_duplicate": 2,
+    "low_confidence": 2,
+    "sheet_unassigned": 3
+  },
+  "sample_pir_reasons": [],
+  "stats_classified_library": null,
+  "dwg_unstable_objects": 205.0
+}

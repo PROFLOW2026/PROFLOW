@@ -353,7 +353,8 @@
     "possible_detail_duplicate": "Enlarged detail — not counted until explicitly included",
     "same_floor_multi_sheet": "Same floor on multiple sheets — no silent merge",
     "overview_viewport": "Overview viewport — not a primary count source",
-    "install_unknown": "Installation status unknown"
+    "install_unknown": "Installation status unknown",
+    "not_on_issued_sheet": "Not on an issued layout sheet"
   },
   "catalogCategory": {
     "all": "All",

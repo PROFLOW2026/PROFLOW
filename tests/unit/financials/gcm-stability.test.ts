@@ -44,7 +44,7 @@ describe('GCM read-surface stability', () => {
       .spyOn(generalCostMonthsRepo, 'persistGeneralCostMonthRecompute')
       .mockResolvedValue(undefined as never);
 
-    const result = await recomputeGeneralCostMonth(context, '2026-12');
+    const result = await recomputeGeneralCostMonth(context, '2027-12');
     expect(result.skipped).toBe(true);
     expect(result.reason).toBe('future_economic_period');
     expect(persistSpy).not.toHaveBeenCalled();

@@ -69,7 +69,7 @@ describe('previewCode auth', () => {
       vendorId: 'vendor',
       codeHash: hashConnectionCode(CODE),
       status: 'issued',
-      expiresAt: new Date('2026-12-01T00:00:00.000Z'),
+      expiresAt: new Date('2027-12-31T00:00:00.000Z'),
       consumedAt: null,
       revokedAt: null,
       issuedByUserId: null,

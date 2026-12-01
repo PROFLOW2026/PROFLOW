@@ -64,7 +64,11 @@ describe('TakeoffRevisionDiffPanel', () => {
     await waitFor(() => expect(screen.getByTestId('takeoff-revision-diff')).toBeVisible());
     await waitFor(() => expect(screen.getAllByTestId('takeoff-revision-diff-row').length).toBe(1));
     expect(container.querySelector('[data-testid="takeoff-revision-diff"]')?.className).toContain('min-w-0');
-    expect(screen.getByTestId('takeoff-revision-diff-row')).toHaveTextContent('2 → 4');
+    const qtyChange = heTakeoff.revisions.qtyChange
+      .replace('{previous}', '2')
+      .replace('{next}', '4')
+      .replace('{unit}', '');
+    expect(screen.getByTestId('takeoff-revision-diff-row')).toHaveTextContent(qtyChange);
   });
 
   it('renders added, removed, qty_changed, and length_changed rows', async () => {

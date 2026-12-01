@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -86,7 +87,15 @@ describe('design href families', () => {
 
 describe('design route coverage', () => {
   const root = process.cwd();
-  const pages = listPages(join(root, 'src', 'app'), root).sort();
+  const tracked = new Set(
+    execFileSync('git', ['-C', root, 'ls-files', 'src/app'], { encoding: 'utf8' })
+      .split(/\r?\n/)
+      .map((path) => path.replaceAll('\\', '/'))
+      .filter((path) => path.endsWith('/page.tsx')),
+  );
+  const pages = listPages(join(root, 'src', 'app'), root)
+    .filter((page) => tracked.has(page))
+    .sort();
 
   it('classifies every page exactly once and keeps the recounted total', () => {
     expect(pages).toHaveLength(EXPECTED_DESIGN_PAGE_COUNT);

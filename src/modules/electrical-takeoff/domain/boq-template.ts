@@ -158,7 +158,7 @@ export type ApplyFormulaContext = {
 };
 
 export function applyBoqTemplateFormula(formula: BoqTemplateFormula, ctx: ApplyFormulaContext): number {
-  let qty = ctx.measuredQty;
+  const qty = ctx.measuredQty;
   switch (formula.kind) {
     case 'identity':
       return qty;

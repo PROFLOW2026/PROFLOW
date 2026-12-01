@@ -10,6 +10,7 @@ const config = [
   {
     ignores: [
       '.next/**',
+      '.next-exlfy*/**',
       '.vercel/**',
       'node_modules/**',
       'playwright-report/**',

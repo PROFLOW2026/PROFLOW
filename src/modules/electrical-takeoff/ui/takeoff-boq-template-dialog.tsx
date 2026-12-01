@@ -37,6 +37,17 @@ export function TakeoffBoqTemplateDialog({
   officeId?: string | null;
   onClose: () => void;
 }) {
+  if (!open) return null;
+  return <TakeoffBoqTemplateDialogBody officeId={officeId} onClose={onClose} />;
+}
+
+function TakeoffBoqTemplateDialogBody({
+  officeId,
+  onClose,
+}: {
+  officeId?: string | null;
+  onClose: () => void;
+}) {
   const t = useTranslations('takeoff');
   const api = useTakeoffApi();
   const [name, setName] = useState('');
@@ -47,9 +58,9 @@ export function TakeoffBoqTemplateDialog({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-    setError(null);
+    let cancelled = false;
     void api.listBoqTemplates().then((rows) => {
+      if (cancelled) return;
       setSummaries(rows);
       const match =
         (officeId ? rows.find((r) => r.officeId === officeId) : null) ?? rows.find((r) => r.officeId === null) ?? rows[0];
@@ -67,9 +78,10 @@ export function TakeoffBoqTemplateDialog({
         setDoc(emptyDocument());
       }
     });
-  }, [open, api, officeId, t]);
-
-  if (!open) return null;
+    return () => {
+      cancelled = true;
+    };
+  }, [api, officeId, t]);
 
   const updateChapter = (chapterId: string, patch: Partial<BoqTemplateChapter>) => {
     setDoc({

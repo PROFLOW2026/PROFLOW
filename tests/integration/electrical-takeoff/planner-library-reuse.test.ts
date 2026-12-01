@@ -8,6 +8,7 @@ import {
 import { eligibilityContextForDetection } from '@/modules/electrical-takeoff/application/completeness-view';
 import { isOccurrenceEligibleForAutoConfirm } from '@/modules/electrical-takeoff/domain/eligibility';
 import { shouldSkipReteachOfVerifiedBlock } from '@/modules/electrical-takeoff/domain/library';
+import { createDesignOfficeUseCase } from '@/modules/electrical-takeoff/application/design-offices';
 import {
   applyEditsUseCase,
   createAnalysisUseCase,
@@ -277,18 +278,30 @@ describe('planner library is reused by the next analysis', () => {
     });
   });
 
-  it('createAnalysis opens a design office from the planner key when none exists', async () => {
+  it('createAnalysis binds an existing office by planner key and does not invent one', async () => {
     process.env.TAKEOFF_FORCE_PERSISTENT = '1';
     const database = await createTakeoffTestDatabase();
     await seedSystem(database);
     const owner = await createTestUser(database, 'takeoff-office-ensure@example.test');
     const { organization } = await createTestOrganization(database, owner, 'Office Ensure Org');
     const projectId = await createProjectAs(database, owner.id, organization.id, 'OfficeEnsure');
-    const summary = await database.asUser(owner.id, async (tx) => {
+    const unbound = await database.asUser(owner.id, async (tx) => {
       const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
       return createAnalysisUseCase(ctx, projectId, { name: 'חדש', plannerKey: PLANNER });
     });
-    expect(summary.officeId).toBeTruthy();
+    expect(unbound.officeId).toBeNull();
+    expect(unbound.plannerKey).toBe(PLANNER);
+
+    const office = await database.asUser(owner.id, async (tx) => {
+      const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
+      return createDesignOfficeUseCase(ctx, { name: PLANNER });
+    });
+    const bound = await database.asUser(owner.id, async (tx) => {
+      const ctx = await resolveOrgContext(tx, { userId: owner.id, organizationId: organization.id, locale: 'he' });
+      return createAnalysisUseCase(ctx, projectId, { name: 'עם משרד', plannerKey: PLANNER });
+    });
+    expect(bound.officeId).toBe(office.id);
+    expect(bound.plannerKey).toBe(PLANNER);
   });
 
   it('refuses to verify unknown.unclassified and persists verify only after catalog assign', async () => {

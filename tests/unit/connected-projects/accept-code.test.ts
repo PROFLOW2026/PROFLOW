@@ -111,7 +111,7 @@ function invitation(overrides: Partial<Record<string, unknown>> = {}) {
     vendorId: 'vendor',
     codeHash: hashConnectionCode(CODE),
     status: 'issued' as const,
-    expiresAt: new Date('2026-12-01T00:00:00.000Z'),
+    expiresAt: new Date('2027-12-31T00:00:00.000Z'),
     consumedAt: null,
     revokedAt: null,
     consumedByOrganizationId: null,

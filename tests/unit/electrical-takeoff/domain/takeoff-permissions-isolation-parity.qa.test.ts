@@ -129,7 +129,7 @@ describe('office library is not leaked across organizations', () => {
     );
     expect(src).toMatch(/organizationId:\s*context\.organizationId/);
     expect(src).toMatch(/listLibraryEntriesByIds\(context\.db,\s*context\.organizationId,\s*entryIds\)/);
-    expect(src).toMatch(/ensureDesignOfficeForPlannerKey\(\s*context\.db,\s*context\.organizationId,\s*planner,/);
+    expect(src).toMatch(/findOfficeIdByPlannerKey\(\s*context\.db,\s*context\.organizationId,\s*planner/);
   });
 
   it('alias targets cannot cross org or office', () => {

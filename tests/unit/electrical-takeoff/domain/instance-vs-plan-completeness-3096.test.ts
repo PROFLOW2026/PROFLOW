@@ -24,9 +24,9 @@ import { isEligibleLibrarySuggested } from '@/modules/electrical-takeoff/domain/
 
 import { sheetDto } from './fixtures';
 
-const repoRoot = join(import.meta.dirname, '../../../..');
-const proofPath = join(repoRoot, 'takeoff-worker/.proof-run/dwg-office-result.json');
-const workerRunPath = join(repoRoot, 'takeoff-worker/.proof-run/baseline-3096-library-2026-11-29.json');
+const fixturesDir = join(import.meta.dirname, 'fixtures');
+const proofPath = join(fixturesDir, 'dwg-office-result.json');
+const workerRunPath = join(fixturesDir, 'baseline-3096-library-2026-11-29.json');
 
 const proof = JSON.parse(readFileSync(proofPath, 'utf8')) as {
   second: {
@@ -215,7 +215,7 @@ describe('3096-EL current-contract overlay (verified library + geometryHash)', (
       conversionIntegrity: 'lossy',
       conversionDropCount: null,
       sourcesScanned: ['model', 'viewports', 'paper'],
-      sheets: sheetsFromWorker().map((s) => ({ analyzed: 'full', xrefsMissing: [], included: true })),
+      sheets: sheetsFromWorker().map(() => ({ analyzed: 'full', xrefsMissing: [], included: true })),
       detections: edited,
       linearIngestEnabled: true,
       templateRequiresLengths: false,
