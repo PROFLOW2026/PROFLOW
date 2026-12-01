@@ -1,0 +1,747 @@
+{
+  "pass": true,
+  "detectionsCore": {
+    "host": 1717,
+    "withXref": 1713,
+    "shared": 1117,
+    "onlyHost": 598,
+    "onlyXref": 596,
+    "mismatched": 0,
+    "fieldCounts": {
+      "blockName": 0,
+      "geometryHash": 0,
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0,
+      "sheetKey": 0,
+      "typeKey": 0,
+      "classifiedBy": 0,
+      "legendKey": 0,
+      "legendRowIds": 0
+    },
+    "onlyHostSample": [
+      "_Oblique|block:*geom:e1d7d1819e26c37d|layout:F0|655.1176|554.9078",
+      "_Oblique|block:*geom:e1d7d1819e26c37d|layout:F0|656.8893|586.2588",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:M1|701.8899|479.5163",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:M1|705.8501|473.9255",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:M1|701.8788|483.6123",
+      "*U204|block:*geom:2ddaa4068c149622|layout:M1|704.6134|488.2364",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|784.6154|529.1392",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|773.0790|522.7452",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|783.0207|545.5117",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|783.1821|559.6661",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|783.3463|573.8257",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|765.7417|567.5092"
+    ],
+    "onlyXrefSample": [
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:IEC|629.4471|458.4902",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:IEC|632.3013|453.2430",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:IEC|629.4391|462.3345",
+      "*U204|block:*geom:2ddaa4068c149622|layout:IEC|631.4100|466.6743",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|588.3703|435.9212",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|581.5658|430.8005",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|587.4297|449.0334",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|587.5249|460.3690",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|587.6218|471.7089",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|577.2380|466.6503",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|577.2380|454.9920",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|552.0154|471.1546"
+    ],
+    "mismatchSample": []
+  },
+  "detectionsEngine": {
+    "host": 1717,
+    "withXref": 1713,
+    "shared": 1117,
+    "onlyHost": 598,
+    "onlyXref": 596,
+    "mismatched": 1094,
+    "fieldCounts": {
+      "sourceHandle": 1094,
+      "sourceHandlePath": 1094,
+      "candidateSheetKeys": 1091,
+      "reasons": 902
+    },
+    "onlyHostSample": [
+      "_Oblique|block:*geom:e1d7d1819e26c37d|layout:F0|655.1176|554.9078",
+      "_Oblique|block:*geom:e1d7d1819e26c37d|layout:F0|656.8893|586.2588",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:M1|701.8899|479.5163",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:M1|705.8501|473.9255",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:M1|701.8788|483.6123",
+      "*U204|block:*geom:2ddaa4068c149622|layout:M1|704.6134|488.2364",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|784.6154|529.1392",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|773.0790|522.7452",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|783.0207|545.5117",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|783.1821|559.6661",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|783.3463|573.8257",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:M2|765.7417|567.5092"
+    ],
+    "onlyXrefSample": [
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:IEC|629.4471|458.4902",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:IEC|632.3013|453.2430",
+      "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|layout:IEC|629.4391|462.3345",
+      "*U204|block:*geom:2ddaa4068c149622|layout:IEC|631.4100|466.6743",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|588.3703|435.9212",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|581.5658|430.8005",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|587.4297|449.0334",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|587.5249|460.3690",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|587.6218|471.7089",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|577.2380|466.6503",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|577.2380|454.9920",
+      "1e|block:*geom:7353a4cbc74d1a24|layout:IEC|552.0154|471.1546"
+    ],
+    "mismatchSample": [
+      {
+        "key": "sec1|block:*geom:de039dc4da76b65e|layout:F0|675.5049|482.4963",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "248F3",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "248F3"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sec1a|block:*geom:93981a57ea8d0abc|layout:F0|675.5049|491.3565",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "248F6",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "248F6"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "26ee|block:*geom:9ad067bae3cdc6a4|layout:F0|673.2760|487.7614",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "248F9",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "248F9"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sec1|block:*geom:de039dc4da76b65e|layout:F0|666.7212|484.8628",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "248FD",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "248FD"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sec1a|block:*geom:93981a57ea8d0abc|layout:F0|678.3151|484.8628",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "24900",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "24900"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "1e|block:*geom:7353a4cbc74d1a24|layout:F0|733.5475|445.0563",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "24966",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "24966"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "1e|block:*geom:7353a4cbc74d1a24|layout:F0|743.4867|453.7778",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "2496A",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "2496A"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "1e|block:*geom:7353a4cbc74d1a24|layout:F0|755.5850|447.6419",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "2496E",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "2496E"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "1e|block:*geom:7353a4cbc74d1a24|layout:F0|772.7602|443.7572",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "24972",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "24972"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "1e|block:*geom:7353a4cbc74d1a24|layout:F0|772.7553|453.0540",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "24974",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "24974"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "1e|block:*geom:7353a4cbc74d1a24|layout:F0|762.2983|459.2714",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "2497A",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "2497A"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "1e|block:*geom:7353a4cbc74d1a24|layout:F0|756.0700|463.5728",
+        "diffs": [
+          {
+            "field": "sourceHandle",
+            "hostOnly": "2497E",
+            "withXref": null
+          },
+          {
+            "field": "sourceHandlePath",
+            "hostOnly": [
+              "2497E"
+            ],
+            "withXref": []
+          },
+          {
+            "field": "candidateSheetKeys",
+            "hostOnly": [],
+            "withXref": [
+              "layout:F0",
+              "layout:IEC"
+            ]
+          },
+          {
+            "field": "reasons",
+            "hostOnly": [
+              "low_confidence",
+              "symbol_group_candidate",
+              "unclassified"
+            ],
+            "withXref": [
+              "low_confidence",
+              "sheet_unassigned",
+              "symbol_group_candidate",
+              "unclassified"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "linearByGeom": {
+    "host": 388,
+    "withXref": 716,
+    "shared": 168,
+    "onlyHost": 0,
+    "onlyXref": 118,
+    "mismatched": 0,
+    "fieldCounts": {
+      "sheetKey": 0,
+      "typeKey": 0,
+      "lengthMeters": 0,
+      "scaleVerified": 0,
+      "layer": 0
+    },
+    "onlyHostSample": [],
+    "onlyXrefSample": [
+      "S EL EM TRAY|layout:IEC|0.54",
+      "S-LINE|layout:IEC|2.99",
+      "S-LINE|layout:IEC|3.00",
+      "S-LINE|layout:IEC|3.33",
+      "S-LINE|layout:IEC|0.18",
+      "S COM TRAY|layout:IEC|0.36",
+      "S EL TRAY|layout:IEC|0.36",
+      "S COM TRAY|layout:IEC|0.18",
+      "S EL TRAY|layout:IEC|0.18",
+      "S EL TRAY|layout:IEC|0.54",
+      "S COM TRAY|layout:IEC|0.54",
+      "S EL EM TRAY|layout:IEC|0.23"
+    ],
+    "mismatchSample": []
+  },
+  "professionalExceptions": {
+    "hostReasons": {
+      "low_confidence": 1717,
+      "symbol_group_candidate": 1428,
+      "unclassified": 1521,
+      "type_ambiguous": 78,
+      "dynamic_block_unresolved": 24,
+      "legend_zone": 110,
+      "sheet_unassigned": 193,
+      "possible_exploded_symbol": 23
+    },
+    "xrefReasons": {
+      "low_confidence": 1713,
+      "sheet_unassigned": 1687,
+      "symbol_group_candidate": 1424,
+      "unclassified": 1517,
+      "type_ambiguous": 78,
+      "dynamic_block_unresolved": 24,
+      "legend_zone": 110,
+      "possible_duplicate": 2,
+      "possible_exploded_symbol": 23
+    },
+    "hostWarningCodes": [
+      "dwg_unstable_objects",
+      "boq_host_file_only",
+      "legend_rows_read"
+    ],
+    "xrefWarningCodes": [
+      "dwg_unstable_objects",
+      "legend_rows_read",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate"
+    ]
+  },
+  "expected": {
+    "sourceHandle": "Host-only engine writes INSERT handles. Shipped prod image in this compare has none — not an XREF-drop effect.",
+    "candidateSheets": "With-XREF overview/IEC steal filled candidateSheetKeys (F0+IEC). Host-only ownership leaves many host instances with a single sheet and empty candidates.",
+    "sheetUnassigned": "Host-only no longer marks sheet_unassigned from missing XREF or overview steal on typical copies.",
+    "extraXrefLinears": "With-XREF 716 vs host-only 388 = display copies / background geometry. Product: BOQ must not ingest those.",
+    "detectionDelta": "Host-only 1717 vs with-XREF 1713. Shared by geometry 1117.",
+    "xrefHttp": "Compare worker fetched vtk-100 and vtk-103. Host-only engine did not."
+  },
+  "hostWarnings": [
+    {
+      "code": "dwg_unstable_objects",
+      "severity": "warning",
+      "message": "LibreDWG reported 1255 unstable object(s) during conversion",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "boq_host_file_only",
+      "severity": "info",
+      "message": "כתב הכמויות מבוסס על התוכנית הראשית בלבד ואינו כולל אביזרים מקבצים מקושרים",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "legend_rows_read",
+      "severity": "info",
+      "message": "Legend rows read: 118. Text-only tables, images, and irregular pairs were not identified.",
+      "fileId": "3643-el",
+      "sheetKey": null
+    }
+  ],
+  "xrefWarnings": [
+    {
+      "code": "dwg_unstable_objects",
+      "severity": "warning",
+      "message": "LibreDWG reported 1255 unstable object(s) during conversion",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "legend_rows_read",
+      "severity": "info",
+      "message": "Legend rows read: 118. Text-only tables, images, and irregular pairs were not identified.",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on F0",
+      "fileId": "3643-el",
+      "sheetKey": "layout:F0"
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on F1",
+      "fileId": "3643-el",
+      "sheetKey": "layout:F1"
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on F2-5",
+      "fileId": "3643-el",
+      "sheetKey": "layout:F2-5"
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on F6",
+      "fileId": "3643-el",
+      "sheetKey": "layout:F6"
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on F7",
+      "fileId": "3643-el",
+      "sheetKey": "layout:F7"
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on IEC",
+      "fileId": "3643-el",
+      "sheetKey": "layout:IEC"
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on M1",
+      "fileId": "3643-el",
+      "sheetKey": "layout:M1"
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on M2",
+      "fileId": "3643-el",
+      "sheetKey": "layout:M2"
+    },
+    {
+      "code": "possible_duplicate",
+      "severity": "info",
+      "message": "Collapsed 2 stacked duplicate insert(s) on M3",
+      "fileId": "3643-el",
+      "sheetKey": "layout:M3"
+    }
+  ]
+}

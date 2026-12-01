@@ -17,6 +17,7 @@ export function TakeoffSheetControls({
   const t = useTranslations('takeoff');
   const [floor, setFloor] = useState(sheet.floorLabel ?? '');
   const [ratio, setRatio] = useState(sheet.scale.ratio != null ? String(sheet.scale.ratio) : '');
+  const [multiplier, setMultiplier] = useState('');
 
   return (
     <div className="flex min-w-0 flex-wrap items-end gap-2 rounded-md border border-[var(--pf-border-default)] bg-[var(--pf-bg-muted)] p-2">
@@ -48,6 +49,29 @@ export function TakeoffSheetControls({
           disabled={readOnly}
           placeholder="1:100"
           onChange={(e) => setRatio(e.target.value)}
+        />
+      </div>
+      <div className="min-w-[6rem] flex-1">
+        <label className="text-xs font-medium text-[var(--pf-text-secondary)]">{t('sheet.multiplier')}</label>
+        <input
+          data-testid="takeoff-sheet-multiplier"
+          inputMode="decimal"
+          className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-2 text-sm"
+          value={multiplier}
+          disabled={readOnly}
+          placeholder={t('sheet.multiplierPlaceholder')}
+          onChange={(e) => setMultiplier(e.target.value)}
+          onBlur={() => {
+            if (readOnly) return;
+            const trimmed = multiplier.trim();
+            if (!trimmed) {
+              onApply({ op: 'set_sheet_multiplier', sheetKey: sheet.sheetKey, multiplier: null });
+              return;
+            }
+            const parsed = Number(trimmed.replace(',', '.'));
+            if (!Number.isFinite(parsed) || parsed <= 0) return;
+            onApply({ op: 'set_sheet_multiplier', sheetKey: sheet.sheetKey, multiplier: parsed });
+          }}
         />
       </div>
       <Button

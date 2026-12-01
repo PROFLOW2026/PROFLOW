@@ -35,28 +35,22 @@ export function dedupeWorkerPairings(pairs: readonly WorkerFilePairing[]): Worke
   return out;
 }
 
-/** Cartesian product: each non-legend plan PDF × each DWG/DXF in the job. */
-export function deriveAutomaticWorkerPairing(files: readonly TakeoffFileForPairing[]): WorkerFilePairing[] {
-  const planPdfs = files.filter((f) => f.kind === 'pdf' && !isLegendPdfFile(f));
-  const dwgs = files.filter((f) => isDwgLikeFile(f));
-  const pairs: WorkerFilePairing[] = [];
-  for (const pdf of planPdfs) {
-    for (const dwg of dwgs) {
-      pairs.push({ pdfFileId: pdf.id, dwgFileId: dwg.id });
-    }
-  }
-  return dedupeWorkerPairings(pairs);
+/**
+ * Automatic PDF↔DWG pairing is disabled. DWG, PDF and DXF are analysed as themselves.
+ * Keep the helper so older tests/callers compile; it must stay empty.
+ */
+export function deriveAutomaticWorkerPairing(_files: readonly TakeoffFileForPairing[]): WorkerFilePairing[] {
+  return [];
 }
 
 /**
- * Worker merge runs when `pairing` is non-empty. Merge explicit wizard pairs with automatic pairs
- * (deduped by pdf+dwg ids).
+ * Merge runs only for pairs the user chose in the wizard. File names and job
+ * composition are not a match.
  */
 export function resolveWorkerPairing(
-  files: readonly TakeoffFileForPairing[],
+  _files: readonly TakeoffFileForPairing[],
   explicit?: readonly WorkerFilePairing[],
 ): WorkerFilePairing[] {
-  const auto = deriveAutomaticWorkerPairing(files);
-  if (!explicit?.length) return auto;
-  return dedupeWorkerPairings([...explicit, ...auto]);
+  if (!explicit?.length) return [];
+  return dedupeWorkerPairings(explicit);
 }

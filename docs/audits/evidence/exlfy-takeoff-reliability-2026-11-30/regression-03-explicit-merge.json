@@ -1,0 +1,15 @@
+{
+  "testData": true,
+  "notGt": true,
+  "mark": "[TEST-ACCEPT]",
+  "atIso": "2026-11-30T23:28:43.708Z",
+  "payload": {
+    "analysisId": "7c4cf8ae-da4d-4409-bfa3-146fe8838917",
+    "pairing": [
+      {
+        "dwgFileId": "5ee55307-ee1e-43d1-83b4-1410503a4161",
+        "pdfFileId": "b43ee26e-07a4-4ed5-8365-945be97dda6c"
+      }
+    ]
+  }
+}

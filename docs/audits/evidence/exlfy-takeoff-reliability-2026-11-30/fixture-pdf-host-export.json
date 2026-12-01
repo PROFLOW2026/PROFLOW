@@ -1,0 +1,15 @@
+{
+  "pass": true,
+  "sessionId": "7833d592-b887-4029-8b42-2b9be0bc804c",
+  "host": "Tech_page_MB403003D 60X60 D400.pdf",
+  "detections": 1,
+  "gate": {
+    "unclassified": 0,
+    "needsReview": 0,
+    "planReviewConfirmed": true,
+    "lines": 1
+  },
+  "xlsxBytes": 9217,
+  "pdfBytes": 8300,
+  "pairing": []
+}

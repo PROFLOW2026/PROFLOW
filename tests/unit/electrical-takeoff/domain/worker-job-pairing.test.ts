@@ -24,9 +24,9 @@ describe('worker job pairing (PDF↔DWG merge)', () => {
   const light = { id: 'P1', name: '7155-A1-תאורה ג.pdf', kind: 'pdf' as const };
   const dwg = { id: 'D1', name: '7155-A1.dwg', kind: 'dwg' as const };
 
-  it('excludes legend PDFs from automatic pairing', () => {
+  it('never auto-pairs PDF and DWG', () => {
     expect(isLegendPdfFile(legend)).toBe(true);
-    expect(deriveAutomaticWorkerPairing([legend, light, dwg])).toEqual([{ pdfFileId: 'P1', dwgFileId: 'D1' }]);
+    expect(deriveAutomaticWorkerPairing([legend, light, dwg])).toEqual([]);
   });
 
   it('dedupes explicit + automatic pairs', () => {
@@ -36,12 +36,10 @@ describe('worker job pairing (PDF↔DWG merge)', () => {
     expect(dedupeWorkerPairings([...explicit, ...explicit])).toHaveLength(1);
   });
 
-  it('pairs every plan PDF with every DWG when multiple plans present', () => {
+  it('does not invent pairs when multiple plans are present', () => {
     const planB = { id: 'P2', name: '7155-A1-חשמל ג.pdf', kind: 'pdf' as const };
     const pairs = deriveAutomaticWorkerPairing([light, planB, dwg]);
-    expect(pairs).toHaveLength(2);
-    expect(pairs).toContainEqual({ pdfFileId: 'P1', dwgFileId: 'D1' });
-    expect(pairs).toContainEqual({ pdfFileId: 'P2', dwgFileId: 'D1' });
+    expect(pairs).toEqual([]);
   });
 
   it('corpus E2E hook selects legend+light+מקרא dwg layout+תאורה ג', () => {
@@ -51,7 +49,11 @@ describe('worker job pairing (PDF↔DWG merge)', () => {
     expect(sel).toHaveLength(4);
     expect(sel.map((s) => s.sheetKey)).toContain('layout:תאורה ג');
     const { pairing } = buildWorkerPairingAndSheetSelection([legend, light, dwg], {});
-    expect(pairing).toEqual([{ pdfFileId: 'P1', dwgFileId: 'D1' }]);
+    expect(pairing).toEqual([]);
+    const explicit = buildWorkerPairingAndSheetSelection([legend, light, dwg], {
+      explicitPairing: [{ pdfFileId: 'P1', dwgFileId: 'D1' }],
+    });
+    expect(explicit.pairing).toEqual([{ pdfFileId: 'P1', dwgFileId: 'D1' }]);
     process.env.TAKEOFF_E2E_CORPUS_7155_LIGHT_G = prev;
   });
 

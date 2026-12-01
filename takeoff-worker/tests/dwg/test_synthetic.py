@@ -70,10 +70,8 @@ def test_synthetic_flat_nested_minsert_dedup(tmp_path: Path):
         library=[],
     )
     assert len(out.sheets) == 1
-    # 1 direct + 1 wrapper + 4 minsert; stacked duplicate at (10,10) collapsed
-    assert len(out.detections) == 6
-    dups = [d for d in out.detections if "possible_duplicate" in d.reasons]
-    assert len(dups) == 1
+    # 1 direct + 1 stacked identical INSERT at the same point + 1 wrapper + 4 minsert
+    assert len(out.detections) == 7
 
 
 def test_frozen_layer_hidden_in_viewport(tmp_path: Path):

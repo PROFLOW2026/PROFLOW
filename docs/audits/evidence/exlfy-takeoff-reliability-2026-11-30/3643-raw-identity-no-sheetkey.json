@@ -1,0 +1,137 @@
+{
+  "pairing": {
+    "hostDump": "3643-raw-host-only.json isolated-test host-only",
+    "xrefDump": "3643-raw-with-xref.json — THIS FILE IS THE SHIPPED PROD IMAGE, not the post-fix isolated with-XREF run",
+    "requestedPair": "post-fix 1717/388 with-XREF vs post-fix 1717/388 host-only",
+    "postFixCountsSaved": {
+      "hostOnly": {
+        "detections": 1717,
+        "linear": 388
+      },
+      "withXrefBaseline": {
+        "detections": 1717,
+        "linear": 388
+      },
+      "linearHandleSet": 388,
+      "detectionHandleSetInDto": 0
+    },
+    "rawDumpsAvailable": {
+      "hostOnly": {
+        "detections": 1717,
+        "linear": 388,
+        "handles": 1694
+      },
+      "withXrefRaw": {
+        "detections": 1713,
+        "linear": 716,
+        "handles": 0
+      }
+    },
+    "instanceRematchOfRequestedPair": "NOT RUN — no persisted raw Worker dump of the post-fix with-XREF 1717/388 job (only counts in 3643-host-only-identities.json)"
+  },
+  "rematchWithoutSheetKey_hostOnlyVsProdImage": {
+    "detectionsByGeomXY": {
+      "hostRows": 1717,
+      "xrefRows": 1713,
+      "hostKeys": 1715,
+      "xrefKeys": 1713,
+      "shared": 1117,
+      "onlyHost": 598,
+      "onlyXref": 596,
+      "sheetMoves": 0,
+      "sheetMoveSample": [],
+      "onlyHostSample": [
+        "_Oblique|block:*geom:e1d7d1819e26c37d|655.1176|554.9078",
+        "_Oblique|block:*geom:e1d7d1819e26c37d|656.8893|586.2588",
+        "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|701.8899|479.5163",
+        "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|705.8501|473.9255",
+        "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|701.8788|483.6123",
+        "*U204|block:*geom:2ddaa4068c149622|704.6134|488.2364",
+        "1e|block:*geom:7353a4cbc74d1a24|784.6154|529.1392",
+        "1e|block:*geom:7353a4cbc74d1a24|773.0790|522.7452"
+      ],
+      "onlyXrefSample": [
+        "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|629.4471|458.4902",
+        "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|632.3013|453.2430",
+        "rikuzMonim|block:*geom:8ba2bdf4b5e9b37d|629.4391|462.3345",
+        "*U204|block:*geom:2ddaa4068c149622|631.4100|466.6743",
+        "1e|block:*geom:7353a4cbc74d1a24|588.3703|435.9212",
+        "1e|block:*geom:7353a4cbc74d1a24|581.5658|430.8005",
+        "1e|block:*geom:7353a4cbc74d1a24|587.4297|449.0334",
+        "1e|block:*geom:7353a4cbc74d1a24|587.5249|460.3690"
+      ]
+    },
+    "detectionsByHandleOrGeom": {
+      "hostRows": 1717,
+      "xrefRows": 1713,
+      "hostKeys": 1717,
+      "xrefKeys": 1713,
+      "shared": 23,
+      "onlyHost": 1694,
+      "onlyXref": 1690,
+      "sheetMoves": 0,
+      "sheetMoveSample": [],
+      "onlyHostSample": [
+        "h:248F3",
+        "h:248F6",
+        "h:248F9",
+        "h:248FD",
+        "h:24900",
+        "h:24966",
+        "h:2496A",
+        "h:2496E"
+      ],
+      "onlyXrefSample": [
+        "g:sec1|block:*geom:de039dc4da76b65e|675.5049|482.4963|12.00|12.00",
+        "g:sec1a|block:*geom:93981a57ea8d0abc|675.5049|491.3565|12.00|12.00",
+        "g:26ee|block:*geom:9ad067bae3cdc6a4|673.2760|487.7614|12.00|12.00",
+        "g:sec1|block:*geom:de039dc4da76b65e|666.7212|484.8628|12.00|12.00",
+        "g:sec1a|block:*geom:93981a57ea8d0abc|678.3151|484.8628|12.00|12.00",
+        "g:1e|block:*geom:7353a4cbc74d1a24|733.5475|445.0563|12.00|12.00",
+        "g:1e|block:*geom:7353a4cbc74d1a24|743.4867|453.7778|12.00|12.00",
+        "g:1e|block:*geom:7353a4cbc74d1a24|755.5850|447.6419|12.00|12.00"
+      ]
+    },
+    "linearsByHandleOrPath": {
+      "hostRows": 388,
+      "xrefRows": 716,
+      "hostKeys": 388,
+      "xrefKeys": 257,
+      "shared": 0,
+      "onlyHost": 388,
+      "onlyXref": 257,
+      "sheetMoves": 0,
+      "sheetMoveSample": [],
+      "onlyHostSample": [
+        "h:29C40",
+        "h:2A9D8",
+        "h:2B072",
+        "h:34E31",
+        "h:34E33",
+        "h:34E50",
+        "h:34E51",
+        "h:29C46"
+      ],
+      "onlyXrefSample": [
+        "g:S-LINE|127.31|",
+        "g:S-LINE|12.01|",
+        "g:S EL TRAY|122.00|",
+        "g:S-LINE|75.74|",
+        "g:S-LINE|18.83|",
+        "g:S-LINE|72.20|",
+        "g:S-LINE|16.77|",
+        "g:S-LINE|189.84|"
+      ]
+    }
+  },
+  "lossCheck": {
+    "hostDetections": 1717,
+    "prodXrefDetections": 1713,
+    "hostLinear": 388,
+    "prodXrefLinear": 716,
+    "geomShared": 1117,
+    "geomOnlyHost": 598,
+    "geomOnlyXref": 596,
+    "postFixCountEqual": true
+  }
+}

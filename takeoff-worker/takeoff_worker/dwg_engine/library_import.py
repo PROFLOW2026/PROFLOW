@@ -87,6 +87,8 @@ def scan_document(doc: ezdxf.document.Drawing, file_id: str, *, geom_ctx: DocCon
     out: list[LibraryImportProposal] = []
 
     for block_name in _iter_user_blocks(doc):
+        if is_xref_block(doc, block_name):
+            continue
         display_name, resolution_kind = _resolve_display_name(doc, block_name)
         signature = _signature_for_block(display_name)
         if signature in seen_signatures:

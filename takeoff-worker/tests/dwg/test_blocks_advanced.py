@@ -38,8 +38,11 @@ def test_wrapper_dynamic_duplicate(tmp_path: Path):
         library=[],
     )
     sigs = [d.signature for d in out.detections]
-    assert sum(1 for s in sigs if s == "block:LU24") >= 3
-    assert any("possible_duplicate" in d.reasons for d in out.detections)
+    lamps = [d for d in out.detections if d.signature == "block:LU24"]
+    assert len(lamps) >= 4
+    stacked_handles = {d.sourceHandle for d in lamps}
+    assert None not in stacked_handles
+    assert len(stacked_handles) >= 4
     assert any("dynamic_block_unresolved" in d.reasons for d in out.detections) or any(
         d.rawClass == "LU24" for d in out.detections
     )

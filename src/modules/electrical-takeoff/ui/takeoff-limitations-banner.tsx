@@ -9,6 +9,7 @@ import { aiAssistState, workerWarningsForView } from './takeoff-analysis-view';
 const KNOWN_WARNING_CODES = new Set([
   'sheet_partial',
   'xref_missing',
+  'boq_host_file_only',
   'ai_unavailable',
   'ai_active',
   'legend_ai',
@@ -104,8 +105,12 @@ export function TakeoffLimitationsBanner({
     items.push({ id: `skip-${s}`, text: t('limitations.skippedSheet', { sheet: sheetName(s) ?? s }), sheetKey: s, severity: 'info' });
   }
 
-  for (const x of view.boq.completeness.xrefsMissing) {
-    items.push({ id: `xref-${x}`, text: t('limitations.xrefMissing', { name: x }), severity: 'warning' });
+  if (view.boq.completeness.xrefsMissing.length > 0) {
+    items.push({
+      id: 'boq-host-file-only',
+      text: t('limitations.hostFileOnly'),
+      severity: 'info',
+    });
   }
 
   for (const s of view.boq.completeness.scaleUnverifiedSheets) {

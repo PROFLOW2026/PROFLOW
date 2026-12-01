@@ -67,6 +67,8 @@ function sessionReviewView(session: ToolSession, sessionId: string, now: Date) {
     detections?: unknown;
     legend?: unknown;
     warnings?: unknown;
+    linear?: unknown;
+    stats?: unknown;
   };
   return externalAnalysisView({
     sessionId,
@@ -88,6 +90,11 @@ function sessionReviewView(session: ToolSession, sessionId: string, now: Date) {
     detections: (Array.isArray(record.detections) ? record.detections : []) as ExternalReviewSource['detections'],
     legend: (Array.isArray(record.legend) ? record.legend : []) as ExternalReviewSource['legend'],
     warnings: (Array.isArray(record.warnings) ? record.warnings : []) as ExternalReviewSource['warnings'],
+    linear: (Array.isArray(record.linear) ? record.linear : []) as ExternalReviewSource['linear'],
+    workerStats:
+      record.stats && typeof record.stats === 'object' && !Array.isArray(record.stats)
+        ? (record.stats as Record<string, number | string | Record<string, string>>)
+        : {},
     edits: session.edits.flatMap((edit) => (edit.op && typeof edit.op === 'object' ? [edit.op as never] : [])),
     canEdit: sessionReadable({ status: session.status, expiresAt: session.expiresAt, closedAt: session.closedAt, now }),
   });
@@ -205,9 +212,10 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
       }
       if (command.workerSupportsExternal === false) return { status: 503, body: { error: 'worker_capability' } };
       const files = [...session.files.values()];
-      if (files.length === 0 || files.some((file) => !file.sha256)) return { status: 422, body: { error: 'files_unlocked' } };
-      const analysisFiles = files.filter((file) => isAnalysisDrawingName(file.relativePath));
-      if (analysisFiles.length === 0) return { status: 422, body: { error: 'no_drawings' } };
+      const hosts = files.filter((file) => file.role === 'host' && isAnalysisDrawingName(file.relativePath));
+      if (hosts.length !== 1) return { status: 400, body: { error: 'host_required' } };
+      if (!hosts[0]?.sha256) return { status: 422, body: { error: 'files_unlocked' } };
+      const analysisFiles = hosts;
       if (session.status !== 'uploading' && session.status !== 'failed') return { status: 409, body: { error: 'conflict' } };
       const job = service.analyze(sessionId, requestId, `job-${requestId}`);
       if (!job.created || !command.origin) return { status: job.created ? 202 : 200, body: job };
@@ -324,31 +332,9 @@ export function dispatchExternalTools(service: ExternalSessionService, command: 
       }
       const payload = session.resultPayload;
       if (!payload || typeof payload !== 'object') return { status: 409, body: { error: 'result_missing' } };
-      const record = payload as { sheets?: unknown; detections?: unknown; legend?: unknown; warnings?: unknown };
-      const workerWarnings = (Array.isArray(record.warnings) ? record.warnings : []) as ExternalReviewSource['warnings'];
-      const view = externalAnalysisView({
-        sessionId,
-        revision: session.revision,
-        reviewedAt: session.reviewedAt,
-        updatedAt: session.resultStoredAt ?? now,
-        files: [...session.files.values()].map((file) => ({
-          id: file.logicalId,
-          name: file.relativePath,
-          kind: file.relativePath.toLowerCase().endsWith('.pdf')
-            ? 'pdf'
-            : file.relativePath.toLowerCase().endsWith('.dxf')
-              ? 'dxf'
-              : 'dwg',
-          size: file.size,
-          sha256: file.sha256,
-        })),
-        sheets: (Array.isArray(record.sheets) ? record.sheets : []) as ExternalReviewSource['sheets'],
-        detections: (Array.isArray(record.detections) ? record.detections : []) as ExternalReviewSource['detections'],
-        legend: (Array.isArray(record.legend) ? record.legend : []) as ExternalReviewSource['legend'],
-        warnings: workerWarnings,
-        edits: session.edits.flatMap((edit) => (edit.op && typeof edit.op === 'object' ? [edit.op as never] : [])),
-        canEdit: false,
-      });
+      const view = sessionReviewView(session, sessionId, now);
+      if (!view) return { status: 409, body: { error: 'result_missing' } };
+      const workerWarnings = view.workerWarnings;
       const boq = {
         ...view.boq,
         warnings: [...new Set([...view.boq.warnings, ...workerWarnings.map((warning) => warning.message)])],

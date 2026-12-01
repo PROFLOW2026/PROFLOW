@@ -1,4 +1,4 @@
-import type { TakeoffEdit, WorkerLinear } from './contracts';
+import type { SheetDto, TakeoffEdit, WorkerLinear } from './contracts';
 
 type LinearFold = {
   readonly excluded: ReadonlyMap<string, boolean>;
@@ -37,10 +37,46 @@ export function isLegendLinearHold(item: WorkerLinear): boolean {
   return item.scaleVerified === true && item.typeKey == null && item.lengthMeters == null;
 }
 
+/** Explicit sheet scale verification. Layout names never invent a scale. */
+export function scaleRatiosFromEdits(edits: readonly TakeoffEdit[]): Map<string, number> {
+  const next = new Map<string, number>();
+  for (const edit of edits) {
+    if (edit.op !== 'set_scale') continue;
+    next.set(edit.sheetKey, edit.ratio);
+  }
+  return next;
+}
+
+export function sheetsWithVerifiedScale<T extends Pick<SheetDto, 'sheetKey' | 'scale'>>(
+  sheets: readonly T[],
+  edits: readonly TakeoffEdit[],
+): T[] {
+  const ratios = scaleRatiosFromEdits(edits);
+  if (ratios.size === 0) return [...sheets];
+  return sheets.map((sheet) => {
+    const ratio = ratios.get(sheet.sheetKey);
+    if (ratio == null) return sheet;
+    return {
+      ...sheet,
+      scale: { ...sheet.scale, ratio, verified: true, source: 'user' as const },
+    };
+  });
+}
+
+export function linearWithVerifiedScale(
+  items: readonly WorkerLinear[],
+  edits: readonly TakeoffEdit[],
+): WorkerLinear[] {
+  const ratios = scaleRatiosFromEdits(edits);
+  if (ratios.size === 0) return [...items];
+  return items.map((item) => (ratios.has(item.sheetKey) ? { ...item, scaleVerified: true } : item));
+}
+
 /** Copy user-typed lengths onto the runs shown in the analysis view. Scale flags stay as measured. */
 export function applyLinearEdits(items: readonly WorkerLinear[], edits: readonly TakeoffEdit[]): WorkerLinear[] {
+  const scaled = linearWithVerifiedScale(items, edits);
   const { lengths } = foldLinearEdits(edits);
-  return items.map((item) => {
+  return scaled.map((item) => {
     const userLength = lengths.get(item.id);
     if (userLength == null) return item;
     return { ...item, lengthMeters: userLength };
@@ -54,8 +90,9 @@ export function applyLinearEdits(items: readonly WorkerLinear[], edits: readonly
  */
 export function linearForBoq(items: readonly WorkerLinear[], edits: readonly TakeoffEdit[]): WorkerLinear[] {
   const { excluded, lengths } = foldLinearEdits(edits);
+  const scaled = linearWithVerifiedScale(items, edits);
   const out: WorkerLinear[] = [];
-  for (const item of items) {
+  for (const item of scaled) {
     if (excluded.get(item.id) === true) continue;
     if (isLegendLinearHold(item)) continue;
     const userLength = lengths.get(item.id);

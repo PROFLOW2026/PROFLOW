@@ -1,0 +1,479 @@
+{
+  "pass": true,
+  "isolatedBuild": "isolated-test",
+  "prodBuildUntouched": "53a115b8a5b785afa84af2e78618d0066d984c16",
+  "compareImage": "exlfy-takeoff-worker:prod",
+  "comparePort": 8767,
+  "prodPortUntouched": 8765,
+  "hostOnly": {
+    "jobId": "host-1796078161592",
+    "wallMs": 12968,
+    "detections": 1717,
+    "linear": 388,
+    "handleCount": 1694,
+    "linearHandleCount": 388
+  },
+  "withXref": {
+    "jobId": "xref-1796078161593",
+    "wallMs": 39952,
+    "detections": 1713,
+    "linear": 716,
+    "handleCount": 0,
+    "linearHandleCount": 0
+  },
+  "detections": {
+    "host": 1717,
+    "withXref": 1713,
+    "shared": 15,
+    "onlyHost": 1702,
+    "onlyXref": 1698,
+    "mismatched": 15,
+    "onlyHostSample": [
+      "h:248F3|248F3",
+      "h:248F6|248F6",
+      "h:248F9|248F9",
+      "h:248FD|248FD",
+      "h:24900|24900",
+      "h:24966|24966",
+      "h:2496A|2496A",
+      "h:2496E|2496E",
+      "h:24972|24972",
+      "h:24974|24974",
+      "h:2497A|2497A",
+      "h:2497E|2497E",
+      "h:24981|24981",
+      "h:24988|24988",
+      "h:24A84|24A84",
+      "h:24A85|24A85",
+      "h:24A86|24A86",
+      "h:24A89|24A89",
+      "h:24A8A|24A8A",
+      "h:24A8D|24A8D"
+    ],
+    "onlyXrefSample": [
+      "id:layout:F0#1",
+      "id:layout:F0#2",
+      "id:layout:F0#3",
+      "id:layout:F0#4",
+      "id:layout:F0#5",
+      "id:layout:F0#6",
+      "id:layout:F0#7",
+      "id:layout:F0#8",
+      "id:layout:F0#9",
+      "id:layout:F0#10",
+      "id:layout:F0#11",
+      "id:layout:F0#12",
+      "id:layout:F0#13",
+      "id:layout:F0#14",
+      "id:layout:F0#15",
+      "id:layout:F0#16",
+      "id:layout:F0#17",
+      "id:layout:F0#18",
+      "id:layout:F0#19",
+      "id:layout:F0#20"
+    ],
+    "mismatchSample": [
+      {
+        "key": "id:layout:IEC#1695",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "dinamy  6",
+            "withXref": "busbar"
+          },
+          {
+            "field": "x",
+            "hostOnly": 19.80465448744365,
+            "withXref": 580.292226440899
+          },
+          {
+            "field": "y",
+            "hostOnly": 152.53855804114494,
+            "withXref": 152.7670807114876
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1700",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "1e",
+            "withXref": "dinamy  6"
+          },
+          {
+            "field": "x",
+            "hostOnly": 356.5576189209769,
+            "withXref": 163.4685873020226
+          },
+          {
+            "field": "y",
+            "hostOnly": 136.60648575659607,
+            "withXref": 168.35602945037226
+          },
+          {
+            "field": "legendRowIds",
+            "hostOnly": [
+              "row:53e518b0cb86c77d"
+            ],
+            "withXref": []
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1701",
+        "diffs": [
+          {
+            "field": "x",
+            "hostOnly": 497.13647203295704,
+            "withXref": 161.5087560679993
+          },
+          {
+            "field": "y",
+            "hostOnly": 92.65091702422531,
+            "withXref": 141.27905817394156
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1702",
+        "diffs": [
+          {
+            "field": "x",
+            "hostOnly": 196.13003659118758,
+            "withXref": 474.0149686340219
+          },
+          {
+            "field": "y",
+            "hostOnly": 168.35602945037226,
+            "withXref": 243.03515075000414
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1703",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "dinamy  6",
+            "withXref": "hibur"
+          },
+          {
+            "field": "x",
+            "hostOnly": 193.97786304696484,
+            "withXref": 467.7142315334657
+          },
+          {
+            "field": "y",
+            "hostOnly": 141.27905817394156,
+            "withXref": 269.36182408863243
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1704",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "dinamy  6",
+            "withXref": "hibur"
+          },
+          {
+            "field": "x",
+            "hostOnly": 163.4685873020226,
+            "withXref": 473.4813510238227
+          },
+          {
+            "field": "y",
+            "hostOnly": 168.35602945037226,
+            "withXref": 269.36840448025924
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1705",
+        "diffs": [
+          {
+            "field": "x",
+            "hostOnly": 161.5087560679993,
+            "withXref": 476.88741642367063
+          },
+          {
+            "field": "y",
+            "hostOnly": 141.27905817394156,
+            "withXref": 219.3551584127005
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1706",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "dinamy  6",
+            "withXref": "23e"
+          },
+          {
+            "field": "x",
+            "hostOnly": 474.0149686340219,
+            "withXref": 454.37958229414005
+          },
+          {
+            "field": "y",
+            "hostOnly": 243.03515075000414,
+            "withXref": 293.95818779684635
+          },
+          {
+            "field": "legendRowIds",
+            "hostOnly": [],
+            "withXref": [
+              "row:13a95021a1bc8f97"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1707",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "hibur",
+            "withXref": "dinamy  6"
+          },
+          {
+            "field": "x",
+            "hostOnly": 467.7142315334657,
+            "withXref": 454.37154502931844
+          },
+          {
+            "field": "y",
+            "hostOnly": 269.36182408863243,
+            "withXref": 235.39374549559406
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1708",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "hibur",
+            "withXref": "dinamy  6"
+          },
+          {
+            "field": "x",
+            "hostOnly": 473.4813510238227,
+            "withXref": 453.802006190839
+          },
+          {
+            "field": "y",
+            "hostOnly": 269.36840448025924,
+            "withXref": 269.49380527404503
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1709",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "dinamy  6",
+            "withXref": "hibur"
+          },
+          {
+            "field": "x",
+            "hostOnly": 476.88741642367063,
+            "withXref": 225.6973346499004
+          },
+          {
+            "field": "y",
+            "hostOnly": 219.3551584127005,
+            "withXref": 454.82760660180486
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1710",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "23e",
+            "withXref": "hibur"
+          },
+          {
+            "field": "x",
+            "hostOnly": 454.37958229414005,
+            "withXref": 267.08197069916355
+          },
+          {
+            "field": "y",
+            "hostOnly": 293.95818779684635,
+            "withXref": 454.82760660180486
+          },
+          {
+            "field": "legendRowIds",
+            "hostOnly": [
+              "row:13a95021a1bc8f97"
+            ],
+            "withXref": []
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1711",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "dinamy  6",
+            "withXref": "hibur"
+          },
+          {
+            "field": "x",
+            "hostOnly": 454.37154502931844,
+            "withXref": 437.9930434536836
+          },
+          {
+            "field": "y",
+            "hostOnly": 235.39374549559406,
+            "withXref": 454.82760660180486
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1712",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "dinamy  6",
+            "withXref": "hibur"
+          },
+          {
+            "field": "x",
+            "hostOnly": 453.802006190839,
+            "withXref": 493.605890927265
+          },
+          {
+            "field": "y",
+            "hostOnly": 269.49380527404503,
+            "withXref": 454.82760660180486
+          }
+        ]
+      },
+      {
+        "key": "id:layout:SW#1713",
+        "diffs": [
+          {
+            "field": "blockName",
+            "hostOnly": "hibur",
+            "withXref": "dinamy  6"
+          },
+          {
+            "field": "x",
+            "hostOnly": 225.6973346499004,
+            "withXref": 454.37111077018704
+          },
+          {
+            "field": "y",
+            "hostOnly": 454.82760660180486,
+            "withXref": 283.0167836687302
+          }
+        ]
+      }
+    ]
+  },
+  "linear": {
+    "host": 388,
+    "withXref": 716,
+    "shared": 0,
+    "onlyHost": 388,
+    "onlyXref": 716,
+    "mismatched": 0,
+    "onlyHostSample": [
+      "h:29C40|",
+      "h:2A9D8|",
+      "h:2B072|",
+      "h:34E31|",
+      "h:34E33|",
+      "h:34E50|",
+      "h:34E51|",
+      "h:29C46|",
+      "h:29C47|",
+      "h:29C42|",
+      "h:29C45|",
+      "h:2F7FC|",
+      "h:2F977|",
+      "h:2F99F|",
+      "h:27101|",
+      "h:27102|",
+      "h:27103|",
+      "h:27107|",
+      "h:27108|",
+      "h:27109|"
+    ],
+    "onlyXrefSample": [
+      "id:layout:F0#L1",
+      "id:layout:F0#L2",
+      "id:layout:F0#L3",
+      "id:layout:F0#L4",
+      "id:layout:F0#L5",
+      "id:layout:F0#L6",
+      "id:layout:F0#L7",
+      "id:layout:F1#L1",
+      "id:layout:F2-5#L1",
+      "id:layout:F6#L1",
+      "id:layout:F7#L1",
+      "id:layout:F7#L2",
+      "id:layout:F7#L3",
+      "id:layout:F7#L4",
+      "id:layout:IEC#L1",
+      "id:layout:IEC#L2",
+      "id:layout:IEC#L3",
+      "id:layout:IEC#L4",
+      "id:layout:IEC#L5",
+      "id:layout:IEC#L6"
+    ],
+    "mismatchSample": []
+  },
+  "expectedXrefDrop": {
+    "productRule": "BOQ engine never processes external XREF geometry, blocks, legend, or linears.",
+    "expected": "Detections/linears that exist only in the with-XREF run came from background drawings. Host-only keeps host INSERT/nested-internal instances. Counts may match if backgrounds added no countable electrical instances.",
+    "hostOnlyWarnings": [
+      "dwg_unstable_objects",
+      "boq_host_file_only",
+      "legend_rows_read"
+    ],
+    "withXrefWarnings": [
+      "dwg_unstable_objects",
+      "legend_rows_read",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate",
+      "possible_duplicate"
+    ],
+    "hostXrefLoaded": null,
+    "withXrefLoaded": null,
+    "hostTimingXref": null,
+    "withXrefTimingXref": null,
+    "xrefHttpHits": [
+      {
+        "saved": ".\\02.06.26\\vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1.dwg",
+        "block": "vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1",
+        "status": 200,
+        "file": "vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1.dwg",
+        "bytes": 2275344
+      },
+      {
+        "saved": ".\\15.06.26\\vtk-103_היתר שינויים.dwg",
+        "block": "vtk-103_היתר שינויים",
+        "status": 200,
+        "file": "vtk-103_היתר שינויים.dwg",
+        "bytes": 3086397
+      }
+    ]
+  }
+}

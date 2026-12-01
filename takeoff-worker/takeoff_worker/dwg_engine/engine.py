@@ -29,7 +29,6 @@ from ..models import (
     XrefMissing,
     XrefRefRecord,
 )
-from .blocks import is_xref_block
 from .convert import (
     conversion_stat_fields,
     find_dwg2dxf,
@@ -37,7 +36,6 @@ from .convert import (
     resolve_dwg_conversion_integrity,
 )
 from .corpus_cache import ensure_dxf
-from .xref_merge import collect_merged_xref_inserts, sheet_has_missing_xref_content, xref_binding_key
 from .detections import collect_layout_symbols, collect_paper_space_inserts, dedupe, raw_to_worker
 from .doc_context import DocContext
 from .exploded import find_exploded_symbols
@@ -49,13 +47,11 @@ from .legend_types import (
     type_map_from_legend_rows,
     uncertain_block_signatures,
 )
-from .linear_extract import extract_linear
+from .linear_extract import collapse_linear_by_handle, extract_linear
 from .preview import render_viewport_png
 from .rules import LayerRules
-from .sheet_owner import SheetClaim, decide_sheet_owner, is_overview_viewport
+from .sheet_owner import SheetClaim, decide_sheet_owner, is_overview_viewport, model_span_for_overview
 from .viewport import pick_sheet_viewport, region_around_points, regions_for_layout
-from .xref_budget import XrefBudget
-
 log = logging.getLogger(__name__)
 
 class DwgEngine:
@@ -99,7 +95,7 @@ class DwgEngine:
         try:
             if kind == "dwg":
                 if progress:
-                    progress("detect_type", 5, "Converting DWG to DXF")
+                    progress("detect_type", 5, "ממיר DWG ל-DXF")
                 try:
                     anchor_mode = bool(getattr(options, "resolveXrefByAnchor", False))
                     dxf_cached, conv, cache_hit = ensure_dxf(path, cache=Path(tmp) if anchor_mode else None)
@@ -200,7 +196,7 @@ class DwgEngine:
                 return EngineOutput(warnings=warnings, versions=versions)
 
             if progress:
-                progress("sheets", 15, "Loading DXF")
+                    progress("sheets", 15, "טוען DXF")
             src = Path(path)
             size_mb = src.stat().st_size / (1024 * 1024) if src.is_file() else 0.0
             stats["dwg_file_mb"] = size_mb
@@ -230,7 +226,7 @@ class DwgEngine:
 
             host_bytes = int(src.stat().st_size) if src.is_file() else 0
             t_xref = time.perf_counter()
-            loaded_xrefs, xref_docs, xref_records, xref_bindings = self._load_xrefs(
+            loaded_xrefs, _xref_docs, xref_records, _xref_bindings = self._load_xrefs(
                 ctx,
                 xref_paths,
                 warnings,
@@ -241,7 +237,19 @@ class DwgEngine:
                 xref_cache=Path(tmp) if bool(getattr(options, "resolveXrefByAnchor", False)) else None,
             )
             stats["timing_xref_sec"] = round(time.perf_counter() - t_xref, 4)
-            missing_xrefs = self._missing_xrefs(ctx, loaded_xrefs, warnings, file_id, xref_records)
+            stats["xref_files_loaded"] = 0.0
+            stats["xref_files_converted"] = 0.0
+            stats["boq_external_xref"] = 0.0
+            self._missing_xrefs(ctx, loaded_xrefs, warnings, file_id, xref_records)
+            if ctx.xrefs:
+                warnings.append(
+                    WorkerWarning(
+                        code="boq_host_file_only",
+                        severity="info",
+                        message="כתב הכמויות מבוסס על התוכנית הראשית בלבד ואינו כולל אביזרים מקבצים מקושרים",
+                        fileId=file_id,
+                    )
+                )
 
             try:
                 catalog = load_default_catalog()
@@ -294,7 +302,7 @@ class DwgEngine:
 
             sheets_out: list[WorkerSheet] = []
             detections: list[WorkerDetection] = []
-            linear: list[WorkerLinear] = []
+            linear_rows: list[dict] = []
             artifacts: dict[str, bytes] = {}
             block_counts: Counter = Counter()
 
@@ -334,7 +342,7 @@ class DwgEngine:
                     continue
                 pct = 20 + 60 * (i / max(n_layouts, 1))
                 if progress:
-                    progress("extract", pct, f"Sheet {lname}")
+                    progress("extract", pct, f"גיליון {lname}")
 
                 try:
                     if lname == "Model":
@@ -375,17 +383,10 @@ class DwgEngine:
                         vis, hidden, dup_extra = collect_layout_symbols(
                             ctx,
                             [reg],
-                            xref_missing=missing_xrefs,
+                            xref_missing=set(),
                             layout_name=lname,
                             legend_names=legend_names,
                         )
-                        xref_extra = collect_merged_xref_inserts(
-                            ctx, xref_docs, reg, layout_name=lname, bindings=xref_bindings, host_id=file_id,
-                        )
-                        if xref_extra:
-                            vis, xref_dups = dedupe(vis + xref_extra, ctx)
-                            dup_extra += xref_dups
-                            sources_scanned.add("xref")
                         ctx.add_stage("insert", time.perf_counter() - t_ins)
                         sources_scanned.add("model")
                         measure_reg = reg
@@ -414,7 +415,7 @@ class DwgEngine:
                             ctx,
                             regs,
                             all_regs=all_regions,
-                            xref_missing=missing_xrefs,
+                            xref_missing=set(),
                             layout_name=lname,
                             legend_names=legend_names,
                             include_outside=outside_open,
@@ -425,13 +426,6 @@ class DwgEngine:
                             layout_name=lname,
                             fallback=primary,
                         ) or primary
-                        xref_extra = collect_merged_xref_inserts(
-                            ctx, xref_docs, reg, layout_name=lname, bindings=xref_bindings, host_id=file_id,
-                        )
-                        if xref_extra:
-                            vis, xref_dups = dedupe(vis + xref_extra, ctx)
-                            dup_extra += xref_dups
-                            sources_scanned.add("xref")
                         ctx.add_stage("insert", time.perf_counter() - t_ins)
                         sources_scanned.add("model")
                         sources_scanned.add("viewports")
@@ -482,20 +476,27 @@ class DwgEngine:
                     vis = _mark_legend_zone(vis, anchors, lname)
 
                     analyzed = "full"
-                    if sheet_has_missing_xref_content(ctx, reg, missing_xrefs, lname):
-                        analyzed = "partial"
 
                     cover = regs if lname != "Model" else [reg]
+                    partial_windows = [
+                        window for window in cover if not is_overview_viewport(window.view_height, model_height)
+                    ]
+                    overview_windows = [
+                        window for window in cover if is_overview_viewport(window.view_height, model_height)
+                    ]
                     for raw in vis:
-                        partial = False
-                        overview = False
-                        for window in cover:
-                            if not window.contains(raw.x, raw.y):
-                                continue
-                            if is_overview_viewport(window.view_height, model_height):
-                                overview = True
-                            else:
-                                partial = True
+                        in_partial = any(window.contains(raw.x, raw.y) for window in partial_windows)
+                        in_overview = any(window.contains(raw.x, raw.y) for window in overview_windows)
+                        if in_partial:
+                            partial, overview = True, False
+                        elif in_overview:
+                            partial, overview = False, True
+                        elif raw.paper_space:
+                            partial, overview = True, False
+                        else:
+                            if "not_on_issued_sheet" not in raw.reasons:
+                                raw.reasons.append("not_on_issued_sheet")
+                            partial, overview = False, False
                         placements.append(
                             {
                                 "sheet_key": sheet_key,
@@ -525,25 +526,22 @@ class DwgEngine:
                     )
                     ctx.add_stage("linear", time.perf_counter() - t_linear)
                     for row in lin_rows:
-                        linear.append(WorkerLinear(**row))
+                        pts = row.get("_pts_model") or []
+                        in_partial = any(
+                            window.contains(x, y) for window in partial_windows for x, y in pts
+                        )
+                        in_overview = any(
+                            window.contains(x, y) for window in overview_windows for x, y in pts
+                        )
+                        if in_partial:
+                            row["_partial"], row["_overview"] = True, False
+                        elif in_overview:
+                            row["_partial"], row["_overview"] = False, True
+                        else:
+                            row["_partial"], row["_overview"] = True, False
+                        linear_rows.append(row)
 
-                    xrefs_missing = [
-                        XrefMissing(
-                            name=n,
-                            path=next((record.path for record in xref_records if record.name == n), None),
-                        )
-                        for n in sorted(missing_xrefs)
-                    ]
-                    if analyzed == "partial":
-                        warnings.append(
-                            WorkerWarning(
-                                code="xref_missing",
-                                severity="warning",
-                                message=f"Sheet '{lname}' includes content on missing xref layer(s)",
-                                fileId=file_id,
-                                sheetKey=sheet_key,
-                            )
-                        )
+                    xrefs_missing: list[XrefMissing] = []
 
                     sheets_out.append(
                         WorkerSheet(
@@ -590,6 +588,7 @@ class DwgEngine:
                     )
                     index += 1
 
+            linear = [WorkerLinear(**row) for row in collapse_linear_by_handle(linear_rows)]
             t_classify = time.perf_counter()
             det_seq, detections, block_counts = _emit_owned_detections(
                 placements,
@@ -606,7 +605,7 @@ class DwgEngine:
                     sheet.analyzed = "partial"
 
             if progress:
-                progress("legend", 85, "Legend")
+                progress("legend", 85, "מקרא")
             legend_entries = self._build_legend(
                 file_id, legend_rows, legend_types, block_counts, bank_sigs
             )
@@ -660,165 +659,6 @@ class DwgEngine:
             note="insunits + viewport",
         )
 
-    def _load_xrefs_by_anchor(
-        self,
-        ctx: DocContext,
-        xref_paths: dict[str, str],
-        warnings: list[WorkerWarning],
-        file_id: str,
-        *,
-        host_bytes: int,
-        xref_fetch,
-        xref_cache: Path | None,
-    ) -> tuple[set[str], dict[str, DocContext], list[XrefRefRecord], dict[tuple[str, str, str], DocContext]]:
-        """Bind each reference by (parent, block, saved path). Convert each logical id once.
-
-        A repeated logical id is another reference, not a cycle. A cycle is that id
-        already sitting on the ancestor stack. Project jobs never call this.
-        """
-        budget = XrefBudget(host_bytes, len(ctx.inserts))
-        loaded: set[str] = set()
-        docs: dict[str, DocContext] = {}
-        bindings: dict[tuple[str, str, str], DocContext] = {}
-        converted: dict[str, DocContext] = {}
-        records: list[XrefRefRecord] = []
-        if budget.host_over_budget:
-            warnings.append(
-                WorkerWarning(
-                    code="xref_budget",
-                    severity="warning",
-                    message="Host file is over 150 MB, so no XREF was loaded",
-                    fileId=file_id,
-                )
-            )
-            for xr in ctx.xrefs:
-                records.append(XrefRefRecord(name=xr["name"], path=xr.get("path") or None, loaded=False))
-            return loaded, docs, records, bindings
-
-        queue: list[tuple[str, str, str, tuple[str, ...]]] = []
-        for xr in ctx.xrefs:
-            queue.append((xr["name"], str(xr.get("path") or ""), file_id, ()))
-        for name, xpath in xref_paths.items():
-            if name not in {item[0] for item in queue}:
-                queue.append((name, "", file_id, ()))
-                xref_paths.setdefault(name, xpath)
-
-        while queue:
-            name, saved_path, parent_id, ancestors = queue.pop(0)
-            key = xref_binding_key(parent_id, name, saved_path)
-            if key in bindings:
-                continue
-            if budget.timed_out():
-                warnings.append(
-                    WorkerWarning(
-                        code="xref_budget",
-                        severity="warning",
-                        message="XREF closure stopped after 600 seconds",
-                        fileId=file_id,
-                    )
-                )
-                records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                break
-            local = None
-            size = None
-            identity = ""
-            if xref_fetch is not None:
-                try:
-                    fetched = xref_fetch(name, saved_path, parent_id)
-                except Exception as ex:
-                    warnings.append(
-                        WorkerWarning(
-                            code="xref_missing",
-                            severity="warning",
-                            message=f"Xref {name}: {ex}"[:300],
-                            fileId=file_id,
-                        )
-                    )
-                    records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                    continue
-                if fetched:
-                    local, size, identity = fetched
-            if local is None:
-                named = xref_paths.get(name, "")
-                if named and os.path.isfile(named):
-                    local = named
-                    size = os.path.getsize(local)
-            if not identity:
-                identity = saved_path
-            if identity and identity in ancestors:
-                warnings.append(
-                    WorkerWarning(
-                        code="xref_cycle",
-                        severity="warning",
-                        message=f"Xref {name} skipped (cycle)",
-                        fileId=file_id,
-                    )
-                )
-                records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                continue
-            if not local or not os.path.isfile(local):
-                records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                continue
-            if size is None:
-                size = os.path.getsize(local)
-            doc = converted.get(identity) if identity else None
-            if doc is None:
-                reason = budget.reject_new_bytes(size)
-                if reason:
-                    warnings.append(
-                        WorkerWarning(
-                            code="xref_budget",
-                            severity="warning",
-                            message=f"Xref {name} skipped ({reason})",
-                            fileId=file_id,
-                        )
-                    )
-                    records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                    continue
-                try:
-                    dxf_p, _, _ = ensure_dxf(local, cache=xref_cache)
-                    doc = DocContext(str(dxf_p), self.rules)
-                except Exception as ex:
-                    warnings.append(
-                        WorkerWarning(
-                            code="xref_missing",
-                            severity="warning",
-                            message=f"Xref {name}: load failed: {ex}"[:300],
-                            fileId=file_id,
-                        )
-                    )
-                    records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                    continue
-                if budget.reject_inserts(len(doc.inserts)):
-                    warnings.append(
-                        WorkerWarning(
-                            code="xref_budget",
-                            severity="warning",
-                            message=f"Xref {name} not merged: INSERT budget {budget.max_inserts}",
-                            fileId=file_id,
-                        )
-                    )
-                    records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                    continue
-                budget.note_file(size, identity or name)
-                budget.note_inserts(len(doc.inserts))
-                if identity:
-                    converted[identity] = doc
-            bindings[key] = doc
-            if parent_id == file_id:
-                docs[name] = doc
-            loaded.add(name)
-            records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=True))
-            next_ancestors = ancestors + ((identity,) if identity else ())
-            for child in doc.xrefs:
-                if int(child.get("inserted") or 0) <= 0:
-                    continue
-                child_name = str(child.get("name") or "")
-                if not child_name:
-                    continue
-                queue.append((child_name, str(child.get("path") or ""), identity or parent_id, next_ancestors))
-        return loaded, docs, records, bindings
-
     def _load_xrefs(
         self,
         ctx: DocContext,
@@ -831,147 +671,18 @@ class DwgEngine:
         resolve_by_anchor: bool = False,
         xref_cache: Path | None = None,
     ) -> tuple[set[str], dict[str, DocContext], list[XrefRefRecord], dict[tuple[str, str, str], DocContext] | None]:
-        if resolve_by_anchor:
-            return self._load_xrefs_by_anchor(
-                ctx,
-                xref_paths,
-                warnings,
-                file_id,
-                host_bytes=host_bytes,
-                xref_fetch=xref_fetch,
-                xref_cache=xref_cache,
-            )
-        budget = XrefBudget(host_bytes, len(ctx.inserts))
-        loaded: set[str] = set()
-        loaded_slots: set[tuple[str, str, str]] = set()
-        docs: dict[str, DocContext] = {}
+        # BOQ never downloads, converts, or merges external XREF files.
+        # Nested INSERTs already stored in the host DXF stay in ctx.inserts.
+        _ = (xref_paths, warnings, file_id, host_bytes, xref_fetch, resolve_by_anchor, xref_cache)
         records: list[XrefRefRecord] = []
-        if budget.host_over_budget:
-            warnings.append(
-                WorkerWarning(
-                    code="xref_budget",
-                    severity="warning",
-                    message="Host file is over 150 MB, so no XREF was loaded",
-                    fileId=file_id,
-                )
-            )
-            for xr in ctx.xrefs:
-                records.append(XrefRefRecord(name=xr["name"], path=xr.get("path") or None, loaded=False))
-            return loaded, docs, records, None
-
-        queue: list[tuple[str, str, str]] = []
+        seen: set[str] = set()
         for xr in ctx.xrefs:
-            queue.append((xr["name"], str(xr.get("path") or ""), ""))
-        for name, xpath in xref_paths.items():
-            if name not in {item[0] for item in queue}:
-                queue.append((name, "", ""))
-                xref_paths.setdefault(name, xpath)
-
-        while queue:
-            name, saved_path, anchor = queue.pop(0)
-            slot = (anchor, name, saved_path)
-            if resolve_by_anchor:
-                if slot in loaded_slots:
-                    continue
-            elif name in loaded or any(record.name == name for record in records):
+            name = str(xr.get("name") or "")
+            if not name or name in seen:
                 continue
-            if budget.timed_out():
-                warnings.append(
-                    WorkerWarning(
-                        code="xref_budget",
-                        severity="warning",
-                        message="XREF closure stopped after 600 seconds",
-                        fileId=file_id,
-                    )
-                )
-                records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                break
-            local = xref_paths.get(name) if os.path.isfile(xref_paths.get(name, "")) else None
-            size = os.path.getsize(local) if local else None
-            identity = saved_path or name
-            if local is None and xref_fetch is not None and (saved_path or resolve_by_anchor):
-                try:
-                    fetched = xref_fetch(name, saved_path, anchor)
-                except Exception as ex:
-                    warnings.append(
-                        WorkerWarning(
-                            code="xref_missing",
-                            severity="warning",
-                            message=f"Xref {name}: {ex}"[:300],
-                            fileId=file_id,
-                        )
-                    )
-                    records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                    continue
-                if fetched:
-                    local, size, identity = fetched
-            if not local or not os.path.isfile(local):
-                records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                continue
-            if size is None:
-                size = os.path.getsize(local)
-            if resolve_by_anchor and identity in budget.seen:
-                reason = budget.reject_new_bytes(size)
-            else:
-                reason = budget.reject(size, identity)
-            if reason:
-                warnings.append(
-                    WorkerWarning(
-                        code="xref_budget",
-                        severity="warning",
-                        message=f"Xref {name} skipped ({reason})",
-                        fileId=file_id,
-                    )
-                )
-                records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                continue
-            try:
-                dxf_p, _, _ = ensure_dxf(local, cache=xref_cache)
-                doc = DocContext(str(dxf_p), self.rules)
-            except Exception as ex:
-                warnings.append(
-                    WorkerWarning(
-                        code="xref_missing",
-                        severity="warning",
-                        message=f"Xref {name}: load failed: {ex}"[:300],
-                        fileId=file_id,
-                    )
-                )
-                records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                continue
-            if budget.reject_inserts(len(doc.inserts)):
-                warnings.append(
-                    WorkerWarning(
-                        code="xref_budget",
-                        severity="warning",
-                        message=f"Xref {name} not merged: INSERT budget {budget.max_inserts}",
-                        fileId=file_id,
-                    )
-                )
-                records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=False))
-                continue
-            already = resolve_by_anchor and identity in budget.seen
-            if not already:
-                budget.note_file(size, identity)
-                if saved_path:
-                    budget.seen.add(saved_path)
-                budget.note_inserts(len(doc.inserts))
-            if resolve_by_anchor:
-                if not anchor or name not in docs:
-                    docs[name] = doc
-                loaded_slots.add(slot)
-            else:
-                docs[name] = doc
-            loaded.add(name)
-            records.append(XrefRefRecord(name=name, path=saved_path or None, loaded=True))
-            for child in doc.xrefs:
-                if int(child.get("inserted") or 0) <= 0:
-                    continue
-                child_name = str(child.get("name") or "")
-                if not child_name or (not resolve_by_anchor and child_name in loaded):
-                    continue
-                queue.append((child_name, str(child.get("path") or ""), identity if resolve_by_anchor else saved_path))
-        return loaded, docs, records, None
+            seen.add(name)
+            records.append(XrefRefRecord(name=name, path=xr.get("path") or None, loaded=False))
+        return set(), {}, records, {}
 
     def _missing_xrefs(
         self,
@@ -990,14 +701,7 @@ class DwgEngine:
             if n in loaded:
                 continue
             missing.add(n)
-            warnings.append(
-                WorkerWarning(
-                    code="xref_missing",
-                    severity="warning",
-                    message=f"Xref '{n}' referenced but file not provided",
-                    fileId=file_id,
-                )
-            )
+            _ = (warnings, file_id)
             if n not in path_of:
                 records.append(XrefRefRecord(name=n, path=xr.get("path") or None, loaded=False))
         return missing
@@ -1067,6 +771,15 @@ def _copy_ctx_profile(ctx: DocContext, stats: dict[str, float]) -> None:
 
 
 def _model_span_height(ctx: DocContext) -> float:
+    ys: list[float] = []
+    for ins in ctx.inserts:
+        try:
+            ys.append(float(ins.dxf.insert.y))
+        except Exception:
+            continue
+    span = model_span_for_overview(ys)
+    if span > 0:
+        return span
     try:
         ext = ctx.model_extents()
         if ext is not None:
@@ -1090,7 +803,12 @@ def _emit_owned_detections(
     order: list[tuple] = []
     for place in placements:
         raw = place["raw"]
-        key = (raw.resolved, round(raw.x, 1), round(raw.y, 1))
+        if raw.source_handle_path:
+            key = ("h", tuple(raw.source_handle_path))
+        elif raw.source_handle:
+            key = ("h", (raw.source_handle,))
+        else:
+            key = ("noh", place["sheet_key"], id(raw))
         if key not in groups:
             groups[key] = []
             order.append(key)
@@ -1131,7 +849,26 @@ def _emit_owned_detections(
                 d["reasons"].append("unclassified")
         detections.append(WorkerDetection(**d))
         block_counts[d["signature"]] += 1
+    _flag_handleless_near_duplicates(detections)
     return seq, detections, block_counts
+
+
+def _flag_handleless_near_duplicates(detections: list[WorkerDetection]) -> None:
+    buckets: dict[tuple, list[WorkerDetection]] = {}
+    for row in detections:
+        if row.sourceHandle:
+            continue
+        native = row.native
+        nx = round(native.x, 3) if native else round(row.x, 1)
+        ny = round(native.y, 3) if native else round(row.y, 1)
+        key = (row.signature, nx, ny)
+        buckets.setdefault(key, []).append(row)
+    for group in buckets.values():
+        if len(group) < 2:
+            continue
+        for row in group:
+            if "possible_duplicate" not in row.reasons:
+                row.reasons.append("possible_duplicate")
 
 
 def _attach_legend_row_ids(detections: list[WorkerDetection], legend: list[WorkerLegendEntry]) -> None:

@@ -5,6 +5,7 @@ import { enrichDetectionsWithLegendIdentity } from '../domain/legend-identity';
 import { applyLegendZonePolicy } from '../domain/legend-zone-policy';
 import { resolveSheetInclusion } from '../domain/sheet-selection';
 import { planReviewConfirmed } from '../domain/plan-review';
+import { sheetMultipliersFromEdits } from '../domain/sheet-multipliers';
 import type {
   AnalysisView,
   EffectiveDetection,
@@ -73,7 +74,7 @@ export function rebuildViewFromEdits(input: {
       if (edit.op === 'set_scale' && edit.sheetKey === s.sheetKey) {
         return {
           ...s,
-          scale: { ...s.scale, ratio: edit.ratio, verified: false, source: 'user' as const },
+          scale: { ...s.scale, ratio: edit.ratio, verified: true, source: 'user' as const },
         };
       }
     }
@@ -104,6 +105,7 @@ export function rebuildViewFromEdits(input: {
     twinIdByDetectionId,
     includedSheetRefIds,
     detectionFileIdById,
+    sheetMultipliers: sheetMultipliersFromEdits(input.edits),
   };
   const boq = computeBoq(boqInput);
   return {

@@ -25,6 +25,19 @@ class SheetDecision:
     candidate_sheet_keys: tuple[str, ...]
 
 
+def model_span_for_overview(ys: list[float]) -> float:
+    """Y-span of the plan, ignoring stray INSERT coordinates that inflate DXF extents."""
+    if not ys:
+        return 0.0
+    if len(ys) < 20:
+        return float(max(ys) - min(ys))
+    ordered = sorted(ys)
+    last = len(ordered) - 1
+    lo = ordered[int(last * 0.01)]
+    hi = ordered[int(last * 0.99)]
+    return float(max(0.0, hi - lo))
+
+
 def is_overview_viewport(view_height: float, model_height: float) -> bool:
     if model_height <= 0 or view_height <= 0:
         return False

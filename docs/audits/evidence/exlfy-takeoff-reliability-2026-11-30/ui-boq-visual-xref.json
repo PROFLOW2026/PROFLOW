@@ -1,0 +1,23 @@
+{
+  "testData": true,
+  "notGt": true,
+  "sessionId": "7e5096cd-36f5-4037-9bef-008fff6b6bab",
+  "attachedPaths": [
+    "3643-EL.dwg",
+    "15.06.26/vtk-103_היתר שינויים.dwg",
+    "02.06.26/vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1.dwg"
+  ],
+  "planBackground": "none",
+  "planSheets": "12",
+  "backgroundToggle": false,
+  "backgroundMissing": false,
+  "vtkListed": 2,
+  "indexedNames": [
+    "3643-EL.dwgפתיחה לצפייהניתוח תוכנית זו",
+    "15.06.26/vtk-103_היתר שינויים.dwgפתיחה לצפייהניתוח תוכנית זו",
+    "02.06.26/vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1.dwgפתיחה לצפייהניתוח תוכנית זו"
+  ],
+  "focusPoint": false,
+  "focusId": "",
+  "overflowXMobile": false
+}

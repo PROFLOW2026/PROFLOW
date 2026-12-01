@@ -37,6 +37,18 @@ class RawInsert:
     attr_fingerprint: str | None = None
     dynamic_state: str | None = None
     visibility_state: str | None = None
+    source_handle: str | None = None
+    source_handle_path: tuple[str, ...] = ()
+
+
+def entity_handle(entity) -> str | None:
+    try:
+        handle = getattr(entity.dxf, "handle", None)
+        if handle:
+            return str(handle)
+    except Exception:
+        return None
+    return None
 
 
 def _attdef_tags(doc, block_name: str, ctx: DocContext | None = None) -> set[str]:
@@ -209,6 +221,15 @@ def block_geometry_hash(ctx: DocContext, block_name: str) -> str:
     return digest
 
 
+def instance_handle_path(ins: Insert, bx: float, by: float, bases: list[tuple[float, float]]) -> tuple[str, ...]:
+    handle = entity_handle(ins)
+    if not handle:
+        return ()
+    if len(bases) <= 1:
+        return (handle,)
+    return (handle, f"{bx:.6f}:{by:.6f}")
+
+
 def _minsert_bases(ins: Insert) -> list[tuple[float, float]]:
     rc = int(ins.dxf.get("row_count", 1) or 1)
     cc = int(ins.dxf.get("column_count", 1) or 1)
@@ -285,7 +306,8 @@ def collect_sheet_inserts(
         if resolved.startswith("*") and not resolved.startswith("block:*geom:"):
             continue
         id_fields = identity_from_insert(ctx, ins)
-        for bx, by in _minsert_bases(ins):
+        bases = _minsert_bases(ins)
+        for bx, by in bases:
             cx, cy = _center_at_base(ctx, ins, bx, by)
             if not reg.contains(cx, cy):
                 continue
@@ -298,6 +320,7 @@ def collect_sheet_inserts(
             if _layer_from_missing_xref(layer, xref_missing):
                 extra_reasons.append("xref_missing")
             tag = nearest_tag(ctx, cx, cy)
+            path = instance_handle_path(ins, bx, by, bases)
             visible.append(
                 RawInsert(
                     resolved=resolved,
@@ -316,6 +339,8 @@ def collect_sheet_inserts(
                     attr_fingerprint=id_fields.get("attr_fingerprint"),
                     dynamic_state=id_fields.get("dynamic_state"),
                     visibility_state=id_fields.get("visibility_state"),
+                    source_handle=path[0] if path else entity_handle(ins),
+                    source_handle_path=path,
                 )
             )
     if extra:
@@ -357,7 +382,8 @@ def collect_layout_symbols(
         if resolved.startswith("*") and not resolved.startswith("block:*geom:"):
             continue
         id_fields = identity_from_insert(ctx, ins)
-        for bx, by in _minsert_bases(ins):
+        bases = _minsert_bases(ins)
+        for bx, by in bases:
             cx, cy = _center_at_base(ctx, ins, bx, by)
             covering = [reg for reg in regs if reg.contains(cx, cy)]
             if covering:
@@ -374,6 +400,7 @@ def collect_layout_symbols(
                 extra_reasons.append("multi_accessory_unresolved")
             if _layer_from_missing_xref(layer, xref_missing):
                 extra_reasons.append("xref_missing")
+            path = instance_handle_path(ins, bx, by, bases)
             visible.append(
                 RawInsert(
                     resolved=resolved,
@@ -392,6 +419,8 @@ def collect_layout_symbols(
                     attr_fingerprint=id_fields.get("attr_fingerprint"),
                     dynamic_state=id_fields.get("dynamic_state"),
                     visibility_state=id_fields.get("visibility_state"),
+                    source_handle=path[0] if path else entity_handle(ins),
+                    source_handle_path=path,
                 )
             )
     if extra:
@@ -452,6 +481,8 @@ def collect_paper_space_inserts(
                 attr_fingerprint=id_fields.get("attr_fingerprint"),
                 dynamic_state=id_fields.get("dynamic_state"),
                 visibility_state=id_fields.get("visibility_state"),
+                source_handle=entity_handle(entity),
+                source_handle_path=tuple(h for h in (entity_handle(entity),) if h),
             )
         )
     if rows:
@@ -496,12 +527,25 @@ def dedupe(rows: list[RawInsert], ctx: DocContext | None = None) -> tuple[list[R
     out: list[RawInsert] = []
     extras = 0
     for grp in groups.values():
-        one = grp[0]
-        if len(grp) > 1:
-            if "possible_duplicate" not in one.reasons:
-                one.reasons.append("possible_duplicate")
-            extras += len(grp) - 1
-        out.append(one)
+        kept: list[RawInsert] = []
+        seen_handles: set[str] = set()
+        handleless: list[RawInsert] = []
+        for raw in grp:
+            handle = raw.source_handle
+            if handle:
+                if handle in seen_handles:
+                    extras += 1
+                    continue
+                seen_handles.add(handle)
+                kept.append(raw)
+            else:
+                handleless.append(raw)
+        if handleless:
+            kept.append(handleless[0])
+            extras += len(handleless) - 1
+            if len(handleless) > 1 and "possible_duplicate" not in handleless[0].reasons:
+                handleless[0].reasons.append("possible_duplicate")
+        out.extend(kept)
     if ctx is not None:
         _stage(ctx, "dups", time.perf_counter() - t0, n=1)
     return out, extras
@@ -625,5 +669,7 @@ def raw_to_worker(
         reasons=reasons,
         native=dict(x=raw.x, y=raw.y),
         **({"geometryHash": raw.geometry_hash} if raw.geometry_hash else {}),
+        **({"sourceHandle": raw.source_handle} if raw.source_handle else {}),
+        **({"sourceHandlePath": list(raw.source_handle_path)} if raw.source_handle_path else {}),
         **optional,
     )

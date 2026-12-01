@@ -26,7 +26,6 @@ export type ExceptionQueueInput = {
 };
 
 const HARD_HOLD_REASONS: readonly TakeoffReviewReason[] = [
-  'xref_missing',
   'possible_duplicate',
   'pdf_dwg_mismatch',
   'possible_exploded_symbol',
@@ -101,13 +100,19 @@ function dropCountOf(input: ExceptionQueueInput): number | null | undefined {
 }
 
 function detectionItem(detection: EffectiveDetection, resolved: ResolvedKind): ExceptionQueueItem {
+  const message =
+    resolved.reason === 'sheet_unassigned'
+      ? 'מופיע בכמה גיליונות — נספר פעם אחת בכתב הכולל, בלי שיוך קומה'
+      : resolved.reason
+        ? `${KIND_MESSAGE[resolved.kind]} (${resolved.reason})`
+        : KIND_MESSAGE[resolved.kind];
   return {
     id: `det:${detection.id}:${resolved.kind}`,
     kind: resolved.kind,
     detectionId: detection.id,
     sheetKey: detection.sheetKey,
     ...(resolved.reason ? { reason: resolved.reason } : {}),
-    message: resolved.reason ? `${KIND_MESSAGE[resolved.kind]} (${resolved.reason})` : KIND_MESSAGE[resolved.kind],
+    message,
   };
 }
 
@@ -135,21 +140,40 @@ export function buildExceptionQueue(input: ExceptionQueueInput): ExceptionQueueI
     const resolved = resolveKind(detection, splitVerified);
     if (!resolved) continue;
     const eligible = input.eligibleIds?.has(detection.id) === true;
-    // Same-floor marks stay visible. They are not merged and are not a silent quantity.
-    if (eligible && resolved.reason !== 'same_floor_multi_sheet') continue;
+    // Same-floor and shared-copy marks stay visible. They are counted once and
+    // are not a silent quantity; they do not invent a floor.
+    if (
+      eligible &&
+      resolved.reason !== 'same_floor_multi_sheet' &&
+      resolved.reason !== 'sheet_unassigned'
+    ) {
+      continue;
+    }
     items.push(detectionItem(detection, resolved));
   }
 
   const linear = [...(input.linear ?? [])].sort((a, b) => a.id.localeCompare(b.id, 'en'));
   for (const run of linear) {
-    if (run.scaleVerified) continue;
-    items.push({
-      id: `linear:${run.id}`,
-      kind: 'linear_unscaled',
-      linearId: run.id,
-      sheetKey: run.sheetKey,
-      message: KIND_MESSAGE.linear_unscaled,
-    });
+    if (!run.scaleVerified) {
+      items.push({
+        id: `linear:${run.id}`,
+        kind: 'linear_unscaled',
+        linearId: run.id,
+        sheetKey: run.sheetKey,
+        message: KIND_MESSAGE.linear_unscaled,
+      });
+      continue;
+    }
+    if (run.reasons?.includes('sheet_unassigned')) {
+      items.push({
+        id: `linear:${run.id}:sheet_unassigned`,
+        kind: 'hard_hold',
+        linearId: run.id,
+        sheetKey: run.sheetKey,
+        reason: 'sheet_unassigned',
+        message: 'תוואי משותף לכמה גיליונות — נספר פעם אחת בכתב הכולל, בלי שיוך קומה',
+      });
+    }
   }
 
   return items;

@@ -9,6 +9,7 @@ import type {
   WorkerDetection,
 } from './contracts';
 import { isDetectionCountable } from './counting-policy';
+import { unifyWorkerDetections } from './worker-detection-union';
 import { pointInPolygon } from './geometry';
 import {
   isEligibleLibrarySuggestedPartial,
@@ -91,19 +92,20 @@ export function deriveNeedsReview(input: {
   };
   if (isEligibleLibrarySuggestedPartial(eligibilitySlice)) return false;
 
-  let reasons = input.reasons;
+  let reasons = input.reasons.filter((reason) => reason !== 'sheet_unassigned' && reason !== 'xref_missing');
   if (skipAmbiguousForLibraryMatch(input)) {
     reasons = reasons.filter((reason) => reason !== 'type_ambiguous');
   }
 
+  // Shared typical copies stay countable once with an unknown floor. Sheet
+  // assignment is a floor note, not a quantity hold. Type confirm (group or
+  // userChangedType) already clears review without forcing a sheet pick.
   if (input.userChangedType && input.typeKey !== null && input.confidence !== 'none') return false;
   if (input.legendUnambiguous) {
     return reasons.some(
       (reason) =>
         reason === 'possible_duplicate' ||
         reason === 'pdf_dwg_mismatch' ||
-        reason === 'sheet_unassigned' ||
-        reason === 'xref_missing' ||
         reason === 'legend_text_undecodable',
     );
   }
@@ -174,8 +176,9 @@ export function applyEdits(
 ): EffectiveDetection[] {
   const byId = new Map<string, MutableRow>();
   const idRemap = new Map<string, string>(); // tempId -> permanent id
+  const unified = unifyWorkerDetections(baseDetections);
 
-  for (const d of baseDetections) {
+  for (const d of unified) {
     byId.set(d.id, toRow(d));
   }
 
@@ -320,6 +323,7 @@ export function applyEdits(
         break;
       }
       case 'set_floor':
+      case 'set_sheet_multiplier':
       case 'set_scale':
       case 'upsert_area':
       case 'delete_area':
@@ -342,7 +346,7 @@ export function applyEdits(
   const areas = ctx.areas ?? [];
 
   const active: EffectiveDetection[] = [];
-  for (const d of baseDetections) {
+  for (const d of unified) {
     const row = byId.get(d.id);
     if (!row || row.deleted) continue;
     active.push(toEffective(d.id, d.sheetKey, row, areas, floorBySheet));

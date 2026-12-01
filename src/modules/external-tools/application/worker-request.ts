@@ -6,15 +6,8 @@ import {
   type Boq,
   type WorkerJobRequest,
 } from '@/modules/electrical-takeoff/domain/contracts';
-import { resolveWorkerPairing } from '@/modules/electrical-takeoff/domain/worker-job-pairing';
+import { catalogForWorker, loadDefaultCatalog } from '@/modules/electrical-takeoff/domain/catalog';
 import type { ToolSession } from '../domain/session-service';
-
-function externalFileKind(name: string): 'pdf' | 'dxf' | 'dwg' {
-  const lower = name.toLowerCase();
-  if (lower.endsWith('.pdf')) return 'pdf';
-  if (lower.endsWith('.dxf')) return 'dxf';
-  return 'dwg';
-}
 
 export function externalWorkerRequest(input: {
   sessionId: string;
@@ -23,6 +16,10 @@ export function externalWorkerRequest(input: {
   files: readonly { logicalId: string; name: string; size: number; sha256: string | null }[];
   tokens: { source: string; result: string; progress: string; terminal: string };
 }): WorkerJobRequest {
+  const hasDwgHost = input.files.some((file) => {
+    const name = file.name.toLowerCase();
+    return name.endsWith('.dwg') || name.endsWith('.dxf');
+  });
   return workerJobRequestSchema.parse({
     contractVersion: TAKEOFF_CONTRACT_VERSION,
     jobId: input.jobId,
@@ -34,17 +31,14 @@ export function externalWorkerRequest(input: {
       sha256: file.sha256 ?? undefined,
       downloadUrl: `${input.origin}/api/tools/external/worker/file/${input.sessionId}/${file.logicalId}`,
     })),
-    options: { resolveXrefByAnchor: true },
-    pairing: resolveWorkerPairing(
-      input.files.map((file) => ({ id: file.logicalId, name: file.name, kind: externalFileKind(file.name) })),
-    ),
-    catalog: [],
+    options: { resolveXrefByAnchor: false, dwgRenderPreview: !hasDwgHost },
+    pairing: [],
+    catalog: catalogForWorker(loadDefaultCatalog()),
     callback: {
       progressUrl: `${input.origin}/api/tools/external/worker/progress/${input.sessionId}`,
       resultUrl: `${input.origin}/api/tools/external/worker/result/${input.sessionId}`,
       artifactUrl: `${input.origin}/api/tools/external/worker/artifact/${input.sessionId}`,
       token: input.tokens.source,
-      xrefUrl: `${input.origin}/api/tools/external/worker/xref/${input.sessionId}`,
       heartbeatUrl: `${input.origin}/api/tools/external/worker/progress/${input.sessionId}`,
       terminalUrl: `${input.origin}/api/tools/external/worker/terminal/${input.sessionId}`,
       progressToken: input.tokens.progress,

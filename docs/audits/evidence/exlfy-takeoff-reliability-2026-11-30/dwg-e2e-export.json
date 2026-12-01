@@ -1,0 +1,59 @@
+{
+  "pass": true,
+  "sessionId": "7e5096cd-36f5-4037-9bef-008fff6b6bab",
+  "host": "3643-EL.dwg",
+  "folderFiles": 9,
+  "uploadedHostOnly": true,
+  "detections": 1717,
+  "classifiedUsed": 236,
+  "unclassifiedExcluded": 1481,
+  "gate": {
+    "unclassified": 0,
+    "needsReview": 0,
+    "planReviewConfirmed": true,
+    "familyType": "comm.phone",
+    "familyCount": 20,
+    "familySheets": [
+      "layout:F0",
+      "layout:F1",
+      "layout:F2-5",
+      "layout:F6",
+      "layout:M1"
+    ],
+    "familyLineDump": [
+      {
+        "key": "device_count|comm.phone|קומה 2||rule-count-each-all",
+        "quantity": 36,
+        "measuredQuantity": 18,
+        "multiplier": 2,
+        "floor": "קומה 2"
+      }
+    ],
+    "measured": 18,
+    "quantity": 36,
+    "multiplier": 2,
+    "floorOnLine": "קומה 2",
+    "floorOnSheet": true,
+    "linearType": "linear.tray",
+    "linearLayer": "S EL TRAY",
+    "editedLength": 12.5,
+    "lengthQty": 12.5,
+    "scaleVerified": true,
+    "linearId": "layout:F0#L3"
+  },
+  "xlsxBytes": 10472,
+  "pdfBytes": 11936,
+  "excelSheets": [
+    "סיכום כתב כמויות",
+    "לפי קומה ואזור",
+    "פירוט זיהויים",
+    "אזהרות ומגבלות"
+  ],
+  "excelHasQty": true,
+  "excelHasLength": true,
+  "excelHasMultiplier": true,
+  "excelHasFloor": true,
+  "pdfHasQty": true,
+  "pdfHasLength": false,
+  "pdfMagic": "%PDF"
+}

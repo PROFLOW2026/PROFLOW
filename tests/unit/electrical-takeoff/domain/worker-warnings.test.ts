@@ -39,6 +39,6 @@ describe('collectWorkerWarningsFromResult', () => {
     expect(codes).toContain('ai_unavailable');
     expect(codes).toContain('merge_failed');
     expect(codes).toContain('sheet_partial');
-    expect(codes).toContain('xref_missing');
+    expect(codes).not.toContain('xref_missing');
   });
 });

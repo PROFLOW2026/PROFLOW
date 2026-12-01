@@ -33,15 +33,6 @@ export function collectWorkerWarningsFromResult(result: WorkerResult): WorkerWar
         fileId: sheet.fileId,
       });
     }
-    for (const xref of sheet.xrefsMissing ?? []) {
-      out.push({
-        code: 'xref_missing',
-        severity: 'warning',
-        message: `Missing xref: ${xref.name}`,
-        sheetKey: sheet.sheetKey,
-        fileId: sheet.fileId,
-      });
-    }
   }
 
   const seen = new Set<string>();

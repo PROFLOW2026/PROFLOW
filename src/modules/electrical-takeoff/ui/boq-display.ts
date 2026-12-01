@@ -16,6 +16,8 @@ export type DetectionCensus = {
   typed: number;
   untyped: number;
   typedNeedingCheck: number;
+  confidenceNone: number;
+  confidenceLow: number;
 };
 
 function isIdentifiedMark(detection: {
@@ -32,6 +34,8 @@ export function detectionCensus(
   detections: readonly {
     typeKey: string | null;
     needsReview: boolean;
+    confidence?: string;
+    classifiedBy?: string | null;
     identitySource?: string;
     originalText?: string | null;
     legendUnambiguous?: boolean;
@@ -40,7 +44,11 @@ export function detectionCensus(
   let typed = 0;
   let untyped = 0;
   let typedNeedingCheck = 0;
+  let confidenceNone = 0;
+  let confidenceLow = 0;
   for (const detection of detections) {
+    if (detection.confidence === 'none' || detection.classifiedBy === 'none') confidenceNone += 1;
+    else if (detection.confidence === 'low') confidenceLow += 1;
     if (!isIdentifiedMark(detection)) {
       untyped += 1;
       continue;
@@ -48,7 +56,7 @@ export function detectionCensus(
     typed += 1;
     if (detection.needsReview) typedNeedingCheck += 1;
   }
-  return { total: detections.length, typed, untyped, typedNeedingCheck };
+  return { total: detections.length, typed, untyped, typedNeedingCheck, confidenceNone, confidenceLow };
 }
 
 export type ControlGroup = {

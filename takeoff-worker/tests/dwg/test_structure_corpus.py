@@ -35,7 +35,7 @@ def test_structure_matches_research(key, check):
     deep = DEEP[key]
     if check == "xrefs":
         assert len(deep["xrefs"]) >= 1
-        assert any(w.code == "xref_missing" for w in out.warnings)
+        assert any(w.code == "boq_host_file_only" for w in out.warnings)
     if check == "duplicates":
         assert deep["duplicate_inserts"]["extra_copies"] == 234
         assert float(out.stats.get("detections", 0)) > 0

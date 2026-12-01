@@ -75,7 +75,6 @@ function technicalStatus(input: CompletenessEvaluationInput, conversion: Complet
   for (const sheet of sheets) {
     if (sheet.included === false) continue;
     if (sheet.analyzed !== 'full') return 'blocked';
-    if ((sheet.xrefsMissing?.length ?? 0) > 0) return 'blocked';
   }
   if (conversion !== 'green') return conversion;
   if (!input.sourcesScanned || input.sourcesScanned.length === 0) return 'unknown';
@@ -139,7 +138,6 @@ function isCountableNonException(detection: EffectiveDetection, splitVerified: b
   }
   if (detection.reasons.some((reason) => QUANTITY_BLOCKS.has(reason))) return false;
   if (
-    detection.reasons.includes('xref_missing') ||
     detection.reasons.includes('pdf_dwg_mismatch') ||
     detection.reasons.includes('possible_exploded_symbol') ||
     detection.reasons.includes('dynamic_block_unresolved') ||

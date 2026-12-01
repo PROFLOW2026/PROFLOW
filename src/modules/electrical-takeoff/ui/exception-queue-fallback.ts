@@ -37,14 +37,26 @@ function kindForDetection(detection: EffectiveDetection): ExceptionQueueKind | n
 }
 
 function linearQueueItem(run: WorkerLinear): ExceptionQueueItem | null {
-  if (run.scaleVerified && run.lengthMeters != null) return null;
-  return {
-    id: `linear:${run.id}`,
-    kind: 'linear_unscaled',
-    linearId: run.id,
-    sheetKey: run.sheetKey,
-    message: run.typeKey ?? 'linear',
-  };
+  if (!run.scaleVerified || run.lengthMeters == null) {
+    return {
+      id: `linear:${run.id}`,
+      kind: 'linear_unscaled',
+      linearId: run.id,
+      sheetKey: run.sheetKey,
+      message: run.typeKey ?? 'linear',
+    };
+  }
+  if (run.reasons?.includes('sheet_unassigned')) {
+    return {
+      id: `linear:${run.id}:sheet_unassigned`,
+      kind: 'hard_hold',
+      linearId: run.id,
+      sheetKey: run.sheetKey,
+      reason: 'sheet_unassigned',
+      message: 'תוואי משותף לכמה גיליונות — נספר פעם אחת בכתב הכולל, בלי שיוך קומה',
+    };
+  }
+  return null;
 }
 
 function conversionQueueItem(view: AnalysisView): ExceptionQueueItem | null {

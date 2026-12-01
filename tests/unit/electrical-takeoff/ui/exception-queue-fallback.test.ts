@@ -38,7 +38,7 @@ describe('exception-queue-fallback', () => {
     const view = buildDemoAnalysisView([
       libraryEligible(),
       { ...libraryEligible(), id: 'lib-2', needsReview: true },
-      { ...libraryEligible(), id: 'lib-hold', reasons: ['xref_missing'] },
+      { ...libraryEligible(), id: 'lib-hold', reasons: ['possible_duplicate'] },
     ]);
     const derived = deriveExceptionQueueFallback(view);
     expect(derived.some((item) => item.detectionId === 'lib-1')).toBe(false);

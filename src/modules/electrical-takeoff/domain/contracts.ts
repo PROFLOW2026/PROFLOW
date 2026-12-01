@@ -72,6 +72,8 @@ export const reviewReasonSchema = z.enum([
   'overview_viewport',
   /** Installation status unknown — may appear in draft, never in an approved BOQ. */
   'install_unknown',
+  /** Model-space symbol that no issued layout viewport contains. Counted, not assigned as a floor. */
+  'not_on_issued_sheet',
 ]);
 export type TakeoffReviewReason = z.infer<typeof reviewReasonSchema>;
 
@@ -279,7 +281,7 @@ export const workerJobRequestSchema = z.object({
       legendRegionHints: z
         .array(z.object({ fileId: z.string(), sheetKey: z.string(), legend: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(), plan: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional() }))
         .default([]),
-      /** External sessions only. Project jobs omit this and keep the previous xref load. */
+      /** Unused by BOQ. The quantity engine never loads external XREF files. */
       resolveXrefByAnchor: z.boolean().optional(),
       /** `library_import` scans block definitions without requiring INSERT. Default remains plan analysis. */
       purpose: z.enum(['analysis', 'library_import']).optional(),
@@ -384,6 +386,9 @@ export const workerDetectionSchema = z.object({
   candidateSheetKeys: z.array(z.string()).optional(),
   /** Legend row ids in this file that share the block signature. Absent on older jobs. */
   legendRowIds: z.array(z.string()).optional(),
+  /** DXF handle of this INSERT instance, not the block definition. Absent on older jobs. */
+  sourceHandle: z.string().optional(),
+  sourceHandlePath: z.array(z.string()).optional(),
 });
 export type WorkerDetection = z.infer<typeof workerDetectionSchema>;
 
@@ -428,6 +433,9 @@ export const workerLinearSchema = z.object({
   /** Millimetres from ATTRIB/layer text when readable. Absent ≠ invented. */
   diameterMm: z.number().positive().nullable().optional(),
   attrPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
+  sourceHandle: z.string().optional(),
+  reasons: z.array(reviewReasonSchema).optional(),
+  candidateSheetKeys: z.array(z.string()).optional(),
 });
 export type WorkerLinear = z.infer<typeof workerLinearSchema>;
 
@@ -576,6 +584,8 @@ export const boqLineSchema = z.object({
   lineKind: lineKindSchema,
   unit: z.string(),
   quantity: z.number(),
+  measuredQuantity: z.number().optional(),
+  multiplier: z.number().optional(),
   /** Drawn symbols in this line. Differs from `quantity` when an X2 note makes one symbol two devices. */
   symbolCount: z.number().optional(),
   floor: z.string().nullable(),
@@ -700,6 +710,11 @@ export const takeoffEditSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add'), tempId: z.string(), sheetKey: z.string(), x: z.number(), y: z.number(), typeKey: z.string().nullable() }),
   z.object({ op: z.literal('move'), detectionId: z.string(), x: z.number(), y: z.number() }),
   z.object({ op: z.literal('set_floor'), sheetKey: z.string(), floorLabel: z.string().nullable() }),
+  z.object({
+    op: z.literal('set_sheet_multiplier'),
+    sheetKey: z.string(),
+    multiplier: z.number().positive().nullable(),
+  }),
   z.object({ op: z.literal('set_scale'), sheetKey: z.string(), ratio: z.number().positive() }),
   z.object({ op: z.literal('upsert_area'), area: areaSchema }),
   z.object({ op: z.literal('delete_area'), areaId: z.string() }),

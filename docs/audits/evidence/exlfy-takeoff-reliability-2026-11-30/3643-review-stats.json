@@ -1,0 +1,37 @@
+{
+  "pass": true,
+  "sessionId": "a8953a6f-d4b9-4f5e-94f9-fae374d4be73",
+  "catalog": 86,
+  "detections": 1717,
+  "linear": 388,
+  "unclassified": 592,
+  "needsReview": 922,
+  "sheetUnassigned": 193,
+  "typedUnassigned": 20,
+  "untypedUnassigned": 173,
+  "unassignedNeedingReview": 69,
+  "typedUnassignedNeedingReview": 0,
+  "candidateCounts": {
+    "0": 193
+  },
+  "floorsBefore": [
+    null
+  ],
+  "floorEdit": {
+    "ok": true,
+    "revision": 4
+  },
+  "multiplierEdit": {
+    "ok": true,
+    "revision": 5
+  },
+  "classifyEdit": {
+    "ok": true,
+    "revision": 7
+  },
+  "afterUnclassified": 591,
+  "afterNeedsReview": 921,
+  "afterFloorLine": true,
+  "afterMultiplierLines": 0,
+  "approveBlocked": true
+}

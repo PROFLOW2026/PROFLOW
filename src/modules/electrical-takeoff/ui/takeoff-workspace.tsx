@@ -527,6 +527,9 @@ export function TakeoffWorkspace({
             <p className="mb-2 text-xs text-[var(--pf-text-secondary)]">
               {t('boq.markCounts', { total: census.total, typed: census.typed, untyped: census.untyped })}
               {census.typedNeedingCheck > 0 ? ` · ${t('boq.typedNeedCheck', { count: census.typedNeedingCheck })}` : ''}
+              {census.confidenceNone > 0 || census.confidenceLow > 0
+                ? ` · ${t('boq.confidenceSplit', { none: census.confidenceNone, low: census.confidenceLow })}`
+                : ''}
             </p>
             <p className="mb-2 text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-job-meta">
               {t('workspace.jobFinished', {
@@ -826,6 +829,11 @@ export function TakeoffWorkspace({
 
       <div className="flex w-full min-w-0 max-w-full flex-col gap-3 max-lg:flex-none lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0 lg:overflow-hidden">
         <section className={`relative min-w-0 w-full min-h-0 flex-col overflow-hidden ${planExpanded ? 'fixed inset-2 z-50 flex rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-2 shadow-lg' : 'flex max-lg:h-[min(70dvh,32rem)] max-lg:shrink-0 lg:h-auto lg:min-h-0 lg:flex-1 lg:self-stretch'} ${focusMode === 'table' && !planExpanded ? 'lg:hidden' : ''}`}>
+          {dwgDownKey === sheetLiveKey ? (
+            <p className="p-3 text-sm" role="status" data-testid="takeoff-viewer-unavailable">
+              {t('viewer.unavailable')}
+            </p>
+          ) : null}
           {showDwgPlan && sourceApiBase && sheet && state.view ? (
             <TakeoffDwgPlan
               key={sheet.fileId}

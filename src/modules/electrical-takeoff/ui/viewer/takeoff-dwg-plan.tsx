@@ -551,6 +551,10 @@ export function TakeoffDwgPlan({
   }, [url]);
 
   useEffect(() => {
+    if (externalPlan && !externalPlan.wasmBaseUrl) {
+      unavailableRef.current();
+      return;
+    }
     const abort = new AbortController();
     abortRef.current = abort;
     let cancelled = false;
@@ -649,8 +653,12 @@ export function TakeoffDwgPlan({
       } catch (error) {
         if (cancelled || (error instanceof DOMException && error.name === 'AbortError')) return;
         const message = error instanceof Error ? error.message : '';
+        const wasmDown =
+          message === 'source_unavailable' ||
+          /wasm|WebAssembly|Failed to fetch|Load failed|NetworkError|fetch/i.test(message) ||
+          Boolean(externalPlan && !externalPlan.wasmBaseUrl);
         if (message === 'source_missing') setPhase('missing');
-        else if (message === 'source_unavailable') unavailableRef.current();
+        else if (wasmDown) unavailableRef.current();
         else setPhase('error');
       } finally {
         client.dispose();
@@ -904,6 +912,7 @@ export function TakeoffDwgPlan({
       data-cad-space={sheet?.space ?? ''}
       data-cad-sheets={plan?.sheets.length ?? 0}
       data-load-phase={phase}
+      data-background={background}
       data-focus-id={focused?.id ?? ''}
       data-cad-tree={PF_CAD_TREE_ID}
       data-focus-level={focused?.level ?? ''}

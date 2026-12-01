@@ -10,6 +10,7 @@ import math
 import re
 
 from .doc_context import DocContext
+from .sheet_owner import SheetClaim, decide_sheet_owner
 from .viewport import ViewportRegion, model_to_preview
 
 _CABLE_TAG_RX = re.compile(
@@ -213,6 +214,13 @@ def extract_linear(
         length_m = length_px * meters_per_preview_px if scale_verified and meters_per_preview_px else None
         if hold:
             length_m = None
+        handle = None
+        try:
+            raw_handle = getattr(entity.dxf, "handle", None)
+            if raw_handle:
+                handle = str(raw_handle)
+        except Exception:
+            handle = None
         out.append(
             dict(
                 id=f"{sheet_key}#L{seq}",
@@ -226,7 +234,81 @@ def extract_linear(
                 scaleVerified=scale_verified,
                 diameterMm=diameter_mm,
                 attrPresence=attr_presence,
+                **({"sourceHandle": handle} if handle else {}),
+                _length_model=length_model,
+                _pts_model=pts_model,
             )
         )
         seq += 1
+    return out
+
+
+def _row_get(row, key, default=None):
+    if isinstance(row, dict):
+        return row.get(key, default)
+    return getattr(row, key, default)
+
+
+def _length_model(row) -> float:
+    value = _row_get(row, "_length_model")
+    if value is not None:
+        return float(value)
+    pts = _row_get(row, "_pts_model") or ()
+    if len(pts) >= 2:
+        return _model_length(list(pts))
+    return float(_row_get(row, "lengthPreviewPx") or 0.0)
+
+
+def _public_linear_row(row):
+    if not isinstance(row, dict):
+        return row
+    return {key: value for key, value in row.items() if not str(key).startswith("_")}
+
+
+def collapse_linear_by_handle(rows: list[dict] | list) -> list:
+    """One source entity counts once. Keep the full path on the owning sheet.
+
+    Distinct handles stay distinct. Missing handle keeps both rows. A unique
+    partial sheet beats an overview window. Equal-length copies keep the first
+    owner-sheet row so preview coordinates stay on that sheet.
+    """
+    groups: dict[str, list] = {}
+    order: list[str] = []
+    leftover = []
+    for row in rows:
+        handle = _row_get(row, "sourceHandle")
+        if not handle:
+            leftover.append(_public_linear_row(row))
+            continue
+        if handle not in groups:
+            groups[handle] = []
+            order.append(handle)
+        groups[handle].append(row)
+    out = []
+    for handle in order:
+        group = groups[handle]
+        decision = decide_sheet_owner(
+            [
+                SheetClaim(
+                    str(_row_get(row, "sheetKey") or ""),
+                    bool(_row_get(row, "_partial", True)),
+                    bool(_row_get(row, "_overview", False)),
+                )
+                for row in group
+            ]
+        )
+        longest = max(group, key=_length_model)
+        best = _length_model(longest)
+        owned = [row for row in group if _row_get(row, "sheetKey") == decision.owner_sheet_key] or group
+        full_on_owner = [row for row in owned if _length_model(row) + 1e-9 >= best]
+        chosen = full_on_owner[0] if full_on_owner else longest
+        public = _public_linear_row(chosen)
+        if isinstance(public, dict) and decision.needs_review:
+            reasons = list(public.get("reasons") or [])
+            if "sheet_unassigned" not in reasons:
+                reasons.append("sheet_unassigned")
+            public["reasons"] = reasons
+            public["candidateSheetKeys"] = list(decision.candidate_sheet_keys)
+        out.append(public)
+    out.extend(leftover)
     return out

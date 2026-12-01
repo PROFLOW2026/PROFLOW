@@ -18,8 +18,6 @@ const UNCERTAIN_REASONS = new Set<TakeoffReviewReason>([
   'possible_duplicate',
   'pdf_dwg_mismatch',
   'pdf_only',
-  'dwg_only',
-  'xref_missing',
   'tag_unread',
   'overlapping_symbols_peeled',
   'possible_exploded_symbol',

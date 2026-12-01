@@ -10,9 +10,15 @@ export const BOQ_WARNING_SKIPPED_SHEET = (name: string) => `גיליון ${name}
 
 export const BOQ_WARNING_XREF_MISSING = (name: string) => `חסר קובץ ייחוס (xref): ${name}.`;
 
+export const BOQ_WARNING_HOST_FILE_ONLY =
+  'כתב הכמויות מבוסס על התוכנית הראשית בלבד ואינו כולל אביזרים מקבצים מקושרים.';
+
 export const BOQ_WARNING_UNCLASSIFIED = 'קיימים זיהויים ללא סיווג — שורות ללא מפתח סוג אינן מתומחרות אוטומטית.';
 
 export const BOQ_WARNING_NEEDS_REVIEW = 'קיימים פריטים הדורשים בדיקה לפני אימות סופי.';
+
+export const BOQ_WARNING_SHEET_UNASSIGNED = (n: number) =>
+  `${n} אביזרים מופיעים בכמה גיליונות — נספרים פעם אחת בכתב הכולל, בלי שיוך קומה.`;
 
 export const BOQ_WARNING_PDF_ONLY_NOT_COUNTED = (n: number) =>
   `${n} זיהויי PDF לא נספרו (pdf_only) — יש לבדוק ולאשר כדי לכלול בכמויות.`;

@@ -59,7 +59,18 @@ describe('detectionCensus', () => {
       typed: 97,
       untyped: 77,
       typedNeedingCheck: 23,
+      confidenceNone: 0,
+      confidenceLow: 0,
     });
+  });
+
+  it('keeps none and low confidence as separate census buckets', () => {
+    expect(
+      detectionCensus([
+        { typeKey: null, needsReview: true, confidence: 'none', classifiedBy: 'none' },
+        { typeKey: 'light.recessed', needsReview: true, confidence: 'low' },
+      ]),
+    ).toMatchObject({ confidenceNone: 1, confidenceLow: 1, untyped: 1, typed: 1 });
   });
 });
 

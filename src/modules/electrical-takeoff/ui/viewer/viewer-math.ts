@@ -123,9 +123,9 @@ function clampedSymbolWindow(
 }
 
 /** Tight window around one mark. Never the union of a group or the whole sheet. */
-export const OCCURRENCE_FOCUS_FACTOR = 2.13;
-export const OCCURRENCE_FOCUS_MIN = 20;
-export const OCCURRENCE_FOCUS_MAX = 64;
+export const OCCURRENCE_FOCUS_FACTOR = 2.4;
+export const OCCURRENCE_FOCUS_MIN = 28;
+export const OCCURRENCE_FOCUS_MAX = 96;
 
 export function occurrenceFocusRect(mark: { x: number; y: number; w: number; h: number }): Rect {
   const window = clampedSymbolWindow(mark, OCCURRENCE_FOCUS_FACTOR, OCCURRENCE_FOCUS_MIN, OCCURRENCE_FOCUS_MAX);

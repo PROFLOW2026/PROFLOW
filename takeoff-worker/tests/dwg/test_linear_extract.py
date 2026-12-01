@@ -7,6 +7,7 @@ import ezdxf
 
 from takeoff_worker.dwg_engine.doc_context import DocContext
 from takeoff_worker.dwg_engine.linear_extract import (
+    collapse_linear_by_handle,
     extract_linear,
     is_legend_cable_hold,
     parse_diameter_mm,
@@ -141,3 +142,64 @@ def test_extract_classifies_layers_and_withholds_legend_metres(tmp_path: Path):
         start_id=1,
     )
     assert all(row["lengthMeters"] is None for row in unverified)
+
+
+def _lin(sheet: str, handle: str, length: float, *, partial: bool, overview: bool) -> dict:
+    return {
+        "id": f"{sheet}#L{handle}",
+        "sheetKey": sheet,
+        "fileId": "f1",
+        "layer": "TRAY",
+        "typeKey": "linear.tray",
+        "points": [(0.0, 0.0), (length, 0.0)],
+        "lengthMeters": None,
+        "lengthPreviewPx": length,
+        "scaleVerified": False,
+        "sourceHandle": handle,
+        "_length_model": length,
+        "_partial": partial,
+        "_overview": overview,
+    }
+
+
+def test_collapse_keeps_distinct_handles():
+    rows = [
+        _lin("layout:F0", "A1", 100, partial=True, overview=False),
+        _lin("layout:F0", "B2", 100, partial=True, overview=False),
+    ]
+    out = collapse_linear_by_handle(rows)
+    assert {row["sourceHandle"] for row in out} == {"A1", "B2"}
+
+
+def test_collapse_unique_partial_beats_overview_and_keeps_full_path():
+    rows = [
+        _lin("layout:Overview", "H1", 8000, partial=False, overview=True),
+        _lin("layout:Floor", "H1", 2000, partial=True, overview=False),
+    ]
+    out = collapse_linear_by_handle(rows)
+    assert len(out) == 1
+    assert out[0]["sourceHandle"] == "H1"
+    assert out[0]["lengthPreviewPx"] == 8000
+
+
+def test_collapse_two_partials_keep_visible_unassigned():
+    rows = [
+        _lin("layout:M1", "H9", 4000, partial=True, overview=False),
+        _lin("layout:M2", "H9", 4000, partial=True, overview=False),
+    ]
+    out = collapse_linear_by_handle(rows)
+    assert len(out) == 1
+    assert out[0]["sheetKey"] == "layout:M1"
+    assert "sheet_unassigned" in (out[0].get("reasons") or [])
+    assert out[0]["candidateSheetKeys"] == ["layout:M1", "layout:M2"]
+
+
+def test_collapse_same_length_stays_on_partial_sheet():
+    rows = [
+        _lin("layout:Floor", "H1", 8000, partial=True, overview=False),
+        _lin("layout:Overview", "H1", 8000, partial=False, overview=True),
+    ]
+    out = collapse_linear_by_handle(rows)
+    assert len(out) == 1
+    assert out[0]["sheetKey"] == "layout:Floor"
+    assert out[0]["lengthPreviewPx"] == 8000

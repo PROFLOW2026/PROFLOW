@@ -1,0 +1,59 @@
+{
+  "drawing": "3643-EL.dwg",
+  "rootCause": "model_span_height used raw INSERT Y min/max including a stray insert at Y=-694186.6, so model_height=704700. IEC viewport 151386 was classified partial. Unique floor/M/SW partials then tied with IEC as two partials; IEC won M/SW ties because it is earlier in layout order than M1.",
+  "fix": "model_span_for_overview uses 1st–99th percentile of INSERT Y. 3643 span=13127. IEC 151386 is overview. Floor/M/SW windows 477–4283 stay partial. No sheet-name exclusion.",
+  "before": {
+    "detections": 1715,
+    "sheet_unassigned": 1689,
+    "owner": {
+      "F0": 409,
+      "F1": 189,
+      "F2-5": 210,
+      "F6": 150,
+      "F7": 135,
+      "IEC": 604,
+      "SW": 18,
+      "M1": 0,
+      "M2": 0,
+      "M3": 0
+    },
+    "overviewWindows": { "IEC": 0, "floors": 0 },
+    "iecPairedWith": ["SW 275", "F0 218", "F2-5 210", "F1 189", "F6 150", "F7 135", "M1 120", "M3 111", "M2 90"]
+  },
+  "after": {
+    "detections": 1717,
+    "sheet_unassigned": 193,
+    "owner": {
+      "F0": 411,
+      "F1": 189,
+      "F2-5": 210,
+      "F6": 150,
+      "F7": 135,
+      "IEC": 8,
+      "SW": 293,
+      "M1": 120,
+      "M2": 90,
+      "M3": 111
+    },
+    "overviewWindows": { "IEC": 1, "floors": 0 },
+    "iecPairedWith": [],
+    "remainingUnassignedCombos": {
+      "F0+F1+F2-5+F6+F7+M1+M2+M3": 115,
+      "F0+F1+F2-5+F6+F7": 59,
+      "F0+M3": 19
+    },
+    "note": "+2 detections vs 1715 because two identical INSERTs at the same point with distinct handles are kept. Remaining 193 are copied typical viewports on several real partial sheets — not auto-assigned."
+  },
+  "userResolution": {
+    "blocksApproval": "sheet_unassigned is HARD_HOLD / needsReview. canApproveManuallyAfterReview is false while needsReviewCount>0.",
+    "bulkAssignOwner": false,
+    "existingActions": [
+      "exception queue (hard_hold) + guided review",
+      "group type-confirm can clear needsReview without choosing a sheet (floor stays null)",
+      "set_sheet_included to drop a copied sheet from the BOQ",
+      "set_floor labels a sheet after the owner is unique — it does not pick among candidates"
+    ],
+    "noArtificialAssignment": true,
+    "noSheetNameExclusion": true
+  }
+}

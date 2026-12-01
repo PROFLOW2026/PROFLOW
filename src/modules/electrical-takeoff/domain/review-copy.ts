@@ -131,7 +131,7 @@ export function reviewPlainKey(
     legendHoldReason?: string;
   },
 ): ReviewPlainKey {
-  if (detection.reasons.includes('sheet_unassigned')) return 'sheetUnassigned';
+  if (detection.reasons.includes('sheet_unassigned') && detection.typeKey) return 'sheetUnassigned';
   if (detection.reasons.includes('legend_text_undecodable') || detection.reasons.includes('tag_unread')) {
     return 'legendUnread';
   }

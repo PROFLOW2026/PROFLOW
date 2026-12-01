@@ -1,0 +1,284 @@
+{
+  "detections": 1717,
+  "linear": 388,
+  "withXrefBaseline": {
+    "detections": 1717,
+    "linear": 388
+  },
+  "handleSet": 0,
+  "linearHandleSet": 388,
+  "stats": {
+    "timing_download_sec": 1.381109054999797,
+    "timing_extract_sec": 11.569691609000074,
+    "timing_classify_sec": 2.6205055179998453,
+    "classified_count": 236,
+    "detection_count": 1717,
+    "legend_template_count": 0,
+    "symbol_group_count": 274,
+    "classified_high_count": 0,
+    "unclassified_plan_count": 1393,
+    "legend_text_usable": 118,
+    "legend_text_undecodable_count": 0,
+    "legend_rows_classified": 22,
+    "plan_quantity_detections": 1607,
+    "legend_rows_read": 118,
+    "legend_rows_matched": 105,
+    "legend_conflicts": 1,
+    "classified_legend_text": 236,
+    "classified_library": 0,
+    "timing_extract_63819e37-845a-4b04-9fec-2cbb1f5e5478_sec": 11.429162247000022,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_xref_sec": 0,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_legend_sec": 1.0798,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_viewports_sec": 0.0025,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_bbox_sec": 0.0009,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_classify_sec": 0.0444,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_resolved_sec": 0.014,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_identity_sec": 0.0611,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_nearest_tag_sec": 0.1441,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_hash_sec": 0.4122,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_dups_sec": 0.0133,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_insert_sec": 1.1339,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_paper_sec": 0.0007,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_exploded_templates_sec": 0.5292,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_exploded_scan_sec": 0.1158,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_exploded_match_sec": 0.6891,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_exploded_sec": 1.335,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_linear_sec": 1.3217,
+    "classified_pdf": 0,
+    "detection_pdf": 0,
+    "classified_dwg": 236,
+    "detection_dwg": 1717,
+    "classified_pdf_pct": 0,
+    "classified_dwg_pct": 13.744903902154922,
+    "type_top_UNCLASSIFIED_pdf": 0,
+    "type_top_UNCLASSIFIED_dwg": 1481,
+    "type_top_control.switch.single_pdf": 0,
+    "type_top_control.switch.single_dwg": 69,
+    "type_top_light.emergency_pdf": 0,
+    "type_top_light.emergency_dwg": 61,
+    "type_top_power.socket.ip_pdf": 0,
+    "type_top_power.socket.ip_dwg": 42,
+    "type_top_power.socket.single_pdf": 0,
+    "type_top_power.socket.single_dwg": 22,
+    "type_top_comm.phone_pdf": 0,
+    "type_top_comm.phone_dwg": 20,
+    "type_top_lowv.bell_pdf": 0,
+    "type_top_lowv.bell_dwg": 7,
+    "type_top_power.socket.three_phase_pdf": 0,
+    "type_top_power.socket.three_phase_dwg": 5,
+    "type_top_light.point_pdf": 0,
+    "type_top_light.point_dwg": 3,
+    "type_top_light.exit_sign_pdf": 0,
+    "type_top_light.exit_sign_dwg": 2,
+    "timing_merge_sec": 1.1099629160003133,
+    "timing_total_sec": 17.838862572999915,
+    "boq_countable": 1607,
+    "boq_excluded_legend_zone": 110,
+    "boq_excluded_drawing_noise": 0,
+    "boq_excluded_pdf_only": 0,
+    "boq_hidden_layers_sheet": 0,
+    "boq_counted_dwg": 1607,
+    "boq_counted_pdf": 0,
+    "boq_twins_collapsed": 0
+  },
+  "progressMessages": [
+    "גיליון SW"
+  ],
+  "hostFileOnly": true,
+  "sample": [
+    {
+      "id": "layout:F0#1",
+      "sourceHandle": null,
+      "sourceHandlePath": null,
+      "blockName": null,
+      "geometryHash": "block:*geom:de039dc4da76b65e",
+      "x": 675.5048693090569,
+      "y": 482.4962683759783,
+      "sheetKey": "layout:F0",
+      "typeKey": null,
+      "reasons": [
+        "unclassified",
+        "symbol_group_candidate",
+        "low_confidence"
+      ]
+    },
+    {
+      "id": "layout:F0#10",
+      "sourceHandle": null,
+      "sourceHandlePath": null,
+      "blockName": null,
+      "geometryHash": "block:*geom:7353a4cbc74d1a24",
+      "x": 772.7553351261668,
+      "y": 453.0539625962192,
+      "sheetKey": "layout:F0",
+      "typeKey": null,
+      "reasons": [
+        "unclassified",
+        "symbol_group_candidate",
+        "low_confidence"
+      ]
+    },
+    {
+      "id": "layout:F0#100",
+      "sourceHandle": null,
+      "sourceHandlePath": null,
+      "blockName": null,
+      "geometryHash": "block:*geom:984326abdb249ace",
+      "x": 695.1138281289941,
+      "y": 456.3654078906003,
+      "sheetKey": "layout:F0",
+      "typeKey": null,
+      "reasons": [
+        "unclassified",
+        "symbol_group_candidate",
+        "low_confidence"
+      ]
+    },
+    {
+      "id": "layout:F0#101",
+      "sourceHandle": null,
+      "sourceHandlePath": null,
+      "blockName": null,
+      "geometryHash": "block:*geom:984326abdb249ace",
+      "x": 715.7111963283369,
+      "y": 446.4295014447805,
+      "sheetKey": "layout:F0",
+      "typeKey": null,
+      "reasons": [
+        "unclassified",
+        "symbol_group_candidate",
+        "low_confidence"
+      ]
+    },
+    {
+      "id": "layout:F0#102",
+      "sourceHandle": null,
+      "sourceHandlePath": null,
+      "blockName": null,
+      "geometryHash": null,
+      "x": 718.9247564112748,
+      "y": 446.1176901284826,
+      "sheetKey": "layout:F0",
+      "typeKey": null,
+      "reasons": [
+        "unclassified",
+        "symbol_group_candidate",
+        "low_confidence"
+      ]
+    },
+    {
+      "id": "layout:F0#103",
+      "sourceHandle": null,
+      "sourceHandlePath": null,
+      "blockName": null,
+      "geometryHash": "block:*geom:41a8d0dab571ec4a",
+      "x": 720.3090537211675,
+      "y": 448.7957225084351,
+      "sheetKey": "layout:F0",
+      "typeKey": null,
+      "reasons": [
+        "unclassified",
+        "symbol_group_candidate",
+        "low_confidence"
+      ]
+    },
+    {
+      "id": "layout:F0#104",
+      "sourceHandle": null,
+      "sourceHandlePath": null,
+      "blockName": null,
+      "geometryHash": "block:*geom:1cea9d8869973fa7",
+      "x": 721.2234636201707,
+      "y": 447.9938041720366,
+      "sheetKey": "layout:F0",
+      "typeKey": null,
+      "reasons": [
+        "unclassified",
+        "symbol_group_candidate",
+        "low_confidence"
+      ]
+    },
+    {
+      "id": "layout:F0#105",
+      "sourceHandle": null,
+      "sourceHandlePath": null,
+      "blockName": null,
+      "geometryHash": "block:*geom:1d5b7e1f3e83576d",
+      "x": 723.817786219024,
+      "y": 448.6543406606059,
+      "sheetKey": "layout:F0",
+      "typeKey": null,
+      "reasons": [
+        "unclassified",
+        "symbol_group_candidate",
+        "low_confidence"
+      ]
+    }
+  ],
+  "linearSample": [
+    {
+      "id": "layout:F0#L1",
+      "sourceHandle": "29C40",
+      "sourceHandlePath": null,
+      "sheetKey": "layout:F0",
+      "points": 4,
+      "reasons": []
+    },
+    {
+      "id": "layout:F0#L2",
+      "sourceHandle": "2A9D8",
+      "sourceHandlePath": null,
+      "sheetKey": "layout:F0",
+      "points": 4,
+      "reasons": []
+    },
+    {
+      "id": "layout:F0#L3",
+      "sourceHandle": "2B072",
+      "sourceHandlePath": null,
+      "sheetKey": "layout:F0",
+      "points": 5,
+      "reasons": []
+    },
+    {
+      "id": "layout:F0#L4",
+      "sourceHandle": "34E31",
+      "sourceHandlePath": null,
+      "sheetKey": "layout:F0",
+      "points": 4,
+      "reasons": []
+    },
+    {
+      "id": "layout:F0#L5",
+      "sourceHandle": "34E33",
+      "sourceHandlePath": null,
+      "sheetKey": "layout:F0",
+      "points": 2,
+      "reasons": []
+    },
+    {
+      "id": "layout:F0#L6",
+      "sourceHandle": "34E50",
+      "sourceHandlePath": null,
+      "sheetKey": "layout:F0",
+      "points": 4,
+      "reasons": []
+    },
+    {
+      "id": "layout:F0#L7",
+      "sourceHandle": "34E51",
+      "sourceHandlePath": null,
+      "sheetKey": "layout:F0",
+      "points": 2,
+      "reasons": []
+    },
+    {
+      "id": "layout:F1#L1",
+      "sourceHandle": "29C46",
+      "sourceHandlePath": null,
+      "sheetKey": "layout:F1",
+      "points": 4,
+      "reasons": []
+    }
+  ]
+}

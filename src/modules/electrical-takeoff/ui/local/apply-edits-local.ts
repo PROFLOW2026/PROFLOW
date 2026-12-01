@@ -171,6 +171,7 @@ function applyOne(base: EffectiveDetection[], edit: TakeoffEdit): EffectiveDetec
     case 'upsert_area':
     case 'delete_area':
     case 'set_floor':
+    case 'set_sheet_multiplier':
     case 'set_scale':
     case 'set_sheet_included':
     case 'pair_sheets':

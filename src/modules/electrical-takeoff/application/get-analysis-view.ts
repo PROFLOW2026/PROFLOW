@@ -24,6 +24,7 @@ import {
 import { warningFromRow } from '../domain/worker-warnings';
 import { computeBoq } from '../domain/boq-engine';
 import { applyLinearEdits, linearForBoq } from '../domain/edits';
+import { sheetsWithVerifiedScale } from '../domain/linear';
 import { enrichDetectionsWithLegendIdentity } from '../domain/legend-identity';
 import { applyLegendZonePolicy } from '../domain/legend-zone-policy';
 import { freezeApprovedBoq } from '../domain/approved-boq';
@@ -54,6 +55,7 @@ import { takeoffNotFound } from '../domain/errors';
 import { attachSheetPreviewUrls } from './resolve-sheet-previews';
 import { formatTakeoffDisplayName, sanitizeWorkerSheetName } from '../domain/format-display-name';
 import { planReviewConfirmed } from '../domain/plan-review';
+import { sheetMultipliersFromEdits } from '../domain/sheet-multipliers';
 import {
   sanitizeTakeoffLegendForActor,
   sanitizeTakeoffSheetXrefsForActor,
@@ -86,7 +88,7 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     linearIds: rawLinear.map((row) => row.id),
   });
 
-  const sheetDtos: SheetDto[] = workerSheets.map((s, index) => {
+  const sheetDtos: SheetDto[] = sheetsWithVerifiedScale(workerSheets.map((s, index) => {
     const xrefs = sanitizeTakeoffSheetXrefsForActor(actor, {
       xrefRefs: (s.xrefRefs ?? []) as NonNullable<SheetDto['xrefRefs']>,
       xrefsMissing: (s.xrefsMissing ?? []) as NonNullable<SheetDto['xrefsMissing']>,
@@ -107,7 +109,7 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
       xrefRefs: xrefs.xrefRefs,
       hiddenByLayers: s.hiddenByLayers ?? 0,
     };
-  });
+  }), appliedEdits);
 
   const twinIdByDetectionId = new Map<string, string | undefined>();
   const detectionFileIdById = new Map<string, string>();
@@ -169,6 +171,7 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     detectionFileIdById,
     includedSheetRefIds,
     mergeMatchedPairs: mergeMatched,
+    sheetMultipliers: sheetMultipliersFromEdits(appliedEdits),
   });
   const approval =
     approved && analysis.currentApprovalId

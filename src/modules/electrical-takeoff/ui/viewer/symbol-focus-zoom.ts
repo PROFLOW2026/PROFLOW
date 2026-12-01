@@ -7,8 +7,8 @@ export const SYMBOL_FOCUS_ZOOM_MAX = 100;
 export const SYMBOL_FOCUS_ZOOM_STEP = 10;
 
 /** CSS-pixel radius of the orange ring/cross at slider 0 and 100. */
-export const HIGHLIGHT_MARKER_RADIUS_MIN_PX = 10;
-export const HIGHLIGHT_MARKER_RADIUS_MAX_PX = 56;
+export const HIGHLIGHT_MARKER_RADIUS_MIN_PX = 14;
+export const HIGHLIGHT_MARKER_RADIUS_MAX_PX = 64;
 
 function clampLevel(value: number): number {
   if (!Number.isFinite(value)) return SYMBOL_FOCUS_ZOOM_DEFAULT;

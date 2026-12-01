@@ -98,6 +98,30 @@ describe('external tools commands', () => {
     expect(second.body.workerJobId).toBe(first.body.workerJobId);
   });
 
+  it('rejects analyze unless the session has exactly one analysis host', () => {
+    const opened = openSession();
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+    opened.service.addFile(opened.sessionId, { logicalId: id, relativePath: 'plot.ctb', role: 'xref', size: 4 });
+    opened.service.lockPart(opened.sessionId, id, 0, sha256, bytes);
+    dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['sessions', opened.sessionId, 'files', id, 'complete'],
+      actor,
+      body: { sha256 },
+    });
+    const result = dispatchExternalTools(opened.service, {
+      method: 'POST',
+      segments: ['sessions', opened.sessionId, 'analyze'],
+      actor,
+      body: { requestId: 'req-host' },
+      workerSupportsExternal: true,
+    });
+    expect(result.status).toBe(400);
+    expect(result.body.error).toBe('host_required');
+  });
+
   it('does not mark ready before the result is stored, then exports without the draft banner', () => {
     const opened = openSession();
     const early = dispatchExternalTools(opened.service, {
@@ -381,7 +405,9 @@ describe('external tools commands', () => {
       tokens: { source: 's', result: 'r', progress: 'p', terminal: 't' },
     });
     expect(request.callback.artifactUrl).toContain('/worker/artifact/');
-    expect(request.options.resolveXrefByAnchor).toBe(true);
+    expect(request.options.resolveXrefByAnchor).toBe(false);
+    expect(request.callback.xrefUrl).toBeUndefined();
+    expect(request.options.dwgRenderPreview).toBe(false);
     expect(request.pairing).toEqual([]);
     expect(JSON.stringify(request)).not.toContain('projectId');
     const paired = externalWorkerRequest({
@@ -395,7 +421,16 @@ describe('external tools commands', () => {
       ],
       tokens: { source: 's', result: 'r', progress: 'p', terminal: 't' },
     });
-    expect(paired.pairing).toEqual([{ pdfFileId: 'pdf-1', dwgFileId: 'dwg-1' }]);
+    expect(paired.pairing).toEqual([]);
+    const pdfHost = externalWorkerRequest({
+      sessionId: 'session-1',
+      jobId: 'job-pdf',
+      origin: 'http://127.0.0.1:9',
+      files: [{ logicalId: 'pdf-1', name: 'plan.pdf', size: 4, sha256: 'a' }],
+      tokens: { source: 's', result: 'r', progress: 'p', terminal: 't' },
+    });
+    expect(pdfHost.options.dwgRenderPreview).toBe(true);
+    expect(pdfHost.files[0]?.kind).toBe('pdf');
     const pdf = externalAnnotatedPdfFromSession({
       session: {
         id: 'session-1',

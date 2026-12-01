@@ -12,26 +12,28 @@ export function ExternalReview({
   hostLogicalId,
   indexedFiles,
   xrefChoices,
+  wasmReady = true,
 }: {
   sessionId: string;
   hostBytes: Uint8Array | null;
   hostLogicalId?: string;
   indexedFiles?: readonly CadIndexedFile[];
   xrefChoices?: readonly { parentLogicalId: string; blockName: string; savedPath: string; logicalId: string }[];
+  wasmReady?: boolean;
 }) {
   const api = useMemo(() => externalReviewApi(sessionId), [sessionId]);
   const externalPlan = useMemo(
     () =>
       hostBytes
         ? {
-            wasmBaseUrl: '/pf-cad/external/wasm',
+            wasmBaseUrl: wasmReady ? '/pf-cad/external/wasm' : undefined,
             hostBytes,
             hostLogicalId,
             indexedFiles,
             xrefChoices,
           }
         : undefined,
-    [hostBytes, hostLogicalId, indexedFiles, xrefChoices],
+    [hostBytes, hostLogicalId, indexedFiles, xrefChoices, wasmReady],
   );
   return (
     <TakeoffApiProvider api={api}>

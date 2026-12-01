@@ -1,0 +1,33 @@
+{
+  "withXrefBaseline": {
+    "sessionColdMs": 246878,
+    "sessionHotMs": 243826,
+    "workerHebrewSec": 165,
+    "detections": 1717,
+    "linear": 388,
+    "xrefHttpGets": 2
+  },
+  "hostOnly": {
+    "cold": {
+      "sessionId": "2f9713c3-4e20-4ff8-9b63-7011f074090c",
+      "sessionMs": 41677,
+      "workerHebrewSec": 17,
+      "timingTotalSec": 17.37,
+      "timingXrefSec": 0,
+      "uploadedFiles": 1,
+      "detections": 1717,
+      "linear": 388
+    },
+    "hot": {
+      "sessionId": "d3cdd5b2-9d8d-4862-81a0-21fb3cd3327f",
+      "sessionMs": 21588,
+      "workerHebrewSec": 18,
+      "uploadedFiles": 1,
+      "detections": 1717,
+      "linear": 388
+    },
+    "targets": { "workerSec": 90, "sessionSec": 120 },
+    "met": true,
+    "nextXrefGetsOnNewSessions": 0
+  }
+}

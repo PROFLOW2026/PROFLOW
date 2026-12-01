@@ -1,0 +1,307 @@
+{
+  "pass": true,
+  "sessionId": "d3cdd5b2-9d8d-4862-81a0-21fb3cd3327f",
+  "elapsedMs": 21588,
+  "workerBuild": "isolated-test",
+  "hostCount": 1,
+  "xrefCount": 7,
+  "pdfCount": 2,
+  "pairing": [],
+  "catalog": 86,
+  "detections": 1717,
+  "linear": 388,
+  "sheets": [
+    {
+      "sheetKey": "layout:F0",
+      "name": "F0",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:F1",
+      "name": "F1",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:F2-5",
+      "name": "F2-5",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:F6",
+      "name": "F6",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:F7",
+      "name": "F7",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:IEC",
+      "name": "IEC",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:M1",
+      "name": "M1",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:M2",
+      "name": "M2",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:M3",
+      "name": "M3",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    },
+    {
+      "sheetKey": "layout:SW",
+      "name": "SW",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "xrefsMissing": []
+    }
+  ],
+  "independentXrefExtract": 0,
+  "xrefsMissing": [],
+  "dwgOnly": 0,
+  "sheetUnassigned": 193,
+  "unclassified": 592,
+  "needsReview": 922,
+  "reviewOpen": true,
+  "hebrewMessageSample": "הושלם (18ש)",
+  "warnings": [
+    {
+      "code": "dwg_unstable_objects",
+      "severity": "warning",
+      "message": "LibreDWG reported 1255 unstable object(s) during conversion",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "sheetKey": null
+    },
+    {
+      "code": "boq_host_file_only",
+      "severity": "info",
+      "message": "כתב הכמויות מבוסס על התוכנית הראשית בלבד ואינו כולל אביזרים מקבצים מקושרים",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "sheetKey": null
+    },
+    {
+      "code": "legend_rows_read",
+      "severity": "info",
+      "message": "Legend rows read: 118. Text-only tables, images, and irregular pairs were not identified.",
+      "fileId": "63819e37-845a-4b04-9fec-2cbb1f5e5478",
+      "sheetKey": null
+    }
+  ],
+  "stats": {
+    "timing_download_sec": 1.381109054999797,
+    "timing_extract_sec": 11.569691609000074,
+    "timing_classify_sec": 2.6205055179998453,
+    "classified_count": 236,
+    "detection_count": 1717,
+    "legend_template_count": 0,
+    "symbol_group_count": 274,
+    "classified_high_count": 0,
+    "unclassified_plan_count": 1393,
+    "legend_text_usable": 118,
+    "legend_text_undecodable_count": 0,
+    "legend_rows_classified": 22,
+    "plan_quantity_detections": 1607,
+    "legend_rows_read": 118,
+    "legend_rows_matched": 105,
+    "legend_conflicts": 1,
+    "classified_legend_text": 236,
+    "classified_library": 0,
+    "timing_extract_63819e37-845a-4b04-9fec-2cbb1f5e5478_sec": 11.429162247000022,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_xref_sec": 0,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_legend_sec": 1.0798,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_viewports_sec": 0.0025,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_bbox_sec": 0.0009,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_classify_sec": 0.0444,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_resolved_sec": 0.014,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_identity_sec": 0.0611,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_nearest_tag_sec": 0.1441,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_hash_sec": 0.4122,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_dups_sec": 0.0133,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_insert_sec": 1.1339,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_paper_sec": 0.0007,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_exploded_templates_sec": 0.5292,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_exploded_scan_sec": 0.1158,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_exploded_match_sec": 0.6891,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_exploded_sec": 1.335,
+    "63819e37-845a-4b04-9fec-2cbb1f5e5478_timing_linear_sec": 1.3217,
+    "classified_pdf": 0,
+    "detection_pdf": 0,
+    "classified_dwg": 236,
+    "detection_dwg": 1717,
+    "classified_pdf_pct": 0,
+    "classified_dwg_pct": 13.744903902154922,
+    "type_top_UNCLASSIFIED_pdf": 0,
+    "type_top_UNCLASSIFIED_dwg": 1481,
+    "type_top_control.switch.single_pdf": 0,
+    "type_top_control.switch.single_dwg": 69,
+    "type_top_light.emergency_pdf": 0,
+    "type_top_light.emergency_dwg": 61,
+    "type_top_power.socket.ip_pdf": 0,
+    "type_top_power.socket.ip_dwg": 42,
+    "type_top_power.socket.single_pdf": 0,
+    "type_top_power.socket.single_dwg": 22,
+    "type_top_comm.phone_pdf": 0,
+    "type_top_comm.phone_dwg": 20,
+    "type_top_lowv.bell_pdf": 0,
+    "type_top_lowv.bell_dwg": 7,
+    "type_top_power.socket.three_phase_pdf": 0,
+    "type_top_power.socket.three_phase_dwg": 5,
+    "type_top_light.point_pdf": 0,
+    "type_top_light.point_dwg": 3,
+    "type_top_light.exit_sign_pdf": 0,
+    "type_top_light.exit_sign_dwg": 2,
+    "timing_merge_sec": 1.1099629160003133,
+    "timing_total_sec": 17.838862572999915,
+    "boq_countable": 1607,
+    "boq_excluded_legend_zone": 110,
+    "boq_excluded_drawing_noise": 0,
+    "boq_excluded_pdf_only": 0,
+    "boq_hidden_layers_sheet": 0,
+    "boq_counted_dwg": 1607,
+    "boq_counted_pdf": 0,
+    "boq_twins_collapsed": 0
+  },
+  "progressMessages": [
+    "גיליון SW"
+  ],
+  "uploadedFileCount": 1,
+  "xrefFetchCount": -1,
+  "log": [
+    {
+      "at": "2026-11-30T22:07:34.769Z",
+      "name": "workers",
+      "isolated": {
+        "status": "ok",
+        "engines": {
+          "pypdfium2": "ok",
+          "ezdxf": "ok",
+          "libredwg_cli": "ok"
+        },
+        "protocol": 1,
+        "capabilities": [
+          "xrefFetch",
+          "xrefRefs",
+          "externalSessionV2"
+        ],
+        "workerBuild": "isolated-test"
+      },
+      "prodBuild": "53a115b8a5b785afa84af2e78618d0066d984c16"
+    },
+    {
+      "at": "2026-11-30T22:07:34.781Z",
+      "name": "folder_loaded",
+      "count": 8,
+      "host": "3643-EL - Standard/3643-EL.dwg",
+      "xrefs": [
+        "3643-EL - Standard/02.06.26/vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1.dwg",
+        "3643-EL - Standard/15.06.26/vtk-103_היתר שינויים.dwg",
+        "3643-EL - Standard/PlotCfgs/DWG To PDF.pc3",
+        "3643-EL - Standard/PlotCfgs/electric black 50.ctb",
+        "3643-EL - Standard/PlotCfgs/electric color 50.ctb",
+        "3643-EL - Standard/מכסים חחי/Tech_page_MB403003D 60X60 D400.pdf",
+        "3643-EL - Standard/פרטים/כללי -  שיטת ריכוז מונים מ - 7 עד - 12 מונים במבנה.pdf"
+      ],
+      "pdfs": 2,
+      "bytes": [
+        {
+          "name": "3643-EL - Standard/02.06.26/vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1.dwg",
+          "size": 2275344,
+          "role": "xref"
+        },
+        {
+          "name": "3643-EL - Standard/15.06.26/vtk-103_היתר שינויים.dwg",
+          "size": 3086397,
+          "role": "xref"
+        },
+        {
+          "name": "3643-EL - Standard/3643-EL.dwg",
+          "size": 2003534,
+          "role": "host"
+        },
+        {
+          "name": "3643-EL - Standard/PlotCfgs/DWG To PDF.pc3",
+          "size": 1188,
+          "role": "xref"
+        },
+        {
+          "name": "3643-EL - Standard/PlotCfgs/electric black 50.ctb",
+          "size": 4489,
+          "role": "xref"
+        },
+        {
+          "name": "3643-EL - Standard/PlotCfgs/electric color 50.ctb",
+          "size": 4519,
+          "role": "xref"
+        },
+        {
+          "name": "3643-EL - Standard/מכסים חחי/Tech_page_MB403003D 60X60 D400.pdf",
+          "size": 535495,
+          "role": "xref"
+        },
+        {
+          "name": "3643-EL - Standard/פרטים/כללי -  שיטת ריכוז מונים מ - 7 עד - 12 מונים במבנה.pdf",
+          "size": 247483,
+          "role": "xref"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-30T22:07:34.992Z",
+      "name": "session_created",
+      "sessionId": "d3cdd5b2-9d8d-4862-81a0-21fb3cd3327f"
+    },
+    {
+      "at": "2026-11-30T22:07:35.524Z",
+      "name": "complete",
+      "file": "3643-EL - Standard/3643-EL.dwg",
+      "role": "host",
+      "parts": 1
+    },
+    {
+      "at": "2026-11-30T22:07:35.745Z",
+      "name": "analyze_accepted",
+      "status": 202,
+      "body": {
+        "workerJobId": "job-0d38290b-1e0b-44a3-bb79-654b44573eaa",
+        "created": true
+      },
+      "elapsedMs": 964
+    },
+    {
+      "at": "2026-11-30T22:07:36.866Z",
+      "name": "poll",
+      "attempt": 0,
+      "http": 200,
+      "status": "queued",
+      "message": null,
+      "percent": null,
+      "elapsedMs": 2085
+    },
+    {
+      "at": "2026-11-30T22:07:48.226Z",
+      "name": "poll",
+      "attempt": 5,
+      "http": 200,
+      "status": "running",
+      "message": "גיליון SW",
+      "percent": 18,
+      "elapsedMs": 13445
+    }
+  ]
+}

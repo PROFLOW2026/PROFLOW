@@ -1,0 +1,18 @@
+{
+  "testData": true,
+  "notGt": true,
+  "mark": "[TEST-ACCEPT]",
+  "atIso": "2026-11-30T23:28:43.610Z",
+  "payload": {
+    "assigned": {
+      "assignedCount": 1
+    },
+    "verified": {
+      "verifiedCount": 0
+    },
+    "typeKey": "lowv.pir_sensor",
+    "verificationStatus": "verified",
+    "signature": "block:pir",
+    "geometryHash": "block:*geom:704f218234814037"
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "ok": true,
+  "worker": "http://127.0.0.1:8766",
+  "isolatedBuild": "isolated-test",
+  "prodBuild": "53a115b8a5b785afa84af2e78618d0066d984c16",
+  "filesSent": 1,
+  "pairing": [],
+  "companionsSent": 0,
+  "wallMs": 9650,
+  "detections": 1717,
+  "linear": 388,
+  "sheets": [
+    {
+      "sheetKey": "layout:F0",
+      "name": "F0",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:F1",
+      "name": "F1",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:F2-5",
+      "name": "F2-5",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:F6",
+      "name": "F6",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:F7",
+      "name": "F7",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:IEC",
+      "name": "IEC",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:M1",
+      "name": "M1",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:M2",
+      "name": "M2",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:M3",
+      "name": "M3",
+      "analyzed": "full"
+    },
+    {
+      "sheetKey": "layout:SW",
+      "name": "SW",
+      "analyzed": "full"
+    }
+  ],
+  "owner": {
+    "layout:F0": 411,
+    "layout:F1": 189,
+    "layout:F2-5": 210,
+    "layout:F6": 150,
+    "layout:F7": 135,
+    "layout:M1": 120,
+    "layout:M2": 90,
+    "layout:M3": 111,
+    "layout:IEC": 8,
+    "layout:SW": 293
+  },
+  "unassigned": {
+    "layout:F0": 193
+  },
+  "reasons": {
+    "unclassified": 1521,
+    "symbol_group_candidate": 1428,
+    "low_confidence": 1717,
+    "type_ambiguous": 78,
+    "dynamic_block_unresolved": 24,
+    "legend_zone": 110,
+    "sheet_unassigned": 193,
+    "possible_exploded_symbol": 23
+  },
+  "dwgOnly": 0,
+  "handleless": 23,
+  "linearUnassigned": 32,
+  "stats": {
+    "timing_download_sec": 0.11776733899998248,
+    "timing_extract_sec": 7.258742976999997,
+    "timing_classify_sec": 0.12625093900001616,
+    "classified_count": 196,
+    "detection_count": 1717,
+    "legend_template_count": 0,
+    "symbol_group_count": 286,
+    "classified_high_count": 0,
+    "unclassified_plan_count": 1428,
+    "legend_text_usable": 118,
+    "legend_text_undecodable_count": 0,
+    "legend_rows_classified": 0,
+    "plan_quantity_detections": 1607,
+    "legend_rows_read": 118,
+    "legend_rows_matched": 105,
+    "legend_conflicts": 0,
+    "classified_legend_text": 196,
+    "classified_library": 0,
+    "timing_extract_3643-el_sec": 7.25357501900001,
+    "3643-el_timing_xref_sec": 0.0399,
+    "3643-el_timing_legend_sec": 1.0543,
+    "3643-el_timing_viewports_sec": 0.0033,
+    "3643-el_timing_bbox_sec": 0.0007,
+    "3643-el_timing_classify_sec": 0.0363,
+    "3643-el_timing_resolved_sec": 0.0097,
+    "3643-el_timing_identity_sec": 0.0392,
+    "3643-el_timing_nearest_tag_sec": 0.0859,
+    "3643-el_timing_hash_sec": 0.2437,
+    "3643-el_timing_dups_sec": 0.0088,
+    "3643-el_timing_insert_sec": 0.7797,
+    "3643-el_timing_paper_sec": 0.0005,
+    "3643-el_timing_exploded_templates_sec": 0.428,
+    "3643-el_timing_exploded_scan_sec": 0.0798,
+    "3643-el_timing_exploded_match_sec": 0.4471,
+    "3643-el_timing_exploded_sec": 0.9553,
+    "3643-el_timing_linear_sec": 0.889,
+    "classified_pdf": 0,
+    "detection_pdf": 0,
+    "classified_dwg": 196,
+    "detection_dwg": 1717,
+    "classified_pdf_pct": 0,
+    "classified_dwg_pct": 11.415259172976121,
+    "type_top_UNCLASSIFIED_pdf": 0,
+    "type_top_UNCLASSIFIED_dwg": 1521,
+    "type_top_control.switch.single_pdf": 0,
+    "type_top_control.switch.single_dwg": 69,
+    "type_top_light.emergency_pdf": 0,
+    "type_top_light.emergency_dwg": 61,
+    "type_top_comm.phone_pdf": 0,
+    "type_top_comm.phone_dwg": 20,
+    "type_top_power.socket.ip_pdf": 0,
+    "type_top_power.socket.ip_dwg": 17,
+    "type_top_power.socket.single_pdf": 0,
+    "type_top_power.socket.single_dwg": 9,
+    "type_top_lowv.bell_pdf": 0,
+    "type_top_lowv.bell_dwg": 7,
+    "type_top_power.socket.three_phase_pdf": 0,
+    "type_top_power.socket.three_phase_dwg": 5,
+    "type_top_light.point_pdf": 0,
+    "type_top_light.point_dwg": 3,
+    "type_top_control.switch.intermediate_pdf": 0,
+    "type_top_control.switch.intermediate_dwg": 2,
+    "timing_merge_sec": 0.10099614899999665,
+    "timing_total_sec": 8.015691152999977,
+    "boq_countable": 1607,
+    "boq_excluded_legend_zone": 110,
+    "boq_excluded_drawing_noise": 0,
+    "boq_excluded_pdf_only": 0,
+    "boq_hidden_layers_sheet": 0,
+    "boq_counted_dwg": 1607,
+    "boq_counted_pdf": 0,
+    "boq_twins_collapsed": 0
+  },
+  "warnings": [
+    {
+      "code": "dwg_unstable_objects",
+      "severity": "warning",
+      "message": "LibreDWG reported 1255 unstable object(s) during conversion",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "xref_missing",
+      "severity": "warning",
+      "message": "Xref vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1: load failed: dwg_convert_failed (rc=1): Reading DWG file /tmp/takeoff_dwg_job_zkbvhxxc/_build_4062edaf750f/input.dwg\n\nERROR: dwg too small: 11 bytes\nERROR: Failed to decode file: /tmp/takeoff_dwg_job_zkbvhxxc/_build_4062edaf750f/input.dwg",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "xref_missing",
+      "severity": "warning",
+      "message": "Xref vtk-103_היתר שינויים: load failed: dwg_convert_failed (rc=1): Reading DWG file /tmp/takeoff_dwg_job_zkbvhxxc/_build_4062edaf750f/input.dwg\n\nERROR: dwg too small: 11 bytes\nERROR: Failed to decode file: /tmp/takeoff_dwg_job_zkbvhxxc/_build_4062edaf750f/input.dwg 0x800\nREAD ERROR 0x800",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "xref_missing",
+      "severity": "warning",
+      "message": "Xref 'vtk-100_היתר שינויים-Sheet - 03 - חזיתות וחתכים_Layout1' referenced but file not provided",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "xref_missing",
+      "severity": "warning",
+      "message": "Xref 'vtk-103_היתר שינויים' referenced but file not provided",
+      "fileId": "3643-el",
+      "sheetKey": null
+    },
+    {
+      "code": "legend_rows_read",
+      "severity": "info",
+      "message": "Legend rows read: 118. Text-only tables, images, and irregular pairs were not identified.",
+      "fileId": "3643-el",
+      "sheetKey": null
+    }
+  ],
+  "progressHebrew": [
+    "הורדת קבצים",
+    "ניתוח קבצים",
+    "DWG 3643-EL.dwg",
+    "Converting DWG to DXF",
+    "טוען DXF",
+    "גיליון F0",
+    "גיליון F1",
+    "גיליון F2-5",
+    "גיליון F6",
+    "גיליון F7",
+    "גיליון IEC",
+    "גיליון M1",
+    "גיליון M2",
+    "גיליון M3",
+    "גיליון SW",
+    "מקרא",
+    "השלמת חילוץ סמלים",
+    "הכנת מקרא ותבניות",
+    "סיווג",
+    "סווגו 196/1717"
+  ],
+  "xrefHits": [],
+  "artifacts": []
+}

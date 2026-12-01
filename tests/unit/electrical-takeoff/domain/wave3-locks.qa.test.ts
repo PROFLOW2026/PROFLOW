@@ -341,7 +341,7 @@ describe('QA wave 3 locks', () => {
         classifiedBy: 'library',
         geometryHash: 'geomhash-library-held',
         needsReview: true,
-        reasons: ['xref_missing'],
+        reasons: ['possible_duplicate'],
       });
       const queue = queueFor([missingHash, held]);
       expect(queue.some((item) => item.detectionId === 'lib-no-hash')).toBe(true);

@@ -1,0 +1,55 @@
+{
+  "testData": true,
+  "notGt": true,
+  "mark": "[TEST-ACCEPT]",
+  "atIso": "2026-11-30T23:28:54.705Z",
+  "payload": {
+    "oldAnalysis": {
+      "status": "approved",
+      "detectionCount": 4,
+      "classificationKept": true,
+      "editsKept": true,
+      "approvalCount": 3,
+      "firstApprovalId": "352bca2d-974a-4775-a245-33d381018a33",
+      "firstStillListed": true,
+      "qtyChanged": 0,
+      "xlsxBytes": 10364,
+      "pdfMagic": "%PDF"
+    },
+    "library": {
+      "assigned": {
+        "assignedCount": 1
+      },
+      "verified": {
+        "verifiedCount": 0
+      },
+      "typeKey": "lowv.pir_sensor",
+      "verificationStatus": "verified",
+      "signature": "block:pir",
+      "geometryHash": "block:*geom:704f218234814037"
+    },
+    "explicitMerge": {
+      "analysisId": "7c4cf8ae-da4d-4409-bfa3-146fe8838917",
+      "pairing": [
+        {
+          "dwgFileId": "5ee55307-ee1e-43d1-83b4-1410503a4161",
+          "pdfFileId": "b43ee26e-07a4-4ed5-8365-945be97dda6c"
+        }
+      ]
+    },
+    "library0222": {
+      "status": "approved",
+      "firstPathAStillListed": true,
+      "classifiedBy": "library",
+      "libraryEntryId": "a108afdd-bf8f-44d0-91ab-d94d5bcb7bd5"
+    },
+    "regularDwg": {
+      "analysisId": "c3025456-ab2e-4aea-9f46-3ea14b9f2a0b",
+      "jobStatus": "succeeded",
+      "detections": 1717,
+      "linear": 388,
+      "isolatedBuild": "isolated-test",
+      "prodBuild": "53a115b8a5b785afa84af2e78618d0066d984c16"
+    }
+  }
+}

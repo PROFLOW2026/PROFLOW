@@ -59,7 +59,7 @@ if ($LocalBuild) {
   $list = Join-Path $Work 'files.z'
   $names = @(git ls-files -c -o --exclude-standard)
   if ($LASTEXITCODE -ne 0) { throw 'working-tree file list failed' }
-  $skip = '^(?:\.cursor/|takeoff-worker/\.(?:proof-run|cache|venv|tmp)/|docs/audits/)'
+  $skip = '^(?:\.cursor/|takeoff-worker/\.(?:proof-run|cache|venv|tmp)/|docs/audits/|tmp-|\.next|tests/e2e/\.artifacts/|research/)'
   $kept = $names | Where-Object { $_ -and $_ -notmatch $skip }
   $utf8 = New-Object Text.UTF8Encoding $false
   [IO.File]::WriteAllBytes($list, $utf8.GetBytes(($kept -join "`0") + "`0"))

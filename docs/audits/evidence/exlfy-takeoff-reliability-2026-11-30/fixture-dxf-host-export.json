@@ -1,0 +1,24 @@
+{
+  "pass": true,
+  "sessionId": "2cfd695e-f6fa-4062-a555-04f5006dabbc",
+  "host": "fixture-host-only.dxf",
+  "detections": 2,
+  "gate": {
+    "unclassified": 0,
+    "needsReview": 0,
+    "planReviewConfirmed": true,
+    "lines": 1,
+    "quantity": 2
+  },
+  "xlsxBytes": 9237,
+  "pdfBytes": 8518,
+  "pairing": [],
+  "excelContainsTwo": true,
+  "excelHostOnly": false,
+  "sheets": [
+    "סיכום כתב כמויות",
+    "לפי קומה ואזור",
+    "פירוט זיהויים",
+    "אזהרות ומגבלות"
+  ]
+}

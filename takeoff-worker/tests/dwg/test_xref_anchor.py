@@ -99,11 +99,10 @@ def test_same_block_name_under_another_parent_does_not_replace_the_host_file(tmp
         library=[],
         xref_fetch=fetch,
     )
-    xs = [(round(row.x, 1), round(row.y, 1), row.blockName) for row in out.detections]
-    assert len(xs) == 1, (xs, [(w.code, w.message) for w in out.warnings], calls)
+    assert calls == []
     assert not any(abs(row.x - 800) < 5 and abs(row.y - 800) < 5 for row in out.detections)
-    assert ("SHARED", "b.dxf", "doc-a") in calls
-    assert any(code == "xref_cycle" for code in (w.code for w in out.warnings))
+    assert not any(row.blockName == "T1" for row in out.detections)
+    assert any(w.code == "boq_host_file_only" for w in out.warnings)
 
 
 def test_anchor_slot_keeps_block_name_when_the_path_matches():

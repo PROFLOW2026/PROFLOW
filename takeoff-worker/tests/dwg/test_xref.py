@@ -1,4 +1,4 @@
-"""Synthetic host + xref DXF pair."""
+"""Synthetic host + xref DXF pair — BOQ ignores architectural XREF files."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -9,7 +9,7 @@ from takeoff_worker.dwg_engine import DwgEngine
 from takeoff_worker.models import JobOptions
 
 
-def test_xref_merge_when_file_provided(tmp_path: Path):
+def test_xref_file_is_not_merged_into_boq(tmp_path: Path):
     xdoc = ezdxf.new("R2010", setup=True)
     xdoc.layers.add("S-LIGHT")
     blk = xdoc.blocks.new("T1")
@@ -22,6 +22,7 @@ def test_xref_merge_when_file_provided(tmp_path: Path):
     hdoc.layers.add("S-LIGHT")
     sym = hdoc.blocks.new("T1")
     sym.add_circle((0, 0), 2)
+    hdoc.modelspace().add_blockref("T1", (12, 8), dxfattribs={"layer": "S-LIGHT"})
     bxref = hdoc.blocks.new("XREF_PLAN", dxfattribs={"flags": 4})
     bxref.block.dxf.xref_path = "xref.dxf"
     hdoc.modelspace().add_blockref("XREF_PLAN", (0, 0), dxfattribs={"layer": "S-LIGHT"})
@@ -44,5 +45,9 @@ def test_xref_merge_when_file_provided(tmp_path: Path):
         options=JobOptions(renderPreview=False),
         library=[],
     )
-    assert len(out_yes.detections) >= len(out_no.detections) + 1
-    assert any(w.code == "xref_missing" for w in out_no.warnings)
+    host_only = [d for d in out_no.detections if d.blockName == "T1"]
+    with_paths = [d for d in out_yes.detections if d.blockName == "T1"]
+    assert len(host_only) == 1
+    assert len(with_paths) == len(host_only)
+    assert any(w.code == "boq_host_file_only" for w in out_no.warnings)
+    assert not any(w.code == "xref_missing" for w in out_no.warnings)

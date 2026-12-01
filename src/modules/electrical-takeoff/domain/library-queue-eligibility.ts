@@ -3,7 +3,6 @@ import { isDetectionCountable } from './counting-policy';
 
 /** Reasons that keep a mark in the exception queue even when library-matched. */
 export const LIBRARY_HARD_HOLD_REASONS: ReadonlySet<TakeoffReviewReason> = new Set([
-  'xref_missing',
   'possible_duplicate',
   'pdf_dwg_mismatch',
   'possible_exploded_symbol',
@@ -15,7 +14,6 @@ export const LIBRARY_HARD_HOLD_REASONS: ReadonlySet<TakeoffReviewReason> = new S
   'possible_detail_duplicate',
   'install_unknown',
   'user_unconfirmed',
-  'sheet_unassigned',
 ]);
 
 export type LibraryQueueEligibilityDetection = Pick<

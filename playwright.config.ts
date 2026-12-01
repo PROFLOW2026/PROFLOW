@@ -99,7 +99,7 @@ export default defineConfig({
     },
     {
       name: 'desktop-he-authenticated',
-      testMatch: /authenticated\/(owner|regression|performance-verify|performance-signoff|jobs-flows|master-completion-journeys|pwa-startup|ocr-review|boq-happy-path|capture-marketing-screenshots|branding|hebrew-runtime-closure|overnight-surfaces|billing-plan|project-time-mobile-gate|project-centric-money-chain|release-smoke|locale-profile-persistence|electrical-takeoff|electrical-takeoff-real|exlfy-w5-isolated-3096|exlfy-w6-library-verify|exlfy-master-paths-abc|exlfy-focused-ui)\.spec\.ts/,
+      testMatch: /authenticated\/(owner|regression|performance-verify|performance-signoff|jobs-flows|master-completion-journeys|pwa-startup|ocr-review|boq-happy-path|capture-marketing-screenshots|branding|hebrew-runtime-closure|overnight-surfaces|billing-plan|project-time-mobile-gate|project-centric-money-chain|release-smoke|locale-profile-persistence|electrical-takeoff|electrical-takeoff-real|exlfy-w5-isolated-3096|exlfy-w6-library-verify|exlfy-master-paths-abc|exlfy-focused-ui|exlfy-boq-ui-acceptance|exlfy-boq-visual-xref)\.spec\.ts/,
       dependencies:
         process.env.E2E_SKIP_OWNER_SETUP === '1'
           ? []

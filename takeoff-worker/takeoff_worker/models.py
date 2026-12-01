@@ -28,6 +28,8 @@ ReviewReason = Literal[
     "multi_accessory_unresolved",
     "user_unconfirmed",
     "library_legend_direct_conflict",
+    "overview_viewport",
+    "not_on_issued_sheet",
 ]
 ElectricalCategory = Literal[
     "lighting", "emergency_lighting", "power", "communication", "low_voltage", "fire_detection",
@@ -230,6 +232,8 @@ class WorkerDetection(_M):
     candidateSheetKeys: list[str] = Field(default_factory=list)
     """Legend rows in this file whose block signature matches this insert. Never the block name."""
     legendRowIds: list[str] = Field(default_factory=list)
+    sourceHandle: Optional[str] = None
+    sourceHandlePath: list[str] = Field(default_factory=list)
 
 
 class LegendTextBox(_M):
@@ -270,6 +274,9 @@ class WorkerLinear(_M):
     scaleVerified: bool
     diameterMm: Optional[float] = None
     attrPresence: Optional[Literal["not_applicable", "absent", "unreadable", "present"]] = None
+    sourceHandle: Optional[str] = None
+    reasons: list[str] = Field(default_factory=list)
+    candidateSheetKeys: list[str] = Field(default_factory=list)
 
 
 class WorkerWarning(_M):

@@ -190,6 +190,7 @@ export function strictRemapEditsToNewDetections(
       }
       case 'save_legend':
       case 'set_floor':
+      case 'set_sheet_multiplier':
       case 'set_scale':
       case 'upsert_area':
       case 'delete_area':

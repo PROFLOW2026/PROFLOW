@@ -23,7 +23,8 @@ import {
   BOQ_WARNING_UNCLASSIFIED,
   BOQ_WARNING_PDF_DWG_UNPAIRED,
   BOQ_WARNING_PDF_ONLY_NOT_COUNTED,
-  BOQ_WARNING_XREF_MISSING,
+  BOQ_WARNING_SHEET_UNASSIGNED,
+  BOQ_WARNING_HOST_FILE_ONLY,
 } from './boq-warnings';
 import {
   countedBySource,
@@ -57,6 +58,8 @@ export type ComputeBoqInput = {
   readonly detectionFileIdById?: ReadonlyMap<string, string>;
   /** From worker stats (`merge_matched_pairs`) — gates BOQ PDF exclusion when pairing/merge was not real. */
   readonly mergeMatchedPairs?: number;
+  /** Verified typical-floor / sheet multipliers. Never inferred from a layout name. */
+  readonly sheetMultipliers?: ReadonlyMap<string, number>;
 };
 
 type CountableDetection = EffectiveDetection & { readonly floor: string | null };
@@ -99,9 +102,9 @@ export function computeBoq(input: ComputeBoqInput): Boq {
 
   const withFloor: CountableDetection[] = countable.map((d) => ({
     ...d,
-    floor: d.reasons.includes('sheet_unassigned')
+    floor: d.reasons.includes('sheet_unassigned') || d.reasons.includes('not_on_issued_sheet')
       ? null
-      : floorBySheet.get(d.sheetKey) ?? input.sheets.find((s) => s.sheetKey === d.sheetKey)?.floorHint ?? null,
+      : floorBySheet.get(d.sheetKey) ?? null,
   }));
 
   const lines: BoqLine[] = [];
@@ -195,7 +198,10 @@ export function computeBoq(input: ComputeBoqInput): Boq {
     const flatIds = clusters.flat().map((d) => d.id).sort();
     const symbolCount = group.length;
     const deviceCount = group.reduce((sum, detection) => sum + devicesFromNote(detection.tagText), 0);
-    const quantity = rule.mode === 'group_by_proximity' ? clusters.length : deviceCount;
+    const baseQuantity = rule.mode === 'group_by_proximity' ? clusters.length : deviceCount;
+    const scaled = scaledCount(group, input.sheetMultipliers);
+    const factor = scaled.measuredQuantity > 0 ? scaled.quantity / scaled.measuredQuantity : 1;
+    const quantity = baseQuantity * factor;
     const rep = group[0]!;
     const legendName = plannerItemName(sample);
     lines.push(
@@ -217,6 +223,8 @@ export function computeBoq(input: ComputeBoqInput): Boq {
         quantityOverride: quantity,
         symbolCount,
         detectionIds: flatIds,
+        measuredQuantity: scaled.measuredQuantity,
+        multiplier: scaled.multiplier,
       }),
     );
   }
@@ -233,6 +241,8 @@ export function computeBoq(input: ComputeBoqInput): Boq {
   }).length;
   if (unclassifiedCount > 0) warnings.push(BOQ_WARNING_UNCLASSIFIED);
   if (needsReviewCount > 0) warnings.push(BOQ_WARNING_NEEDS_REVIEW);
+  const sheetUnassignedCount = countable.filter((d) => d.reasons.includes('sheet_unassigned')).length;
+  if (sheetUnassignedCount > 0) warnings.push(BOQ_WARNING_SHEET_UNASSIGNED(sheetUnassignedCount));
 
   const uniqueWarnings = [...new Set(warnings)];
 
@@ -293,9 +303,31 @@ function scopeDetectionsForBoq(input: ComputeBoqInput): {
 function buildFloorMap(sheets: readonly SheetDto[]): Map<string, string | null> {
   const m = new Map<string, string | null>();
   for (const s of sheets) {
-    m.set(s.sheetKey, s.floorLabel ?? s.floorHint ?? null);
+    m.set(s.sheetKey, s.floorLabel ?? null);
   }
   return m;
+}
+
+function scaledCount(
+  cluster: readonly { sheetKey: string }[],
+  multipliers: ReadonlyMap<string, number> | undefined,
+): { quantity: number; measuredQuantity: number; multiplier?: number } {
+  const measuredQuantity = cluster.length;
+  if (!multipliers || multipliers.size === 0) {
+    return { quantity: measuredQuantity, measuredQuantity };
+  }
+  let quantity = 0;
+  const used = new Set<number>();
+  for (const row of cluster) {
+    const factor = multipliers.get(row.sheetKey) ?? 1;
+    used.add(factor);
+    quantity += factor;
+  }
+  return {
+    quantity,
+    measuredQuantity,
+    multiplier: used.size === 1 ? [...used][0] : undefined,
+  };
 }
 
 function bucketKey(mode: string, typeKey: string | null, floor: string | null, areaId: string | null, ruleId: string): string {
@@ -406,6 +438,8 @@ function buildQuantityLine(input: {
   quantityOverride?: number;
   symbolCount?: number;
   detectionIds?: string[];
+  measuredQuantity?: number;
+  multiplier?: number;
 }): BoqLine {
   const quantity = input.quantityOverride ?? (input.rule.mode === 'group_by_proximity' ? 1 : input.cluster.length);
   return {
@@ -424,6 +458,8 @@ function buildQuantityLine(input: {
     lineKind: input.lineKind,
     unit: input.unit,
     quantity,
+    measuredQuantity: input.measuredQuantity,
+    multiplier: input.multiplier,
     symbolCount: input.symbolCount,
     floor: input.floor,
     areaId: input.areaId,
@@ -560,7 +596,8 @@ function buildUnclassifiedLine(
     category: 'unknown',
     lineKind: 'manual',
     unit: "יח'",
-    quantity: cluster.length,
+    quantity: scaledCount(cluster, undefined).quantity,
+    measuredQuantity: cluster.length,
     floor: rep.floor ?? null,
     areaId: rep.areaId,
     ruleId: null,
@@ -620,11 +657,15 @@ function buildCompleteness(sheets: readonly SheetDto[], warnings: string[]): Boq
     if (!s.scale.verified) scaleUnverifiedSheets.push(s.sheetKey);
     for (const xref of s.xrefsMissing) {
       const label = xref.path ? `${xref.name} (${xref.path})` : xref.name;
-      if (!xrefsMissing.includes(label)) {
-        xrefsMissing.push(label);
-        warnings.push(BOQ_WARNING_XREF_MISSING(label));
-      }
+      if (!xrefsMissing.includes(label)) xrefsMissing.push(label);
     }
+    for (const xref of s.xrefRefs ?? []) {
+      const label = xref.path ? `${xref.name} (${xref.path})` : xref.name;
+      if (!xrefsMissing.includes(label)) xrefsMissing.push(label);
+    }
+  }
+  if (xrefsMissing.length > 0) {
+    warnings.push(BOQ_WARNING_HOST_FILE_ONLY);
   }
 
   return {
@@ -654,7 +695,7 @@ function appendLinearLines(
     }
     const sheet = sheets.find((s) => s.sheetKey === item.sheetKey);
     const cat = item.typeKey ? catalogMap.get(item.typeKey) : undefined;
-    const floor = sheet?.floorLabel ?? sheet?.floorHint ?? null;
+    const floor = item.reasons?.includes('sheet_unassigned') ? null : (sheet?.floorLabel ?? null);
     lines.push({
       key: lineKey({
         lineKind: 'length',

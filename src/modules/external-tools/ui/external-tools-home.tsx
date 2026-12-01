@@ -9,10 +9,13 @@ import { cn } from '@/shared/ui/cn';
 import {
   indexLocalFiles,
   isAnalysisDrawingName,
+  isCompanionName,
   isDrawingName,
   type IndexedLocalFile,
   type LocalFileRow,
 } from '../domain/local-files';
+import { analysisDrawingsOf, resolveExternalTakeoffHost } from '../domain/takeoff-host';
+import { formatElapsedClock } from '@/modules/electrical-takeoff/ui/takeoff-job-progress-logic';
 import { applyXrefReportState, manualChoiceKey, xrefReportsEqual } from '../domain/identity';
 import { PART_SIZE } from '../domain/session-rules';
 import {
@@ -57,12 +60,36 @@ const Viewer = dynamic(
   { ssr: false },
 );
 
-function firstHostId(list: readonly LocalFileRow[]): string | null {
-  const drawing = list.find((row) => isAnalysisDrawingName(row.name));
-  return drawing?.logicalId ?? null;
+function hostRows(list: readonly LocalFileRow[]) {
+  return list.map((row) => ({ logicalId: row.logicalId, name: row.name }));
 }
 
 const fileAccept = '.dwg,.dxf,.pdf,.ctb,.stb,.pcp,.pc3,.bak,.zip';
+const REVIEW_SESSION_KEY = 'exlfy-external-review';
+const FOLDER_REATTACH_NOTICE =
+  'כדי להציג את התוכנית והרקעים, בחרו שוב את אותה תיקייה. הסיווגים, העריכות והכמויות נשמרו.';
+
+type StoredReview = { readonly sessionId: string; readonly hostName: string | null };
+
+function readStoredReview(): StoredReview | null {
+  try {
+    const raw = sessionStorage.getItem(REVIEW_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredReview;
+    if (!parsed?.sessionId) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredReview(sessionId: string | null, hostName: string | null) {
+  if (!sessionId) {
+    sessionStorage.removeItem(REVIEW_SESSION_KEY);
+    return;
+  }
+  sessionStorage.setItem(REVIEW_SESSION_KEY, JSON.stringify({ sessionId, hostName }));
+}
 
 export function ExternalToolsHome({
   canView,
@@ -87,6 +114,10 @@ export function ExternalToolsHome({
   >([]);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [cloudOpen, setCloudOpen] = useState(false);
+  const [hostPickPurpose, setHostPickPurpose] = useState<'view' | 'takeoff' | null>(null);
+  const [takeoffStartedAt, setTakeoffStartedAt] = useState<string | null>(null);
+  const [takeoffPercent, setTakeoffPercent] = useState<number | null>(null);
+  const [clockMs, setClockMs] = useState(() => Date.now());
   const viewFilesRef = useRef<HTMLInputElement>(null);
   const viewFolderRef = useRef<HTMLInputElement>(null);
   const viewZipRef = useRef<HTMLInputElement>(null);
@@ -114,6 +145,13 @@ export function ExternalToolsHome({
   );
   const indexed = useMemo(() => indexLocalFiles(rows), [rows]);
   const collisions = indexed.some((row) => row.ambiguous);
+  const analysisDrawings = useMemo(() => analysisDrawingsOf(hostRows(rows)), [rows]);
+
+  useEffect(() => {
+    if (busy !== 'takeoff') return;
+    const id = window.setInterval(() => setClockMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
 
   async function collectFiles(list: FileList | File[]): Promise<LocalFileRow[]> {
     const next: LocalFileRow[] = [];
@@ -157,12 +195,24 @@ export function ExternalToolsHome({
     setHostId(logicalId);
   }
 
-  async function adoptRows(next: LocalFileRow[]): Promise<LocalFileRow[]> {
+  useEffect(() => {
+    const stored = readStoredReview();
+    if (!stored) return;
+    // sessionStorage is not available during SSR; restore the active review after mount.
+    queueMicrotask(() => {
+      setReviewSessionId(stored.sessionId);
+      setNotice(FOLDER_REATTACH_NOTICE);
+    });
+  }, []);
+
+  async function adoptRows(next: LocalFileRow[], options: { keepReview?: boolean } = {}): Promise<LocalFileRow[]> {
     setRows(next);
-    setHostId(null);
     setChoices([]);
     setReports([]);
-    setReviewSessionId(null);
+    if (!options.keepReview) {
+      setHostId(null);
+      setReviewSessionId(null);
+    }
     setBlobUrl((current) => {
       if (current) URL.revokeObjectURL(current);
       return null;
@@ -170,23 +220,48 @@ export function ExternalToolsHome({
     return next;
   }
 
+  async function attachLocalFiles(list: FileList | File[]): Promise<LocalFileRow[]> {
+    const loaded = await collectFiles(list);
+    const stored = readStoredReview();
+    const source = await adoptRows(loaded, { keepReview: Boolean(reviewSessionId || stored?.sessionId) });
+    const preferredName = stored?.hostName;
+    const preferredId = preferredName
+      ? source.find((row) => row.name === preferredName || row.relativePath.endsWith(preferredName))?.logicalId ?? null
+      : hostId;
+    const resolved = resolveExternalTakeoffHost({ source: hostRows(source), currentHostId: preferredId });
+    if (resolved.kind === 'host') setHostId(resolved.hostId);
+    if (stored?.sessionId && !reviewSessionId) setReviewSessionId(stored.sessionId);
+    setNotice(null);
+    return source;
+  }
+
   async function loadRows(list: FileList | File[]): Promise<LocalFileRow[]> {
     return adoptRows(await collectFiles(list));
   }
 
   async function startView(list?: FileList | File[]) {
+    if (reviewSessionId && list && list.length > 0) {
+      await attachLocalFiles(list);
+      return;
+    }
     if (!canView || viewLockRef.current) return;
     viewLockRef.current = true;
     setBusy('view');
     setNotice(null);
     try {
       const source = list ? await loadRows(list) : rows;
-      const nextHost = firstHostId(source);
-      if (!nextHost) {
+      const resolved = resolveExternalTakeoffHost({ source: hostRows(source), currentHostId: hostId });
+      if (resolved.kind === 'none') {
         setNotice('בחרו תוכנית DWG, DXF או PDF לצפייה.');
         return;
       }
-      openHost(nextHost, source);
+      if (resolved.kind === 'needs_pick') {
+        setHostPickPurpose('view');
+        setNotice('בחרו תוכנית ראשית אחת לצפייה. קבצי CTB ורקעים אינם תוכנית.');
+        return;
+      }
+      setHostPickPurpose(null);
+      openHost(resolved.hostId, source);
     } finally {
       viewLockRef.current = false;
       setBusy(null);
@@ -200,6 +275,8 @@ export function ExternalToolsHome({
   ) {
     lastTakeoffRef.current = { source, hostId: nextHostId, xrefChoices };
     setRetryTakeoff(false);
+    setTakeoffStartedAt(new Date().toISOString());
+    setTakeoffPercent(0);
     const fail = (message: string) => {
       setNotice(message);
       setRetryTakeoff(true);
@@ -220,7 +297,12 @@ export function ExternalToolsHome({
       return;
     }
     const sessionId = payload.sessionId;
-    for (const row of source) {
+    const uploadSource = source.filter((row) => row.logicalId === nextHostId);
+    if (uploadSource.length !== 1) {
+      fail('יש לבחור תוכנית ראשית אחת לכתב הכמויות.');
+      return;
+    }
+    for (const row of uploadSource) {
       const fileResponse = await fetch(`/api/tools/external/sessions/${sessionId}/files`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -236,18 +318,7 @@ export function ExternalToolsHome({
         return;
       }
     }
-    for (const choice of xrefChoices) {
-      const choiceResponse = await fetch(`/api/tools/external/sessions/${sessionId}/xrefs`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(choice),
-      });
-      if (!choiceResponse.ok) {
-        fail('שמירת הבחירה נכשלה. לא הופעל ניתוח.');
-        return;
-      }
-    }
-    for (const row of source) {
+    for (const row of uploadSource) {
       const hash = await sha256Hex(row.bytes);
       const partTotal = Math.max(1, Math.ceil(row.bytes.byteLength / PART_SIZE));
       for (let index = 0; index < partTotal; index += 1) {
@@ -299,8 +370,10 @@ export function ExternalToolsHome({
       const sessionBody = (await sessionResponse.json().catch(() => null)) as {
         status?: string;
         message?: string | null;
+        percent?: number | null;
         error?: string;
       } | null;
+      if (typeof sessionBody?.percent === 'number') setTakeoffPercent(sessionBody.percent);
       const decision = decideExternalTakeoffPoll({
         httpStatus: sessionResponse.status,
         status: sessionBody?.status,
@@ -332,6 +405,8 @@ export function ExternalToolsHome({
           await new Promise((resolve) => setTimeout(resolve, 400));
         }
         if (opened) {
+          const hostName = source.find((row) => row.logicalId === nextHostId)?.name ?? null;
+          writeStoredReview(sessionId, hostName);
           setReviewSessionId(sessionId);
           setRetryTakeoff(false);
           setNotice('התוצאה נקלטת. מסך הסקירה הקיים מציג את הגיליונות ואת כתב הכמויות.');
@@ -365,6 +440,10 @@ export function ExternalToolsHome({
   }
 
   async function startTakeoff(list?: FileList | File[]) {
+    if ((reviewSessionId || readStoredReview()) && list && list.length > 0) {
+      await attachLocalFiles(list);
+      return;
+    }
     if (!canTakeoff || takeoffLockRef.current) return;
     const picked = list ? Array.from(list) : [];
     if (picked.length) {
@@ -387,13 +466,19 @@ export function ExternalToolsHome({
         return;
       }
       const source = picked.length ? await adoptRows(loaded) : loaded;
-      const nextHost = firstHostId(source);
-      if (!nextHost) {
+      const resolved = resolveExternalTakeoffHost({ source: hostRows(source), currentHostId: hostId });
+      if (resolved.kind === 'none') {
         setNotice('בחרו תוכנית כדי להפיק כתב כמויות.');
         return;
       }
-      setHostId(nextHost);
-      await runTakeoff(source, nextHost, list ? [] : choices);
+      if (resolved.kind === 'needs_pick') {
+        setHostPickPurpose('takeoff');
+        setNotice('בחרו תוכנית ראשית אחת. שאר הקבצים ישמשו כרקע בלבד.');
+        return;
+      }
+      setHostPickPurpose(null);
+      setHostId(resolved.hostId);
+      await runTakeoff(source, resolved.hostId, list ? [] : choices);
     } finally {
       takeoffLockRef.current = false;
       setBusy(null);
@@ -428,6 +513,14 @@ export function ExternalToolsHome({
   }
 
   function onTakeoffCardClick() {
+    if (!reviewSessionId) {
+      const stored = readStoredReview();
+      if (stored && rows.length > 0) {
+        setReviewSessionId(stored.sessionId);
+        setNotice(null);
+        return;
+      }
+    }
     if (rows.length > 0) {
       void startTakeoff();
       return;
@@ -482,13 +575,21 @@ export function ExternalToolsHome({
       }
       const source = await adoptRows(next);
       const preferred = collected.hostRelativePath;
-      const nextHost =
-        (preferred ? source.find((row) => row.relativePath === preferred)?.logicalId : null) ??
-        firstHostId(source);
-      if (!nextHost) {
+      const preferredId = preferred ? source.find((row) => row.relativePath === preferred)?.logicalId ?? null : null;
+      const resolved = resolveExternalTakeoffHost({
+        source: hostRows(source),
+        currentHostId: preferredId,
+      });
+      if (resolved.kind === 'none') {
         setNotice('לא נמצאה תוכנית לפתיחה.');
         return;
       }
+      if (resolved.kind === 'needs_pick') {
+        setHostPickPurpose(purpose);
+        setNotice('בחרו תוכנית ראשית אחת.');
+        return;
+      }
+      const nextHost = resolved.hostId;
       if (purpose === 'view') {
         openHost(nextHost, source);
         setNotice(null);
@@ -762,14 +863,97 @@ export function ExternalToolsHome({
               className="min-w-0 rounded-md border border-[var(--pf-border-default)] p-3"
             >
               <p className="break-words text-sm">{row.relativePath}</p>
-              {canView ? (
-                <Button type="button" variant="secondary" className="mt-2" onClick={() => openHost(row.logicalId)}>
+              {canView && isAnalysisDrawingName(row.name) ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="mt-2"
+                  data-testid="external-tools-open-host"
+                  onClick={() => {
+                    setHostPickPurpose(null);
+                    openHost(row.logicalId);
+                  }}
+                >
                   פתיחה לצפייה
                 </Button>
+              ) : null}
+              {canTakeoff && isAnalysisDrawingName(row.name) ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="mt-2"
+                  data-testid="external-tools-pick-host"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setHostPickPurpose(null);
+                    setHostId(row.logicalId);
+                    void (async () => {
+                      setBusy('takeoff');
+                      try {
+                        await runTakeoff(rows, row.logicalId, choices);
+                      } finally {
+                        setBusy(null);
+                      }
+                    })();
+                  }}
+                >
+                  ניתוח תוכנית זו
+                </Button>
+              ) : null}
+              {isCompanionName(row.name) ? (
+                <p className="mt-2 text-xs text-[var(--pf-text-secondary)]">קובץ נלווה — לא נפתח במציג ולא מנותח.</p>
               ) : null}
             </li>
           ))}
         </ul>
+      ) : null}
+      {hostPickPurpose ? (
+        <div className="flex min-w-0 flex-col gap-2 rounded-md border border-[var(--pf-border-default)] p-3" data-testid="external-tools-host-pick">
+          <p className="text-sm">
+            {hostPickPurpose === 'takeoff'
+              ? 'בחרו תוכנית ראשית אחת לניתוח. שאר הקבצים בתיקייה ישמשו כרקע בלבד.'
+              : 'בחרו תוכנית ראשית אחת לצפייה.'}
+          </p>
+          <div className="flex min-w-0 flex-wrap gap-2">
+            {analysisDrawings.map((drawing) => (
+              <Button
+                key={drawing.logicalId}
+                type="button"
+                variant="secondary"
+                className="min-h-11"
+                onClick={() => {
+                  const purpose = hostPickPurpose;
+                  setHostPickPurpose(null);
+                  if (purpose === 'view') {
+                    openHost(drawing.logicalId);
+                    setNotice(null);
+                    return;
+                  }
+                  setHostId(drawing.logicalId);
+                  void (async () => {
+                    setBusy('takeoff');
+                    try {
+                      await runTakeoff(rows, drawing.logicalId, choices);
+                    } finally {
+                      setBusy(null);
+                    }
+                  })();
+                }}
+              >
+                {drawing.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {busy === 'takeoff' ? (
+        <div className="flex min-w-0 flex-col gap-1" data-testid="external-tools-takeoff-progress" role="status">
+          <p className="text-sm">
+            {typeof takeoffPercent === 'number' ? `${Math.round(takeoffPercent)}% · ` : null}
+            {formatElapsedClock(takeoffStartedAt, clockMs) ? `${formatElapsedClock(takeoffStartedAt, clockMs)} · ` : null}
+            {notice ?? 'הניתוח רץ'}
+          </p>
+        </div>
       ) : null}
       {notice ? (
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -790,13 +974,43 @@ export function ExternalToolsHome({
         </div>
       ) : null}
       {reviewSessionId ? (
-        <ExternalReview
-          sessionId={reviewSessionId}
-          hostBytes={rows.find((row) => row.logicalId === hostId)?.bytes ?? rows[0]?.bytes ?? null}
-          hostLogicalId={hostId ?? undefined}
-          indexedFiles={viewerFiles}
-          xrefChoices={choices}
-        />
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 w-full min-w-0 sm:w-auto"
+              data-testid="external-tools-close-review"
+              onClick={() => setReviewSessionId(null)}
+            >
+              סגירת סקירה
+            </Button>
+            {rows.length === 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-11 w-full min-w-0 sm:w-auto"
+                data-testid="external-tools-reattach-folder"
+                onClick={() => takeoffFolderRef.current?.click()}
+              >
+                בחירת תיקייה מחדש
+              </Button>
+            ) : null}
+          </div>
+          {rows.length === 0 ? (
+            <p className="text-sm" role="status" data-testid="external-tools-folder-reattach-notice">
+              {FOLDER_REATTACH_NOTICE}
+            </p>
+          ) : null}
+          <ExternalReview
+            sessionId={reviewSessionId}
+            hostBytes={rows.find((row) => row.logicalId === hostId)?.bytes ?? rows[0]?.bytes ?? null}
+            hostLogicalId={hostId ?? undefined}
+            indexedFiles={viewerFiles}
+            xrefChoices={choices}
+            wasmReady={wasmReady}
+          />
+        </div>
       ) : null}
       {blobUrl && hostId ? (
         <div className="flex h-[min(70dvh,32rem)] min-h-[420px] min-w-0 flex-col overflow-hidden">

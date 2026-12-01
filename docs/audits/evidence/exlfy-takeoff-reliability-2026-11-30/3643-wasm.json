@@ -1,0 +1,39 @@
+{
+  "ok": true,
+  "segmentCount": 329592,
+  "nFloats": 2636736,
+  "fullExtent": [
+    -20658.838684574606,
+    -8668.374846893596,
+    20658.83868457461,
+    8668.374846893596
+  ],
+  "resolvedXrefs": 0,
+  "rendered": {
+    "Arc": 542,
+    "Attrib": 149,
+    "Circle": 2703,
+    "Dimension(via *D block)": 378,
+    "Ellipse": 56,
+    "Hatch": 894,
+    "Insert(expanded)": 3323,
+    "Leader": 77,
+    "Line": 38091,
+    "LwPolyline": 2663,
+    "MText": 392,
+    "MultiLeader": 40,
+    "Point": 1214,
+    "Solid": 49,
+    "Spline": 1,
+    "Text": 3145,
+    "Wipeout": 2
+  },
+  "error": null,
+  "unavailableTrigger": null,
+  "onUnavailableContract": "takeoff-dwg-plan calls onUnavailable when message === source_unavailable",
+  "xrefInject": {
+    "vtk100": 2,
+    "vtk103": 3
+  },
+  "wasmBytes": 5887448
+}

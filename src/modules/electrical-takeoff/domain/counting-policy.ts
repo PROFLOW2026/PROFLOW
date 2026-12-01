@@ -17,6 +17,8 @@ export function isUserExcludedFromBoq(detection: Pick<EffectiveDetection, 'reaso
  * Enlarged details and overview viewports stay out until an explicit include exists.
  * There is no include edit yet, so those reasons are not countable.
  * `same_floor_multi_sheet` stays countable — sheets are not merged and no floor multiplier is invented.
+ * `sheet_unassigned` stays countable once in the total BOQ with an unknown floor.
+ * Do not invent F0 or require a sheet pick to keep the quantity.
  */
 export function isDetectionCountable(d: EffectiveDetection): boolean {
   if (d.reasons.some((r) => ALWAYS_NON_COUNTABLE.has(r))) return false;

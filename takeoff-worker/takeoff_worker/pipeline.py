@@ -32,6 +32,7 @@ from .engine_api import (
     merge_conversion_integrity,
     merge_sources_scanned,
 )
+from .merge.detection_union import absorb_detection, detection_copy_key
 from .merge.pdf_dwg import merge_pdf_dwg_pair
 from .merge.unpaired import apply_unpaired_pdf_policy
 from .merge.sheet_pair import filter_detections, index_dwg_by_sheet, pick_dwg_sheet_for_pdf
@@ -239,53 +240,15 @@ def run_job(
                         log.info("legend templates from %s: %s (total %s)", wf.fileId, len(added), len(legend_templates))
             elif wf.kind in ("dwg", "dxf") and dwg_engine:
                 prog("extract", file_base, f"DWG {wf.name}", file_id=wf.fileId)
-                xref_paths = {}
-                for xr in wf.xrefs:
-                    try:
-                        xp = download(xr.downloadUrl, workdir / f"xr_{wf.fileId}_{xr.name}")
-                        xref_paths[xr.name] = str(xp)
-                    except OSError:
-                        warnings.append(
-                            WorkerWarning(code="xref_missing", severity="warning", message=f"xref חסר: {xr.name}", fileId=wf.fileId)
-                        )
-                anchor_mode = bool(getattr(request.options, "resolveXrefByAnchor", False))
-
-                def fetch_xref(name: str, saved_path: str, anchor: str):
-                    xref_url = getattr(request.callback, "xrefUrl", None)
-                    if not xref_url or (not saved_path and not anchor_mode):
-                        return None
-                    from urllib.parse import urlencode
-
-                    parent_id = anchor if anchor_mode and anchor else wf.fileId
-                    query_args = {"fileId": parent_id, "path": saved_path, "anchor": anchor}
-                    if anchor_mode:
-                        query_args["block"] = name
-                    query = urlencode(query_args)
-                    joiner = "&" if "?" in xref_url else "?"
-                    suffix = Path(saved_path).suffix.lower()
-                    if suffix not in {".dxf", ".dwg"}:
-                        suffix = ".bin"
-                    dest = workdir / f"xr_{wf.fileId}_{abs(hash((anchor, saved_path))) & 0xFFFFFFFF}{suffix}"
-                    try:
-                        download(xref_url + joiner + query, dest)
-                    except OSError:
-                        return None
-                    if not dest.is_file() or dest.stat().st_size <= 0:
-                        return None
-                    marker = dest.with_name(dest.name + ".xid")
-                    identity = marker.read_text(encoding="utf-8").strip() if marker.is_file() else saved_path
-                    return str(dest), dest.stat().st_size, identity or saved_path
-
                 out = dwg_engine.analyze(
                     str(path),
                     wf.fileId,
                     kind=wf.kind,
-                    xref_paths=xref_paths,
+                    xref_paths={},
                     options=request.options,
                     library=request.symbolLibrary,
                     sheet_keys=sk,
                     progress=lambda st, pct, msg: prog("extract", _pct(file_base, 12, pct / 100), msg, file_id=wf.fileId),
-                    xref_fetch=fetch_xref,
                 )
                 outputs[wf.fileId] = out
                 engine_versions.update(out.versions)
@@ -300,6 +263,11 @@ def run_job(
             errors.append(WorkerError(code="file_failed", message=str(exc), fileId=wf.fileId))
         finally:
             extract_stats[f"timing_extract_{wf.fileId}_sec"] = time.perf_counter() - t_file
+            out_for_stats = outputs.get(wf.fileId)
+            if out_for_stats is not None:
+                for key, value in out_for_stats.stats.items():
+                    if str(key).startswith("timing_"):
+                        extract_stats[f"{wf.fileId}_{key}"] = float(value)
     timings["extract"] = time.perf_counter() - t_extract
     prog("extract", 32, "השלמת חילוץ סמלים")
 
@@ -383,7 +351,11 @@ def run_job(
     prog("classify", 78, f"סווגו {classified_n}/{len(detections)}")
 
     t_merge = time.perf_counter()
-    prog("merge", 82, "מיזוג PDF/DWG")
+    pairing = request.pairing or []
+    if pairing:
+        prog("merge", 82, "מיזוג PDF/DWG")
+    else:
+        prog("assemble", 82, "הרכבת תוצאות")
     stats: dict[str, float] = {
         "timing_download_sec": timings["download"],
         "timing_extract_sec": timings["extract"],
@@ -415,8 +387,8 @@ def run_job(
         for s in sheets:
             sheets_by_file[s.fileId].append(s)
 
-        merged_all: list[WorkerDetection] = []
-        consumed: set[str] = set()
+        merged_bucket: dict[tuple[str, str], WorkerDetection] = {}
+        consumed: set[tuple[str, str]] = set()
 
         pdf_name_by_id = {f.fileId: f.name for f in request.files}
 
@@ -437,6 +409,15 @@ def run_job(
                     dwg_detections_by_sheet=dwg_by_sheet,
                 )
                 if dwg_sheet is None:
+                    warnings.append(
+                        WorkerWarning(
+                            code="merge_skipped",
+                            severity="warning",
+                            message=f"אין התאמת גיליון מאומתת בין {pdf_sheet.name} ל-DWG. המיזוג לא בוצע.",
+                            fileId=pdf_id,
+                            sheetKey=pdf_sheet.sheetKey,
+                        )
+                    )
                     continue
                 prog(
                     "merge",
@@ -467,11 +448,12 @@ def run_job(
                         dwg_sheet=dwg_sheet,
                         dwg_source_path=str(paths.get(dwg_id)) if dwg_id in paths else None,
                     )
-                    merged_all.extend(merged)
+                    for row in merged:
+                        absorb_detection(merged_bucket, row)
                     warnings.extend(merge_warn)
                     stats.update({k if k.startswith("merge_") else f"merge_{k}": v for k, v in merge_stats.items()})
-                    consumed.update(d.id for d in pdf_dets)
-                    consumed.update(d.id for d in dwg_dets)
+                    consumed.update(detection_copy_key(d) for d in pdf_dets)
+                    consumed.update(detection_copy_key(d) for d in dwg_dets)
                 except Exception as exc:  # noqa: BLE001
                     log.exception("merge failed %s", pdf_sheet.sheetKey)
                     warnings.append(
@@ -483,15 +465,15 @@ def run_job(
                             sheetKey=pdf_sheet.sheetKey,
                         )
                     )
-                    merged_all.extend(d.model_copy(deep=True) for d in pdf_dets)
-                    merged_all.extend(d.model_copy(deep=True) for d in dwg_dets)
-                    consumed.update(d.id for d in pdf_dets)
-                    consumed.update(d.id for d in dwg_dets)
+                    for row in (*pdf_dets, *dwg_dets):
+                        absorb_detection(merged_bucket, row.model_copy(deep=True))
+                    consumed.update(detection_copy_key(d) for d in pdf_dets)
+                    consumed.update(detection_copy_key(d) for d in dwg_dets)
 
         for d in detections:
-            if d.id not in consumed:
-                merged_all.append(d)
-        detections = merged_all
+            if detection_copy_key(d) not in consumed:
+                absorb_detection(merged_bucket, d)
+        detections = list(merged_bucket.values())
     else:
         tagged, unpaired_warn = apply_unpaired_pdf_policy(detections, request.files)
         warnings.extend(unpaired_warn)

@@ -1,0 +1,14 @@
+{
+  "testData": true,
+  "notGt": true,
+  "mark": "[TEST-ACCEPT]",
+  "atIso": "2026-11-30T23:28:54.701Z",
+  "payload": {
+    "analysisId": "c3025456-ab2e-4aea-9f46-3ea14b9f2a0b",
+    "jobStatus": "succeeded",
+    "detections": 1717,
+    "linear": 388,
+    "isolatedBuild": "isolated-test",
+    "prodBuild": "53a115b8a5b785afa84af2e78618d0066d984c16"
+  }
+}

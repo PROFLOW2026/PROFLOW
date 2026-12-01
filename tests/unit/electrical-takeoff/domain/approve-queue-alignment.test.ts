@@ -189,9 +189,9 @@ describe('approve vs exception queue alignment', () => {
       workerDet({
         id: 'silent-gap',
         sheetKey: 'p1',
-        typeKey: 'light.point',
-        reasons: ['sheet_unassigned'],
-        classifiedBy: 'legend_text',
+        typeKey: null,
+        reasons: ['possible_duplicate', 'unclassified'],
+        classifiedBy: 'none',
       }),
       { needsReview: true, status: 'suggested' },
     );
