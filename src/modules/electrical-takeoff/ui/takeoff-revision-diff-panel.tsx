@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import type { CatalogType, RevisionBoqDiffRow, TakeoffApprovalSummary } from '../domain/contracts';
+import { TakeoffHelpButton } from './takeoff-help';
 import { useTakeoffApi } from './api-provider';
 import {
   formatRevisionQuantity,
@@ -110,9 +111,12 @@ function TakeoffRevisionDiffPanelInner({
       className="min-w-0 max-w-full space-y-2"
       data-testid="takeoff-revision-diff"
     >
-      <div className="min-w-0">
-        <p className="text-xs font-semibold text-[var(--pf-text-primary)]">{t('revisions.title')}</p>
-        <p className="text-[11px] text-[var(--pf-text-muted)]">{t('revisions.hint')}</p>
+      <div className="flex min-w-0 items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-[var(--pf-text-primary)]">{t('revisions.title')}</p>
+          <p className="text-[11px] text-[var(--pf-text-muted)]">{t('revisions.hint')}</p>
+        </div>
+        <TakeoffHelpButton topic="revisions" size="sm" />
       </div>
 
       {loadingApprovals ? (

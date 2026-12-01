@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import heTakeoff from '@/locales/he-IL/takeoff.json';
+import heCommon from '@/locales/he-IL/common.json';
 import { TakeoffApiProvider } from '@/modules/electrical-takeoff/ui/api-provider';
 import { TakeoffRevisionDiffPanel } from '@/modules/electrical-takeoff/ui/takeoff-revision-diff-panel';
 import { createMockTakeoffApi } from '@/modules/electrical-takeoff/ui/mock-api';
@@ -10,7 +11,7 @@ import type { RevisionBoqDiffRow, TakeoffClientApi } from '@/modules/electrical-
 
 function wrap(ui: ReactNode) {
   return (
-    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff }}>
+    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff, common: heCommon }}>
       <div dir="rtl" className="min-w-0 max-w-full overflow-x-hidden">
         {ui}
       </div>

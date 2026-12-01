@@ -14,6 +14,7 @@ import {
   parseBoqTemplateChapters,
 } from '../domain/boq-template';
 import { useTakeoffApi } from './api-provider';
+import { TakeoffHelpButton } from './takeoff-help';
 
 function emptyDocument(): BoqTemplateDocument {
   return {
@@ -146,8 +147,13 @@ function TakeoffBoqTemplateDialogBody({
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-2 sm:items-center" role="dialog" aria-modal>
       <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4">
-        <h2 className="text-base font-semibold">{t('boqTemplate.title')}</h2>
-        <p className="mt-1 text-xs text-[var(--pf-text-muted)]">{t('boqTemplate.hint')}</p>
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-semibold">{t('boqTemplate.title')}</h2>
+            <p className="mt-1 text-xs text-[var(--pf-text-muted)]">{t('boqTemplate.hint')}</p>
+          </div>
+          <TakeoffHelpButton topic="template" />
+        </div>
         {summaries.length > 0 ? (
           <p className="mt-1 text-xs text-[var(--pf-text-muted)]">
             {t('boqTemplate.versionCount', { count: summaries.length })}

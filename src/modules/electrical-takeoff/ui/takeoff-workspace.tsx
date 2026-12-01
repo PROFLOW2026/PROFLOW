@@ -9,7 +9,6 @@ import {
   Check,
   Download,
   Eraser,
-  Info,
   MousePointer2,
   Pencil,
   PlusCircle,
@@ -35,6 +34,7 @@ import { colorForDetection, initialWorkspaceState, type TypeFilterState } from '
 import { TakeoffTypeFilterChips } from './takeoff-type-filter-chips';
 import { TakeoffBoqPanel } from './takeoff-boq-panel';
 import { TakeoffDetectionSheet } from './takeoff-detection-sheet';
+import { TakeoffHelpButton } from './takeoff-help';
 import { TakeoffLimitationsBanner } from './takeoff-limitations-banner';
 import { TakeoffSheetControls } from './takeoff-sheet-controls';
 import { TakeoffSheetsPanel } from './takeoff-sheets-panel';
@@ -118,7 +118,6 @@ export function TakeoffWorkspace({
   const [exportBusy, setExportBusy] = useState<string | null>(null);
   const [exportLinks, setExportLinks] = useState<Partial<Record<'xlsx' | 'boq-pdf' | 'annotated-pdf', { url: string; fileName: string }>>>({});
   const [showUnclassifiedBoq, setShowUnclassifiedBoq] = useState(true);
-  const [infoOpen, setInfoOpen] = useState(false);
   const [planExpanded, setPlanExpanded] = useState(false);
   const [dwgDownKey, setDwgDownKey] = useState<string | null>(null);
   const [focusMode, setFocusMode] = useState<'split' | 'plan' | 'table'>('split');
@@ -515,61 +514,6 @@ export function TakeoffWorkspace({
 
   return (
     <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 shrink-0 flex-col overflow-x-hidden lg:h-[calc(100dvh-11rem)] lg:max-h-[calc(100dvh-11rem)] lg:flex-none lg:overflow-y-hidden">
-      {infoOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" role="dialog" aria-modal aria-label={t('workspace.info')}>
-          <div className="max-h-[80dvh] w-full max-w-lg overflow-y-auto rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">{t('workspace.info')}</h2>
-              <Button type="button" variant="ghost" className="min-h-11" onClick={() => setInfoOpen(false)}>
-                {t('common.close')}
-              </Button>
-            </div>
-            <p className="mb-2 text-xs text-[var(--pf-text-secondary)]">
-              {t('boq.markCounts', { total: census.total, typed: census.typed, untyped: census.untyped })}
-              {census.typedNeedingCheck > 0 ? ` · ${t('boq.typedNeedCheck', { count: census.typedNeedingCheck })}` : ''}
-              {census.confidenceNone > 0 || census.confidenceLow > 0
-                ? ` · ${t('boq.confidenceSplit', { none: census.confidenceNone, low: census.confidenceLow })}`
-                : ''}
-            </p>
-            <p className="mb-2 text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-job-meta">
-              {t('workspace.jobFinished', {
-                time: view.lastJob?.finishedAtIso
-                  ? new Date(view.lastJob.finishedAtIso).toLocaleString('he-IL')
-                  : t('workspace.unknown'),
-              })}
-              {' · '}
-              {t('workspace.workerBuild', {
-                build:
-                  typeof view.workerStats.workerBuild === 'string'
-                    ? view.workerStats.workerBuild
-                    : t('workspace.unknown'),
-              })}
-            </p>
-            <TakeoffLimitationsBanner
-              view={state.view}
-              onFocusSheet={(sheetKey) => {
-                const target = state.view?.sheets.find((sh) => sh.sheetKey === sheetKey) ?? state.view?.sheets[0];
-                if (!target) return;
-                setInfoOpen(false);
-                setSideTab('sheet');
-                setState((s) => ({ ...s, activeSheetKey: sheetRefId(target), mobilePanel: 'plan' }));
-              }}
-              onOpenSheetsPanel={() => {
-                setInfoOpen(false);
-                setSideTab('sheet');
-                setFocusMode('split');
-                setState((s) => ({ ...s, mobilePanel: 'boq' }));
-              }}
-              onOpenPairing={() => {
-                setInfoOpen(false);
-                setSideTab('sheet');
-                setFocusMode('split');
-                setState((s) => ({ ...s, mobilePanel: 'boq' }));
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
       {conflictBanner ? <TakeoffConflictBanner message={conflictBanner} onDismiss={() => setConflictBanner(null)} /> : null}
       {state.saveNotice ? (
         <p className="border-b border-[var(--pf-border-default)] bg-[var(--pf-bg-muted)] px-3 py-1 text-xs text-[var(--pf-text-secondary)]" role="status">
@@ -716,9 +660,30 @@ export function TakeoffWorkspace({
             <li className={view.summary.status === 'approved' ? 'font-semibold text-[var(--pf-text-primary)]' : ''}>{t('workspace.stepExcel')}</li>
           </ol>
           {actionHint ? <span className="text-xs text-[var(--pf-status-warning-fg)]" data-testid="takeoff-export-block-reason">{actionHint}</span> : null}
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0" aria-label={t('workspace.info')} onClick={() => setInfoOpen(true)}>
-            <Info className="size-4" />
-          </Button>
+          <TakeoffHelpButton
+            topic="workspace"
+            footer={
+              <TakeoffLimitationsBanner
+                view={state.view}
+                onFocusSheet={(sheetKey) => {
+                  const target = state.view?.sheets.find((sh) => sh.sheetKey === sheetKey) ?? state.view?.sheets[0];
+                  if (!target) return;
+                  setSideTab('sheet');
+                  setState((s) => ({ ...s, activeSheetKey: sheetRefId(target), mobilePanel: 'plan' }));
+                }}
+                onOpenSheetsPanel={() => {
+                  setSideTab('sheet');
+                  setFocusMode('split');
+                  setState((s) => ({ ...s, mobilePanel: 'boq' }));
+                }}
+                onOpenPairing={() => {
+                  setSideTab('sheet');
+                  setFocusMode('split');
+                  setState((s) => ({ ...s, mobilePanel: 'boq' }));
+                }}
+              />
+            }
+          />
         </div>
         <div className="flex min-w-0 flex-wrap gap-1 overflow-x-hidden px-2 lg:flex-nowrap lg:overflow-x-auto">
             {state.view.sheets.map((s) => {

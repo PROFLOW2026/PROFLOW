@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { TakeoffHelpButton } from '@/modules/electrical-takeoff/ui/takeoff-help';
 import { pressableClassName } from '@/components/ui/pressable';
 import { cn } from '@/shared/ui/cn';
 import {
@@ -650,9 +651,12 @@ export function ExternalToolsHome({
       data-testid="external-tools-home"
       data-client-ready={clientReady ? '1' : '0'}
     >
-      <header className="min-w-0">
-        <h1 className="text-xl font-semibold">כלים מקצועיים</h1>
-        <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">שתי פעולות נפרדות: צפייה בתוכנית, או הפקת כתב כמויות.</p>
+      <header className="flex min-w-0 items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold">כלים מקצועיים</h1>
+          <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">שתי פעולות נפרדות: צפייה בתוכנית, או הפקת כתב כמויות.</p>
+        </div>
+        <TakeoffHelpButton topic="tools" />
       </header>
       <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
         {canView ? (

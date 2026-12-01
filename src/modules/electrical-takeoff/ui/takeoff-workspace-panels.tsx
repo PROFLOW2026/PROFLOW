@@ -18,6 +18,7 @@ import { useTakeoffApi } from './api-provider';
 import { blurSelectOnWheel } from './blur-select-on-wheel';
 import { importLibraryFilesIndependent } from './library-import-client';
 import { TakeoffBoqTemplateDialog } from './takeoff-boq-template-dialog';
+import { TakeoffHelpButton } from './takeoff-help';
 import { TakeoffTypePicker, type TakeoffCatalogMutations } from './takeoff-type-picker';
 
 const RULE_MODES: MeasurementRule['mode'][] = ['count_each', 'group_by_proximity', 'exclude'];
@@ -617,9 +618,12 @@ export function TakeoffLibraryDialog({
     >
       <div className="flex h-[min(90dvh,100%)] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)]">
         <div className="shrink-0 border-b border-[var(--pf-border-default)] p-4">
-        <h2 id="takeoff-library-dialog-title" className="text-base font-semibold text-[var(--pf-text-primary)]">
-          {t('library.title')}
-        </h2>
+        <div className="flex min-w-0 items-start gap-2">
+          <h2 id="takeoff-library-dialog-title" className="min-w-0 flex-1 text-base font-semibold text-[var(--pf-text-primary)]">
+            {t('library.title')}
+          </h2>
+          <TakeoffHelpButton topic="library" />
+        </div>
         <div className="mt-2 flex min-w-0 flex-col gap-2">
           {offices.length > 0 ? (
             <label className="flex min-w-0 flex-col gap-1 text-xs">

@@ -13,6 +13,7 @@ import type {
 import type { TakeoffDesignOffice } from '../domain/contracts';
 import { useTakeoffApi } from './api-provider';
 import { uploadFileInChunks, validateTakeoffFile, type ChunkUploadProgress } from './upload-client';
+import { TakeoffHelpButton } from './takeoff-help';
 import { TakeoffJobProgress } from './takeoff-job-progress';
 import { buildWizardSheetSelection } from './wizard-sheet-selection';
 import { blurSelectOnWheel } from './blur-select-on-wheel';
@@ -342,7 +343,10 @@ export function TakeoffUploadWizard({
     >
       <div className="flex max-h-[min(92dvh,100%)] w-full min-w-0 max-w-[min(32rem,100vw)] flex-col overflow-hidden rounded-t-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] sm:rounded-xl">
         <header className="flex min-w-0 items-center justify-between gap-2 border-b border-[var(--pf-border-default)] px-4 py-3">
-          <h2 className="min-w-0 truncate text-base font-semibold">{t('upload.title')}</h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="min-w-0 truncate text-base font-semibold">{t('upload.title')}</h2>
+            <TakeoffHelpButton topic="files" />
+          </div>
           <Button
             type="button"
             variant="ghost"

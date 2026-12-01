@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import heTakeoff from '@/locales/he-IL/takeoff.json';
+import heCommon from '@/locales/he-IL/common.json';
 import type { TakeoffEdit } from '@/modules/electrical-takeoff/domain/contracts';
 import { exportTakeoffBoqXlsx } from '@/modules/electrical-takeoff/application/export-xlsx';
 import { TakeoffApiProvider } from '@/modules/electrical-takeoff/ui/api-provider';
@@ -12,7 +13,7 @@ import { TakeoffWorkspace } from '@/modules/electrical-takeoff/ui/takeoff-worksp
 
 function wrap(ui: ReactNode) {
   return (
-    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff }}>
+    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff, common: heCommon }}>
       <div dir="rtl">{ui}</div>
     </NextIntlClientProvider>
   );

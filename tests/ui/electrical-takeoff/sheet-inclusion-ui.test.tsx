@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import heTakeoff from '@/locales/he-IL/takeoff.json';
+import heCommon from '@/locales/he-IL/common.json';
 import { TakeoffApiProvider } from '@/modules/electrical-takeoff/ui/api-provider';
 import { createMockTakeoffApi, DEMO_PROJECT_ID, REAL7155_ANALYSIS_ID, resetTakeoffMockStore } from '@/modules/electrical-takeoff/ui/mock-api';
 import { TakeoffWorkspace } from '@/modules/electrical-takeoff/ui/takeoff-workspace';
 
 function wrap(ui: ReactNode) {
   return (
-    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff }}>
+    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff, common: heCommon }}>
       <div dir="rtl" className="max-w-[390px] overflow-x-hidden">{ui}</div>
     </NextIntlClientProvider>
   );

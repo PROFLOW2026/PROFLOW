@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import heTakeoff from '@/locales/he-IL/takeoff.json';
+import heCommon from '@/locales/he-IL/common.json';
 import { TakeoffApiProvider } from '@/modules/electrical-takeoff/ui/api-provider';
 import {
   DEMO_PROJECT_ID,
@@ -37,7 +38,7 @@ function hasLayoutContainment(className: string) {
 function wrap(ui: ReactNode, width: number = 390, design: (typeof DESIGNS)[number] = 'current') {
   const designClass = design === 'v9' ? 'pf-design-v9' : design === 'v10' ? 'pf-design-v10' : undefined;
   return (
-    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff }}>
+    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff, common: heCommon }}>
       <div
         dir="rtl"
         style={{ width }}
@@ -88,6 +89,13 @@ describe('takeoff mobile overflow containment (~390px)', () => {
     expect(screen.getByRole('application', { name: heTakeoff.viewer.aria })).toBeVisible();
     expect(screen.getByTestId('takeoff-boq-counting')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: heTakeoff.workspace.sideReview }));
+    expect(screen.getByTestId('takeoff-review-guide')).toBeVisible();
+    fireEvent.click(screen.getByTestId('takeoff-help-workspace'));
+    const helpPanel = screen.getByTestId('takeoff-help-panel-workspace');
+    expect(helpPanel.className).toContain('overflow-x-hidden');
+    expect(helpPanel.className).toContain('min-w-0');
+    fireEvent.click(screen.getByRole('button', { name: heCommon.actions.close }));
+    expect(screen.queryByTestId('takeoff-help-panel-workspace')).toBeNull();
     expect(screen.getByTestId('takeoff-review-guide')).toBeVisible();
     expect(screen.getByTestId('takeoff-guide-type')).toBeVisible();
     expect(screen.getByTestId('takeoff-guide-confirm')).toBeVisible();

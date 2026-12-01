@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import heTakeoff from '@/locales/he-IL/takeoff.json';
+import heCommon from '@/locales/he-IL/common.json';
 import { loadDefaultCatalog } from '@/modules/electrical-takeoff/domain/catalog';
 import { TakeoffTypePicker } from '@/modules/electrical-takeoff/ui/takeoff-type-picker';
 
 function wrap(ui: ReactNode) {
   return (
-    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff }}>
+    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff, common: heCommon }}>
       <div dir="rtl">{ui}</div>
     </NextIntlClientProvider>
   );

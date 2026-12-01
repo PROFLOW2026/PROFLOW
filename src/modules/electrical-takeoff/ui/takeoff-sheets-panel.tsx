@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Link2, Unlink } from 'lucide-react';
+import { TakeoffHelpButton } from './takeoff-help';
 import type { AnalysisView, SheetDto, TakeoffEdit } from '../domain/contracts';
 import {
   pairedDwgForPdf,
@@ -121,7 +122,10 @@ function TakeoffSheetsPanelInner({
       data-testid="takeoff-sheets-panel"
     >
       <header className="space-y-2 border-b border-[var(--pf-border-default)] px-3 py-2">
-        <h2 className="text-sm font-semibold">{t('sheets.title')}</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="min-w-0 flex-1 text-sm font-semibold">{t('sheets.title')}</h2>
+          <TakeoffHelpButton topic="sheets" size="sm" />
+        </div>
         <input
           type="search"
           data-testid="takeoff-sheets-filter"

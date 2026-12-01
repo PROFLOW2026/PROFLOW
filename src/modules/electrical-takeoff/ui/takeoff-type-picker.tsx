@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { TakeoffHelpButton } from './takeoff-help';
 import type {
   CatalogType,
   CatalogTypeArchiveInput,
@@ -145,6 +146,9 @@ export function TakeoffTypePicker({
 
   return (
     <div className="min-w-0 max-w-full space-y-1 overflow-x-hidden">
+      <div className="flex min-w-0 items-center justify-end">
+        <TakeoffHelpButton topic="catalog" size="sm" />
+      </div>
       <div className="flex flex-wrap gap-1">
         <button
           type="button"

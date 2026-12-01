@@ -548,7 +548,6 @@
     "job_failed": "Library scan failed. You can try again.",
     "file_type_unsupported": "Unsupported file type. Upload DWG or DXF.",
     "file_too_large": "The file is too large for a direct upload. For large files, upload in parts to an analysis and then import from the stored files.",
-    "forbidden": "You do not have permission for this action.",
     "library_type_required": "Assign a catalog accessory type before verify. unknown.unclassified cannot be verified."
   },
   "boqTemplate": {
@@ -777,6 +776,670 @@
       "multi_accessory": "Multi accessory",
       "detail_duplicate": "Detail duplicate",
       "install_unknown": "Install unknown"
+    }
+  },
+  "help": {
+    "openLabel": "Guide: {subject}",
+    "labels": {
+      "purpose": "Purpose",
+      "when": "When to use it",
+      "how": "How to do it",
+      "result": "Expected result",
+      "caution": "What to watch for",
+      "example": "Example"
+    },
+    "start": {
+      "title": "Starting a bill of quantities",
+      "sections": {
+        "what": {
+          "title": "What a bill of quantities is in this product",
+          "purpose": "An electrical bill of quantities is the list of accessories and infrastructure lengths found on the drawing, after you review and approve them.",
+          "when": "When you need quantities for an estimate, a tender, or a drawing revision.",
+          "how": "Upload a drawing, review detections, correct classifications, approve, then export Excel or PDF.",
+          "result": "A draft that updates during review, and after approval an approved bill that the project path can export.",
+          "caution": "The product suggests identification and classification. It does not replace the electrical consultant’s professional check.",
+          "example": "On a lighting drawing: luminaires, sockets and switches appear in the table; trunking appears as metres after the scale is verified."
+        },
+        "howStart": {
+          "title": "How to start",
+          "purpose": "Choose a path, choose the main electrical drawing, run analysis, then move to review.",
+          "when": "At the beginning of every new job, before classifying accessories.",
+          "how": "In a project: new analysis and file upload. In professional tools: pick a local folder or file and produce a bill of quantities.",
+          "result": "A workspace opens with the drawing, quantity table, review, sheets and exceptions.",
+          "caution": "Select the electrical drawing itself, not only an architectural background.",
+          "example": "A first-time user opens professional tools, picks one DWG, waits for analysis, and starts review."
+        },
+        "projectVsTools": {
+          "title": "Project path versus professional tools",
+          "purpose": "In a project the work is stored on the organisation project. In professional tools the work is a temporary session on local files, without creating a project.",
+          "when": "Use the project path when you need history, approvals and revisions. Use professional tools for a one-off local file.",
+          "how": "In a project open that project’s bill of quantities. In professional tools choose view or produce a bill from the computer.",
+          "result": "The same review workspace on both paths, with the same capability given the same permission.",
+          "caution": "An external session expires after six hours. A project analysis remains until you archive or delete it.",
+          "example": "An office working on several buildings in one project uses the project path. A one-off client file is handled in professional tools."
+        },
+        "whenPath": {
+          "title": "When to choose each path",
+          "purpose": "Choose by how long the work must live and whether it must be kept.",
+          "when": "Before uploading the first files.",
+          "how": "Repeat work with an office library and templates belongs in a project. A single file for a quick export belongs in professional tools.",
+          "result": "Less mixing of temporary files with analysis stored in the organisation.",
+          "caution": "You do not need a block library to start. The library only reduces repeat classification when the office reuses the same blocks.",
+          "example": "A consultant with a stable block set creates a design office and verifies the library before a run of projects."
+        },
+        "casual": {
+          "title": "A one-off bill for a first-time user",
+          "purpose": "Produce a bill from one drawing without creating a project and without an office library.",
+          "when": "When you receive a DWG or PDF for a single check.",
+          "how": "Open professional tools, produce a bill of quantities, pick the file or folder, wait for analysis, review, and export Excel or PDF before the session ends.",
+          "result": "A quantities file you can take into an estimate or tender.",
+          "caution": "The session is temporary. Without an export before it ends, the work can disappear.",
+          "example": "Open a drawings folder, pick the electrical sheet, review unclassified points, export Excel."
+        }
+      }
+    },
+    "files": {
+      "title": "Choosing drawings and files",
+      "sections": {
+        "mainFile": {
+          "title": "Choosing the main file",
+          "purpose": "State which drawing is the electrical drawing that will be counted.",
+          "when": "At upload, when a folder contains several files.",
+          "how": "Pick the electrical file as the main file. Linked files are for display only.",
+          "result": "Analysis runs on the main drawing. Backgrounds appear in the viewer when they are available.",
+          "caution": "If you pick an architectural background as the main file, symbols that are not part of the electrical design will be counted.",
+          "example": "A folder with lighting.dwg and x-arch.dwg: the main file is lighting.dwg."
+        },
+        "formats": {
+          "title": "DWG, DXF and PDF",
+          "purpose": "Work with the formats actually offered on the current path.",
+          "when": "According to the files you have.",
+          "how": "A project accepts PDF, DWG or DXF, including several files. Professional tools open local files from a folder or a ZIP.",
+          "result": "The product reads sheets, legend and symbols according to the chosen format.",
+          "caution": "PDF alone without DWG limits block accuracy. DWG is the preferred source for counting symbols.",
+          "example": "If you have DWG and PDF of the same sheet, upload both and link them in the sheets panel."
+        },
+        "folderZip": {
+          "title": "Folder or ZIP",
+          "purpose": "Load a drawing together with its linked files in one step.",
+          "when": "When the set arrives as a CAD project folder or an archive.",
+          "how": "Pick a folder or ZIP that contains the main file and the backgrounds.",
+          "result": "The product lists the files and lets you choose the electrical drawing.",
+          "caution": "A partial folder without reference files shows a missing background in the viewer, without changing the accessory count on the main drawing.",
+          "example": "A ZIP of floor drawings: pick the electrical file from the list, not the furniture file."
+        },
+        "pickPlan": {
+          "title": "Picking the electrical drawing from the folder",
+          "purpose": "Mark explicitly which file will be counted.",
+          "when": "When several DWG files sit in the same folder.",
+          "how": "In the file list, choose the electrical drawing before analysis.",
+          "result": "Only the file chosen as main enters the accessory count.",
+          "caution": "A similar file name can mislead. Check the drawing content, not only the name.",
+          "example": "In a folder with E-01.dwg and A-01.dwg, choose E-01 as the electrical drawing."
+        },
+        "xrefFiles": {
+          "title": "Linked files and backgrounds",
+          "purpose": "Understand what the viewer shows and what the bill counts.",
+          "when": "On every drawing that carries architectural references.",
+          "how": "Keep background files in the folder for context. Do not mark them as the main file.",
+          "result": "The viewer can show electrical work on an architectural background. Quantities are counted from the main drawing only.",
+          "caution": "Counting from a linked file would add accessories that are not part of the consultant’s electrical design.",
+          "example": "A socket that exists only on the architect’s drawing does not enter the electrical bill."
+        },
+        "noPdfNeeded": {
+          "title": "A PDF is not required to analyse DWG",
+          "purpose": "DWG analysis does not need a PDF in order to read blocks.",
+          "when": "When you have a complete DWG and no tidy PDF.",
+          "how": "Upload the DWG and start analysis. A PDF is optional for viewing or sheet linking.",
+          "result": "Symbols are read from the DWG. A PDF can help with the legend or display, depending on what you attached.",
+          "caution": "Attaching a PDF without linking it to a DWG sheet can create PDF-only rows that need review.",
+          "example": "Send only the lighting DWG and get a points table without waiting for the architect’s PDF."
+        },
+        "explicitMerge": {
+          "title": "Linking PDF with DWG",
+          "purpose": "Explicitly pair a PDF sheet with a DWG sheet when both represent the same design.",
+          "when": "When you have PDF and DWG of the same sheet and want to avoid double counting.",
+          "how": "At upload you can pick linked PDF and DWG. After analysis you can also link in the sheets panel. A link after upload is stored as an edit; merging detections again requires a new analysis.",
+          "result": "Matching occurrences can appear as a merge instead of two separate rows.",
+          "caution": "Without a link, an unpaired PDF may be counted separately. Do not link sheets that are not the same design.",
+          "example": "A lighting PDF for floor 2 is linked to the DWG layout of that floor, not to the legend sheet."
+        }
+      }
+    },
+    "tools": {
+      "title": "Working in professional tools",
+      "sections": {
+        "noProject": {
+          "title": "Working without creating a project",
+          "purpose": "Produce a bill of quantities or view a drawing from local files.",
+          "when": "A one-off check, a client file, or work outside an organisation project.",
+          "how": "Open professional tools and choose view or produce a bill of quantities.",
+          "result": "A temporary session opens with the viewer and the bill, according to the action you chose.",
+          "caution": "The session does not replace a saved project analysis. For ongoing work prefer the project path.",
+          "example": "A DWG arrives by email, you open it in professional tools, review, and export Excel the same day."
+        },
+        "localFiles": {
+          "title": "Opening local files",
+          "purpose": "Pick a file, folder or ZIP from the computer.",
+          "when": "When the drawings sit with the user and not in project storage.",
+          "how": "Drop files or click to choose a folder. Then pick the main electrical drawing.",
+          "result": "The files load into the session for viewing and analysis.",
+          "caution": "The browser does not keep folder access after a refresh. When you return to the session, choose the folder again so backgrounds can display.",
+          "example": "A CAD project folder with a main DWG and reference files opens as one set, and you choose which file is counted."
+        },
+        "viewVsTakeoff": {
+          "title": "View versus producing a bill",
+          "purpose": "Two separate actions: look at a drawing, or analyse quantities.",
+          "when": "According to the need at that moment.",
+          "how": "View opens the viewer without counting. Producing a bill runs analysis and then review.",
+          "result": "View does not create a quantity table. Produce creates a draft bill for review.",
+          "caution": "Do not confuse a background shown in the viewer with an accessory count.",
+          "example": "Check fit to the architectural drawing in view, then produce a bill from the electrical file."
+        },
+        "sessionTtl": {
+          "title": "How long the temporary session lasts",
+          "purpose": "Know until when the work stays available.",
+          "when": "Right after opening a session, and before a long pause.",
+          "how": "The session stays available for up to six hours from opening. It is not extended. The upload window is shorter than the read period.",
+          "result": "After expiry you cannot continue that same work.",
+          "caution": "Do not leave a review open until the next day without exporting or moving to a project.",
+          "example": "Open a session in the morning, finish review, and export before the end of the day."
+        },
+        "whatSaved": {
+          "title": "What is kept and what is not",
+          "purpose": "Know what remains after the session closes.",
+          "when": "Before finishing work in professional tools.",
+          "how": "Local files stay on the computer. Session results stay available only during the session. An export keeps a copy with the user.",
+          "result": "Without an export, the draft does not become a project analysis.",
+          "caution": "An office library verified in the organisation does stay in the organisation, even after the external session ends.",
+          "example": "An Excel export stays on the computer. Tomorrow you open a new session or continue in a project analysis."
+        },
+        "exportBeforeEnd": {
+          "title": "What to export before you finish",
+          "purpose": "Keep a professional result before the session expires.",
+          "when": "When review is complete, or before a pause.",
+          "how": "Export Excel for the bill, and PDF if you need a hand-off. On the project path export opens after approval; in an external session export before the session ends.",
+          "result": "A file you can pass to estimating, a contractor, or the office archive.",
+          "caution": "Closing the tab is not a substitute for export.",
+          "example": "After reviewing lighting points, export Excel and store it next to the DWG."
+        },
+        "reattach": {
+          "title": "Choosing the folder again",
+          "purpose": "Give the viewer access to the local files again.",
+          "when": "After a refresh, returning to the tab, or when a missing-background notice appears.",
+          "how": "Click choose folder again and pick the same folder that holds the main file and the backgrounds.",
+          "result": "Architectural backgrounds can appear in the viewer again.",
+          "caution": "Picking a different folder will not restore those backgrounds. The count itself does not require the background.",
+          "example": "You return after a lunch break, pick the project folder again, and continue review without losing classifications already saved in the session."
+        },
+        "hostXref": {
+          "title": "Main drawing and backgrounds",
+          "purpose": "The viewer can show electrical work on an architectural background. The bill counts only the main drawing.",
+          "when": "On every drawing with linked files.",
+          "how": "Pick the electrical DWG as main and leave reference files in the folder for display.",
+          "result": "Design context is visible in the viewer, without counting accessories that are not the consultant’s.",
+          "caution": "Do not attach a PDF only to “help DWG analysis”. A PDF is optional, not a condition for counting blocks.",
+          "example": "Lighting over a furniture plan: you see the rooms, and you count only the luminaires in the electrical file."
+        }
+      }
+    },
+    "workspace": {
+      "title": "Review, approval and export",
+      "sections": {
+        "hostXref": {
+          "title": "Main drawing versus backgrounds",
+          "purpose": "Separate what you see from what is counted.",
+          "when": "As soon as the drawing opens in the viewer.",
+          "how": "Check that the main file is the electrical drawing. Backgrounds are context only.",
+          "result": "Accessories from linked files do not enter the bill.",
+          "caution": "This split prevents counting sockets, luminaires or furniture drawn on another drawing.",
+          "example": "The viewer shows an architectural partition; the counted point is the luminaire in the electrical block."
+        },
+        "identify": {
+          "title": "Identifying and classifying accessories",
+          "purpose": "Understand what the product found and what still needs a human decision.",
+          "when": "On the bill tab and the review tab.",
+          "how": "An identified accessory is a mark found on the drawing. A classified accessory is assigned a catalogue type from the legend, the office library, or a manual choice. A symbol family is a group of occurrences with the same shape. An occurrence is one mark on a sheet.",
+          "result": "A table of quantities by type, plus items that still need a check.",
+          "caution": "Do not assume every automatic identification is professionally correct. Identical shapes can mean different accessories according to the legend.",
+          "example": "Two identical round blocks: one luminaire and one smoke detector. Classify from the legend, not from shape alone. To correct: select the family, pick a catalogue type, and save."
+        },
+        "review": {
+          "title": "Review and checking",
+          "purpose": "Walk through groups that need a decision and confirm or exclude them.",
+          "when": "After analysis finishes, and before you approve the bill.",
+          "how": "Open the review tab. Move between groups. Click an accessory in the table or on the drawing to focus it. Use the glyph to see the symbol shape. Classify a single occurrence when there is a conflict, and classify a family when shape and meaning are the same for every occurrence. An accessory that does not belong on the bill is excluded on purpose.",
+          "result": "The remaining-check count falls. Unclassified stays open for review; deliberately excluded is not counted and is not an open error.",
+          "caution": "Group classification is correct only after you check that the group is uniform. A legend conflict needs the single occurrence.",
+          "example": "Eighteen identical lighting points: confirm as a family. One point above a desk that the legend treats differently: classify it on its own."
+        },
+        "approve": {
+          "title": "Approving the bill of quantities",
+          "purpose": "Lock a reviewed draft as an approved bill.",
+          "when": "When no review items remain open, and after you mark that the drawing itself was checked.",
+          "how": "Close exceptions that need a fix, finish classification, mark that you also checked the drawing including accessories the detection missed, then approve. You can reopen for editing. A draft can be edited; an approved bill stays locked until reopen.",
+          "result": "A stored approval you can compare in later revisions.",
+          "caution": "Approval is the user’s responsibility. The product does not professionally certify the result, and it does not guarantee that every identification is correct.",
+          "example": "After closing unclassified points and verifying scale for trunking, you approve and keep a version for issue."
+        },
+        "export": {
+          "title": "Excel and PDF",
+          "purpose": "Take the bill into work outside the product.",
+          "when": "On the project path after approval. In an external session before the session ends.",
+          "how": "Excel includes quantities and lengths according to the sections and split that the export already supports. A bill PDF presents the table for issue. An annotated PDF shows marks on the drawing when that option is available.",
+          "result": "A file for estimating, tender or archive.",
+          "caution": "On a project, export stays blocked until approval. A draft is not a substitute for an approved bill.",
+          "example": "After approval you export Excel split by floors and items, and store it next to the works contract."
+        }
+      }
+    },
+    "exceptions": {
+      "title": "Exceptions, warnings and completeness",
+      "sections": {
+        "kinds": {
+          "title": "What the exceptions mean",
+          "purpose": "See what stands in the way of an orderly finish.",
+          "when": "On the review tab, in the exception queue.",
+          "how": "Each row describes a problem: an accessory without a type, a legend conflict, a length without scale, several accessories on one symbol, an enlarged detail, unknown installation, or an edit that lost its target.",
+          "result": "A list you can filter by kind, sheet or status.",
+          "caution": "These names are for the user, not internal codes. Read the row and act on the drawing.",
+          "example": "A trunking run without a verified scale appears as a length exception, not as metres."
+        },
+        "beforeApprove": {
+          "title": "Exceptions that need a fix before approval",
+          "purpose": "Close items that block approval.",
+          "when": "When the approve action is blocked or a review message appears.",
+          "how": "Classify unclassified items, resolve legend conflicts, verify scale for lengths, and close edits that lost their target.",
+          "result": "Approval becomes available after blocking items are closed and after you mark that the drawing was checked.",
+          "caution": "Do not approve in order to bypass an exception. The exception flags an unreliable quantity.",
+          "example": "Twelve points without a type stay open until you choose a type or exclude them on purpose."
+        },
+        "infoOnly": {
+          "title": "Warnings for information only",
+          "purpose": "Tell a blocking issue from a notice.",
+          "when": "When analysis notes appear above the table or inside this guide.",
+          "how": "Read the note. If it is a partial sheet or a missing reference file for display, decide whether the viewer or the sheets panel needs an action.",
+          "result": "Some notes do not block approval, but they affect how you read the drawing.",
+          "caution": "A missing background in the viewer does not mean the count is wrong, if the main file was analysed in full.",
+          "example": "A missing linked-file notice: choose the folder again for viewing, without changing quantities you already reviewed."
+        },
+        "uncertain": {
+          "title": "Uncertain identification",
+          "purpose": "Handle an accessory the product is not sure about.",
+          "when": "When a check is required, confidence is low, or the legend conflicts.",
+          "how": "Focus the occurrence, compare it with the legend and the catalogue, then pick a type or exclude it.",
+          "result": "The accessory leaves the uncertain state after an explicit decision.",
+          "caution": "Do not confirm a whole family if some occurrences are still marked uncertain.",
+          "example": "A round symbol next to a legend with two readings: check the legend row and classify it by hand."
+        },
+        "floorUnassigned": {
+          "title": "An accessory without a floor",
+          "purpose": "Understand when a total exists without a floor assignment.",
+          "when": "When a run or accessory is shared across sheets, or a sheet has no floor name.",
+          "how": "Assign the sheet to a floor in the sheets panel. If the run is shared, it is counted once in the overall bill without a floor assignment.",
+          "result": "The overall quantity is kept. Floor split for that item will be incomplete.",
+          "caution": "Do not multiply an unassigned item by hand to “complete” a floor split.",
+          "example": "A riser shared by two sheets stays on a general row, while points on each floor are assigned separately."
+        },
+        "completeness": {
+          "title": "Drawing completeness before issue",
+          "purpose": "Check that identification, classification, quantities and exceptions allow approval.",
+          "when": "Before you approve, and whenever the completeness summary is visible.",
+          "how": "Read the statuses: sound, blocked or unknown. Close open exceptions. Check conversion integrity if it is marked as a problem.",
+          "result": "When completeness allows issue, you can approve and then export on the project path.",
+          "caution": "A green summary is not automatic professional certification. It means in-product checks finished, not that the design is correct.",
+          "example": "If classification is blocked by open items, return to the exception queue and close them before approval."
+        }
+      }
+    },
+    "sheets": {
+      "title": "Sheets, floors and lengths",
+      "sections": {
+        "sheetVsFloor": {
+          "title": "Sheet versus floor",
+          "purpose": "A sheet is a page of the drawing. A floor is a building assignment you give that sheet.",
+          "when": "When you split quantities by floors.",
+          "how": "In the sheets panel include or exclude a sheet from the count, and type a floor name in the floor field.",
+          "result": "Quantities can appear by floor in the export, according to the assignment you set.",
+          "caution": "Two sheets for the same floor are both counted if both are included. Do not assume the file name is the floor name.",
+          "example": "A lighting layout for floor 3 is assigned “floor 3”, and the legend sheet is excluded from the count."
+        },
+        "modelLayout": {
+          "title": "Model and Layout",
+          "purpose": "A DWG has model space and paper layouts. The product reads them as separate sheets.",
+          "when": "When the same file contains both model space and layouts.",
+          "how": "Choose which sheets are included. Usually include the relevant print layouts and exclude duplicates.",
+          "result": "Only included sheets are counted.",
+          "caution": "If model space and a layout show the same accessories, including both doubles the quantity.",
+          "example": "Keep the lighting layout included and exclude model space when it is the same content."
+        },
+        "assignFloor": {
+          "title": "Assigning a sheet to a floor",
+          "purpose": "Give a sheet a floor name so quantities can be split.",
+          "when": "After the right sheets are included.",
+          "how": "Type a floor name in the sheet floor field and leave the field.",
+          "result": "Accessories on that sheet carry the floor name in the bill.",
+          "caution": "The name is free text. Consistent names matter when you compare revisions.",
+          "example": "Three lighting sheets receive “ground”, “floor 1”, “floor 2”."
+        },
+        "typicalMultiplier": {
+          "title": "Typical floor and multiplier",
+          "purpose": "Multiply a sheet that represents several identical floors, only when those floors are not drawn separately.",
+          "when": "When the office treats one typical sheet as several floors.",
+          "how": "Verify the content first, then enter a verified multiplier in the multiplier field.",
+          "result": "The sheet quantity is multiplied by that factor.",
+          "caution": "Do not use a multiplier if the floors were already counted separately on the drawing.",
+          "example": "18 accessories on a typical floor that represents two identical floors: multiplier 2 gives 36. If both floors are drawn on two sheets, leave the multiplier empty."
+        },
+        "doubleCount": {
+          "title": "Preventing double counting across sheets",
+          "purpose": "Make sure each accessory is counted once.",
+          "when": "When you have a legend, an enlarged detail, PDF and DWG, or model and layout.",
+          "how": "Exclude legend sheets and details that are not quantities. Link PDF to DWG for the same design. Choose one source when there is duplication.",
+          "result": "The table reflects the design without doubling.",
+          "caution": "An enlarged detail of the same luminaire is not an extra bill row.",
+          "example": "The legend sheet is marked excluded, and the lighting sheet stays included."
+        },
+        "linearDetect": {
+          "title": "Finding drawn infrastructure",
+          "purpose": "Locate lines of trunking, trays and other supported infrastructure and measure length.",
+          "when": "When the drawing has runs, not only point accessories.",
+          "how": "After analysis, runs appear in the viewer. You can show or hide the length overlay.",
+          "result": "Each run receives a length from the sheet scale.",
+          "caution": "Without a verified scale the length is not reliable for the bill.",
+          "example": "A cable tray along a corridor appears as a line in the viewer and a length row in the table."
+        },
+        "classifyLinear": {
+          "title": "Classifying trunking and trays",
+          "purpose": "Assign a run to a supported infrastructure type.",
+          "when": "When a run was found but the type is missing or wrong.",
+          "how": "Select the run, pick a suitable catalogue type, and save.",
+          "result": "The length enters the correct item.",
+          "caution": "Do not classify as a point accessory a run that should be measured in metres.",
+          "example": "A double tray line is classified as cable tray, not as a lighting point."
+        },
+        "scale": {
+          "title": "Verifying scale and correcting length",
+          "purpose": "Set the drawing ratio so lengths convert to real millimetres and metres.",
+          "when": "Before you rely on lengths in the bill.",
+          "how": "Enter the scale denominator, for example 100 for 1:100, and confirm scale. If a length is wrong, correct it after the scale is verified.",
+          "result": "Lengths update according to the verified ratio.",
+          "caution": "Do not issue lengths while scale is marked unverified.",
+          "example": "A 1:50 sheet: enter 50, verify, and check that a 12 metre corridor on the drawing comes out as 12 metres in the table."
+        },
+        "lengthBoq": {
+          "title": "Lengths in the bill of quantities",
+          "purpose": "Combine running metres with point counts.",
+          "when": "After the run is classified and the scale is verified.",
+          "how": "Length rows appear in the table and in the export in metres.",
+          "result": "The quantity for lengths is metres, not the number of lines.",
+          "caution": "CAD cable marks without a measurable length are not a substitute for measuring a run.",
+          "example": "40 metres of tray on floor 1 appear as 40 metres on the tray item, next to 18 luminaires."
+        },
+        "noDoublePath": {
+          "title": "Preventing a run from being counted twice",
+          "purpose": "The same route is not counted twice if it appears on several sheets.",
+          "when": "When a run continues across sheets or appears in both model and layout.",
+          "how": "Exclude a duplicate sheet. If the run is shared, it is counted once in the overall bill.",
+          "result": "One total length for one route.",
+          "caution": "Do not copy a length onto a floor by hand only because the run is visible on two sheets.",
+          "example": "A riser that appears in a section and on a floor plan stays one length row."
+        }
+      }
+    },
+    "library": {
+      "title": "Office block library for electrical consultants",
+      "sections": {
+        "what": {
+          "title": "What an office library is",
+          "purpose": "The design office’s catalogue of blocks, with an accessory type for each known block.",
+          "when": "When you work regularly with the same DWG blocks.",
+          "how": "Create a design office by name, open the symbol library, and import blocks.",
+          "result": "A list of blocks in proposed, unverified or verified state.",
+          "caution": "The library belongs to the office in the organisation, not to a single file.",
+          "example": "Cohen Office stores the round luminaire block as a verified lighting type."
+        },
+        "why": {
+          "title": "Why it is worth creating",
+          "purpose": "To reduce repeat manual classification on later drawings.",
+          "when": "Before a series of projects that share the same CAD library.",
+          "how": "Import a typical DWG, assign types, and verify only blocks that a person has checked.",
+          "result": "A new analysis can suggest classification from verified blocks.",
+          "caution": "An unverified library does not enter automatic matching.",
+          "example": "After verifying 50 blocks, a new drawing arrives with most points already classified, so review is shorter."
+        },
+        "import": {
+          "title": "Importing blocks from DWG",
+          "purpose": "Scan block definitions from the file, even without a full drawing analysis.",
+          "when": "When you have an office block file, or from files already in an analysis.",
+          "how": "Choose import from analysis files or pick DWG/DXF from the computer. Import reads block definitions, not every insertion on the drawing.",
+          "result": "Proposed rows appear in the library.",
+          "caution": "Import does not verify and does not classify. Without a catalogue type you cannot verify.",
+          "example": "Upload the office standard block file and receive a list of proposals to assign."
+        },
+        "classifyVerify": {
+          "title": "Classifying and verifying blocks",
+          "purpose": "Set an accessory type and confirm that a person checked the block.",
+          "when": "After import, on the selected rows.",
+          "how": "Select rows, pick a catalogue type, assign it, then verify the selection. Verification needs a real accessory type, not the unclassified state.",
+          "result": "Rows move to verified and can be used on later analyses.",
+          "caution": "Do not verify a block that has not been checked against the office legend.",
+          "example": "20 identical socket blocks: assign power socket, check one sample, and verify the group."
+        },
+        "proposedVsVerified": {
+          "title": "Proposed versus verified blocks",
+          "purpose": "Proposed is a scan result. Verified is a block a person checked and assigned a type.",
+          "when": "Whenever you work on the library.",
+          "how": "Leave proposals open until they are checked. Verify only after a type is assigned.",
+          "result": "Only verified blocks are used for automatic matching on new drawings.",
+          "caution": "Do not treat a proposal as a finished professional classification.",
+          "example": "A new block with an unclear name stays proposed until a consultant checks it."
+        },
+        "futurePlans": {
+          "title": "Using the library on later drawings",
+          "purpose": "Let a new analysis use verified blocks of the same office.",
+          "when": "At upload, when you choose to use a design-office library.",
+          "how": "Pick an existing office that was already created. The product does not create a new office by itself from the name at upload.",
+          "result": "Known blocks can arrive classified from the library, and still need review.",
+          "caution": "An office that is not already in the list will not be found automatically. Create it in the library first.",
+          "example": "A second project for the same office opens with the block library verified last month."
+        },
+        "changedBlock": {
+          "title": "A block that has changed",
+          "purpose": "Handle a block whose shape or meaning was updated in CAD.",
+          "when": "When a new drawing brings a familiar name with a different look, or when the old type is wrong.",
+          "how": "Inspect the library row, update the type if needed, and import again if a new block was added. Version history on the row shows earlier updates.",
+          "result": "The library reflects the current block after it is verified again.",
+          "caution": "Do not assume an old verification still holds after the office changes the block.",
+          "example": "A luminaire that changed from a round symbol to a square is stored as a new version and verified again."
+        },
+        "updateClass": {
+          "title": "Updating an existing classification",
+          "purpose": "Correct a wrong type in the library.",
+          "when": "When the same mistake repeats across analyses.",
+          "how": "Select the row, assign the correct type, and verify again if needed.",
+          "result": "New analyses use the updated type. An already approved analysis does not change by itself.",
+          "caution": "A library correction does not overwrite an old approved bill.",
+          "example": "A block classified as a switch that is actually a socket is updated in the library before the next project."
+        },
+        "quality": {
+          "title": "Checking library quality over time",
+          "purpose": "Keep the library small, verified, and free of stale proposals.",
+          "when": "After every large import, and every few projects.",
+          "how": "Walk open proposals, delete wrong rows if you have permission, and confirm that blocks in use are verified.",
+          "result": "A higher share of correct identification on new drawings, with fewer manual fixes.",
+          "caution": "A large unverified library confuses more than it helps.",
+          "example": "After a project, only the blocks the office actually uses remain, in the verified state."
+        },
+        "planVsOffice": {
+          "title": "Classification on a drawing versus saving to the office",
+          "purpose": "A review classification affects the current analysis. Saving to the library affects later drawings, and only when the symbol has a suitable signature and you have permission.",
+          "when": "On every correction during review.",
+          "how": "Always correct the type for the current analysis. Tick save to library only when the symbol was found on the drawing and saving is allowed.",
+          "result": "The current table updates at once. The library updates only if save was chosen and succeeded.",
+          "caution": "A mark added by hand on the drawing without a symbol signature is not saved to the library.",
+          "example": "You correct 3 points on this drawing without saving to the office, because it is a one-off contractor block."
+        },
+        "autoVsHuman": {
+          "title": "What is automatic and what still needs a person",
+          "purpose": "The product scans blocks, suggests matches from a verified library, and reads a legend when it can. Library verification, bill approval, and a disputed type stay with the user.",
+          "when": "When you design the office workflow.",
+          "how": "Leave block verification and bill approval with a person. Do not wait for automatic approval to replace the consultant.",
+          "result": "Time saved on known blocks, without giving up review.",
+          "caution": "There is no active automatic professional approval that replaces the user. Do not present the result to someone else as if the product signed it.",
+          "example": "The office verifies the library once, and each designer still walks the exceptions on every drawing."
+        }
+      }
+    },
+    "catalog": {
+      "title": "Accessory catalogue",
+      "sections": {
+        "what": {
+          "title": "What the accessory catalogue is",
+          "purpose": "The organisation list of accessory types, by electrical category, used to classify detections and blocks.",
+          "when": "On every classification in review or in the library.",
+          "how": "Pick a type from the list. With permission you can add a type, edit a name, or archive a custom type.",
+          "result": "The accessory receives a consistent name and item in the bill.",
+          "caution": "Built-in types are not deleted. An active duplicate name points at the existing type.",
+          "example": "A lighting point is assigned to an existing lighting type instead of inventing a new name on every project."
+        },
+        "createEdit": {
+          "title": "Adding and editing a type",
+          "purpose": "Extend the catalogue when a standing professional accessory is missing.",
+          "when": "When no suitable type exists and only if you have manage permission.",
+          "how": "Pick a category, enter a Hebrew name, and save. Edit changes the name of a custom type.",
+          "result": "The new type is immediately available in the current analysis.",
+          "caution": "Do not create a new type for every one-off block. Search for an existing type first.",
+          "example": "Add “emergency socket” under sockets and use it on every floor."
+        },
+        "useInReview": {
+          "title": "Use in review and in the library",
+          "purpose": "The same catalogue serves drawing classification and block verification.",
+          "when": "When you pick a type for an accessory or a block.",
+          "how": "Search by name, select, and save. In the library you must assign a type before verification.",
+          "result": "Quantities group by the type you chose.",
+          "caution": "Leaving the item unclassified keeps it in review and blocks library verification.",
+          "example": "In review you pick “intermediate switch” for the family, and in the library you verify that same type for the office block."
+        }
+      }
+    },
+    "template": {
+      "title": "Bill of quantities templates",
+      "sections": {
+        "purpose": {
+          "title": "What the template is for",
+          "purpose": "Lock chapters, items and measurement formulas so office bills come out in the same structure.",
+          "when": "When a design office issues quantities in a fixed format.",
+          "how": "Open the template from measurement rules in the library, and edit chapters and items.",
+          "result": "New analyses can follow the same item structure.",
+          "caution": "The template does not replace review of detections on the drawing.",
+          "example": "A lighting chapter, a sockets chapter and a trunking chapter repeat on every housing project in the office."
+        },
+        "create": {
+          "title": "Creating a template",
+          "purpose": "Define a chapter-and-item document for the office.",
+          "when": "When none exists, or when you need a new version.",
+          "how": "Give it a name, add chapters and items, choose a closed measurement formula for each item, and save.",
+          "result": "A template version is stored for the office.",
+          "caution": "An item without a clear formula makes consistency between projects harder.",
+          "example": "Create a “housing 2026” template with point items and tray lengths."
+        },
+        "use": {
+          "title": "Using an existing template",
+          "purpose": "Apply a known structure to day-to-day work.",
+          "when": "When you start a new project in the same office.",
+          "how": "Pick the stored office template and keep the standing items.",
+          "result": "Classification connects to items in the familiar structure.",
+          "caution": "Do not edit a template only to fix one wrong analysis. Fix the analysis.",
+          "example": "A tower project uses the office template instead of building chapters from scratch."
+        },
+        "chapters": {
+          "title": "Ordering chapters and items",
+          "purpose": "Arrange the bill in the professional issue order.",
+          "when": "While editing the template.",
+          "how": "Change a chapter title, item number, description, unit and formula. Add an item inside the chapter.",
+          "result": "Export can follow the order defined in the template.",
+          "caution": "Changing order does not change quantities already approved on an old bill.",
+          "example": "Move the trunking chapter above accessories because a new client asked for that order, only on the template that later projects will use."
+        },
+        "mapAccessories": {
+          "title": "Mapping accessories to items",
+          "purpose": "Connect an accessory type or a measurement rule to a template item.",
+          "when": "After you have a catalogue and items.",
+          "how": "In measurement rules and template items, set how a type is counted: each detection, grouped by proximity, or excluded.",
+          "result": "The quantity falls under the right item instead of only a flat list.",
+          "caution": "An exclude rule removes a type from the bill. Use it only for accessories that are not for issue.",
+          "example": "A luminaire is counted for each occurrence; a legend mark is excluded."
+        },
+        "consistency": {
+          "title": "Consistency across projects",
+          "purpose": "The same template gives the same accessories the same item numbers.",
+          "when": "In an office that runs several projects at once.",
+          "how": "Do not rename items locally on each analysis. Change the office template when the decision is global.",
+          "result": "Quantity comparison between buildings uses the same items.",
+          "caution": "Renaming an item in the template will not update Excel files already exported.",
+          "example": "Three towers all report power sockets under item 08.03."
+        },
+        "updateVsApproved": {
+          "title": "Updating a template versus bills already approved",
+          "purpose": "A template change applies to new work. A bill already approved stays as it was when approved.",
+          "when": "Before editing a live template.",
+          "how": "Save a new template version, and leave old approvals as history.",
+          "result": "You can compare old approvals without rewriting them.",
+          "caution": "Do not expect an old approval to “update” itself to the new items.",
+          "example": "The new 2026 template is used on a new project; a building approved in 2025 stays on that approval."
+        }
+      }
+    },
+    "revisions": {
+      "title": "Revisions and comparisons",
+      "sections": {
+        "updatedPlan": {
+          "title": "Working with an updated drawing",
+          "purpose": "Analyse again after the DWG changed, without deleting approved history.",
+          "when": "When a new issue arrives from the designer.",
+          "how": "Run analysis on the new files, review the changes, and approve a new version.",
+          "result": "A new approval sits beside the previous approvals.",
+          "caution": "Do not edit an old approval so that it matches the new drawing. Approve again after review.",
+          "example": "Lighting issue B is loaded as an updated analysis after issue A was already approved."
+        },
+        "compare": {
+          "title": "Comparing bills of quantities",
+          "purpose": "See what was added, removed or changed between two stored approvals.",
+          "when": "After you have at least two approvals, or after a re-approval.",
+          "how": "On the revisions tab pick a base approval and a new approval and compute the difference.",
+          "result": "A change table by kind of change.",
+          "caution": "The comparison is between approvals, not between open drafts.",
+          "example": "Pick approval 1 against approval 2 and see six extra luminaires on floor 2."
+        },
+        "addedRemoved": {
+          "title": "Additions, reductions and changes",
+          "purpose": "Filter the difference by added, removed, quantity change or length change.",
+          "when": "When checking an issue for a client or a contractor.",
+          "how": "Filter by change kind and walk row by row.",
+          "result": "You can report what changed in metres and in unit quantities.",
+          "caution": "A length change is not the same as a change in accessory count.",
+          "example": "A tray that grew from 12 m to 15 m appears as a length change, not as an extra accessory."
+        },
+        "previousApprovals": {
+          "title": "Keeping previous approvals",
+          "purpose": "Every approval stays on record, even after you reopen for editing.",
+          "when": "When you need to show what was issued at a given date.",
+          "how": "Open the approval list on the revisions tab. An approval that was reopened is marked as such.",
+          "result": "You can return to a previous bill for viewing and comparison.",
+          "caution": "Reopen allows editing of the current draft; it does not delete the historical approval.",
+          "example": "The submission to the client’s consultant rests on approval 3, even if editing later started for approval 4."
+        },
+        "qtyChange": {
+          "title": "What a quantity change between versions means",
+          "purpose": "The difference describes a drawing change or a classification correction between two approval moments.",
+          "when": "On every change report.",
+          "how": "Read the previous and next values, including the metre unit when it is a length.",
+          "result": "A clear number for an increase or a decrease.",
+          "caution": "A quantity change can come from a classification correction, not only from extra drawing work. Check the drawing before you charge a variation.",
+          "example": "Sockets from 40 to 36: check whether they were removed from the drawing or reclassified as switches."
+        }
+      }
     }
   }
 }

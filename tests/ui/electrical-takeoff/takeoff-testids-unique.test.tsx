@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import heTakeoff from '@/locales/he-IL/takeoff.json';
+import heCommon from '@/locales/he-IL/common.json';
 import { TakeoffApiProvider } from '@/modules/electrical-takeoff/ui/api-provider';
 import {
   DEMO_PROJECT_ID,
@@ -29,6 +30,8 @@ const ALLOW_MULTIPLE = new Set([
   'takeoff-confirm-safe-subset',
   // One list row per exception-queue item.
   'takeoff-exception-queue-item',
+  // Type picker is reused in review and library; each carries the catalog help trigger.
+  'takeoff-help-catalog',
 ]);
 
 function isAllowedDuplicate(id: string): boolean {
@@ -56,7 +59,7 @@ function assertUniqueTestIds(root: ParentNode) {
 
 function wrap(ui: ReactNode) {
   return (
-    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff }}>
+    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff, common: heCommon }}>
       <div dir="rtl" className="flex max-w-[390px] min-w-0 flex-col overflow-x-hidden">
         {ui}
       </div>

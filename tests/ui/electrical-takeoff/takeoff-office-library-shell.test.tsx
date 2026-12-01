@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import heTakeoff from '@/locales/he-IL/takeoff.json';
+import heCommon from '@/locales/he-IL/common.json';
 import { TakeoffApiProvider } from '@/modules/electrical-takeoff/ui/api-provider';
 import {
   DEMO_PROJECT_ID,
@@ -14,7 +15,7 @@ import { TakeoffAnalysesList } from '@/modules/electrical-takeoff/ui/takeoff-ana
 
 function wrap(ui: ReactNode) {
   return (
-    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff }}>
+    <NextIntlClientProvider locale="he-IL" messages={{ takeoff: heTakeoff, common: heCommon }}>
       <div dir="rtl" className="flex max-w-[390px] min-w-0 flex-col overflow-x-hidden">
         {ui}
       </div>

@@ -18,10 +18,13 @@ export interface ContextualInfoProps {
   dialogTitle?: string;
   content: React.ReactNode;
   className?: string;
+  /** Extra classes on the dialog panel (width, stacking over nested overlays). */
+  contentClassName?: string;
   /** Accessible name for the trigger when `dialogTitle` is missing or non-text. */
   triggerLabel?: string;
   /** Smaller trigger for dense KPI / filter rows. */
   size?: 'default' | 'sm';
+  testId?: string;
 }
 
 /** Compact info (i) trigger — explanation lives in a unified mobile-first dialog. */
@@ -29,8 +32,10 @@ export function ContextualInfo({
   dialogTitle,
   content,
   className,
+  contentClassName,
   triggerLabel,
   size = 'default',
+  testId,
 }: ContextualInfoProps) {
   const t = useTranslations('common.contextualInfo');
   const [open, setOpen] = React.useState(false);
@@ -54,17 +59,20 @@ export function ContextualInfo({
           className,
         )}
         aria-label={ariaLabel}
+        data-testid={testId}
         onClick={() => setOpen(true)}
       >
         <Info className={size === 'sm' ? 'size-3.5' : 'size-4'} aria-hidden />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent mobileSheet className="sm:max-w-md">
+        <DialogContent mobileSheet className={cn('sm:max-w-md', contentClassName)}>
           <DialogHeader>
             <DialogTitle>{resolvedTitle}</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <div className="space-y-2 text-sm text-[var(--pf-text-secondary)]">{content}</div>
+            <div className="min-w-0 max-w-full space-y-2 overflow-x-hidden break-words text-sm text-[var(--pf-text-secondary)]">
+              {content}
+            </div>
           </DialogBody>
         </DialogContent>
       </Dialog>

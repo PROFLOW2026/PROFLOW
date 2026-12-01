@@ -10,6 +10,7 @@ import { Archive, ArchiveRestore, Library, MoreVertical, Pencil, Plus, Trash2, F
 import type { AnalysisSummary } from '../domain/contracts';
 import { useTakeoffApi } from './api-provider';
 import type { ProjectCloudFileBrowserActions } from '@/modules/external-storage/client/project-cloud-file-picker-types';
+import { TakeoffHelpButton } from './takeoff-help';
 import { TakeoffUploadWizard } from './takeoff-upload-wizard';
 import { TakeoffLibraryDialog } from './takeoff-workspace-panels';
 import {
@@ -136,9 +137,12 @@ export function TakeoffAnalysesList({
       data-wizard-open={wizardOpen ? '1' : '0'}
     >
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-lg font-semibold text-[var(--pf-text-primary)]">{t('list.title')}</h1>
-          <p className="text-sm text-[var(--pf-text-secondary)]">{t('list.subtitle')}</p>
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-[var(--pf-text-primary)]">{t('list.title')}</h1>
+            <p className="text-sm text-[var(--pf-text-secondary)]">{t('list.subtitle')}</p>
+          </div>
+          <TakeoffHelpButton topic="start" />
         </div>
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
           <Button

@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import { TakeoffHelpButton } from './takeoff-help';
 import type { EffectiveDetection, ExceptionQueueItem, TakeoffEdit } from '../domain/contracts';
 import {
   emptyExceptionQueueFilter,
@@ -55,8 +56,11 @@ export function TakeoffExceptionQueuePanel({
 
   return (
     <div className="min-w-0 max-w-full space-y-2" data-testid="takeoff-exception-queue">
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-1">
-        <p className="text-xs font-semibold text-[var(--pf-text-primary)]">{t('exceptionQueue.title')}</p>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+        <div className="flex min-w-0 items-center gap-1">
+          <p className="text-xs font-semibold text-[var(--pf-text-primary)]">{t('exceptionQueue.title')}</p>
+          <TakeoffHelpButton topic="exceptions" size="sm" />
+        </div>
         <p className="text-[10px] text-[var(--pf-text-muted)]">
           {t('exceptionQueue.queueCount', { shown: filtered.length, total: queue.length })}
         </p>
