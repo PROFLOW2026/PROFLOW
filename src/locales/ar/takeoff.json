@@ -465,7 +465,11 @@
     "unknown": "غير معروف",
     "approveNeedsReview": "للاعتماد: أنهوا الفحص",
     "approveNeedsPlan": "للاعتماد: أكّدوا أنكم فحصتم المخطط",
-    "boqReady": "لا توجد مشاكل مفتوحة تمنع اعتماد جدول الكميات"
+    "boqReady": "لا توجد مشاكل مفتوحة تمنع اعتماد جدول الكميات",
+    "folderFilesToggle": "ملفات المجلد ({count})",
+    "selectedPlan": "المخطط المحدد: {name}",
+    "folderFilesExpand": "عرض ملفات المجلد",
+    "folderFilesCollapse": "إخفاء ملفات المجلد"
   },
   "approval": {
     "approve": "اعتماد جدول الكميات",

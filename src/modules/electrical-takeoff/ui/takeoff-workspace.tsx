@@ -74,6 +74,11 @@ import { isQuantityIdentityLine } from '../domain/legend-identity';
 import { TakeoffSymbolGlyph } from './takeoff-symbol-glyph';
 import { reviewPlainKey } from '../domain/review-copy';
 import { firstPlanOccurrenceId } from '../domain/legend-zone-policy';
+import {
+  TAKEOFF_PLAN_PANE_MOBILE_HEIGHT_CLASS,
+  TAKEOFF_WORKSPACE_LG_HEIGHT_CLASS,
+  TAKEOFF_WORKSPACE_LG_MAX_HEIGHT_CLASS,
+} from './takeoff-workspace-layout';
 
 export function TakeoffWorkspace({
   analysisId,
@@ -82,6 +87,7 @@ export function TakeoffWorkspace({
   sourceApiBase,
   libraryImportPath = '/api/takeoff/library-import',
   externalPlan,
+  fillParent = false,
 }: {
   analysisId: string;
   projectId: string;
@@ -91,6 +97,8 @@ export function TakeoffWorkspace({
   libraryImportPath?: string;
   /** External review only. Project screens omit this. */
   externalPlan?: ExternalPlanSource;
+  /** Professional tools: fill the remaining page instead of a viewport calc that ignores the page chrome. */
+  fillParent?: boolean;
 }) {
   const t = useTranslations('takeoff');
   const api = useTakeoffApi();
@@ -513,7 +521,14 @@ export function TakeoffWorkspace({
   const sideHiddenOnMobile = planExpanded;
 
   return (
-    <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 shrink-0 flex-col overflow-x-hidden lg:h-[calc(100dvh-11rem)] lg:max-h-[calc(100dvh-11rem)] lg:flex-none lg:overflow-y-hidden">
+    <div
+      data-testid="takeoff-workspace-root"
+      className={`flex min-h-0 min-w-0 w-full max-w-full flex-1 shrink-0 flex-col overflow-x-hidden lg:overflow-y-hidden ${
+        fillParent
+          ? 'lg:h-full lg:max-h-full lg:min-h-0'
+          : `${TAKEOFF_WORKSPACE_LG_HEIGHT_CLASS} ${TAKEOFF_WORKSPACE_LG_MAX_HEIGHT_CLASS} lg:flex-none`
+      }`}
+    >
       {conflictBanner ? <TakeoffConflictBanner message={conflictBanner} onDismiss={() => setConflictBanner(null)} /> : null}
       {state.saveNotice ? (
         <p className="border-b border-[var(--pf-border-default)] bg-[var(--pf-bg-muted)] px-3 py-1 text-xs text-[var(--pf-text-secondary)]" role="status">
@@ -793,7 +808,10 @@ export function TakeoffWorkspace({
         </div>
 
       <div className="flex w-full min-w-0 max-w-full flex-col gap-3 max-lg:flex-none lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0 lg:overflow-hidden">
-        <section className={`relative min-w-0 w-full min-h-0 flex-col overflow-hidden ${planExpanded ? 'fixed inset-2 z-50 flex rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-2 shadow-lg' : 'flex max-lg:h-[min(70dvh,32rem)] max-lg:shrink-0 lg:h-auto lg:min-h-0 lg:flex-1 lg:self-stretch'} ${focusMode === 'table' && !planExpanded ? 'lg:hidden' : ''}`}>
+        <section
+          data-testid="takeoff-plan-pane"
+          className={`relative min-w-0 w-full min-h-0 flex-col overflow-hidden ${planExpanded ? 'fixed inset-2 z-50 flex rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-2 shadow-lg' : `flex ${TAKEOFF_PLAN_PANE_MOBILE_HEIGHT_CLASS} max-lg:shrink-0 lg:h-auto lg:min-h-0 lg:flex-1 lg:self-stretch`} ${focusMode === 'table' && !planExpanded ? 'lg:hidden' : ''}`}
+        >
           {dwgDownKey === sheetLiveKey ? (
             <p className="p-3 text-sm" role="status" data-testid="takeoff-viewer-unavailable">
               {t('viewer.unavailable')}

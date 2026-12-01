@@ -9,8 +9,6 @@ import { pressableClassName } from '@/components/ui/pressable';
 import { cn } from '@/shared/ui/cn';
 import {
   indexLocalFiles,
-  isAnalysisDrawingName,
-  isCompanionName,
   isDrawingName,
   type IndexedLocalFile,
   type LocalFileRow,
@@ -26,6 +24,8 @@ import {
   EXTERNAL_TAKEOFF_REVIEW_RETRIES,
 } from '../domain/takeoff-poll';
 import { ExternalReview } from './external-review';
+import { ExternalFolderFilesPanel } from './external-folder-files-panel';
+import { folderListOpenForPlan } from './folder-list-visibility';
 import type { InflatedZipFile } from '../domain/inflate-zip';
 import { zipEntryAllowed } from '../domain/zip-policy';
 import { completeUploadErrorMessage } from '../domain/upload-errors';
@@ -119,6 +119,7 @@ export function ExternalToolsHome({
   const [takeoffStartedAt, setTakeoffStartedAt] = useState<string | null>(null);
   const [takeoffPercent, setTakeoffPercent] = useState<number | null>(null);
   const [clockMs, setClockMs] = useState(() => Date.now());
+  const [folderListOverride, setFolderListOverride] = useState<{ key: string; open: boolean } | null>(null);
   const viewFilesRef = useRef<HTMLInputElement>(null);
   const viewFolderRef = useRef<HTMLInputElement>(null);
   const viewZipRef = useRef<HTMLInputElement>(null);
@@ -147,6 +148,18 @@ export function ExternalToolsHome({
   const indexed = useMemo(() => indexLocalFiles(rows), [rows]);
   const collisions = indexed.some((row) => row.ambiguous);
   const analysisDrawings = useMemo(() => analysisDrawingsOf(hostRows(rows)), [rows]);
+  const planSelected = Boolean(hostId || blobUrl);
+  const workspaceLive = Boolean(reviewSessionId || (blobUrl && hostId));
+  const folderListKey = hostId ?? (blobUrl ? 'view' : 'none');
+  const folderListOpen =
+    folderListOverride?.key === folderListKey
+      ? folderListOverride.open
+      : folderListOpenForPlan(planSelected);
+  const selectedPlanName =
+    rows.find((row) => row.logicalId === hostId)?.relativePath ??
+    rows.find((row) => row.logicalId === hostId)?.name ??
+    indexed[0]?.relativePath ??
+    null;
 
   useEffect(() => {
     if (busy !== 'takeoff') return;
@@ -646,19 +659,25 @@ export function ExternalToolsHome({
 
   return (
     <div
-      className="flex min-w-0 flex-col gap-4 overflow-x-hidden"
+      className={cn(
+        'flex min-w-0 flex-col gap-4 overflow-x-hidden',
+        workspaceLive &&
+          'lg:h-[calc(100dvh-7rem)] lg:max-h-[calc(100dvh-7rem)] lg:overflow-hidden lg:gap-2',
+      )}
       dir="rtl"
       data-testid="external-tools-home"
       data-client-ready={clientReady ? '1' : '0'}
     >
-      <header className="flex min-w-0 items-start gap-2">
+      <header className={`flex min-w-0 items-start gap-2 ${workspaceLive ? 'shrink-0' : ''}`}>
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold">כלים מקצועיים</h1>
-          <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">שתי פעולות נפרדות: צפייה בתוכנית, או הפקת כתב כמויות.</p>
+          {workspaceLive ? null : (
+            <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">שתי פעולות נפרדות: צפייה בתוכנית, או הפקת כתב כמויות.</p>
+          )}
         </div>
         <TakeoffHelpButton topic="tools" />
       </header>
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+      <div className={`grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 ${workspaceLive ? 'hidden' : ''}`}>
         {canView ? (
           <section
             className="min-w-0"
@@ -858,59 +877,33 @@ export function ExternalToolsHome({
           גרסה 3 הקפואה לא מבדילה בין קבצים באותו שם, והם לא נשלחים אליה.
         </p>
       ) : null}
-      {indexed.length > 0 ? (
-        <ul className="flex min-w-0 flex-col gap-2">
-          {indexed.map((row) => (
-            <li
-              key={row.logicalId}
-              data-testid="external-tools-selected-file"
-              className="min-w-0 rounded-md border border-[var(--pf-border-default)] p-3"
-            >
-              <p className="break-words text-sm">{row.relativePath}</p>
-              {canView && isAnalysisDrawingName(row.name) ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="mt-2"
-                  data-testid="external-tools-open-host"
-                  onClick={() => {
-                    setHostPickPurpose(null);
-                    openHost(row.logicalId);
-                  }}
-                >
-                  פתיחה לצפייה
-                </Button>
-              ) : null}
-              {canTakeoff && isAnalysisDrawingName(row.name) ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="mt-2"
-                  data-testid="external-tools-pick-host"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    setHostPickPurpose(null);
-                    setHostId(row.logicalId);
-                    void (async () => {
-                      setBusy('takeoff');
-                      try {
-                        await runTakeoff(rows, row.logicalId, choices);
-                      } finally {
-                        setBusy(null);
-                      }
-                    })();
-                  }}
-                >
-                  ניתוח תוכנית זו
-                </Button>
-              ) : null}
-              {isCompanionName(row.name) ? (
-                <p className="mt-2 text-xs text-[var(--pf-text-secondary)]">קובץ נלווה — לא נפתח במציג ולא מנותח.</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <ExternalFolderFilesPanel
+        files={indexed}
+        hostId={hostId}
+        selectedPlanName={selectedPlanName}
+        planSelected={planSelected}
+        open={folderListOpen}
+        onToggle={() => setFolderListOverride({ key: folderListKey, open: !folderListOpen })}
+        canView={canView}
+        canTakeoff={canTakeoff}
+        busy={busy !== null}
+        onOpenHost={(logicalId) => {
+          setHostPickPurpose(null);
+          openHost(logicalId);
+        }}
+        onPickHost={(logicalId) => {
+          setHostPickPurpose(null);
+          setHostId(logicalId);
+          void (async () => {
+            setBusy('takeoff');
+            try {
+              await runTakeoff(rows, logicalId, choices);
+            } finally {
+              setBusy(null);
+            }
+          })();
+        }}
+      />
       {hostPickPurpose ? (
         <div className="flex min-w-0 flex-col gap-2 rounded-md border border-[var(--pf-border-default)] p-3" data-testid="external-tools-host-pick">
           <p className="text-sm">
@@ -978,14 +971,17 @@ export function ExternalToolsHome({
         </div>
       ) : null}
       {reviewSessionId ? (
-        <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 lg:overflow-hidden">
+          <div className="flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button
               type="button"
               variant="secondary"
               className="min-h-11 w-full min-w-0 sm:w-auto"
               data-testid="external-tools-close-review"
-              onClick={() => setReviewSessionId(null)}
+              onClick={() => {
+                setReviewSessionId(null);
+                setFolderListOverride({ key: folderListKey, open: true });
+              }}
             >
               סגירת סקירה
             </Button>
@@ -1006,18 +1002,20 @@ export function ExternalToolsHome({
               {FOLDER_REATTACH_NOTICE}
             </p>
           ) : null}
-          <ExternalReview
-            sessionId={reviewSessionId}
-            hostBytes={rows.find((row) => row.logicalId === hostId)?.bytes ?? rows[0]?.bytes ?? null}
-            hostLogicalId={hostId ?? undefined}
-            indexedFiles={viewerFiles}
-            xrefChoices={choices}
-            wasmReady={wasmReady}
-          />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <ExternalReview
+              sessionId={reviewSessionId}
+              hostBytes={rows.find((row) => row.logicalId === hostId)?.bytes ?? rows[0]?.bytes ?? null}
+              hostLogicalId={hostId ?? undefined}
+              indexedFiles={viewerFiles}
+              xrefChoices={choices}
+              wasmReady={wasmReady}
+            />
+          </div>
         </div>
       ) : null}
       {blobUrl && hostId ? (
-        <div className="flex h-[min(70dvh,32rem)] min-h-[420px] min-w-0 flex-col overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:h-[70dvh] max-lg:min-h-[420px] lg:min-h-0">
           <Viewer
             url={blobUrl}
             fileName={rows.find((row) => row.logicalId === hostId)?.relativePath ?? 'plan.dwg'}

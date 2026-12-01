@@ -465,7 +465,11 @@
     "unknown": "לא ידוע",
     "approveNeedsReview": "לאישור: סיימו את הבדיקה",
     "approveNeedsPlan": "לאישור: סמנו שבדקתם את התוכנית",
-    "boqReady": "אין בעיות פתוחות שמונעות אישור כתב הכמויות"
+    "boqReady": "אין בעיות פתוחות שמונעות אישור כתב הכמויות",
+    "folderFilesToggle": "קבצי התיקייה ({count})",
+    "selectedPlan": "תוכנית נבחרה: {name}",
+    "folderFilesExpand": "הצג את קבצי התיקייה",
+    "folderFilesCollapse": "הסתר את קבצי התיקייה"
   },
   "approval": {
     "approve": "אישור כתב כמויות",

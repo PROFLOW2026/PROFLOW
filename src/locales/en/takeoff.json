@@ -465,7 +465,11 @@
     "unknown": "unknown",
     "approveNeedsReview": "To approve: finish the check",
     "approveNeedsPlan": "To approve: confirm you checked the plan",
-    "boqReady": "No open issues are blocking BOQ approval"
+    "boqReady": "No open issues are blocking BOQ approval",
+    "folderFilesToggle": "Folder files ({count})",
+    "selectedPlan": "Selected plan: {name}",
+    "folderFilesExpand": "Show folder files",
+    "folderFilesCollapse": "Hide folder files"
   },
   "approval": {
     "approve": "Approve BOQ",
