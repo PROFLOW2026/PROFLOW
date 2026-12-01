@@ -511,7 +511,8 @@
   },
   "errors": {
     "unsafeState": "This item cannot be dismissed - open or snooze it instead.",
-    "moduleOff": "You do not have permission to open Today."
+    "moduleOff": "You do not have permission to open Today.",
+    "partialLoad": "Some Today items could not be loaded. Items shown here are valid. Refresh to finish loading."
   },
   "ownerPayments": {
     "expenseFallback": "Expense",

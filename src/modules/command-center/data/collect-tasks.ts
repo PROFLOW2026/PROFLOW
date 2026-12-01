@@ -5,11 +5,11 @@
  * org-wide fetch + in-code filter: scoping happens in SQL via orgMemberId,
  * TASKS_MANAGE_ALL permission checks, and workspace grant joins.
  *
- * Uses safeQuery() throughout so these scanners degrade silently when the UWM
- * migrations have not yet been applied in a given environment.
+ * Uses safeQuery() (Drizzle nested transactions) throughout so these scanners
+ * degrade when the UWM migrations have not yet been applied, without aborting
+ * the org-request transaction.
  */
 
-import { randomUUID } from 'node:crypto';
 import {
   and,
   desc,
@@ -55,6 +55,7 @@ import {
 } from '../domain/item-copy';
 import type { CommandCenterItem } from '../domain/types';
 import type { OrgContext } from '@/shared/auth/context';
+import { runInNestedTransaction } from '@/shared/db/nested-transaction';
 import {
   findEmployeeAppAccountByUserId,
   isActiveEmployeeAppAccount,
@@ -127,20 +128,11 @@ function isDegradedCollectorError(error: unknown): boolean {
 
 async function safeQuery<T>(
   db: CollectContext['context']['db'],
-  run: () => Promise<T[]>,
+  run: (tx: CollectContext['context']['db']) => Promise<T[]>,
 ): Promise<T[]> {
-  const savepoint = `cc_uwm_${randomUUID().replace(/-/g, '')}`;
   try {
-    await db.execute(sql.raw(`savepoint "${savepoint}"`));
-    const result = await run();
-    await db.execute(sql.raw(`release savepoint "${savepoint}"`));
-    return result;
+    return await runInNestedTransaction(db, (tx) => run(tx));
   } catch (error) {
-    try {
-      await db.execute(sql.raw(`rollback to savepoint "${savepoint}"`));
-    } catch {
-      // savepoint may not exist if the failure happened before it was created
-    }
     if (isDegradedCollectorError(error)) return [];
     throw error;
   }
@@ -156,8 +148,8 @@ async function safeQuery<T>(
 export async function collectTaskOverdue(ctx: CollectContext): Promise<CommandCenterItem[]> {
   if (!hasPermission(ctx.context, PERMISSIONS.TASKS_READ)) return [];
 
-  const rows = await safeQuery(ctx.context.db, () =>
-    ctx.context.db
+  const rows = await safeQuery(ctx.context.db, (db) =>
+    db
       .select({
         id: tasks.id,
         title: tasks.title,
@@ -221,8 +213,8 @@ export async function collectTaskOverdue(ctx: CollectContext): Promise<CommandCe
 export async function collectTaskDueToday(ctx: CollectContext): Promise<CommandCenterItem[]> {
   if (!hasPermission(ctx.context, PERMISSIONS.TASKS_READ)) return [];
 
-  const rows = await safeQuery(ctx.context.db, () =>
-    ctx.context.db
+  const rows = await safeQuery(ctx.context.db, (db) =>
+    db
       .select({
         id: tasks.id,
         title: tasks.title,
@@ -278,8 +270,8 @@ export async function collectTaskBlockedWaiting(ctx: CollectContext): Promise<Co
 
   const staleCutoff = addDays(ctx.today, -BLOCKED_THRESHOLD_DAYS);
 
-  const rows = await safeQuery(ctx.context.db, () =>
-    ctx.context.db
+  const rows = await safeQuery(ctx.context.db, (db) =>
+    db
       .select({
         id: tasks.id,
         title: tasks.title,
@@ -343,8 +335,8 @@ export async function collectTaskApprovalRequested(
   if (!hasPermission(ctx.context, PERMISSIONS.TASKS_APPROVE)) return [];
   if (!hasPermission(ctx.context, PERMISSIONS.TASKS_READ)) return [];
 
-  const rows = await safeQuery(ctx.context.db, () =>
-    ctx.context.db
+  const rows = await safeQuery(ctx.context.db, (db) =>
+    db
       .select({
         approvalId: approvalRequests.id,
         taskId: approvalRequests.entityId,
@@ -403,8 +395,8 @@ export async function collectTaskUnassigned(ctx: CollectContext): Promise<Comman
   if (!hasPermission(ctx.context, PERMISSIONS.TASKS_READ)) return [];
 
   // Tasks that have no assignee row at all
-  const rows = await safeQuery(ctx.context.db, () =>
-    ctx.context.db
+  const rows = await safeQuery(ctx.context.db, (db) =>
+    db
       .select({
         id: tasks.id,
         title: tasks.title,
@@ -480,8 +472,8 @@ export async function collectMilestoneApproaching(
 
   const horizon = addDays(ctx.today, MILESTONE_LOOKAHEAD_DAYS);
 
-  const rows = await safeQuery(ctx.context.db, () =>
-    ctx.context.db
+  const rows = await safeQuery(ctx.context.db, (db) =>
+    db
       .select({
         id: projectMilestones.id,
         name: projectMilestones.name,
@@ -547,8 +539,8 @@ export async function collectProjectStale(ctx: CollectContext): Promise<CommandC
   const staleCutoff = addDays(ctx.today, -STALE_THRESHOLD_DAYS);
 
   // Find projects where max(task_activity.created_at) is older than the cutoff.
-  const rows = await safeQuery(ctx.context.db, async () => {
-    const staleProjects = await ctx.context.db
+  const rows = await safeQuery(ctx.context.db, async (db) => {
+    const staleProjects = await db
       .select({
         projectId: projects.id,
         projectName: projects.name,
@@ -626,8 +618,8 @@ export async function collectRecurringTaskGenerated(
 
   const since = new Date(Date.now() - RECURRING_LOOKBACK_HOURS * 60 * 60 * 1000);
 
-  const rows = await safeQuery(ctx.context.db, () =>
-    ctx.context.db
+  const rows = await safeQuery(ctx.context.db, (db) =>
+    db
       .select({
         id: tasks.id,
         title: tasks.title,
@@ -696,8 +688,8 @@ export async function collectProjectDecisionRecent(
       ? []
       : [sqlUuidEqAny(collabComments.projectId, accessibleProjectIds)];
 
-  const rows = await safeQuery(ctx.context.db, () =>
-    ctx.context.db
+  const rows = await safeQuery(ctx.context.db, (db) =>
+    db
       .select({
         id: collabComments.id,
         body: collabComments.body,

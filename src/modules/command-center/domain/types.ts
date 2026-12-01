@@ -217,4 +217,6 @@ export interface CommandCenterInbox {
   readonly items: readonly CommandCenterItem[];
   readonly totalActive: number;
   readonly hiddenByState: number;
+  /** True when at least one collector failed; remaining items are still valid. */
+  readonly collectionDegraded?: boolean;
 }

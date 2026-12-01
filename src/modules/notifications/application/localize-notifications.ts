@@ -144,5 +144,6 @@ export function localizeNotificationInbox(
   return {
     unreadCount: inbox.unreadCount,
     items: inbox.items.map((item) => localizeNotificationListItem(item, t)),
+    collectionDegraded: inbox.collectionDegraded,
   };
 }

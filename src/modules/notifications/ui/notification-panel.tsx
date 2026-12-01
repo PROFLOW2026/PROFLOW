@@ -25,7 +25,7 @@ export function notificationOpenMarksRead(type: NotificationListItemDto['type'])
 export interface NotificationPanelProps {
   readonly items: readonly NotificationListItemDto[];
   readonly unreadCount: number;
-  readonly status: 'loading' | 'error' | 'ready';
+  readonly status: 'loading' | 'error' | 'ready' | 'partial';
   readonly onMarkRead: (id: string) => void;
   readonly onMarkAllRead: () => void;
   readonly onRetry: () => void;
@@ -79,6 +79,17 @@ export function NotificationPanel({
     );
   }
 
+  if (status === 'partial' && items.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+        <p className="text-sm text-[var(--pf-text-secondary)]">{t('partialLoad')}</p>
+        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+          {t('retry')}
+        </Button>
+      </div>
+    );
+  }
+
   if (items.length === 0) {
     return (
       <EmptyState
@@ -99,9 +110,21 @@ export function NotificationPanel({
 
   return (
     <div className="flex flex-col">
+      {status === 'partial' ? (
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--pf-border-default)] px-3 py-2">
+          <p className="text-xs text-[var(--pf-text-secondary)]">{t('partialLoad')}</p>
+          <Button type="button" variant="ghost" size="sm" onClick={onRetry}>
+            {t('retry')}
+          </Button>
+        </div>
+      ) : null}
       <div className="flex items-center justify-between gap-2 border-b border-[var(--pf-border-default)] px-3 py-2">
         <p className="text-xs text-[var(--pf-text-muted)]">
-          {unreadCount > 0 ? t('unreadCount', { count: unreadCount }) : t('allCaughtUp')}
+          {unreadCount > 0
+            ? t('unreadCount', { count: unreadCount })
+            : status === 'partial'
+              ? null
+              : t('allCaughtUp')}
         </p>
         <div className="flex items-center gap-1">
           {onScan ? (

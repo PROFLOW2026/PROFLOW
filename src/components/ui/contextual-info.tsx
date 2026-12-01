@@ -25,6 +25,7 @@ export interface ContextualInfoProps {
   /** Smaller trigger for dense KPI / filter rows. */
   size?: 'default' | 'sm';
   testId?: string;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Compact info (i) trigger — explanation lives in a unified mobile-first dialog. */
@@ -36,11 +37,17 @@ export function ContextualInfo({
   triggerLabel,
   size = 'default',
   testId,
+  onOpenChange,
 }: ContextualInfoProps) {
   const t = useTranslations('common.contextualInfo');
   const [open, setOpen] = React.useState(false);
   const resolvedTitle = dialogTitle ?? t('dialogFallbackTitle');
   const ariaLabel = triggerLabel ?? t('openAbout', { subject: resolvedTitle });
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    onOpenChange?.(next);
+  }
 
   const triggerSizeClass =
     size === 'sm'
@@ -60,11 +67,11 @@ export function ContextualInfo({
         )}
         aria-label={ariaLabel}
         data-testid={testId}
-        onClick={() => setOpen(true)}
+        onClick={() => handleOpenChange(true)}
       >
         <Info className={size === 'sm' ? 'size-3.5' : 'size-4'} aria-hidden />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent mobileSheet className={cn('sm:max-w-md', contentClassName)}>
           <DialogHeader>
             <DialogTitle>{resolvedTitle}</DialogTitle>

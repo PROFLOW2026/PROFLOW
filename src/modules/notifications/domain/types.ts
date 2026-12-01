@@ -193,6 +193,8 @@ export interface NotificationListItem {
 export interface NotificationInbox {
   readonly items: readonly NotificationListItem[];
   readonly unreadCount: number;
+  /** True when Command Center collection was partial; remaining items are valid. */
+  readonly collectionDegraded?: boolean;
 }
 
 export interface EmitNotificationInput {

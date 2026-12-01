@@ -114,10 +114,16 @@ export function sortMergedItems(items: readonly NotificationListItem[]): Notific
 
 export function buildMergedNotificationInbox(
   persisted: NotificationInbox,
-  actionable: { readonly items: readonly CommandCenterItem[] } | null,
+  actionable:
+    | {
+        readonly items: readonly CommandCenterItem[];
+        readonly collectionDegraded?: boolean;
+      }
+    | null,
 ): NotificationInbox {
+  const collectionDegraded = Boolean(actionable?.collectionDegraded);
   if (!actionable || actionable.items.length === 0) {
-    return persisted;
+    return collectionDegraded ? { ...persisted, collectionDegraded: true } : persisted;
   }
 
   const actionableItems = actionable.items.map(commandCenterItemToNotificationItem);
@@ -126,7 +132,7 @@ export function buildMergedNotificationInbox(
   );
   const merged = sortMergedItems([...actionableItems, ...filteredPersisted]);
   const unreadCount = merged.filter((item) => !item.readAt).length;
-  return { items: merged, unreadCount };
+  return { items: merged, unreadCount, collectionDegraded };
 }
 
 /** Active attention count for the merged bell (not conventional unread for cc:* rows). */

@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { projectMemberCapabilities, projectMembers, projects } from '@drizzle/schema';
 import { isOrgProjectAdmin } from '@/modules/project-team/application/capability-guard';
 import type { ProjectCapability } from '@/modules/project-team/domain/capabilities';
@@ -8,6 +7,7 @@ import { buildDgItems, DG_ITEM_DEFINITIONS, type DgItemDefinition } from '../dom
 import { DG_SOURCE_TYPES, type CommandCenterItem } from '../domain/types';
 import type { CollectContext } from './collect-sources';
 import { dgCommandCenterPortsFor, type DgCommandCenterQuery } from './dg-ports';
+import { isolateCommandCenterWork } from './isolate-collector';
 
 import '@/modules/subcontract-claims/register-ports';
 import '@/modules/coordination/register-ports';
@@ -66,19 +66,15 @@ export function projectsWithCapability(
   return result.slice(0, DG_PROJECT_SCOPE_CAP);
 }
 
-async function withSavepoint<T>(context: OrgContext, run: () => Promise<T>, fallback: T): Promise<T> {
-  const savepoint = `cc_dg_${randomUUID().replace(/-/g, '')}`;
+async function withIsolatedQuery<T>(
+  context: OrgContext,
+  run: (isolated: OrgContext) => Promise<T>,
+  fallback: T,
+): Promise<T> {
   try {
-    await context.db.execute(sql.raw(`savepoint "${savepoint}"`));
-    const result = await run();
-    await context.db.execute(sql.raw(`release savepoint "${savepoint}"`));
-    return result;
-  } catch {
-    try {
-      await context.db.execute(sql.raw(`rollback to savepoint "${savepoint}"`));
-    } catch {
-      // the savepoint may not exist if the failure happened before it was created
-    }
+    return await isolateCommandCenterWork(context, run);
+  } catch (error) {
+    console.error('[command-center] dg query failed', error);
     return fallback;
   }
 }
@@ -107,9 +103,9 @@ async function collectDefinition(
 
   const rows = [];
   for (const port of ports) {
-    const result = await withSavepoint(
+    const result = await withIsolatedQuery(
       ctx.context,
-      () => port(ctx.context, { projectIds, today: ctx.today, limit: DG_PER_SOURCE_CAP }),
+      (isolated) => port(isolated, { projectIds, today: ctx.today, limit: DG_PER_SOURCE_CAP }),
       [] as Awaited<ReturnType<DgCommandCenterQuery>>,
     );
     rows.push(...result.filter((row) => allowed.has(row.projectId)));
@@ -118,8 +114,9 @@ async function collectDefinition(
 }
 
 /**
- * Developer / GC sources. Sequential (savepoint isolation on the shared transaction); sources with
- * no registered port cost nothing, and a viewer without the capability on any project gets nothing.
+ * Developer / GC sources. Sequential nested-transaction isolation on the shared
+ * org-request transaction; sources with no registered port cost nothing, and a
+ * viewer without the capability on any project gets nothing.
  */
 export async function collectDgSources(ctx: CollectContext): Promise<CommandCenterItem[]> {
   const active = DG_SOURCE_TYPES.map((sourceType) => ({
@@ -128,14 +125,18 @@ export async function collectDgSources(ctx: CollectContext): Promise<CommandCent
   })).filter((entry) => entry.ports.length > 0);
   if (active.length === 0) return [];
 
-  const viewer = await withSavepoint(
+  const viewer = await withIsolatedQuery(
     ctx.context,
-    () => loadViewerProjectCapabilities(ctx.context),
+    (isolated) => loadViewerProjectCapabilities(isolated),
     new Map() as ViewerProjectCapabilities,
   );
   let adminProjects: Promise<string[]> | null = null;
   const adminProjectIds = () => {
-    adminProjects ??= withSavepoint(ctx.context, () => listActiveProjectIds(ctx.context), [] as string[]);
+    adminProjects ??= withIsolatedQuery(
+      ctx.context,
+      (isolated) => listActiveProjectIds(isolated),
+      [] as string[],
+    );
     return adminProjects;
   };
 

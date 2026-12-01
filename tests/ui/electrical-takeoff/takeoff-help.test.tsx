@@ -125,15 +125,45 @@ describe('TakeoffHelpButton', () => {
     expect(screen.getByText(locale.takeoff.help.workspace.title)).toBeVisible();
     const dialog = panel.closest('[role="dialog"]');
     expect(dialog).toBeTruthy();
+    const firstTitle = locale.takeoff.help.workspace.sections.hostXref.title;
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: firstTitle }));
     expect(within(dialog as HTMLElement).getByText(locale.takeoff.help.labels.purpose)).toBeVisible();
   });
 
   const topics = Object.keys(TAKEOFF_HELP_TOPICS) as TakeoffHelpTopic[];
-  it.each(topics)('opens topic %s with the first section expanded', (topic) => {
+  it.each(topics)('opens topic %s with every section collapsed', (topic) => {
     render(wrap(<TakeoffHelpButton topic={topic} />));
     fireEvent.click(screen.getByTestId(`takeoff-help-${topic}`));
     const panel = screen.getByTestId(`takeoff-help-panel-${topic}`);
     const first = TAKEOFF_HELP_TOPICS[topic][0];
     expect(within(panel).getByText(helpTree(heTakeoff, topic, first, 'title'))).toBeVisible();
+    expect(within(panel).queryByText(helpTree(heTakeoff, topic, first, 'purpose'))).toBeNull();
+    const buttons = within(panel).getAllByRole('button');
+    expect(buttons.every((button) => button.getAttribute('aria-expanded') === 'false')).toBe(true);
+  });
+
+  it('opens one section at a time and resets when the dialog reopens', () => {
+    render(wrap(<TakeoffHelpButton topic="workspace" />));
+    fireEvent.click(screen.getByTestId('takeoff-help-workspace'));
+    const firstTitle = heTakeoff.help.workspace.sections.hostXref.title;
+    const secondTitle = heTakeoff.help.workspace.sections.identify.title;
+    const firstPurpose = heTakeoff.help.workspace.sections.hostXref.purpose;
+    const secondPurpose = heTakeoff.help.workspace.sections.identify.purpose;
+
+    fireEvent.click(screen.getByRole('button', { name: firstTitle }));
+    expect(screen.getByText(firstPurpose)).toBeVisible();
+    expect(screen.queryByText(secondPurpose)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: secondTitle }));
+    expect(screen.getByText(secondPurpose)).toBeVisible();
+    expect(screen.queryByText(firstPurpose)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: secondTitle }));
+    expect(screen.queryByText(secondPurpose)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: heCommon.actions.close }));
+    fireEvent.click(screen.getByTestId('takeoff-help-workspace'));
+    expect(screen.queryByText(firstPurpose)).toBeNull();
+    expect(screen.queryByText(secondPurpose)).toBeNull();
   });
 });

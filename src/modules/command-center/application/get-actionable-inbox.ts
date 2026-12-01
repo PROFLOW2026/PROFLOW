@@ -24,6 +24,7 @@ import { readExperiencePreviewCookie } from '@/modules/tenancy/application/exper
 import { serverEnv } from '@/shared/env/server';
 import { todayInTimeZone } from '@/shared/dates';
 import { buildCollectContext, collectAllSources } from '../data/collect-sources';
+import { isolateCommandCenterWork } from '../data/isolate-collector';
 import { listCommandCenterItemStates } from '../data/item-states.repository';
 import { dedupeCommandCenterItems } from '../domain/dedupe-command-center-items';
 import { computeRankScore, sortCommandCenterItems } from '../domain/ranking';
@@ -84,10 +85,21 @@ export async function getActionableInbox(context: OrgContext): Promise<CommandCe
 
   const collectCtx = await buildCollectContext({ context, modules, today });
 
-  // Collectors use savepoints on this transaction. They must finish before the
-  // state read; a parallel query on the same connection aborts the transaction.
-  const rawItems = dedupeCommandCenterItems(await collectAllSources(collectCtx));
-  const states = await listCommandCenterItemStates(context.db, context.organizationId);
+  // Collectors run in nested transactions on this org-request connection.
+  // They must finish before the state read; a parallel query on the same
+  // connection aborts the transaction.
+  const collected = await collectAllSources(collectCtx);
+  const rawItems = dedupeCommandCenterItems(collected.items);
+  let collectionDegraded = collected.degraded;
+  let states: Awaited<ReturnType<typeof listCommandCenterItemStates>> = [];
+  try {
+    states = await isolateCommandCenterWork(context, (isolated) =>
+      listCommandCenterItemStates(isolated.db, isolated.organizationId),
+    );
+  } catch (error) {
+    collectionDegraded = true;
+    console.error('[command-center] item states failed', error);
+  }
 
   const stateByKey = new Map(states.map((row) => [row.itemKey, row]));
   let hiddenByState = 0;
@@ -122,7 +134,7 @@ export async function getActionableInbox(context: OrgContext): Promise<CommandCe
 
   const items = sortCommandCenterItems(visible).slice(0, MAX_INBOX_ITEMS);
 
-  if (hasPermission(context, PERMISSIONS.NOTIFICATIONS_READ)) {
+  if (!collectionDegraded && hasPermission(context, PERMISSIONS.NOTIFICATIONS_READ)) {
     const persisted = await listNotifications(context);
     await persistAttentionBadgeSnapshot(
       context,
@@ -134,6 +146,7 @@ export async function getActionableInbox(context: OrgContext): Promise<CommandCe
     items,
     totalActive: items.length,
     hiddenByState,
+    collectionDegraded,
   };
 }
 

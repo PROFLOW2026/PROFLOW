@@ -13,7 +13,10 @@ import {
   markNotificationReadAction,
   runNotificationScanAction,
 } from '../application/actions';
-import type { NotificationInboxDto } from '../application/serialize';
+import {
+  notificationInboxLoadStatus,
+  type NotificationInboxDto,
+} from '../application/serialize';
 import { NotificationPanel } from './notification-panel';
 
 function inboxOrEmpty(value: NotificationInboxDto | null | undefined): NotificationInboxDto {
@@ -34,8 +37,8 @@ export function NotificationBell({
 } = {}) {
   const t = useTranslations('notifications');
   const [open, setOpen] = React.useState(false);
-  const [status, setStatus] = React.useState<'idle' | 'loading' | 'error' | 'ready'>(
-    initialInbox ? 'ready' : 'idle',
+  const [status, setStatus] = React.useState<'idle' | 'loading' | 'error' | 'ready' | 'partial'>(
+    initialInbox ? notificationInboxLoadStatus(initialInbox) : 'idle',
   );
   const [inbox, setInbox] = React.useState<NotificationInboxDto>(inboxOrEmpty(initialInbox));
   const [scanning, setScanning] = React.useState(false);
@@ -96,7 +99,7 @@ export function NotificationBell({
     try {
       const next = loadInbox ? await loadInbox() : await listNotificationsAction();
       setInbox(next);
-      setStatus('ready');
+      setStatus(notificationInboxLoadStatus(next));
     } catch {
       setStatus('error');
     } finally {
@@ -113,7 +116,7 @@ export function NotificationBell({
     try {
       const next = await markNotificationReadAction(id);
       setInbox(next);
-      setStatus('ready');
+      setStatus(notificationInboxLoadStatus(next));
     } catch {
       setStatus('error');
     }
@@ -123,7 +126,7 @@ export function NotificationBell({
     try {
       const next = await markAllNotificationsReadAction();
       setInbox(next);
-      setStatus('ready');
+      setStatus(notificationInboxLoadStatus(next));
     } catch {
       setStatus('error');
     }
@@ -134,7 +137,7 @@ export function NotificationBell({
     try {
       const result = await runNotificationScanAction();
       setInbox(result.inbox);
-      setStatus('ready');
+      setStatus(notificationInboxLoadStatus(result.inbox));
     } catch {
       setStatus('error');
     } finally {

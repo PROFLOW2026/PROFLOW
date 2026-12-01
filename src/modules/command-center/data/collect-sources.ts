@@ -46,6 +46,7 @@ import { collectMonthlyWorkforceReportReady } from './collect-monthly-workforce-
 import { collectUwmTaskSources } from './collect-tasks';
 import { collectStatutoryAttention, collectStorageAttention } from './collect-attention';
 import { collectDgSources } from './collect-dg';
+import { isolateCommandCenterWork } from './isolate-collector';
 import {
   attendanceEmployeeDateAlertHref,
   missingAttendanceTodayAlertHref,
@@ -1213,8 +1214,13 @@ export async function collectBillingPlanRetentionReleaseDue(
   }
 }
 
+export interface CollectAllSourcesResult {
+  readonly items: CommandCenterItem[];
+  readonly degraded: boolean;
+}
+
 /** Run all collectors; individual failures are isolated. One org rollup is shared. */
-export async function collectAllSources(ctx: CollectContext): Promise<CommandCenterItem[]> {
+export async function collectAllSources(ctx: CollectContext): Promise<CollectAllSourcesResult> {
   const sharedOrganizationRollup = hasPermission(ctx.context, PERMISSIONS.PROJECT_FINANCIALS_READ)
     ? await getOrganizationProjectRollup(ctx.context)
     : null;
@@ -1260,21 +1266,27 @@ export async function collectAllSources(ctx: CollectContext): Promise<CommandCen
     collectMonthlyWorkforceReportReady,
     collectStorageAttention,
     collectStatutoryAttention,
-    // ── Universal Work Management (sequential savepoint isolation) ──────────
+    // ── Universal Work Management (sequential nested-tx isolation) ──────────
     collectUwmTaskSources,
-    // ── Developer / GC (ports registered by domain tracks; savepoint isolation) ─
+    // ── Developer / GC (ports registered by domain tracks; nested-tx isolation) ─
     collectDgSources,
   ];
 
-  // One shared transaction. Savepoint isolation is only valid when collectors
-  // do not pipeline statements on that connection.
+  // One shared org-request transaction. Each collector runs in a Drizzle nested
+  // transaction (SAVEPOINT) bound to that collector's executor so a CHECK /
+  // 25P02 failure cannot abort the rest of the inbox load.
   const items: CommandCenterItem[] = [];
+  let degraded = false;
   for (const collect of collectors) {
     try {
-      items.push(...(await collect(sharedCtx)));
-    } catch {
-      // A collector that escapes its own savepoint must not blank the inbox.
+      const batch = await isolateCommandCenterWork(sharedCtx.context, (isolated) =>
+        collect({ ...sharedCtx, context: isolated }),
+      );
+      items.push(...batch);
+    } catch (error) {
+      degraded = true;
+      console.error(`[command-center] collector failed: ${collect.name}`, error);
     }
   }
-  return items;
+  return { items, degraded };
 }

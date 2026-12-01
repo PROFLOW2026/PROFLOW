@@ -109,6 +109,9 @@ export async function TodayInboxPanel({
   };
 
   if (inbox.items.length === 0) {
+    if (inbox.collectionDegraded) {
+      return null;
+    }
     return (
       <EmptyState
         icon={Inbox}

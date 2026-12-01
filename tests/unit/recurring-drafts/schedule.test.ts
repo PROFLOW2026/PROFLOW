@@ -5,6 +5,7 @@ import {
   advanceDraftRunDate,
   assertScheduleRange,
   bumpScheduleAfterGenerate,
+  resolveMonthlyScheduleAfterEnsure,
 } from '@/modules/recurring-drafts/domain/schedule';
 
 describe('advanceDraftRunDate', () => {
@@ -56,6 +57,103 @@ describe('bumpScheduleAfterGenerate', () => {
       endDate: '2026-06-15',
     });
     expect(result).toEqual({ nextRunDate: '2026-06-15', status: 'ended' });
+  });
+});
+
+describe('resolveMonthlyScheduleAfterEnsure', () => {
+  it('keeps the last cellular run on end_date without writing past it', () => {
+    const bumped = bumpScheduleAfterGenerate({
+      currentNextRunDate: '2026-12-01',
+      runDate: '2026-12-01',
+      frequency: 'monthly',
+      intervalCount: 1,
+      endDate: '2026-12-01',
+    });
+    expect(bumped).toEqual({ nextRunDate: '2026-12-01', status: 'ended' });
+    expect(
+      resolveMonthlyScheduleAfterEnsure({
+        bumped,
+        retroNextRun: '2027-01-01',
+        endDate: '2026-12-01',
+      }),
+    ).toEqual({ nextRunDate: '2026-12-01', status: 'ended' });
+  });
+
+  it('advances an open-ended monthly template across a year boundary', () => {
+    const bumped = bumpScheduleAfterGenerate({
+      currentNextRunDate: '2026-12-01',
+      runDate: '2026-12-01',
+      frequency: 'monthly',
+      intervalCount: 1,
+      endDate: null,
+    });
+    expect(
+      resolveMonthlyScheduleAfterEnsure({
+        bumped,
+        retroNextRun: '2027-01-01',
+        endDate: null,
+      }),
+    ).toEqual({ nextRunDate: '2027-01-01', status: 'active' });
+  });
+
+  it('clamps a mid-month end date instead of skipping the last month', () => {
+    const bumped = bumpScheduleAfterGenerate({
+      currentNextRunDate: '2026-12-01',
+      runDate: '2026-12-01',
+      frequency: 'monthly',
+      intervalCount: 1,
+      endDate: '2026-12-15',
+    });
+    expect(bumped).toEqual({ nextRunDate: '2026-12-15', status: 'ended' });
+    expect(
+      resolveMonthlyScheduleAfterEnsure({
+        bumped,
+        retroNextRun: '2027-01-01',
+        endDate: '2026-12-15',
+      }),
+    ).toEqual({ nextRunDate: '2026-12-15', status: 'ended' });
+  });
+
+  it('clamps month-end January 31 into February then respects an end date', () => {
+    const bumped = bumpScheduleAfterGenerate({
+      currentNextRunDate: '2026-01-31',
+      runDate: '2026-01-31',
+      frequency: 'monthly',
+      intervalCount: 1,
+      endDate: '2026-02-28',
+    });
+    expect(bumped).toEqual({ nextRunDate: '2026-02-28', status: 'active' });
+    expect(
+      resolveMonthlyScheduleAfterEnsure({
+        bumped,
+        retroNextRun: '2026-02-28',
+        endDate: '2026-02-28',
+      }),
+    ).toEqual({ nextRunDate: '2026-02-28', status: 'active' });
+  });
+
+  it('ends when retro catch-up would pass end_date even if bump is still active', () => {
+    expect(
+      resolveMonthlyScheduleAfterEnsure({
+        bumped: { nextRunDate: businessDate('2026-12-01'), status: 'active' },
+        retroNextRun: '2027-01-01',
+        endDate: '2026-12-01',
+      }),
+    ).toEqual({ nextRunDate: '2026-12-01', status: 'ended' });
+  });
+
+  it('keeps the same ended schedule on a same-day reopen', () => {
+    const first = resolveMonthlyScheduleAfterEnsure({
+      bumped: { nextRunDate: businessDate('2026-12-01'), status: 'ended' },
+      retroNextRun: '2027-01-01',
+      endDate: '2026-12-01',
+    });
+    const second = resolveMonthlyScheduleAfterEnsure({
+      bumped: first,
+      retroNextRun: '2027-01-01',
+      endDate: '2026-12-01',
+    });
+    expect(second).toEqual(first);
   });
 });
 

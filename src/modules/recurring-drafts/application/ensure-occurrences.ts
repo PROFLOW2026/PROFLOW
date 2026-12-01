@@ -8,7 +8,10 @@ import {
   nextRunDateAfterRetro,
   retroMonthRangeFromStart,
 } from '../domain/missing-months';
-import { bumpScheduleAfterGenerate } from '../domain/schedule';
+import {
+  bumpScheduleAfterGenerate,
+  resolveMonthlyScheduleAfterEnsure,
+} from '../domain/schedule';
 import type { RecurringFinancialDraftRecord } from '../domain/types';
 import {
   findRecurringDraftById,
@@ -96,12 +99,16 @@ async function ensureMonthlyDraft(
       intervalCount: refreshed.intervalCount,
       endDate: refreshed.endDate,
     });
-    const targetNext = bumped.nextRunDate >= nextRun ? bumped.nextRunDate : nextRun;
+    const resolved = resolveMonthlyScheduleAfterEnsure({
+      bumped,
+      retroNextRun: nextRun,
+      endDate: refreshed.endDate,
+    });
 
-    if (targetNext !== refreshed.nextRunDate || bumped.status !== refreshed.status) {
+    if (resolved.nextRunDate !== refreshed.nextRunDate || resolved.status !== refreshed.status) {
       await updateRecurringDraftById(context.db, context.organizationId, draft.id, {
-        nextRunDate: targetNext,
-        status: bumped.status,
+        nextRunDate: resolved.nextRunDate,
+        status: resolved.status,
       });
       advanced = true;
     }

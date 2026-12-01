@@ -9,6 +9,8 @@ export function CollapsibleSection({
   title,
   summary,
   defaultOpen = false,
+  open: openProp,
+  onOpenChange,
   keepMounted = false,
   collapsedActions,
   onBeforeToggle,
@@ -19,6 +21,9 @@ export function CollapsibleSection({
   title: string;
   summary?: string;
   defaultOpen?: boolean;
+  /** Controlled open state. When set, `defaultOpen` is ignored. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Keep children in the DOM when collapsed (preserves form state). */
   keepMounted?: boolean;
   /** Actions shown in the header row while collapsed (e.g. save when dirty). */
@@ -28,8 +33,16 @@ export function CollapsibleSection({
   children: ReactNode;
   className?: string;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const isControlled = openProp !== undefined;
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const open = isControlled ? openProp : uncontrolledOpen;
   const panelId = useId();
+
+  function setOpen(next: boolean) {
+    if (onBeforeToggle && onBeforeToggle(next) === false) return;
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  }
 
   const body = (
     <div
@@ -55,16 +68,10 @@ export function CollapsibleSection({
           className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-start"
           aria-expanded={open}
           aria-controls={panelId}
-          onClick={() =>
-            setOpen((value) => {
-              const next = !value;
-              if (onBeforeToggle && onBeforeToggle(next) === false) return value;
-              return next;
-            })
-          }
+          onClick={() => setOpen(!open)}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-sm font-medium text-[var(--pf-text-primary)]">{title}</span>
+            <span className="break-words text-sm font-medium text-[var(--pf-text-primary)]">{title}</span>
             {!open && summary ? (
               <span className="truncate text-xs text-[var(--pf-text-secondary)]">{summary}</span>
             ) : null}

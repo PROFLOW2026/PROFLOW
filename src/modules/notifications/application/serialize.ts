@@ -15,6 +15,13 @@ export interface NotificationListItemDto {
 export interface NotificationInboxDto {
   readonly items: readonly NotificationListItemDto[];
   readonly unreadCount: number;
+  readonly collectionDegraded?: boolean;
+}
+
+export function notificationInboxLoadStatus(
+  inbox: Pick<NotificationInboxDto, 'collectionDegraded'>,
+): 'ready' | 'partial' {
+  return inbox.collectionDegraded ? 'partial' : 'ready';
 }
 
 export function toNotificationListItemDto(item: NotificationListItem): NotificationListItemDto {
@@ -35,5 +42,6 @@ export function toNotificationInboxDto(inbox: NotificationInbox): NotificationIn
   return {
     items: inbox.items.map(toNotificationListItemDto),
     unreadCount: inbox.unreadCount,
+    collectionDegraded: inbox.collectionDegraded,
   };
 }

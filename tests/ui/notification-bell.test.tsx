@@ -98,4 +98,22 @@ describe('notification bell', () => {
     expect(screen.getByText('חשבונית ספק באיחור - BILL-9')).toBeVisible();
     expect(screen.getByText('2 התראות שלא נקראו')).toBeVisible();
   });
+
+  it('shows loaded items and a partial-load message when collection is degraded', async () => {
+    const user = userEvent.setup();
+    const partialInbox: NotificationInboxDto = {
+      ...unreadInbox,
+      collectionDegraded: true,
+    };
+    renderWithIntl(
+      <NotificationBell initialInbox={partialInbox} loadInbox={async () => partialInbox} />,
+      { messages: { notifications: heNotifications } },
+    );
+
+    await user.click(screen.getByRole('button', { name: /התראות/ }));
+    expect(await screen.findByText('חיוב לקוח באיחור - INV-1')).toBeVisible();
+    expect(screen.getByText(heNotifications.partialLoad)).toBeVisible();
+    expect(screen.queryByText(heNotifications.empty)).toBeNull();
+    expect(screen.getByRole('button', { name: heNotifications.retry })).toBeVisible();
+  });
 });

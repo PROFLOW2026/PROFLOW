@@ -83,6 +83,41 @@ export function bumpScheduleAfterGenerate(input: BumpScheduleInput): BumpSchedul
   return { nextRunDate: next, status: 'active' };
 }
 
+export interface ResolveMonthlyScheduleAfterEnsureInput {
+  readonly bumped: BumpScheduleResult;
+  readonly retroNextRun: string;
+  readonly endDate: string | null;
+}
+
+/**
+ * After ensure-monthly generate + retro catch-up, pick the later of the bump
+ * and the retro next date, then clamp so next_run_date never passes end_date.
+ * An already-ended bump keeps its clamped date; retro must not revive it.
+ */
+export function resolveMonthlyScheduleAfterEnsure(
+  input: ResolveMonthlyScheduleAfterEnsureInput,
+): BumpScheduleResult {
+  if (input.bumped.status === 'ended') {
+    return { nextRunDate: businessDate(input.bumped.nextRunDate), status: 'ended' };
+  }
+
+  const bumpedNext = businessDate(input.bumped.nextRunDate);
+  const retroNext = businessDate(input.retroNextRun);
+  const nextRunDate =
+    compareBusinessDates(bumpedNext, retroNext) >= 0 ? bumpedNext : retroNext;
+
+  if (!input.endDate) {
+    return { nextRunDate, status: input.bumped.status };
+  }
+
+  const end = businessDate(input.endDate);
+  if (compareBusinessDates(nextRunDate, end) > 0) {
+    return { nextRunDate: end, status: 'ended' };
+  }
+
+  return { nextRunDate, status: input.bumped.status };
+}
+
 export function assertScheduleRange(nextRunDate: string, endDate: string | null | undefined): void {
   if (!endDate) return;
   if (compareBusinessDates(businessDate(endDate), businessDate(nextRunDate)) < 0) {

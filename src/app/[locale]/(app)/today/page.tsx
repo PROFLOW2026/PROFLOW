@@ -119,6 +119,11 @@ async function TodayInboxBody({ decisionsOnly = false }: { readonly decisionsOnl
 
   return (
     <>
+      {inbox.collectionDegraded ? (
+        <Alert tone="warning" className="mb-3">
+          <p>{t('errors.partialLoad')}</p>
+        </Alert>
+      ) : null}
       <p className="text-sm text-[var(--pf-text-secondary)]">
         {decisionsOnly ? t('decisionsLens.summary', { count: inbox.totalActive }) : t('summary', { count: inbox.totalActive })}
       </p>

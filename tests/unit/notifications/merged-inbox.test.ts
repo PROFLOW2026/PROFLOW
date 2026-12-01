@@ -46,6 +46,47 @@ describe('buildMergedNotificationInbox', () => {
     expect(merged.items.some((item) => item.entityId === 'br-0015')).toBe(true);
   });
 
+  it('keeps persisted items and marks the inbox degraded when Command Center collection failed', () => {
+    const persisted: NotificationInbox = {
+      items: [persistedBilling('br-0015', '0015')],
+      unreadCount: 1,
+    };
+
+    const merged = buildMergedNotificationInbox(persisted, {
+      items: [],
+      collectionDegraded: true,
+    });
+
+    expect(merged.items).toHaveLength(1);
+    expect(merged.unreadCount).toBe(1);
+    expect(merged.collectionDegraded).toBe(true);
+  });
+
+  it('keeps valid Command Center items when collection is partial', () => {
+    const persisted: NotificationInbox = {
+      items: [persistedBilling('br-0015', '0015')],
+      unreadCount: 1,
+    };
+
+    const merged = buildMergedNotificationInbox(persisted, {
+      items: [
+        withItemDefaults({
+          sourceType: 'expense_due_today',
+          sourceId: 'exp-1',
+          what: 'הוצאה לתשלום',
+          why: 'why',
+          where: 'where',
+          href: '/expenses/exp-1',
+        }),
+      ],
+      collectionDegraded: true,
+    });
+
+    expect(merged.items.some((item) => item.entityId === 'exp-1')).toBe(true);
+    expect(merged.items.some((item) => item.entityId === 'br-0015')).toBe(true);
+    expect(merged.collectionDegraded).toBe(true);
+  });
+
   it('replaces persisted billing_overdue when overdue_ar covers the same billing record', () => {
     const persisted: NotificationInbox = {
       items: [persistedBilling('br-0015', '0015')],

@@ -87,6 +87,26 @@ describe('attention badge snapshot isolation', () => {
     expect(db.transaction).toHaveBeenCalled();
   });
 
+  it('keeps persisted notifications and skips the badge snapshot when Command Center fails', async () => {
+    listNotifications.mockReset();
+    getActionableInboxIfAllowed.mockReset();
+    const inbox = { items: [{ id: 'n1' }], unreadCount: 1 };
+    listNotifications.mockResolvedValue(inbox);
+    getActionableInboxIfAllowed.mockRejectedValue(
+      Object.assign(new Error('current transaction is aborted'), { code: '25P02' }),
+    );
+    const db = badgeDb(() => undefined);
+
+    const result = await listMergedNotificationInbox(
+      actorContext(db as unknown as DbExecutor, 'actor-1'),
+    );
+
+    expect(result.items).toEqual(inbox.items);
+    expect(result.unreadCount).toBe(1);
+    expect(result.collectionDegraded).toBe(true);
+    expect(db.transaction).not.toHaveBeenCalled();
+  });
+
   it('drops a cc: row from the attention count once it leaves the inbox', () => {
     const persisted = { items: [], unreadCount: 0 };
     const ccBase = {

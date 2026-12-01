@@ -6,6 +6,7 @@
   "emptyHint": "Alerts about overdue items, approvals, and expirations. Today's work inbox is a separate page.",
   "loading": "Loading notifications…",
   "error": "Could not load notifications.",
+  "partialLoad": "Some notifications could not be loaded. Items shown here are valid. Try again to finish loading.",
   "retry": "Try again",
   "markRead": "Mark as read",
   "markAllRead": "Mark all as read",

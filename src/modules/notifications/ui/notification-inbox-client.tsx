@@ -10,20 +10,26 @@ import {
   markNotificationReadAction,
   runNotificationScanAction,
 } from '../application/actions';
-import type { NotificationInboxDto } from '../application/serialize';
+import {
+  notificationInboxLoadStatus,
+  type NotificationInboxDto,
+} from '../application/serialize';
 import { NotificationPanel } from './notification-panel';
 
 export function NotificationInboxClient({ initialInbox }: { readonly initialInbox: NotificationInboxDto }) {
   const t = useTranslations('notifications');
-  const [status, setStatus] = React.useState<'loading' | 'error' | 'ready'>('ready');
+  const [status, setStatus] = React.useState<'loading' | 'error' | 'ready' | 'partial'>(
+    notificationInboxLoadStatus(initialInbox),
+  );
   const [inbox, setInbox] = React.useState(initialInbox);
   const [scanning, setScanning] = React.useState(false);
 
   async function refresh() {
     setStatus('loading');
     try {
-      setInbox(await listNotificationsAction());
-      setStatus('ready');
+      const next = await listNotificationsAction();
+      setInbox(next);
+      setStatus(notificationInboxLoadStatus(next));
     } catch {
       setStatus('error');
     }
@@ -43,7 +49,7 @@ export function NotificationInboxClient({ initialInbox }: { readonly initialInbo
               try {
                 const result = await runNotificationScanAction();
                 setInbox(result.inbox);
-                setStatus('ready');
+                setStatus(notificationInboxLoadStatus(result.inbox));
               } catch {
                 setStatus('error');
               } finally {
@@ -66,7 +72,7 @@ export function NotificationInboxClient({ initialInbox }: { readonly initialInbo
             void markNotificationReadAction(id)
               .then((next) => {
                 setInbox(next);
-                setStatus('ready');
+                setStatus(notificationInboxLoadStatus(next));
               })
               .catch(() => setStatus('error'));
           }}
@@ -74,7 +80,7 @@ export function NotificationInboxClient({ initialInbox }: { readonly initialInbo
             void markAllNotificationsReadAction()
               .then((next) => {
                 setInbox(next);
-                setStatus('ready');
+                setStatus(notificationInboxLoadStatus(next));
               })
               .catch(() => setStatus('error'));
           }}

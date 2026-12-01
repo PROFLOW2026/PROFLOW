@@ -12,13 +12,22 @@ export {
 } from './merged-inbox';
 
 export async function listMergedNotificationInbox(context: OrgContext): Promise<NotificationInbox> {
-  // Collectors inside the actionable inbox take savepoints on this connection.
-  // A second query in parallel aborts the request transaction, so the list is
-  // read first. The badge upsert is isolated and must not drop this result.
+  // Collectors inside the actionable inbox take nested transactions on this
+  // connection. A second query in parallel aborts the request transaction, so
+  // the persisted list is read first. The badge upsert is isolated and must
+  // not drop this result.
   const persisted = await listNotifications(context);
-  const actionable = await getActionableInboxIfAllowed(context);
+  let actionable: Awaited<ReturnType<typeof getActionableInboxIfAllowed>> = null;
+  try {
+    actionable = await getActionableInboxIfAllowed(context);
+  } catch (error) {
+    console.error('[notifications] command center inbox failed', error);
+    actionable = { items: [], totalActive: 0, hiddenByState: 0, collectionDegraded: true };
+  }
 
   const merged = buildMergedNotificationInbox(persisted, actionable);
-  await persistAttentionBadgeSnapshot(context, merged.unreadCount);
+  if (!merged.collectionDegraded) {
+    await persistAttentionBadgeSnapshot(context, merged.unreadCount);
+  }
   return merged;
 }
