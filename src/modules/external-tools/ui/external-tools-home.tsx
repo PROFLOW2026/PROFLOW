@@ -659,11 +659,7 @@ export function ExternalToolsHome({
 
   return (
     <div
-      className={cn(
-        'flex min-w-0 flex-col gap-4 overflow-x-hidden',
-        workspaceLive &&
-          'lg:h-[calc(100dvh-7rem)] lg:max-h-[calc(100dvh-7rem)] lg:overflow-hidden lg:gap-2',
-      )}
+      className={cn('flex min-w-0 flex-col gap-4 overflow-x-hidden', workspaceLive && 'lg:gap-2')}
       dir="rtl"
       data-testid="external-tools-home"
       data-client-ready={clientReady ? '1' : '0'}
@@ -971,7 +967,7 @@ export function ExternalToolsHome({
         </div>
       ) : null}
       {reviewSessionId ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 lg:overflow-hidden">
+        <div className="flex min-w-0 flex-col gap-2">
           <div className="flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button
               type="button"
@@ -1002,7 +998,7 @@ export function ExternalToolsHome({
               {FOLDER_REATTACH_NOTICE}
             </p>
           ) : null}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 w-full flex-col">
             <ExternalReview
               sessionId={reviewSessionId}
               hostBytes={rows.find((row) => row.logicalId === hostId)?.bytes ?? rows[0]?.bytes ?? null}
@@ -1015,7 +1011,7 @@ export function ExternalToolsHome({
         </div>
       ) : null}
       {blobUrl && hostId ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:h-[70dvh] max-lg:min-h-[420px] lg:min-h-0">
+        <div className="flex min-w-0 flex-col overflow-hidden max-lg:h-[70dvh] max-lg:min-h-[420px] lg:h-[calc(100dvh-6rem)] lg:min-h-[42rem]">
           <Viewer
             url={blobUrl}
             fileName={rows.find((row) => row.logicalId === hostId)?.relativePath ?? 'plan.dwg'}

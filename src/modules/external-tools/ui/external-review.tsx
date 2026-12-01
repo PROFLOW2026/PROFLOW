@@ -43,7 +43,6 @@ export function ExternalReview({
         listPath="/tools"
         sourceApiBase={`/api/tools/external/sessions/${sessionId}/files`}
         externalPlan={externalPlan}
-        fillParent
       />
     </TakeoffApiProvider>
   );

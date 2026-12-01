@@ -80,8 +80,11 @@ describe('takeoff mobile overflow containment (~390px)', () => {
     expect(hasLayoutContainment(workspaceRoot.className)).toBe(true);
     const tokens = workspaceRoot.className.split(/\s+/);
     expect(tokens).not.toContain('overflow-y-hidden');
-    expect(tokens).not.toContain('h-[calc(100dvh-8rem)]');
-    expect(tokens).toContain('lg:h-[calc(100dvh-8rem)]');
+    expect(tokens).not.toContain('h-[calc(100dvh-6rem)]');
+    expect(tokens).toContain('lg:h-[calc(100dvh-6rem)]');
+    expect(tokens).toContain('lg:min-h-[56rem]');
+    expect(tokens).not.toContain('lg:max-h-[calc(100dvh-6rem)]');
+    expect(tokens).not.toContain('lg:h-full');
     expect(tokens).toContain('lg:overflow-y-hidden');
     const actionBar = screen.getByTestId('takeoff-action-bar');
     expect(actionBar.querySelector('.flex-wrap')).toBeTruthy();
@@ -251,27 +254,14 @@ describe('takeoff current / V9 / V10 overflow chrome (engine family)', () => {
     );
     await screen.findAllByTestId('takeoff-detection-row', undefined, { timeout: 15_000 });
     const workspaceRoot = screen.getByTestId('takeoff-workspace-root');
-    expect(workspaceRoot.className).toContain('lg:h-[calc(100dvh-8rem)]');
+    expect(workspaceRoot.className).toContain('lg:h-[calc(100dvh-6rem)]');
+    expect(workspaceRoot.className).toContain('lg:min-h-[56rem]');
+    expect(workspaceRoot.className).not.toContain('lg:h-full');
+    expect(workspaceRoot.className).not.toContain('lg:max-h-');
     expect(screen.getByTestId('takeoff-plan-pane').className).toContain('max-lg:h-[70dvh]');
+    expect(screen.getByTestId('takeoff-plan-pane').className).toContain('lg:min-h-[42rem]');
     expect(screen.getByTestId('takeoff-plan-pane').className).not.toContain('32rem');
     expect(workspaceRoot.className).toContain('overflow-x-hidden');
     expect(container.querySelector('[data-pf-design-landmark="v9-family"]')).toBeNull();
-  });
-
-  it('professional-tools fillParent uses remaining parent height, not the project chrome calc', { timeout: 15_000 }, async () => {
-    resetTakeoffMockStore('real7155');
-    const api = createMockTakeoffApi('real7155');
-    render(
-      wrap(
-        <TakeoffApiProvider api={api}>
-          <TakeoffWorkspace analysisId={REAL7155_ANALYSIS_ID} projectId="external" fillParent />
-        </TakeoffApiProvider>,
-        1440,
-      ),
-    );
-    await screen.findAllByTestId('takeoff-detection-row', undefined, { timeout: 15_000 });
-    const root = screen.getByTestId('takeoff-workspace-root');
-    expect(root.className).toContain('lg:h-full');
-    expect(root.className).not.toContain('lg:h-[calc(100dvh-8rem)]');
   });
 });

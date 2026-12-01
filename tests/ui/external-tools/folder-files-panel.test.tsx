@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -8,6 +10,11 @@ import heTakeoff from '@/locales/he-IL/takeoff.json';
 import ruTakeoff from '@/locales/ru/takeoff.json';
 import { ExternalFolderFilesPanel } from '@/modules/external-tools/ui/external-folder-files-panel';
 import { folderListOpenForPlan } from '@/modules/external-tools/ui/folder-list-visibility';
+import {
+  TAKEOFF_PLAN_PANE_LG_MIN_HEIGHT_CLASS,
+  TAKEOFF_WORKSPACE_LG_HEIGHT_CLASS,
+  TAKEOFF_WORKSPACE_LG_MIN_HEIGHT_CLASS,
+} from '@/modules/electrical-takeoff/ui/takeoff-workspace-layout';
 import type { IndexedLocalFile } from '@/modules/external-tools/domain/local-files';
 
 const LOCALES = [
@@ -169,5 +176,14 @@ describe('folder list visibility (display-only)', () => {
       );
       unmount();
     }
+  });
+
+  it('does not lock the tools page to one viewport or percentage parent height', () => {
+    const home = readFileSync(join(process.cwd(), 'src/modules/external-tools/ui/external-tools-home.tsx'), 'utf8');
+    expect(home).not.toContain('100dvh-7rem');
+    expect(home).not.toContain('lg:max-h-[calc(100dvh');
+    expect(TAKEOFF_WORKSPACE_LG_HEIGHT_CLASS).toBe('lg:h-[calc(100dvh-6rem)]');
+    expect(TAKEOFF_WORKSPACE_LG_MIN_HEIGHT_CLASS).toBe('lg:min-h-[56rem]');
+    expect(TAKEOFF_PLAN_PANE_LG_MIN_HEIGHT_CLASS).toBe('lg:min-h-[42rem]');
   });
 });

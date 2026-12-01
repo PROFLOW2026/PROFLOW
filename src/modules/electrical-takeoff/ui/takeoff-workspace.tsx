@@ -75,9 +75,10 @@ import { TakeoffSymbolGlyph } from './takeoff-symbol-glyph';
 import { reviewPlainKey } from '../domain/review-copy';
 import { firstPlanOccurrenceId } from '../domain/legend-zone-policy';
 import {
+  TAKEOFF_PLAN_PANE_LG_MIN_HEIGHT_CLASS,
   TAKEOFF_PLAN_PANE_MOBILE_HEIGHT_CLASS,
   TAKEOFF_WORKSPACE_LG_HEIGHT_CLASS,
-  TAKEOFF_WORKSPACE_LG_MAX_HEIGHT_CLASS,
+  TAKEOFF_WORKSPACE_LG_MIN_HEIGHT_CLASS,
 } from './takeoff-workspace-layout';
 
 export function TakeoffWorkspace({
@@ -87,7 +88,6 @@ export function TakeoffWorkspace({
   sourceApiBase,
   libraryImportPath = '/api/takeoff/library-import',
   externalPlan,
-  fillParent = false,
 }: {
   analysisId: string;
   projectId: string;
@@ -97,8 +97,6 @@ export function TakeoffWorkspace({
   libraryImportPath?: string;
   /** External review only. Project screens omit this. */
   externalPlan?: ExternalPlanSource;
-  /** Professional tools: fill the remaining page instead of a viewport calc that ignores the page chrome. */
-  fillParent?: boolean;
 }) {
   const t = useTranslations('takeoff');
   const api = useTakeoffApi();
@@ -523,11 +521,7 @@ export function TakeoffWorkspace({
   return (
     <div
       data-testid="takeoff-workspace-root"
-      className={`flex min-h-0 min-w-0 w-full max-w-full flex-1 shrink-0 flex-col overflow-x-hidden lg:overflow-y-hidden ${
-        fillParent
-          ? 'lg:h-full lg:max-h-full lg:min-h-0'
-          : `${TAKEOFF_WORKSPACE_LG_HEIGHT_CLASS} ${TAKEOFF_WORKSPACE_LG_MAX_HEIGHT_CLASS} lg:flex-none`
-      }`}
+      className={`flex min-h-0 min-w-0 w-full max-w-full flex-1 shrink-0 flex-col overflow-x-hidden lg:overflow-y-hidden ${TAKEOFF_WORKSPACE_LG_HEIGHT_CLASS} ${TAKEOFF_WORKSPACE_LG_MIN_HEIGHT_CLASS} lg:flex-none`}
     >
       {conflictBanner ? <TakeoffConflictBanner message={conflictBanner} onDismiss={() => setConflictBanner(null)} /> : null}
       {state.saveNotice ? (
@@ -810,7 +804,7 @@ export function TakeoffWorkspace({
       <div className="flex w-full min-w-0 max-w-full flex-col gap-3 max-lg:flex-none lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0 lg:overflow-hidden">
         <section
           data-testid="takeoff-plan-pane"
-          className={`relative min-w-0 w-full min-h-0 flex-col overflow-hidden ${planExpanded ? 'fixed inset-2 z-50 flex rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-2 shadow-lg' : `flex ${TAKEOFF_PLAN_PANE_MOBILE_HEIGHT_CLASS} max-lg:shrink-0 lg:h-auto lg:min-h-0 lg:flex-1 lg:self-stretch`} ${focusMode === 'table' && !planExpanded ? 'lg:hidden' : ''}`}
+          className={`relative min-w-0 w-full min-h-0 flex-col overflow-hidden ${planExpanded ? 'fixed inset-2 z-50 flex rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-2 shadow-lg' : `flex ${TAKEOFF_PLAN_PANE_MOBILE_HEIGHT_CLASS} max-lg:shrink-0 lg:h-auto ${TAKEOFF_PLAN_PANE_LG_MIN_HEIGHT_CLASS} lg:flex-1 lg:self-stretch`} ${focusMode === 'table' && !planExpanded ? 'lg:hidden' : ''}`}
         >
           {dwgDownKey === sheetLiveKey ? (
             <p className="p-3 text-sm" role="status" data-testid="takeoff-viewer-unavailable">
@@ -913,7 +907,7 @@ export function TakeoffWorkspace({
           ) : null}
         </section>
 
-        <section className={`min-w-0 w-full flex-col border-[var(--pf-border-default)] lg:min-h-0 lg:w-[min(26rem,38vw)] lg:shrink-0 lg:overflow-hidden lg:border-s ${sideHiddenOnMobile ? 'hidden' : 'flex'} ${focusMode === 'plan' ? 'lg:hidden' : 'lg:flex'}`}>
+        <section className={`min-w-0 w-full flex-col border-[var(--pf-border-default)] ${TAKEOFF_PLAN_PANE_LG_MIN_HEIGHT_CLASS} lg:w-[min(26rem,38vw)] lg:shrink-0 lg:self-stretch lg:overflow-hidden lg:border-s ${sideHiddenOnMobile ? 'hidden' : 'flex'} ${focusMode === 'plan' ? 'lg:hidden' : 'lg:flex'}`}>
           <div className="flex shrink-0 gap-1 border-b border-[var(--pf-border-default)] p-1">
             {(['boq', 'review', 'sheet', 'revisions'] as const).map((tab) => (
               <Button
