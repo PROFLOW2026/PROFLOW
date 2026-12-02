@@ -464,7 +464,7 @@ export function TakeoffReviewGuide({
               </span>
             </label>
           ) : null}
-          <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="takeoff-family-size">
+          <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="takeoff-guide-family-size">
             {t('detection.familySize', { count: group.occurrences })}
           </p>
           <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="takeoff-guide-scope-note">
@@ -505,7 +505,7 @@ export function TakeoffReviewGuide({
         {t('detection.saveToLibrary')}
       </label>
       {!libraryAllowed ? (
-        <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-library-block-reason">
+        <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-guide-library-block-reason">
           {t(
             libraryBlock === 'noType'
               ? 'detection.libraryNeedsType'

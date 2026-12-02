@@ -422,7 +422,7 @@ export function TakeoffDetectionSheet({
             {t('detection.saveToLibrary')}
           </label>
           {!libraryAllowed ? (
-            <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-library-block-reason">
+            <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-sheet-library-block-reason">
               {t(
                 libraryBlock === 'noType'
                   ? 'detection.libraryNeedsType'
@@ -505,7 +505,7 @@ export function TakeoffDetectionSheet({
                   </span>
                 </label>
               ) : null}
-              <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="takeoff-family-size">
+              <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="takeoff-sheet-family-size">
                 {t('detection.familySize', { count: groupSize })}
               </p>
               <p className="text-xs text-[var(--pf-text-secondary)]">

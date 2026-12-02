@@ -76,6 +76,8 @@ const FILE_NAMESPACE_ALLOW: Readonly<Record<string, readonly MessageNamespace[]>
   'src/modules/employee-app/ui/member-document-folder-grants-panel.tsx': ['settings'],
   'src/modules/identity-images/ui/contractor-avatar-panel.tsx': ['contractorAccess'],
   'src/modules/financials/ui/home-dashboard-monthly-ledger.tsx': ['dashboard'],
+  // Tools routes wrap takeoff (`(app)/tools`, employee tools, contractor portal).
+  'src/modules/external-tools/ui/external-folder-files-panel.tsx': ['takeoff'],
 };
 
 export interface ReferencedTranslation {
