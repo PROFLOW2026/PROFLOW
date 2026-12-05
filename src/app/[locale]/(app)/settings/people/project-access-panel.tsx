@@ -165,7 +165,7 @@ export function ProjectAccessPanel({
       {grants.length === 0 ? (
         <p className="text-sm text-[var(--pf-text-muted)]">{t('grantEmpty')}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-2" data-pf-block="table">
           {grants.map((grant) => (
             <li
               key={grant.id}

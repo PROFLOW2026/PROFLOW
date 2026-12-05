@@ -35,7 +35,7 @@ export default async function TodayPage({
   ]);
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="today">
       <PageHeader title={t('title')} description={t('description')} />
       <MainAppSection>
         <Suspense fallback={null}>

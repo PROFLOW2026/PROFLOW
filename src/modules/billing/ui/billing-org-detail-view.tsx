@@ -203,7 +203,7 @@ export async function BillingOrgDetailView({
     surface === 'employee' ? employeeReleaseBillingRetentionAction : releaseBillingRetentionAction;
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="finance">
       <PageHeader
         title={record.reference ?? t('detail.title')}
         description={record.projectName ?? undefined}
@@ -270,6 +270,7 @@ export async function BillingOrgDetailView({
       {invoicingSettings && isCollectionOnlyMode(invoicingSettings) ? <CollectionModeNote /> : null}
 
       <MainAppSection>
+        <div data-pf-block="metrics" className="min-w-0 max-w-full">
         <MainAppSummaryGrid>
           <MainAppSummaryItem label={t('detail.totalDue')}>
             <MoneyText value={record.totalAmount} className="font-semibold" />
@@ -293,6 +294,7 @@ export async function BillingOrgDetailView({
           ) : null}
           <MainAppSummaryItem label={t('detail.kind')}>{tKind(record.kind)}</MainAppSummaryItem>
         </MainAppSummaryGrid>
+        </div>
       </MainAppSection>
 
       <MainAppSection title={t('detail.amountBreakdownTitle')}>
@@ -446,6 +448,7 @@ export async function BillingOrgDetailView({
           <p className="text-start text-sm text-[var(--pf-text-secondary)]">{t('detail.noPayments')}</p>
         ) : (
           <>
+          <div data-pf-block="table" className="min-w-0 max-w-full">
           <ResponsiveTable
             items={record.payments}
             getRowKey={(payment) => payment.id}
@@ -523,6 +526,7 @@ export async function BillingOrgDetailView({
               </div>
             )}
           />
+          </div>
           </>
         )}
       </MainAppSection>

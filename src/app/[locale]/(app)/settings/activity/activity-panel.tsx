@@ -52,6 +52,7 @@ export function ActivityLogPanel({
       <MainAppSection className="w-full min-w-0">
         <p className="text-sm text-[var(--pf-text-secondary)]">{t('subtitle')}</p>
 
+      <div data-pf-block="table" className="min-w-0 max-w-full">
       <ResponsiveTable
         items={items}
         getRowKey={(event) => event.id}
@@ -102,6 +103,7 @@ export function ActivityLogPanel({
           </div>
         )}
       />
+      </div>
 
       {nextCursor ? (
         <Link

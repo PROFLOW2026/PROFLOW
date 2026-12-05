@@ -11,9 +11,9 @@ export default async function EmployeeSiteLogDayPage({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
   return (
-    <SiteLogDayScreen
+    <div data-pf-region="employee"><SiteLogDayScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

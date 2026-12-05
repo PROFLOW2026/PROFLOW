@@ -55,6 +55,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={toast.id}
             role={toast.tone === 'danger' ? 'alert' : 'status'}
             aria-live={toast.tone === 'danger' ? 'assertive' : 'polite'}
+            data-pf-primitive="toast"
             className={cn(
               'pointer-events-auto max-w-sm rounded-md px-4 py-3 text-sm shadow-[var(--pf-shadow-lg)]',
               'border text-start',

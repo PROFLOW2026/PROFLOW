@@ -130,7 +130,11 @@ export function DemoEntryScreen({ action, businessKeys, footer, demoError }: Dem
   const [roleKey, setRoleKey] = useState<DemoRoleKey>('owner');
 
   return (
-    <div className="min-h-dvh min-w-0 max-w-full bg-[var(--pf-bg-page)]" data-pf-demo-entry>
+    <div
+      className="min-h-dvh min-w-0 max-w-full bg-[var(--pf-bg-page)]"
+      data-pf-demo-entry
+      data-pf-region="marketing"
+    >
       <LandingHeader />
 
       <main id="main">
@@ -150,6 +154,7 @@ export function DemoEntryScreen({ action, businessKeys, footer, demoError }: Dem
               </p>
               <h1
                 id="demo-entry-heading"
+                data-pf-block="title"
                 className="text-[1.85rem] font-bold leading-tight tracking-tight text-[var(--pf-text-primary)] sm:text-4xl"
               >
                 {t('entry.title')}

@@ -25,7 +25,7 @@ export async function BoqFinancialComparisonStrip({
         {/* Progress ≠ Actual - engine figures only */}
         <p className="text-xs text-[var(--pf-text-secondary)]">{t('comparison.progressNotActual')}</p>
       </div>
-      <dl data-pf-slot="kpi-grid" className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+      <dl data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-sm">
         <div data-pf-slot="kpi-card">
           <dt className="text-xs text-[var(--pf-text-muted)]">{t('comparison.physicalProgress')}</dt>
           <dd>

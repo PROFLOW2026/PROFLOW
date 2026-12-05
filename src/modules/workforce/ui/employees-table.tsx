@@ -19,6 +19,7 @@ import type { OrgContext } from '@/shared/auth/context';
 import { canReadWorkforceCost } from '@/modules/workforce/application/workforce-cost-authz';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 export type EmployeeListItemWithAvatar = EmployeeListItem & {
   readonly avatarUrl?: string | null;
@@ -42,22 +43,26 @@ export async function EmployeesTable({
 
   if (employees.length === 0) {
     return (
-      <EmptyState
-        icon={Users}
-        title={t('employees.empty.title')}
-        description={t('employees.empty.description')}
-        action={
-          canManage ? (
-            <Button asChild>
-              <Link href="/workforce/employees/new">{t('employees.empty.action')}</Link>
-            </Button>
-          ) : undefined
-        }
-      />
+      <WorkforcePeopleViewRoot className="gap-4">
+        <EmptyState
+          icon={Users}
+          title={t('employees.empty.title')}
+          description={t('employees.empty.description')}
+          action={
+            canManage ? (
+              <Button asChild>
+                <Link href="/workforce/employees/new">{t('employees.empty.action')}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      </WorkforcePeopleViewRoot>
     );
   }
 
   return (
+    <WorkforcePeopleViewRoot className="gap-4">
+      <div data-pf-block="table" className="min-w-0 max-w-full">
     <ResponsiveTable
       items={employees}
       getRowKey={(employee) => employee.id}
@@ -242,6 +247,8 @@ export async function EmployeesTable({
         </Link>
       )}
     />
+      </div>
+    </WorkforcePeopleViewRoot>
   );
 }
 

@@ -6,7 +6,12 @@ import { useLocaleDir } from '@/shared/i18n/direction';
 import { cn } from '@/shared/ui/cn';
 
 export const Popover = PopoverPrimitive.Root;
-export const PopoverTrigger = PopoverPrimitive.Trigger;
+export const PopoverTrigger = React.forwardRef<
+  React.ElementRef<typeof PopoverPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Trigger>
+>(function PopoverTrigger(props, ref) {
+  return <PopoverPrimitive.Trigger ref={ref} data-pf-slot="control" {...props} />;
+});
 export const PopoverAnchor = PopoverPrimitive.Anchor;
 
 export const PopoverContent = React.forwardRef<
@@ -28,6 +33,8 @@ export const PopoverContent = React.forwardRef<
           className,
         )}
         {...props}
+        data-pf-primitive="popover"
+        data-pf-slot="menu"
       />
     </PopoverPrimitive.Portal>
   );

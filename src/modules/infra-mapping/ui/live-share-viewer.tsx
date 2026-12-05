@@ -513,6 +513,7 @@ export function LiveShareViewer({ viewerToken }: { readonly viewerToken: string 
 
   return createPortal(
     <div
+      data-pf-region="live"
       className="fixed inset-0 z-[1000] flex flex-col bg-(--pf-lit-black) text-(--pf-lit-white)"
       style={{ height: '100dvh', width: '100vw' }}
       dir="rtl"
@@ -525,6 +526,7 @@ export function LiveShareViewer({ viewerToken }: { readonly viewerToken: string 
     >
       <div
         ref={stageRef}
+        data-pf-engine-island="classic"
         className="absolute inset-0 overflow-hidden"
         style={{ touchAction: 'none' }}
         onPointerDown={onPointerDown}
@@ -639,6 +641,7 @@ export function LiveShareViewer({ viewerToken }: { readonly viewerToken: string 
 
       {status === 'watching' || status === 'waiting' || status === 'connecting' ? (
         <div
+          data-pf-block="actions"
           className={`absolute end-2 top-[max(0.5rem,env(safe-area-inset-top))] flex items-center gap-1.5 ${pinning ? 'invisible' : ''}`}
         >
           {zoomed ? (

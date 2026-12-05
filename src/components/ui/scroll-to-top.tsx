@@ -111,6 +111,7 @@ export function ScrollToTop() {
       type="button"
       onClick={scrollToTop}
       aria-label={t('a11y.scrollToTop')}
+      data-pf-slot="control"
       className={cn(
         pressableChromeClassName,
         'fixed z-40 flex size-10 items-center justify-center rounded-full',

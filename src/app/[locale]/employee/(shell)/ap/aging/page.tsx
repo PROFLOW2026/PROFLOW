@@ -61,7 +61,7 @@ export default async function EmployeeApAgingPage({
     'h-11 rounded-md border border-[var(--pf-border-default)] bg-transparent px-3';
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4" data-pf-region="employee">
       <Link
         href="/employee/ap"
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

@@ -14,10 +14,10 @@ export default async function EmployeeContractorWarrantyPage({
   const agreementId = searchParams ? (await searchParams).agreementId : undefined;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
   return (
-    <ContractorWarrantyScreen
+    <div data-pf-region="employee"><ContractorWarrantyScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
       agreementId={agreementId}
-    />
+    /></div>
   );
 }

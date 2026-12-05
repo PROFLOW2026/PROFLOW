@@ -39,7 +39,7 @@ export function AccessInfoField({
     !valueClassName?.includes('whitespace-nowrap');
 
   return (
-    <div className={cn('flex w-full min-w-0 flex-col gap-1', className)}>
+    <div className={cn('flex w-full min-w-0 flex-col gap-1', className)} data-pf-region="employee">
       <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--pf-text-secondary)]">
         {label}
         {hint ? <ContextualInfo dialogTitle={label} content={hint} size="sm" /> : null}

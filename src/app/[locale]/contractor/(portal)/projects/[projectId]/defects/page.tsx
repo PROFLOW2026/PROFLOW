@@ -43,7 +43,7 @@ export default async function ContractorDefectsPage({
   const base = `/contractor/projects/${projectId}/defects`;
 
   return (
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <header className={portalPageHeaderClass}>
         <h1 className={portalPageTitleClass}>{t('portal.title')}</h1>
         <p className={portalPageSubtitleClass}>{t('portal.description')}</p>

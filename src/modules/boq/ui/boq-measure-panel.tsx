@@ -53,10 +53,12 @@ export async function BoqMeasurePanel({ projectId }: BoqMeasurePanelProps) {
     view.workKind === 'job' ? `/jobs/${projectId}` : `/projects/${projectId}?tab=boq`;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 pt-4">
+    <div data-pf-region="field" className="flex min-w-0 flex-col gap-4 pt-4">
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 text-start">
-          <h2 className="text-lg font-semibold">{t('title')}</h2>
+          <h2 data-pf-block="title" className="text-lg font-semibold">
+            {t('title')}
+          </h2>
           <p className="text-sm text-[var(--pf-text-secondary)]">{t('description')}</p>
         </div>
         <Link href={backHref} className={cn(textNavLinkClassName, 'text-sm')}>

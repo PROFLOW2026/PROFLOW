@@ -36,7 +36,7 @@ export default async function ContractorPortalMoreHubPage() {
   const toolsItem = shell.primaryNav.find((item) => item.key === 'portal.tools');
 
   return (
-    <div className={portalPageStackClass}>
+    <div data-pf-region="contractor" className={portalPageStackClass}>
       <header className={portalPageHeaderClass}>
         <h1 className={portalPageTitleClass}>{t('nav.more')}</h1>
         <p className={portalPageSubtitleClass}>{t('hub.more.subtitle')}</p>

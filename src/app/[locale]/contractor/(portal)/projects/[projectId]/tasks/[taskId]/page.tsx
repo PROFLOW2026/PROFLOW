@@ -60,7 +60,7 @@ export default async function ContractorTaskDetailPage({
   });
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 pb-6">
+    <div className="flex min-w-0 flex-col gap-4 pb-6" data-pf-region="contractor">
       <PageHeader
         breadcrumb={
           <Link href={basePath} className="text-sm text-[var(--pf-text-brand)] hover:underline">

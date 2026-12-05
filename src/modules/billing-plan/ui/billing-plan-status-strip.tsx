@@ -83,7 +83,11 @@ export async function BillingPlanStatusStrip({ projectId }: BillingPlanStatusStr
           {plan.name}
         </Link>
       </div>
-      <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      <dl
+        data-pf-slot="kpi-grid"
+        data-pf-block="metrics"
+        className="grid min-w-0 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3"
+      >
         <div className="min-w-0 text-start">
           <dt className="text-xs text-[var(--pf-text-muted)]">{t('strip.nextStage')}</dt>
           <dd className="truncate font-medium">{nextLine?.label ?? '—'}</dd>

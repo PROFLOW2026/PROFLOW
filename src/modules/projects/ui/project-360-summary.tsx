@@ -51,6 +51,8 @@ export async function Project360Summary({ projectId }: { projectId: string }) {
   return (
     <section
       aria-label={t('title')}
+      data-pf-slot="kpi-grid"
+      data-pf-block="metrics"
       className="grid min-w-0 gap-4 rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4 md:grid-cols-2 xl:grid-cols-3"
     >
       {money?.commercial ? (

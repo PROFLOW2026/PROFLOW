@@ -104,7 +104,9 @@ export default async function LocaleRootPage({
   if (session.status === 'anonymous') {
     return (
       <WithClientMessages namespaces={[...MARKETING_CLIENT_MESSAGE_NAMESPACES]}>
-        <PublicHomepage />
+        <div data-pf-region="marketing">
+          <PublicHomepage />
+        </div>
       </WithClientMessages>
     );
   }

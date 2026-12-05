@@ -349,16 +349,18 @@ export function ProjectTaskTemplatesPanel({
         {visible.length === 0 ? (
           <p className="text-sm text-[var(--pf-text-muted)]">{t('empty')}</p>
         ) : (
-          <MainAppTableShell className="w-full min-w-0 p-4">
-            {visible.map((template) => (
-              <TemplateRow
-                key={template.id}
-                template={template}
-                employees={employees}
-                canEdit={canEdit}
-              />
-            ))}
-          </MainAppTableShell>
+          <div className="min-w-0 max-w-full" data-pf-block="table">
+            <MainAppTableShell className="w-full min-w-0 p-4">
+              {visible.map((template) => (
+                <TemplateRow
+                  key={template.id}
+                  template={template}
+                  employees={employees}
+                  canEdit={canEdit}
+                />
+              ))}
+            </MainAppTableShell>
+          </div>
         )}
       </MainAppSection>
 

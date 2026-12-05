@@ -1,0 +1,223 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T01:30:00+02:00",
+    "gitHead": "d18c3c4b98272133a8c1458b45ae0baa2366691b",
+    "integrator": "AG-MASTER",
+    "sourceMatrix": "docs/design/systems-lab/mapping/coverage-abc.json",
+    "masterStatus": "docs/implementation/EXLFY-FP-MASTER-STATUS.md",
+    "agentLogs": "docs/implementation/fp-agent-logs/",
+    "fpScope": "FP0–FP4 partial; FP5 product verification not started"
+  },
+  "pageInventory": {
+    "totalPageTsxOnDisk": 449,
+    "scanRoot": "src/**/page.tsx",
+    "matrixProductRows": 449,
+    "alignedWithMatrix": true,
+    "note": "One workspace-wide glob may report 450 when a stale or ignored path is included; authoritative count is 449 under src."
+  },
+  "surfaces": {
+    "app": {
+      "count": 265,
+      "path": "src/app/[locale]/(app)/**",
+      "shell": "AppShell → data-pf-shell=app → DesignProductFrame",
+      "region": "auto via dsRegionFromPathname(pathname) on DesignProductFrame"
+    },
+    "employee": {
+      "count": 109,
+      "path": "src/app/[locale]/employee/**",
+      "includesPublicAuth": 2,
+      "shell": "employee (shell) layout → data-pf-shell=employee → DesignProductFrame",
+      "region": "frame auto + layout auth region on (public)"
+    },
+    "contractor": {
+      "count": 50,
+      "path": "src/app/[locale]/contractor/**",
+      "includesAuth": 4,
+      "shell": "portal layout + PortalShell data-pf-shell=contractor → DesignProductFrame",
+      "region": "frame auto; auth pages use auth region (not contractor)"
+    },
+    "auth": {
+      "count": 9,
+      "description": "Locale-level pre-session routes outside the three signed-in trees",
+      "paths": [
+        "src/app/[locale]/(auth)/* (6)",
+        "onboarding",
+        "setup",
+        "supplier-rfq/[token]"
+      ],
+      "region": "layout or page wrappers (AG-MKT-AUTH); ds-region-from-path → auth"
+    },
+    "other": {
+      "count": 8,
+      "description": "Marketing, legal, demo, live, disabled portal stubs",
+      "paths": [
+        "src/app/[locale]/page.tsx",
+        "demo",
+        "legal/terms",
+        "legal/privacy",
+        "live/[token]",
+        "portal",
+        "portal/customer",
+        "portal/vendor"
+      ]
+    },
+    "dev": {
+      "count": 8,
+      "path": "src/app/[locale]/dev/**",
+      "statusImplementation": "excluded-dev"
+    }
+  },
+  "coverageModel": {
+    "summary": "One product route tree per surface — not three page forks per Design A/B/C.",
+    "layers": [
+      {
+        "id": "shell",
+        "mechanism": "Signed-in surfaces mount data-pf-shell on app | employee | contractor; DS CSS (ds-a/b/c.css) targets shell landmarks, nav modes, and density tokens.",
+        "evidence": [
+          "src/components/shell/app-shell.tsx",
+          "src/app/[locale]/employee/(shell)/layout.tsx",
+          "src/modules/contractor-portal/ui/portal-shell.tsx"
+        ]
+      },
+      {
+        "id": "tokens",
+        "mechanism": "html[data-pf-ds=a|b|c] loads language sheets; components use var(--pf-*) and data-pf-primitive / data-pf-slot hooks (FP2).",
+        "evidence": [
+          "src/shared/theme/ds/ds-a.css",
+          "src/shared/theme/ds/ds-b.css",
+          "src/shared/theme/ds/ds-c.css",
+          "src/components/ui/**"
+        ]
+      },
+      {
+        "id": "region-auto",
+        "mechanism": "DesignProductFrame sets data-pf-region from dsRegionFromPathname(pathname) on every signed-in product body; public routes use explicit layout/page regions where the frame is absent.",
+        "evidence": [
+          "src/shared/theme/design/design-product-frame.tsx",
+          "src/shared/theme/ds/ds-region-from-path.ts"
+        ]
+      },
+      {
+        "id": "block-hooks",
+        "mechanism": "Optional deepening: data-pf-block (title, table, metrics), data-pf-slot (kpi-grid, viewer-toolbar), data-pf-engine-island on field engines — improves DS targeting; not required to claim shell+token+region coverage.",
+        "evidence": [
+          "docs/implementation/fp-agent-logs/ag-primitives.md",
+          "docs/implementation/fp-agent-logs/ag-finance-projects.md",
+          "docs/implementation/fp-agent-logs/ag-field.md"
+        ]
+      }
+    ],
+    "legacyDesign": "When data-pf-ds=off, Current / V9 / V10 behavior is unchanged; V9/V10 structural templates still apply under legacy design cookie — separate from ABC product ship."
+  },
+  "fpWaveProgress": {
+    "FP0": {
+      "status": "PARTIAL",
+      "coverageRelevant": "DS platform, picker, gates, DesignProductFrame landmark gate, ds-region-from-path, unit tests"
+    },
+    "FP1": {
+      "status": "PARTIAL",
+      "coverageRelevant": "Shell markers and nav modes; public/marketing/auth markers improved (AG-MKT-AUTH) but polish incomplete per master status"
+    },
+    "FP2": {
+      "status": "PARTIAL",
+      "coverageRelevant": "Most src/components/ui primitives wired; composite/skip list remains"
+    },
+    "FP3": {
+      "status": "PARTIAL",
+      "coverageRelevant": "Module block hooks on finance/projects subset; owner (app) page-level block hooks still sparse (~few dozen modules vs 265 routes)"
+    },
+    "FP4": {
+      "status": "PARTIAL",
+      "coverageRelevant": "Field/live engine chrome attributes; engines frozen"
+    },
+    "FP5": {
+      "status": "NOT_STARTED_PRODUCT",
+      "coverageRelevant": "acceptanceTests.productShip remains not-run on all matrix rows; lab Playwright (67) is not product E2E"
+    }
+  },
+  "statusImplementation": {
+    "values": ["pending", "lab-sample", "excluded-dev", "product-covered"],
+    "guidance": {
+      "product-covered": "abcScope=full-chrome AND the route inherits Design System structure through shell + tokens + region (DesignProductFrame auto region on signed-in routes, or AG-MKT-AUTH public layout regions). Does not require per-page ABC forks or lab representative mapping. Block-hook depth (FP3) is additive.",
+      "lab-sample": "Row has labScreen mapping in coverage-abc.json — lab representative only; abc.covered ≠ product ship. Keep lab-sample; do not relabel as product-covered without explicit ship review.",
+      "excluded-dev": "Harness under /dev/* or abcScope=dev-only — out of product chrome matrix.",
+      "pending": "No structural inheritance (e.g. disabled stub returning notFound), or public surface still missing region/shell wiring."
+    },
+    "rollup": {
+      "coverageAbcAsStored": {
+        "pending": 413,
+        "lab-sample": 28,
+        "excluded-dev": 8,
+        "product-covered": 0
+      },
+      "recommendedHonestFp0Fp4": {
+        "product-covered": 410,
+        "lab-sample": 28,
+        "excluded-dev": 8,
+        "pending": 3
+      },
+      "recommendedNotes": "410 = all full-chrome rows except 28 lab-sample representatives and 3 disabled portal/* stubs. coverage-abc.json rows still show pending until a matrix sync job updates statusImplementation; this file is the product truth for FP0–FP4."
+    },
+    "abcScope": {
+      "full-chrome": 441,
+      "dev-only": 8
+    }
+  },
+  "knownGaps": [
+    {
+      "id": "portal-stubs",
+      "severity": "medium",
+      "routes": ["/[locale]/portal", "/[locale]/portal/customer", "/[locale]/portal/vendor"],
+      "reason": "Pages call notFound(); no render tree for DS landmarks — keep statusImplementation=pending"
+    },
+    {
+      "id": "lab-vs-product",
+      "severity": "info",
+      "reason": "28 rows are lab-sample with abc lab mapping; structural chrome may exist on product routes but ship status stays lab-sample until FP5/FP6"
+    },
+    {
+      "id": "owner-block-hooks",
+      "severity": "low",
+      "reason": "~265 owner routes rely on frame region + primitives; explicit data-pf-block on module chrome is partial (finance/projects subset per ag-finance-projects.md)"
+    },
+    {
+      "id": "employee-contractor-markers",
+      "severity": "low",
+      "reason": "Master audit ~107/109 employee and ~48/50 explicit page markers; auto region on DesignProductFrame covers signed-in gaps"
+    },
+    {
+      "id": "fp5-verification",
+      "severity": "high",
+      "reason": "No product Playwright E2E pass claimed; matrix acceptanceTests.productShip=not-run everywhere. Lab: 67 Playwright tests recorded only in systems lab."
+    },
+    {
+      "id": "developer-project-routes",
+      "severity": "info",
+      "reason": "Five /projects/.../developer/* routes are product full-chrome (not /dev harness); included in product-covered count"
+    }
+  ],
+  "verification": {
+    "dsUnitTests": {
+      "status": "passed",
+      "evidence": "docs/implementation/fp-agent-logs/ag-qa.md — 85/85 theme+FP2 unit tests pass (2026-12-05); product Playwright not-run",
+      "scope": "DS platform / structural smoke — not full product E2E"
+    },
+    "productPlaywrightE2e": {
+      "status": "not-run",
+      "note": "Do not report product E2E green until FP5 matrix runs and updates acceptanceTests.productShip"
+    },
+    "labPlaywright": {
+      "status": "recorded-in-lab-only",
+      "count": 67,
+      "note": "Systems lab perf/Playwright; separate from product ship"
+    }
+  },
+  "perSurfaceProductCovered": {
+    "app": { "structural": 265, "pending": 0 },
+    "employee": { "structural": 109, "pending": 0 },
+    "contractor": { "structural": 50, "pending": 0 },
+    "auth": { "structural": 9, "pending": 0 },
+    "other": { "structural": 5, "pending": 3, "pendingIds": ["portal", "portal-customer", "portal-vendor"] },
+    "dev": { "structural": 0, "excluded": 8 }
+  }
+}

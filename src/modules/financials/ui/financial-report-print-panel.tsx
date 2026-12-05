@@ -9,7 +9,7 @@ export async function FinancialReportPrintPanel({ payload }: { readonly payload:
   const t = await getTranslations('reports');
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div data-pf-region="finance" className="flex min-w-0 flex-col gap-3">
       <MainAppListToolbar className="print:hidden">
         <ReportPrintButton label={t('print')} />
       </MainAppListToolbar>

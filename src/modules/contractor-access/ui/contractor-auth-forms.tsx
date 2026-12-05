@@ -31,7 +31,9 @@ export function ContractorSignInForm({
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold">{t('title')}</h1>
+        <h1 className="text-xl font-semibold" data-pf-block="title">
+          {t('title')}
+        </h1>
         <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">{t('subtitle')}</p>
       </div>
       {notice ? <Alert tone="warning">{notice}</Alert> : null}
@@ -99,7 +101,9 @@ export function ContractorSetPasswordForm({
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold">{t('title')}</h1>
+        <h1 className="text-xl font-semibold" data-pf-block="title">
+          {t('title')}
+        </h1>
         <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">{t('subtitle')}</p>
       </div>
       {state.error ? (
@@ -156,7 +160,9 @@ export function ContractorForgotPasswordForm({ action }: { action: FormAction })
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold">{t('title')}</h1>
+        <h1 className="text-xl font-semibold" data-pf-block="title">
+          {t('title')}
+        </h1>
         <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">{t('subtitle')}</p>
       </div>
       {state.success ? <Alert tone="success">{state.success}</Alert> : null}

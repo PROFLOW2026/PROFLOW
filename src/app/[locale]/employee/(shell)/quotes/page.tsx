@@ -6,6 +6,6 @@ export default function EmployeeQuotesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <QuotesOrgListView routeBase="/employee/quotes" surface="employee" searchParams={searchParams} />
+    <div data-pf-region="employee"><QuotesOrgListView routeBase="/employee/quotes" surface="employee" searchParams={searchParams} /></div>
   );
 }

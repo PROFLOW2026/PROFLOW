@@ -39,7 +39,7 @@ export async function AttendanceDayDetailPanel({
     <section className="flex flex-col gap-4 rounded-lg border border-[var(--pf-border-default)] p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">
+          <h2 className="text-base font-semibold" data-pf-block="title">
             {detail.employeeName} · {detail.workDate}
           </h2>
           <p className="text-sm text-[var(--pf-text-muted)]">{t(`presence.${detail.presence}`)}</p>
@@ -81,7 +81,10 @@ export async function AttendanceDayDetailPanel({
         />
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--pf-border-default)]">
+      <div
+        className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-[var(--pf-border-default)]"
+        data-pf-block="table"
+      >
         <Table>
           <TableHeader>
             <TableRow>

@@ -105,7 +105,7 @@ export default async function ContractorDocumentsPage({
   const tFolder = await getTranslations('contractorPortal.folderFiles');
 
   return (
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <header className={portalPageHeaderClass}>
         <h1 className={portalPageTitleClass}>{t('pageTitle')}</h1>
         <p className={portalPageSubtitleClass}>{t('pageDescription')}</p>

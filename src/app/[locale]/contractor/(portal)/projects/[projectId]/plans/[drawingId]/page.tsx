@@ -45,7 +45,7 @@ export default async function ContractorDrawingPage({
   const t = await getTranslations('projectPlans.portal.drawing');
 
   return (
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <Link href={`/contractor/projects/${projectId}/plans`} className={portalLinkQuietClass}>
         {t('back')}
       </Link>

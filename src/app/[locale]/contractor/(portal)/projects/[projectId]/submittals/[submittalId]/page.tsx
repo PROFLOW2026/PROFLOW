@@ -40,7 +40,7 @@ export default async function ContractorSubmittalDetailPage({
   const currentRevision = detail.revisions.find((r) => r.revisionNumber === detail.currentRevisionNumber);
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
+    <div className="flex flex-col gap-4 pb-6" data-pf-region="contractor">
       <PageHeader
         breadcrumb={
           <Link href={base} className="inline-flex min-h-11 items-center gap-1 text-sm text-[var(--pf-text-secondary)]">

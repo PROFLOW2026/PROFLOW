@@ -12,11 +12,11 @@ interface PageProps {
 export default async function EmployeeClientsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   return (
-    <ClientsOrgListView
+    <div data-pf-region="employee"><ClientsOrgListView
       routeBase="/employee/clients"
       surface="employee"
       showSavedViews={false}
       searchParams={params}
-    />
+    /></div>
   );
 }

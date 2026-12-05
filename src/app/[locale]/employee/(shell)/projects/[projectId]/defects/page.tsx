@@ -13,10 +13,10 @@ export default async function EmployeeProjectDefectsPage({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
   return (
-    <ProjectDefectsScreen
+    <div data-pf-region="employee"><ProjectDefectsScreen
       params={Promise.resolve(resolved)}
       searchParams={searchParams}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

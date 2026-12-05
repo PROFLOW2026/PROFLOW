@@ -79,5 +79,5 @@ export function EmployeeNavIcon({
   className?: string;
 }) {
   const Icon = ICONS[iconKey] ?? Home;
-  return <Icon className={className ?? 'size-5'} aria-hidden />;
+  return <Icon className={className ?? 'size-5'} aria-hidden data-pf-region="employee" />;
 }

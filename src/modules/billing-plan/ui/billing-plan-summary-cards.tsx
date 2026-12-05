@@ -39,6 +39,7 @@ function SummaryCell({
 }) {
   return (
     <div
+      data-pf-slot="kpi-card"
       className={cn(
         'min-w-0 text-start',
         prominent ? 'sm:col-span-1' : undefined,
@@ -74,7 +75,11 @@ export function BillingPlanSummaryCards({
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="billing-plan-summary">
-      <div className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        data-pf-slot="kpi-grid"
+        data-pf-block="metrics"
+        className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <SummaryCell
           label={labels.contractValue}
           amount={contractValue}

@@ -35,6 +35,7 @@ export function CashFlowView({
   const undated = cashFlow.forecastBuckets.find((bucket) => bucket.key === 'undated');
 
   return (
+    <div data-pf-region="finance">
     <MainAppSection title={copy.title} className="text-start">
       <div className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-col gap-2">
@@ -72,6 +73,7 @@ export function CashFlowView({
             {copy.forecastHint}
           </p>
         </div>
+        <div data-pf-block="metrics" className="min-w-0 max-w-full">
         <MainAppSummaryGrid className={forecastBucketGridClassName}>
           {cashFlow.forecastBuckets.map((bucket) => (
             <div
@@ -87,6 +89,7 @@ export function CashFlowView({
             </div>
           ))}
         </MainAppSummaryGrid>
+        </div>
         {undated && undated.count > 0 ? (
           <p className="break-words text-xs text-[var(--pf-text-secondary)]">{copy.undatedNote}</p>
         ) : null}
@@ -103,6 +106,7 @@ export function CashFlowView({
                 {copy.outgoingAvailableHint}
               </p>
             ) : null}
+            <div data-pf-block="metrics" className="min-w-0 max-w-full">
             <MainAppSummaryGrid className={cn('mt-2', forecastBucketGridClassName)}>
               {cashFlow.outgoing.forecastBuckets.map((bucket) => (
                 <div
@@ -123,6 +127,7 @@ export function CashFlowView({
                 </div>
               ))}
             </MainAppSummaryGrid>
+            </div>
           </>
         ) : (
           <p className="mt-1 break-words text-xs text-[var(--pf-text-secondary)]">
@@ -132,5 +137,6 @@ export function CashFlowView({
       </div>
       </div>
     </MainAppSection>
+    </div>
   );
 }

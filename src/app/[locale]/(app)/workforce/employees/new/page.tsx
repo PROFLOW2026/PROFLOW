@@ -39,7 +39,7 @@ export default async function NewEmployeePage() {
   });
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader title={t('employees.new')} description={t('employees.newDescription')} />
       <MainAppSection>
         <EmployeeForm

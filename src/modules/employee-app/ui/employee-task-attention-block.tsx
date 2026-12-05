@@ -25,7 +25,7 @@ export function EmployeeTaskAttentionBlock({
   if (items.length === 0) return null;
 
   return (
-    <section className="space-y-2">
+    <section className="space-y-2" data-pf-region="employee">
       <h2 className="px-1 text-sm font-semibold text-[var(--pf-text-primary)]">{title}</h2>
       <ul className={employeeListPanelClass}>
         {items.map((item) => (

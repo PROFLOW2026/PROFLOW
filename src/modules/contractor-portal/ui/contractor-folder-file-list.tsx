@@ -81,7 +81,7 @@ export function ContractorFolderFileList({
             return (
               <li
                 key={file.externalFileId}
-                className="flex items-stretch gap-2 rounded-xl border border-[var(--pf-border-default)]"
+                className="flex items-stretch gap-2 rounded-xl border border-[var(--pf-border-default)]" data-pf-region="contractor"
               >
                 <button
                   type="button"
@@ -103,7 +103,7 @@ export function ContractorFolderFileList({
           })}
         </ul>
       ) : null}
-      <AuthorizedFilePreviewDialog
+      <div data-pf-region="contractor"><AuthorizedFilePreviewDialog
         open={active !== null}
         onOpenChange={(open) => {
           if (!open) setOpenId(null);
@@ -120,7 +120,7 @@ export function ContractorFolderFileList({
               }
             : null
         }
-      />
+      /></div>
     </>
   );
 }

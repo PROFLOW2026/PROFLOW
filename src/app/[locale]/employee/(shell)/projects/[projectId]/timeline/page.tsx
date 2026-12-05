@@ -32,7 +32,7 @@ export default async function EmployeeProjectTimelinePage({
   if (!data) notFound();
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <p className="text-sm font-medium text-[var(--pf-text-secondary)]">{data.overview.displayName}</p>
       <EmployeeProjectTimelineClient tasks={[...data.tasks]} today={data.today} />
     </div>

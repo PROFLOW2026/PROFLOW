@@ -104,7 +104,7 @@ export default async function QuickTimePage({
       : t('time.quickLogDescription');
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader
         title={query.correctsEntryId ? t('time.correctionTitle') : t('time.quickLog')}
         description={description}

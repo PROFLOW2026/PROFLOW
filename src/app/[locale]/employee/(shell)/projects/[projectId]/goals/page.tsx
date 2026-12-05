@@ -27,7 +27,7 @@ export default async function EmployeeProjectGoalsPage({
   );
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <header className="space-y-1 border-b border-[var(--pf-border-default)] pb-4">
         <h1 className={employeePageTitleClass}>{t('title')}</h1>
         <p className={employeePageSubtitleClass}>{t('description')}</p>

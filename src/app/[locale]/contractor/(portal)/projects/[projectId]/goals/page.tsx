@@ -59,7 +59,7 @@ export default async function ContractorProjectGoalsPage({
   const t = await getTranslations('projectGoals');
 
   return (
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <header className={portalPageHeaderClass}>
         <h1 className={portalPageTitleClass}>{t('title')}</h1>
         <p className={portalPageSubtitleClass}>{t('contractor.description')}</p>

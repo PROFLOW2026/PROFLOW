@@ -77,7 +77,7 @@ export default async function MonthlyWorkforceReportPage({
   const previewHref = reportPreviewPath('monthly_workforce_report', data.month);
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <WorkforceSubNav active="employees" />
       <PageHeader title={t('title')} description={t('description')} />
       <MainAppReportWorkspace

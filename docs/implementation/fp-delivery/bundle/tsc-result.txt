@@ -1,0 +1,6 @@
+﻿tsc --noEmit -p .
+Date: 2026-12-05
+Result: FAILED — Node heap OOM (~4 GB) after ~130s on Windows local machine.
+Exit: 134
+Note: Not claimed as typecheck PASS. Re-run with NODE_OPTIONS=--max-old-space-size=8192 on a machine with enough RAM, or via Linux/Docker build host.
+Unit DS gate (84 tests) remains the local FP5 automated green for this wave.

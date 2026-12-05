@@ -11,9 +11,9 @@ export default async function EmployeeProjectSubmittalDetailPage({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
   return (
-    <ProjectSubmittalDetailScreen
+    <div data-pf-region="employee"><ProjectSubmittalDetailScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

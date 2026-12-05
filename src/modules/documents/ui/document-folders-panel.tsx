@@ -103,7 +103,7 @@ export function DocumentFoldersPanel({
       ) : null}
 
       {!loading && folders.length > 0 ? (
-        <ul className="flex flex-col gap-1">
+        <ul data-pf-block="table" className="flex flex-col gap-1">
           {onSelectFolder ? (
             <li>
               <Button
@@ -153,7 +153,7 @@ export function DocumentFoldersPanel({
   }
 
   return (
-    <Card>
+    <Card data-pf-region="documents">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">{t('title')}</CardTitle>
       </CardHeader>

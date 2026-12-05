@@ -15,7 +15,12 @@ export function DropdownMenu({
   return <DropdownMenuPrimitive.Root dir={dir ?? localeDir} {...props} />;
 }
 
-export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
+export const DropdownMenuTrigger = React.forwardRef<
+  React.ElementRef<typeof DropdownMenuPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>
+>(function DropdownMenuTrigger(props, ref) {
+  return <DropdownMenuPrimitive.Trigger ref={ref} data-pf-slot="control" {...props} />;
+});
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 export const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 export const DropdownMenuSub = DropdownMenuPrimitive.Sub;
@@ -44,6 +49,8 @@ export const DropdownMenuContent = React.forwardRef<
           className,
         )}
         {...props}
+        data-pf-primitive="dropdown"
+        data-pf-slot="menu"
       />
     </DropdownMenuPrimitive.Portal>
   );
@@ -68,6 +75,7 @@ export const DropdownMenuItem = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-slot="control"
     />
   );
 });
@@ -87,6 +95,7 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-slot="control"
     >
       <span className="absolute start-2 flex size-4 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
@@ -113,6 +122,7 @@ export const DropdownMenuRadioItem = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-slot="control"
     >
       <span className="absolute start-2 flex size-4 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
@@ -132,6 +142,7 @@ export function DropdownMenuLabel({
     <DropdownMenuPrimitive.Label
       className={cn('px-2 py-1.5 text-xs font-medium text-[var(--pf-text-muted)]', className)}
       {...props}
+      data-pf-block="title"
     />
   );
 }
@@ -164,6 +175,7 @@ export const DropdownMenuSubTrigger = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-slot="control"
     >
       {children}
       <ChevronRight className={rtlFlipClassName('ms-auto size-4')} aria-hidden />
@@ -189,6 +201,7 @@ export const DropdownMenuSubContent = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-primitive="dropdown"
     />
   );
 });

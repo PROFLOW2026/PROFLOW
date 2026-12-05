@@ -65,7 +65,7 @@ export function BusinessProfilePresetForm({
   return (
     <form action={action} className="flex w-full max-w-lg flex-col gap-3 border-t border-[var(--pf-border-default)] pt-6">
       <div>
-        <h2 className="text-start text-base font-semibold">{t('title')}</h2>
+        <h2 data-pf-block="title" className="text-start text-base font-semibold">{t('title')}</h2>
         <p className="mt-1 text-start text-sm text-[var(--pf-text-secondary)]">{t('subtitle')}</p>
       </div>
 

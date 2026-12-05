@@ -23,7 +23,7 @@ export default async function ContractorTendersPage({
 
   return (
     <WithPortalClientMessages extra={['awards']}>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" data-pf-region="contractor">
         <PageHeader title={t('portal.title')} description={t('portal.description')} />
         {packages.length === 0 ? (
           <EmptyState icon={Gavel} title={t('portal.emptyList')} size="sm" />

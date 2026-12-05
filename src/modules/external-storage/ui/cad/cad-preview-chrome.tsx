@@ -45,14 +45,25 @@ export function CadPreviewChrome({
   }, [hostRef]);
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
+    <div
+      data-pf-region="field"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden"
+    >
       {disclaimer ? (
         <p className="shrink-0 border-b border-[var(--pf-border-default)] bg-[var(--pf-surface-muted)] px-3 py-2 text-xs text-[var(--pf-text-secondary)]">
           {disclaimer}
         </p>
       ) : null}
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--pf-border-default)] px-2 py-2">
+      <div
+        data-pf-engine-island="classic"
+        className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+      >
+        {children}
+      </div>
+      <div
+        data-pf-slot="viewer-toolbar"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--pf-border-default)] px-2 py-2"
+      >
         <div className="flex flex-wrap items-center gap-1">
           {onFitView ? (
             <Button type="button" size="sm" variant="secondary" onClick={onFitView} aria-label={t('fitPage')}>
@@ -98,7 +109,10 @@ export function CadPreviewChrome({
         </Button>
       </div>
       {layersPanel && layersOpen ? (
-        <div className="max-h-80 w-full shrink-0 overflow-y-auto overflow-x-hidden border-t border-[var(--pf-border-default)] bg-[var(--pf-surface-elevated)] p-2">
+        <div
+          data-pf-slot="viewer-side-panel"
+          className="max-h-80 w-full shrink-0 overflow-y-auto overflow-x-hidden border-t border-[var(--pf-border-default)] bg-[var(--pf-surface-elevated)] p-2"
+        >
           {layersPanel}
         </div>
       ) : null}

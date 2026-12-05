@@ -23,7 +23,7 @@ export function EmployeeEmptyState({
         'flex flex-col items-center justify-center gap-3 px-6 py-10 text-center',
         className,
       )}
-      role="status"
+      role="status" data-pf-region="employee"
     >
       <span className={employeeIconTileMutedClass} aria-hidden>
         <Icon className="size-5" />

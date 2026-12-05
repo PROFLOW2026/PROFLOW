@@ -170,7 +170,7 @@ export default async function EmployeePmTaskDetailPage({ params, searchParams }:
 
   const statusColor = STATUS_COLORS[task.status] ?? STATUS_COLORS.todo;
   return (
-    <div className="space-y-5 pb-8">
+    <div className="space-y-5 pb-8" data-pf-region="employee">
       {taskErrorMessage ? <EmployeeTaskActionErrorBanner message={taskErrorMessage} /> : null}
       <div className={cn(employeePanelClass, 'space-y-3')}>
         <h1 className="text-base font-semibold leading-snug">{task.title}</h1>

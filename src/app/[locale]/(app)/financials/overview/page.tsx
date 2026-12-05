@@ -70,7 +70,7 @@ export default async function FinancialsOverviewPage({
 
   if (!result.allowed || !result.data) {
     return (
-      <MainAppPage>
+      <MainAppPage data-pf-region="finance">
         <PageHeader title={t('pageTitle')} description={t('pageHint')} />
       <MainAppSection>
         <EmptyState title={t('noAccessTitle')} description={t('noAccessBody')} />
@@ -81,7 +81,7 @@ export default async function FinancialsOverviewPage({
   }
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="finance">
       <PageHeader title={t('pageTitle')} description={t('pageHint')} />
       <MainAppSection>
         <MainAppListBody>

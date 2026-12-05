@@ -36,6 +36,7 @@ export function BillingListTable({
   const TableShell = listKit ? MainAppTableShell : LegacyListTableShell;
 
   return (
+    <div data-pf-block="table" className="min-w-0 max-w-full">
     <ResponsiveTable
       items={records}
       getRowKey={(record) => record.id}
@@ -148,5 +149,6 @@ export function BillingListTable({
         </Link>
       )}
     />
+    </div>
   );
 }

@@ -11,9 +11,9 @@ export default async function EmployeeProjectRfiDetailPage({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
   return (
-    <ProjectRfiDetailScreen
+    <div data-pf-region="employee"><ProjectRfiDetailScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

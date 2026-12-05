@@ -245,7 +245,7 @@ export default async function AttendancePage({
   const attendanceSearch = attendanceSearchParams.toString();
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader
         title={t('attendance.title')}
         description={t('attendance.description')}

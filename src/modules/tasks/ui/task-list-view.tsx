@@ -367,8 +367,9 @@ export function TaskListView({
   }
 
   return (
-    <div className={cn('flex flex-col gap-2', className)} data-pf-ma-list="">
+    <div className={cn('flex flex-col gap-2', className)} data-pf-ma-list="" data-pf-region="tasks">
       {/* Desktop table */}
+      <div data-pf-block="table">
       <MainAppTableShell className="hidden md:block">
         <table className="w-full text-sm">
           <thead className="border-b border-[var(--pf-border-default)] bg-[var(--pf-bg-subtle)]">
@@ -588,6 +589,7 @@ export function TaskListView({
           </tbody>
         </table>
       </MainAppTableShell>
+      </div>
 
       {/* Mobile card stack */}
       <div className="flex flex-col gap-2 md:hidden">

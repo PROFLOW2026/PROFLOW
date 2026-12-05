@@ -7,10 +7,10 @@ export default async function EmployeeExecutionQualityPage({
 }) {
   const { projectId } = await params;
   return (
-    <ExecutionHubLinks
+    <div data-pf-region="employee"><ExecutionHubLinks
       hub="quality"
       params={Promise.resolve({ projectId })}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

@@ -22,6 +22,8 @@ export const Checkbox = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-primitive="checkbox"
+      data-pf-slot="control"
     >
       <CheckboxPrimitive.Indicator className="flex items-center justify-center text-[var(--pf-action-primary-fg)]">
         {props.checked === 'indeterminate' ? (

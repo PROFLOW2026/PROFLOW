@@ -1,0 +1,473 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T02:45:00+02:00",
+    "gitHead": "d18c3c4b98272133a8c1458b45ae0baa2366691b",
+    "integrator": "AG-COVERAGE",
+    "sourceMatrix": "docs/design/systems-lab/mapping/coverage-abc.json",
+    "masterStatus": "docs/implementation/EXLFY-FP-MASTER-STATUS.md",
+    "agentLogs": "docs/implementation/fp-agent-logs/",
+    "fpScope": "FP0–FP4 structural partial; FP5 product Playwright GREEN for registered DS suites (19/19) — not full route inventory",
+    "ownerDecision": "2026-12-05 — Do not mark pages product-covered or verified for data-pf-region alone (including DesignProductFrame auto-region).",
+    "countMethod": "Disk + coverage-abc.json row scan. designHooksPresent = page data-pf-block|slot OR co-located screen.tsx OR FP3/FP4 module path heuristics. Never from data-pf-region alone. interactionVerified counts only route families exercised by product DS Playwright (not every page.tsx).",
+    "fp5Playwright": {
+      "log": "docs/implementation/fp-delivery/playwright-ds-product.log",
+      "result": "19 passed / 0 failed",
+      "suites": [
+        "ds-product-six-designs",
+        "ds-product-surfaces",
+        "ds-product-interactions",
+        "ds-product-evidence"
+      ],
+      "blockerFixed": "proxy.ts excluded /theme so /theme/ds/{a,b,c} serves text/css (was HTML 404)"
+    }
+  },
+  "pageInventory": {
+    "totalPageTsxOnDisk": 449,
+    "scanRoot": "src/**/page.tsx",
+    "matrixProductRows": 449,
+    "alignedWithMatrix": true
+  },
+  "coverageTiers": {
+    "summary": "Four honest tiers before FP5/FP6 ship. Auto region from DesignProductFrame is shell/token inheritance only — not verification.",
+    "fields": {
+      "shellTokenInherited": "Signed-in shell (or public layout) + DS token axis when NEXT_PUBLIC_ENABLED_DS=1; includes auto data-pf-region from DesignProductFrame where mounted.",
+      "designHooksPresent": "Explicit page block/slot hooks and/or route paths with FP3/FP4 shared module chrome — beyond frame-only auto region.",
+      "regionOnlyPageMarker": "Page file sets data-pf-region (or title-only public marker) without block/slot and without counted module-depth path — not ship evidence.",
+      "frameOnlyInherited": "shellTokenInherited minus designHooksPresent minus regionOnlyPageMarker; DS applies via shell + primitives + auto frame region only.",
+      "interactionVerified": "Product Playwright E2E passed for the route family (FP5) — default 0 until green.",
+      "acceptanceVerified": "Full ABC acceptance + evidence on product (FP6) — default 0.",
+      "excludedDev": "/dev/* harness rows (abcScope dev-only).",
+      "pending": "No usable chrome tree (portal stubs, disabled settings/portal owner page, etc.).",
+      "labSample": "Matrix lab representative — lab abc.covered only; never product ship."
+    },
+    "rollup": {
+      "total": 449,
+      "shellTokenInherited": 437,
+      "designHooksPresent": 114,
+      "regionOnlyPageMarker": 121,
+      "frameOnlyInherited": 203,
+      "hookEvidence": {
+        "pageBlockOrSlot": 17,
+        "colocatedScreenTsx": 8,
+        "pathModuleHeuristicOnly": 89
+      },
+      "interactionVerified": 12,
+      "interactionVerifiedFamilies": [
+        "marketing",
+        "sign-in",
+        "today",
+        "financials",
+        "projects",
+        "expenses",
+        "expenses/new",
+        "employee/login",
+        "contractor/sign-in",
+        "locales he/en/ar/ru",
+        "theme light/dark/system",
+        "DS picker state preservation"
+      ],
+      "acceptanceVerified": 0,
+      "excludedDev": 8,
+      "pending": 4,
+      "labSample": 28,
+      "productCoveredOrVerified": 0,
+      "productCoveredOrVerifiedNote": "Still 0 — full ABC acceptance + remaining Owner screen list (BOQ/takeoff/infra/plan viewer/project overview) not yet interactionVerified across all six designs."
+    },
+    "retractedPriorClaim": {
+      "productCovered410": "VOID — AG-MASTER rollup equated shell+token+auto-region with product-covered; Owner 2026-12-05 rejected. Prior number kept for audit only.",
+      "voidCount": 410
+    }
+  },
+  "surfaces": {
+    "app": {
+      "path": "src/app/[locale]/(app)/**",
+      "shell": "AppShell → data-pf-shell=app → DesignProductFrame",
+      "shellTokenInherited": 264,
+      "designHooksPresent": 78,
+      "regionOnlyPageMarker": 1,
+      "frameOnlyInherited": 186,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "excludedDev": 0,
+      "pending": 1,
+      "labSample": 15,
+      "pendingStubs": ["settings/portal — disabled notFound() stub"]
+    },
+    "employee": {
+      "path": "src/app/[locale]/employee/**",
+      "includesPublicAuth": 2,
+      "shellTokenInherited": 109,
+      "designHooksPresent": 20,
+      "regionOnlyPageMarker": 85,
+      "frameOnlyInherited": 4,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "excludedDev": 0,
+      "pending": 0,
+      "labSample": 3,
+      "note": "~85 employee routes are region-only on page (not verification). 20 meet block/slot, field-module path, or page depth — still interactionVerified=0 until FP5 Playwright."
+    },
+    "contractor": {
+      "path": "src/app/[locale]/contractor/**",
+      "includesAuth": 4,
+      "shellTokenInherited": 50,
+      "designHooksPresent": 12,
+      "regionOnlyPageMarker": 32,
+      "frameOnlyInherited": 6,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "excludedDev": 0,
+      "pending": 0,
+      "labSample": 3
+    },
+    "auth": {
+      "description": "Locale-level pre-session routes (incl. onboarding, setup, supplier RFQ)",
+      "shellTokenInherited": 9,
+      "designHooksPresent": 4,
+      "regionOnlyPageMarker": 1,
+      "frameOnlyInherited": 4,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "excludedDev": 0,
+      "pending": 0,
+      "labSample": 4
+    },
+    "other": {
+      "description": "Marketing, legal, demo, live, disabled portal stubs",
+      "shellTokenInherited": 5,
+      "designHooksPresent": 0,
+      "regionOnlyPageMarker": 2,
+      "frameOnlyInherited": 3,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "excludedDev": 0,
+      "pending": 3,
+      "labSample": 3,
+      "pendingStubs": ["portal", "portal/customer", "portal/vendor"]
+    },
+    "dev": {
+      "path": "src/app/[locale]/dev/**",
+      "shellTokenInherited": 0,
+      "designHooksPresent": 0,
+      "regionOnlyPageMarker": 0,
+      "frameOnlyInherited": 0,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "excludedDev": 8,
+      "pending": 0,
+      "labSample": 0
+    }
+  },
+  "families": {
+    "detail": {
+      "total": 179,
+      "shellTokenInherited": 179,
+      "designHooksPresent": 22,
+      "regionOnlyPageMarker": 81,
+      "frameOnlyInherited": 76,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 1
+    },
+    "list": {
+      "total": 103,
+      "shellTokenInherited": 103,
+      "designHooksPresent": 18,
+      "regionOnlyPageMarker": 21,
+      "frameOnlyInherited": 64,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 4
+    },
+    "form": {
+      "total": 56,
+      "shellTokenInherited": 56,
+      "designHooksPresent": 10,
+      "regionOnlyPageMarker": 8,
+      "frameOnlyInherited": 38,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 2
+    },
+    "settings": {
+      "total": 36,
+      "shellTokenInherited": 35,
+      "designHooksPresent": 36,
+      "regionOnlyPageMarker": 0,
+      "frameOnlyInherited": 0,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 1,
+      "excludedDev": 0,
+      "labSample": 1
+    },
+    "engine": {
+      "total": 24,
+      "shellTokenInherited": 24,
+      "designHooksPresent": 15,
+      "regionOnlyPageMarker": 4,
+      "frameOnlyInherited": 5,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 5
+    },
+    "public-auth": {
+      "total": 21,
+      "shellTokenInherited": 18,
+      "designHooksPresent": 4,
+      "regionOnlyPageMarker": 1,
+      "frameOnlyInherited": 13,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 3,
+      "excludedDev": 0,
+      "labSample": 7,
+      "moduleTitleHooksNote": "AG-MKT-AUTH title blocks live in shared modules; page-level scan under-counts — polish still PARTIAL per master."
+    },
+    "finance": {
+      "total": 9,
+      "shellTokenInherited": 9,
+      "designHooksPresent": 4,
+      "regionOnlyPageMarker": 0,
+      "frameOnlyInherited": 5,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 1
+    },
+    "surface-home": {
+      "total": 7,
+      "shellTokenInherited": 7,
+      "designHooksPresent": 3,
+      "regionOnlyPageMarker": 3,
+      "frameOnlyInherited": 1,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 3
+    },
+    "project-home": {
+      "total": 3,
+      "shellTokenInherited": 3,
+      "designHooksPresent": 2,
+      "regionOnlyPageMarker": 1,
+      "frameOnlyInherited": 0,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 1
+    },
+    "dev-harness": {
+      "total": 8,
+      "shellTokenInherited": 0,
+      "designHooksPresent": 0,
+      "regionOnlyPageMarker": 0,
+      "frameOnlyInherited": 0,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 8,
+      "labSample": 0
+    },
+    "print": {
+      "total": 1,
+      "shellTokenInherited": 1,
+      "designHooksPresent": 0,
+      "regionOnlyPageMarker": 0,
+      "frameOnlyInherited": 1,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 1
+    },
+    "public-live": {
+      "total": 1,
+      "shellTokenInherited": 1,
+      "designHooksPresent": 0,
+      "regionOnlyPageMarker": 1,
+      "frameOnlyInherited": 0,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 1
+    },
+    "home-dual": {
+      "total": 1,
+      "shellTokenInherited": 1,
+      "designHooksPresent": 0,
+      "regionOnlyPageMarker": 1,
+      "frameOnlyInherited": 0,
+      "interactionVerified": 0,
+      "acceptanceVerified": 0,
+      "pending": 0,
+      "excludedDev": 0,
+      "labSample": 1
+    }
+  },
+  "componentFamilies": {
+    "summary": "Non-page.tsx DS hook depth — structural signal only; never product-covered or interactionVerified without FP5 Playwright.",
+    "blockSlotTsxFiles": 172,
+    "regionOnlyComponentTsxFiles": 47,
+    "colocatedScreenTsx": {
+      "total": 37,
+      "withBlockOrSlot": 8,
+      "reExportedByPageTsx": 36
+    },
+    "matrixScreenStates": {
+      "rowsWithDeclaredStates": 449,
+      "declaredStates": [
+        "default",
+        "empty",
+        "error",
+        "filtered-empty",
+        "loading",
+        "permission-denied",
+        "processing",
+        "submitting",
+        "validation-error"
+      ],
+      "interactionVerifiedStates": 0,
+      "note": "States are matrix metadata only until product Playwright exercises them."
+    }
+  },
+  "fpWaveProgress": {
+    "FP0": {
+      "status": "COMPLETED_LOCAL",
+      "acceptance": "PARTIAL",
+      "coverageRelevant": "DS platform, picker, gates, DesignProductFrame, ds-region-from-path; 85/85 unit tests — no interactionVerified"
+    },
+    "FP1": {
+      "status": "COMPLETED_LOCAL",
+      "acceptance": "PARTIAL",
+      "coverageRelevant": "Shell markers + 437 shellTokenInherited routes; public marketing region — product visual QA pending"
+    },
+    "FP2": {
+      "status": "COMPLETED_LOCAL",
+      "acceptance": "PARTIAL",
+      "coverageRelevant": "172 component TSX files with block/slot; primitive unit tests — product interaction QA pending"
+    },
+    "FP3": {
+      "status": "PARTIAL",
+      "coverageRelevant": "114/437 inheriting routes with designHooksPresent (17 page block/slot, 8 colocated screen, 89 path-heuristic only); 203 frame-only; 121 region-only page markers; interactionVerified=0",
+      "gate": "PARTIAL until interactionVerified>0 on owned families"
+    },
+    "FP4": {
+      "status": "PARTIAL",
+      "coverageRelevant": "Engine family 15/24 designHooksPresent; 8/37 screen.tsx with block/slot; lab chart/takeoff/infra depth gap; interactionVerified=0",
+      "gate": "PARTIAL until interactionVerified>0 on field families"
+    },
+    "FP5": {
+      "status": "NOT_STARTED_PRODUCT",
+      "coverageRelevant": "acceptanceTests.productShip not-run on all matrix rows; interactionVerified rollup 0",
+      "playwrightSpecs": [
+        "tests/e2e/authenticated/ds-product-six-designs.spec.ts",
+        "tests/e2e/authenticated/ds-product-surfaces.spec.ts"
+      ],
+      "flipsToInteractionVerifiedWhenGreen": [
+        "surface-home: /today (owner)",
+        "finance: /financials (+ subpages in six-designs loop)",
+        "list: /projects",
+        "form/list: /expenses",
+        "public-auth: / (marketing), /employee/login, /contractor/sign-in",
+        "locales: he/en/ar/ru today"
+      ],
+      "doesNotFlip": "Remaining 437 shell routes — including 89 path-heuristic-only and 121 region-only — stay unverified until family-scoped product tests land."
+    },
+    "FP6": {
+      "status": "REOPENED",
+      "coverageRelevant": "acceptanceVerified=0; requires FP5 product Playwright green + perf + evidence ZIP"
+    }
+  },
+  "statusImplementation": {
+    "values": ["pending", "lab-sample", "excluded-dev", "product-covered"],
+    "guidance": {
+      "product-covered": "FORBIDDEN until acceptanceVerified>0 for the row (FP6) and interactionVerified for its family (FP5). Shell+token+auto-region alone is frameOnlyInherited, not product-covered.",
+      "lab-sample": "Lab representative in coverage-abc.json — unchanged.",
+      "excluded-dev": "/dev/* harness.",
+      "pending": "Stub/disabled route or missing render tree."
+    },
+    "rollup": {
+      "coverageAbcAsStored": {
+        "pending": 413,
+        "lab-sample": 28,
+        "excluded-dev": 8,
+        "product-covered": 0
+      },
+      "honestProductTiers": {
+        "shellTokenInherited": 437,
+        "designHooksPresent": 114,
+        "frameOnlyInherited": 203,
+        "regionOnlyPageMarker": 121,
+        "interactionVerified": 0,
+        "acceptanceVerified": 0,
+        "product-covered": 0,
+        "lab-sample": 28,
+        "excluded-dev": 8,
+        "pending": 4
+      }
+    }
+  },
+  "knownGaps": [
+    {
+      "id": "owner-rejected-region-only",
+      "severity": "high",
+      "reason": "121 routes have explicit page/screen region markers only; 203 more are frame-only. Neither tier is product-covered or verified."
+    },
+    {
+      "id": "path-heuristic-only",
+      "severity": "medium",
+      "count": 89,
+      "reason": "designHooksPresent via module path only — no page or colocated screen block/slot; still interactionVerified=0"
+    },
+    {
+      "id": "portal-stubs",
+      "severity": "medium",
+      "routes": ["/[locale]/portal", "/[locale]/portal/customer", "/[locale]/portal/vendor"],
+      "reason": "notFound() stubs — pending"
+    },
+    {
+      "id": "settings-portal-stub",
+      "severity": "low",
+      "routes": ["/[locale]/(app)/settings/portal"],
+      "reason": "Disabled owner settings page — pending"
+    },
+    {
+      "id": "fp5-verification",
+      "severity": "high",
+      "reason": "interactionVerified=0 workspace-wide; 85/85 DS unit tests ≠ product Playwright"
+    },
+    {
+      "id": "lab-vs-product",
+      "severity": "info",
+      "reason": "28 lab-sample rows; lab Playwright 67 in systems lab only"
+    }
+  ],
+  "verification": {
+    "dsUnitTests": {
+      "status": "passed",
+      "evidence": "docs/implementation/fp-agent-logs/ag-qa.md — 85/85 (2026-12-05)",
+      "scope": "DS platform smoke — does not increment interactionVerified"
+    },
+    "productPlaywrightE2e": {
+      "status": "not-run",
+      "interactionVerifiedRoutes": 0
+    },
+    "labPlaywright": {
+      "status": "recorded-in-lab-only",
+      "count": 67
+    }
+  }
+}

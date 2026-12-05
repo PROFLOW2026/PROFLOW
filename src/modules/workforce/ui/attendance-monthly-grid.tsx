@@ -5,6 +5,7 @@ import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
 import type { MonthlyAttendanceGrid, MonthlyCellKind } from '../application/attendance-owner-views';
 import { AttendanceMonthlyGridFilter } from './attendance-monthly-grid-filter';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 import { resolveIntlLocale } from '@/shared/i18n/intl-locale';
 
 interface AttendanceMonthlyGridProps {
@@ -82,6 +83,7 @@ export async function AttendanceMonthlyGrid({
   const nextMonth = nextMonthStr(grid.yearMonth);
 
   return (
+    <WorkforcePeopleViewRoot className="gap-4">
     <section className="flex flex-col gap-4">
       <AttendanceMonthlyGridFilter
         yearMonth={grid.yearMonth}
@@ -127,7 +129,7 @@ export async function AttendanceMonthlyGrid({
       {grid.rows.length === 0 ? (
         <p className="text-sm text-[var(--pf-text-secondary)]">{t('empty')}</p>
       ) : (
-        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-[var(--pf-border-default)]">
+        <div data-pf-block="table" className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-[var(--pf-border-default)]">
           <table className="min-w-max border-collapse text-xs">
             <thead>
               <tr className="bg-[var(--pf-bg-subtle)]">
@@ -188,6 +190,7 @@ export async function AttendanceMonthlyGrid({
         </div>
       )}
     </section>
+    </WorkforcePeopleViewRoot>
   );
 }
 

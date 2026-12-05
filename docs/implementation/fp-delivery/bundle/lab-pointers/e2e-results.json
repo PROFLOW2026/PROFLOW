@@ -1,0 +1,33 @@
+{
+  "recordedWith": "2026-12-04T20:36:53.483Z performance run",
+  "command": "npx playwright test",
+  "passed": 67,
+  "failed": 0,
+  "skipped": 0,
+  "projects": {
+    "dev": 66,
+    "preview": 1
+  },
+  "includes": [
+    "a11y-real-screens",
+    "a11y-states",
+    "state-real-screens",
+    "state-bound-controls",
+    "state-preservation",
+    "js-chunk-isolation",
+    "ds-css-roundtrip",
+    "ds-off-no-three-chunk",
+    "isolation-axes",
+    "locales-content",
+    "locales-rtl",
+    "horizontal-overflow",
+    "webgl-frames",
+    "inp-event-timing",
+    "lazy-css-build"
+  ],
+  "notRun": [
+    "field INP",
+    "product Current/V9/V10 comparison",
+    "physical device pass"
+  ]
+}

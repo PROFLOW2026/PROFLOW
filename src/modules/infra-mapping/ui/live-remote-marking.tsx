@@ -308,6 +308,8 @@ export function RemoteControlBar({
   return (
     <BarHintContext.Provider value={onHint}>
       <div
+        data-pf-region="field"
+        data-pf-block="actions"
         className="pointer-events-none absolute inset-x-0 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 flex flex-col items-center gap-1 px-2 [body[data-infra-pinning]_&]:opacity-60"
         data-testid="live-remote-bar"
         dir="rtl"

@@ -135,7 +135,7 @@ export function TaskTimelineView({
   }
 
   return (
-    <div className={cn('flex flex-col gap-4', className)}>
+    <div className={cn('flex flex-col gap-4', className)} data-pf-region="tasks">
       {today ? (
         <TaskTimelineGantt
           tasks={tasks}

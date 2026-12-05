@@ -11,10 +11,10 @@ export default function EmployeeContractsPage({
   }>;
 }) {
   return (
-    <ContractsOrgListView
+    <div data-pf-region="employee"><ContractsOrgListView
       routeBase="/employee/contracts"
       surface="employee"
       searchParams={searchParams}
-    />
+    /></div>
   );
 }

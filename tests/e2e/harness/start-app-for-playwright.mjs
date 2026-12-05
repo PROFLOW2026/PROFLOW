@@ -6,8 +6,8 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const APP_PORT = 3100;
-const AUTH_PORT = 55321;
+const APP_PORT = process.env.PLAYWRIGHT_APP_PORT ?? '3100';
+const AUTH_PORT = process.env.E2E_AUTH_PORT ?? '55321';
 const dbPort = process.env.E2E_DATABASE_PORT ?? '55432';
 const databaseUrl =
   process.env.DATABASE_URL?.trim() || `postgres://postgres@127.0.0.1:${dbPort}/postgres`;
@@ -38,15 +38,24 @@ const harnessPublicEnv = {
   TAKEOFF_USE_FAKE_WORKER: process.env.TAKEOFF_USE_FAKE_WORKER ?? '1',
   TAKEOFF_FILE_STORE: process.env.TAKEOFF_FILE_STORE ?? 'memory',
   TAKEOFF_WORKER_SECRET: process.env.TAKEOFF_WORKER_SECRET ?? 'e2e-takeoff-worker-secret-32chars!!',
+  NEXT_PUBLIC_ENABLED_DS: process.env.NEXT_PUBLIC_ENABLED_DS ?? '1',
   NODE_OPTIONS: nodeOptions,
 };
 
 const port = process.env.PLAYWRIGHT_APP_PORT ?? String(APP_PORT);
+const useDev = process.env.E2E_USE_NEXT_DEV === '1';
+const npmArgs = useDev
+  ? ['run', 'dev', '--', '-p', port]
+  : ['run', 'start', '--', '-p', port];
 
-const child = spawn('npm', ['run', 'start', '--', '-p', port], {
+const child = spawn('npm', npmArgs, {
   stdio: 'inherit',
   shell: true,
-  env: { ...process.env, ...harnessPublicEnv },
+  env: {
+    ...process.env,
+    ...harnessPublicEnv,
+    ...(useDev ? { WATCHPACK_POLLING: process.env.WATCHPACK_POLLING ?? 'true' } : {}),
+  },
 });
 
 child.on('exit', (code) => process.exit(code ?? 1));

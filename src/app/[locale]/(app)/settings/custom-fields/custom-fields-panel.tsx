@@ -48,7 +48,7 @@ export function CustomFieldsPanel({
 
       {canEdit ? (
         <section className="min-w-0 rounded-lg border border-[var(--pf-border-default)] p-4">
-          <h2 className="text-start font-medium">{t('addDefinition')}</h2>
+          <h2 data-pf-block="title" className="text-start font-medium">{t('addDefinition')}</h2>
           <form action={createAction} className="mt-3 flex w-full flex-col gap-4">
             {createState.error ? <Alert tone="danger">{createState.error}</Alert> : null}
             {createState.ok ? (
@@ -142,12 +142,12 @@ export function CustomFieldsPanel({
       ) : null}
 
       <section className="min-w-0">
-        <h2 className="text-start text-sm font-semibold">{t('listTitle')}</h2>
+        <h2 data-pf-block="title" className="text-start text-sm font-semibold">{t('listTitle')}</h2>
         {archiveState.error ? <Alert tone="danger">{archiveState.error}</Alert> : null}
         {definitions.length === 0 ? (
           <EmptyState size="sm" title={t('empty')} description={t('emptyHint')} className="mt-2" />
         ) : (
-          <div className="mt-3 min-w-0">
+          <div className="mt-3 min-w-0 max-w-full" data-pf-block="table">
             <ResponsiveTable
               items={definitions}
               getRowKey={(definition) => definition.id}

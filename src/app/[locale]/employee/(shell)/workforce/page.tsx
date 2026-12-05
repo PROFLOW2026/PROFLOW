@@ -35,7 +35,7 @@ export default async function EmployeeWorkforceHubPage() {
   const { members, canCost } = payload;
 
   return (
-    <div className={employeeOfficePageStackClass}>
+    <div data-pf-region="employee" className={employeeOfficePageStackClass}>
       <p className="text-sm text-[var(--pf-text-secondary)]">{t('intro')}</p>
       <ul className={employeeOfficeListPanelClass}>
         {members.map((member) => (

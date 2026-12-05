@@ -20,7 +20,7 @@ export default async function ContractorHandoverPage({
 
   return (
     <WithPortalClientMessages extra={['handover', 'subcontracts']}>
-      <div className="flex flex-col gap-4 pb-6">
+      <div className="flex flex-col gap-4 pb-6" data-pf-region="contractor">
         <PageHeader title={t('portal.title')} description={t('portal.description')} />
         {closeouts.map(({ closeout, items }) => (
           <section key={closeout.id} className="rounded-md border border-[var(--pf-border)] p-3 text-sm">

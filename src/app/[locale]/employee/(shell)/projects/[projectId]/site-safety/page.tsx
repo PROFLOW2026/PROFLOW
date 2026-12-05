@@ -11,9 +11,9 @@ export default async function EmployeeProjectSiteSafetyPage({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.SAFETY_MANAGE);
   return (
-    <ProjectSiteSafetyScreen
+    <div data-pf-region="employee"><ProjectSiteSafetyScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

@@ -14,10 +14,10 @@ export default async function EmployeeContractorCloseoutPage({
   const agreementId = searchParams ? (await searchParams).agreementId : undefined;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
   return (
-    <ContractorCloseoutScreen
+    <div data-pf-region="employee"><ContractorCloseoutScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
       agreementId={agreementId}
-    />
+    /></div>
   );
 }

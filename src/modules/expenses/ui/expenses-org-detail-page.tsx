@@ -232,7 +232,7 @@ export async function ExpensesOrgDetailPage({
   const detailAttention = detailIssues[0] ?? null;
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="finance">
       <Suspense fallback={null}>
         <ExpenseDetailResolveFocus attention={detailAttention} />
       </Suspense>

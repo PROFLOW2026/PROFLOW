@@ -199,7 +199,7 @@ export function BillingPlanLinesEditor({
         ))}
       </div>
 
-      <div className="hidden min-w-0 overflow-x-auto md:block">
+      <div data-pf-block="table" className="hidden min-w-0 max-w-full overflow-x-auto md:block">
         <Table>
           <TableHeader>
             <TableRow>

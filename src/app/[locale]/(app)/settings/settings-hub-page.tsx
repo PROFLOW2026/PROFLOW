@@ -45,10 +45,10 @@ export async function SettingsHubPage() {
   }
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="settings">
       <PageHeader title={t('title')} description={t('hub.description')} className="gap-2" />
       <MainAppSection>
-        <div className="w-full min-w-0">
+        <div className="w-full min-w-0" data-pf-block="content">
           <SettingsGroupHub groups={[...hubGroups, ...devGroups]} />
         </div>
       </MainAppSection>

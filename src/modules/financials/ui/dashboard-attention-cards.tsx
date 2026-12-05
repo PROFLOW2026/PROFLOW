@@ -20,7 +20,7 @@ export async function DashboardAttentionCards({
 
   return (
     <section className="min-w-0 max-w-full">
-      <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+      <h2 data-pf-block="title" className="mb-2 flex items-center gap-2 text-sm font-semibold">
         <AlertCircle className="size-4 shrink-0" aria-hidden />
         {t('attention.title')}
       </h2>

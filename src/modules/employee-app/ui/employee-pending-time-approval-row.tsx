@@ -24,7 +24,7 @@ export function EmployeePendingTimeApprovalRow({
   const approvalLabel = t(`time.approvalStatus.${row.approvalStatus}` as 'time.approvalStatus.draft');
 
   return (
-    <li className="space-y-3 px-4 py-3">
+    <li className="space-y-3 px-4 py-3" data-pf-region="employee">
       <div className="flex items-start justify-between gap-3 text-sm">
         <div className="min-w-0">
           <p className="font-medium">

@@ -32,6 +32,7 @@ import {
 } from '@/modules/workforce/domain/bulk-time-expand';
 import { Link } from '@/shared/i18n/navigation';
 import type { createTimeEntryAction, TimeEntryFormState } from '@/app/[locale]/(app)/workforce/time/actions';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 export interface TimeEntryFormOption {
   readonly id: string;
@@ -280,10 +281,15 @@ export function TimeEntryForm({
   }
 
   if (employees.length === 0) {
-    return <Alert tone="info">{t('time.form.noEmployees')}</Alert>;
+    return (
+      <WorkforcePeopleViewRoot className="gap-4">
+        <Alert tone="info">{t('time.form.noEmployees')}</Alert>
+      </WorkforcePeopleViewRoot>
+    );
   }
 
   return (
+    <WorkforcePeopleViewRoot className="gap-4">
     <>
     <form
       ref={formRef}
@@ -738,5 +744,6 @@ export function TimeEntryForm({
       />
     ) : null}
     </>
+    </WorkforcePeopleViewRoot>
   );
 }

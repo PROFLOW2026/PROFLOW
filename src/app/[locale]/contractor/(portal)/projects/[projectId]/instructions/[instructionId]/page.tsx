@@ -30,7 +30,7 @@ export default async function ContractorInstructionPage({
 
   return (
     <WithPortalClientMessages extra={['siteOps', 'projectPlans', 'collaboration']}>
-    <div className="flex min-w-0 flex-col gap-4 pb-6">
+    <div className="flex min-w-0 flex-col gap-4 pb-6" data-pf-region="contractor">
       <PageHeader
         breadcrumb={
           <Link href={`/contractor/projects/${projectId}/instructions`} className="text-sm text-[var(--pf-text-brand)] hover:underline">

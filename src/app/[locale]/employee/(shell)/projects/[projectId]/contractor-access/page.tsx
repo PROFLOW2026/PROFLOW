@@ -49,7 +49,7 @@ export default async function EmployeeProjectContractorAccessPage({
 
   return (
     <WithAppClientMessages extra={['contractorAccess']}>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6" data-pf-region="employee">
         <PageHeader title={t('manage.title')} description={t('manage.subtitle')} />
         {overview ? (
           <>

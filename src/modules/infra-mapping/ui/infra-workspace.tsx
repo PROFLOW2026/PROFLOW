@@ -164,9 +164,16 @@ function InfraWorkspaceLoaded({
   }
 
   return (
-    <div className="flex min-w-0 max-w-3xl flex-col gap-3" data-testid="infra-workspace" data-viewer={viewer}>
+    <div
+      data-pf-region="field"
+      className="flex min-w-0 max-w-3xl flex-col gap-3"
+      data-testid="infra-workspace"
+      data-viewer={viewer}
+    >
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{INFRA_TEXT.title}</h2>
+        <h2 data-pf-block="title" className="text-lg font-semibold">
+          {INFRA_TEXT.title}
+        </h2>
         <p className="text-sm text-[var(--pf-text-secondary)]">{INFRA_TEXT.intro}</p>
         {data.task ? (
           <p className="text-sm">

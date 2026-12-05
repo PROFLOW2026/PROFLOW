@@ -529,7 +529,7 @@ export function EmployeeAppAccessPanel({
                 return (
                   <li
                     key={item.permissionKey}
-                    className="flex flex-col gap-2 rounded-md border border-[var(--pf-border)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 rounded-md border border-[var(--pf-border)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between" data-pf-region="employee"
                   >
                     <label className="flex items-center gap-2 text-sm">
                       <Checkbox
@@ -905,7 +905,7 @@ export function EmployeeAppAccessPanel({
     ) : null;
 
   return (
-    <Card className="min-w-0 max-w-full space-y-4 p-4 sm:p-6">
+    <Card className="min-w-0 max-w-full space-y-4 p-4 sm:p-6" data-pf-region="employee">
       <h2 className="text-lg font-semibold">{t('title')}</h2>
 
       <CollapsibleSection title={t('sectionAccess')}>{accessDetailsSection}</CollapsibleSection>

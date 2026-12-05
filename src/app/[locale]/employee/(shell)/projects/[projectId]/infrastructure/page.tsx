@@ -22,7 +22,7 @@ export default async function EmployeeProjectInfrastructurePage({ params, search
   if (!overview) notFound();
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <p className="text-sm font-medium text-[var(--pf-text-secondary)]">{overview.displayName}</p>
       <InfraWorkspaceEmployee projectId={projectId} taskId={taskId ?? null} />
     </div>

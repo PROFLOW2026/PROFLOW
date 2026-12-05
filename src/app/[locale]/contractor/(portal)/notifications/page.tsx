@@ -58,7 +58,7 @@ export default async function ContractorPortalNotificationsPage({ searchParams }
   const timeFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <header className={cn(portalPageHeaderClass, 'flex items-start justify-between gap-3')}>
         <div className="min-w-0 space-y-1.5">
           <h1 className={portalPageTitleClass}>{t('notifications.title')}</h1>

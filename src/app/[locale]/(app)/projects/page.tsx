@@ -141,7 +141,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
   const noResultsQuery = params.q?.trim() || t(`list.facets.${facet}`);
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="projects">
       <PageHeader
         title={t('title')}
         actions={
@@ -200,6 +200,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
           items={projects}
           getRowKey={(project) => project.id}
           desktop={
+            <div data-pf-block="table">
             <MainAppTableShell>
               <Table>
               <TableHeader>
@@ -253,6 +254,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
               </TableBody>
             </Table>
             </MainAppTableShell>
+            </div>
           }
           renderMobileCard={(project) => {
             const money =

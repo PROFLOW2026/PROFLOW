@@ -16,9 +16,11 @@ export function EmployeeSetPinForm() {
   const [state, formAction, pending] = useActionState(employeeSetPinAction, {} as EmployeeAuthFormState);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form data-pf-region="employee" action={formAction} className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold">{t('title')}</h1>
+        <h1 className="text-2xl font-bold" data-pf-block="title">
+          {t('title')}
+        </h1>
         <p className="mt-2 text-sm text-[var(--pf-text-secondary)]">{t('description')}</p>
       </div>
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}

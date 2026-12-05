@@ -37,7 +37,7 @@ export default async function AppSettingsPage() {
     <SettingsPageShell title={tInstall('pageTitle')} description={tInstall('pageSubtitle')}>
       <section className="flex flex-col gap-4">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold">{tDashboardDisplay('title')}</h2>
+          <h2 data-pf-block="title" className="text-base font-semibold">{tDashboardDisplay('title')}</h2>
         </div>
         <DashboardQuickAccessPanel
           initialKeys={dashboardPrefs.initialKeys}

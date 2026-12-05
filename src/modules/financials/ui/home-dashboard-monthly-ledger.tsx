@@ -62,7 +62,8 @@ function Lines({
   if (rows.length === 0) return null;
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <h3 data-pf-block="title" className="text-sm font-semibold">{title}</h3>
+      <div data-pf-block="table" className="min-w-0 max-w-full">
       <Table>
         <TableHeader>
           <TableRow>
@@ -99,6 +100,7 @@ function Lines({
           ))}
         </TableBody>
       </Table>
+      </div>
     </div>
   );
 }
@@ -201,7 +203,7 @@ export function HomeDashboardMonthlyLedger({
   return (
     <section className="flex min-w-0 max-w-full flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{t('title')}</h2>
+        <h2 data-pf-block="title" className="text-sm font-semibold">{t('title')}</h2>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             type="button"
@@ -228,7 +230,11 @@ export function HomeDashboardMonthlyLedger({
                   <h3 className="text-sm font-semibold">{label}</h3>
                   <MonthDetail month={month} />
                 </div>
-                <dl className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3">
+                <dl
+                  data-pf-slot="kpi-grid"
+                  data-pf-block="metrics"
+                  className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3"
+                >
                   {fields.map((field) => (
                     <div key={field.key} className="min-w-0">
                       <dt className="break-words text-xs text-[var(--pf-text-muted)]">{field.label}</dt>

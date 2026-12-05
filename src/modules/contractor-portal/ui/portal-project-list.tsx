@@ -18,7 +18,7 @@ export async function PortalProjectList({ projects }: { projects: readonly Porta
   const Chevron = isRtl(await getLocale()) ? ChevronLeft : ChevronRight;
 
   return (
-    <section aria-labelledby="pf-portal-projects" className="space-y-3">
+    <section aria-labelledby="pf-portal-projects" className="space-y-3" data-pf-region="contractor">
       <div className="space-y-1">
         <h2 id="pf-portal-projects" className="text-base font-semibold tracking-tight text-[var(--pf-text-primary)]">
           {t('dashboard.projectsTitle')}
@@ -31,7 +31,7 @@ export async function PortalProjectList({ projects }: { projects: readonly Porta
             .map((vendor) => vendor.vendorName)
             .filter((name): name is string => Boolean(name));
           return (
-            <li key={project.projectId}>
+            <li key={project.projectId} data-pf-region="contractor">
               <Link href={projectHomeHref(project.projectId)} className={portalHubCardClass}>
                 <span className={portalIconTileClass}>
                   <PortalNavIcon navKey="project.home" className="size-4" />

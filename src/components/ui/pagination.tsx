@@ -44,6 +44,7 @@ export function Pagination({
     <nav
       aria-label={t('pagination.navLabel')}
       className={cn('flex flex-wrap items-center justify-between gap-3', className)}
+      data-pf-primitive="pagination"
       {...props}
     >
       <Button

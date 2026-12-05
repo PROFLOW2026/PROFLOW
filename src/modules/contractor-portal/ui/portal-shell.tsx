@@ -38,6 +38,7 @@ import {
   type PortalNavItem,
 } from '../domain/nav';
 import { ContractorBottomNav } from './contractor-bottom-nav';
+import { PfDsNavRootSync, usePfDsNavProps } from '@/components/shell/ds-nav-mode';
 import { portalOrganizationLabel, portalProjectLabel } from './labels';
 import { PortalNavIcon } from './portal-nav-icon';
 import {
@@ -385,10 +386,11 @@ export function ContractorPortalShell({ shell, children }: { shell: PortalShellD
   const accountHref = shell.primaryNav.find((item) => item.key === 'account')?.href ?? null;
   const activeProjectNavKey = activePortalNavKey(pathname, projectItems);
   const planViewer = isPortalPlanViewerPath(pathname);
+  const dsNavProps = usePfDsNavProps();
 
   return (
-    <div className={portalShellFrameClass} data-pf-contractor-portal>
-      <nav data-pf-slot="sidebar" className={portalSideNavClass} aria-label={t('shell.navLabel')}>
+    <div className={portalShellFrameClass} data-pf-contractor-portal data-pf-shell="contractor">
+      <nav data-pf-slot="sidebar" {...dsNavProps} className={portalSideNavClass} aria-label={t('shell.navLabel')}>
         <div className="flex h-[var(--pf-topbar-height)] shrink-0 items-center gap-2.5 border-b border-[var(--pf-border-default)] px-3.5">
           <span
             className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--pf-action-primary)] text-[var(--pf-action-primary-fg)] shadow-sm"
@@ -503,6 +505,7 @@ export function ContractorPortalShell({ shell, children }: { shell: PortalShellD
           {children}
         </main>
         <ScrollToTop />
+        <PfDsNavRootSync rootSelector="[data-pf-contractor-mobile-nav]" />
         <ContractorBottomNav items={mobileNav} />
       </div>
     </div>

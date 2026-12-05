@@ -15,9 +15,9 @@ export default async function EmployeeCoordinationEventPage({
     { mode: 'any' },
   );
   return (
-    <CoordinationEventScreen
+    <div data-pf-region="employee"><CoordinationEventScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

@@ -6,6 +6,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Link } from '@/shared/i18n/navigation';
 import type { TodayAttendanceOverview } from '../application/attendance-owner-views';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 interface AttendanceDailyRosterProps {
   readonly overview: TodayAttendanceOverview;
@@ -32,13 +33,14 @@ export async function AttendanceDailyRoster({ overview }: AttendanceDailyRosterP
   ]);
 
   return (
+    <WorkforcePeopleViewRoot className="gap-4">
     <section
       className="rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4 shadow-sm"
       aria-label={t('dailyRoster.title')}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-[var(--pf-text-primary)]">
+          <h2 data-pf-block="title" className="text-base font-semibold text-[var(--pf-text-primary)]">
             {t('dailyRoster.title')} ·{' '}
             <span className="font-normal text-[var(--pf-text-muted)]" dir="ltr">
               {overview.workDate}
@@ -77,7 +79,7 @@ export async function AttendanceDailyRoster({ overview }: AttendanceDailyRosterP
         </div>
       </div>
 
-      <div className="mt-4 min-w-0 max-w-full">
+      <div data-pf-block="table" className="mt-4 min-w-0 max-w-full">
         {/* Keep compact one-row-per-employee layout; do not use global mobile card stacking. */}
         <Table layout="scroll">
           <TableHeader>
@@ -154,5 +156,6 @@ export async function AttendanceDailyRoster({ overview }: AttendanceDailyRosterP
         </Table>
       </div>
     </section>
+    </WorkforcePeopleViewRoot>
   );
 }

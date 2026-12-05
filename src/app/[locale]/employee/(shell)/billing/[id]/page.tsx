@@ -8,12 +8,12 @@ interface PageProps {
 export default async function EmployeeBillingDetailPage({ params, searchParams }: PageProps) {
   const [{ locale, id }, query] = await Promise.all([params, searchParams]);
   return (
-    <BillingOrgDetailView
+    <div data-pf-region="employee"><BillingOrgDetailView
       billingRecordId={id}
       routeBase="/employee/billing"
       surface="employee"
       locale={locale}
       searchParams={query}
-    />
+    /></div>
   );
 }

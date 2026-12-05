@@ -38,7 +38,9 @@ export function ResetPasswordForm() {
 
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
-      <h1 className="text-xl font-semibold">{t('title')}</h1>
+      <h1 className="text-xl font-semibold" data-pf-block="title">
+        {t('title')}
+      </h1>
 
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
 

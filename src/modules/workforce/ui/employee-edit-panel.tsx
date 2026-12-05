@@ -19,6 +19,7 @@ import {
 } from '@/app/[locale]/(app)/workforce/employees/actions';
 import { formatOrgMemberLabel } from '@/modules/employee-app/domain/auth-email';
 import type { OrgMemberLinkOption } from '@/modules/workforce';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 const UNLINKED = '__none__';
 
@@ -63,6 +64,7 @@ export function EmployeeEditPanel({
   }, [state.ok, onFormDirtyChange]);
 
   return (
+    <WorkforcePeopleViewRoot className="gap-4">
     <Card className="min-w-0 max-w-full border-0 shadow-none">
       {showHeader ? (
         <CardHeader>
@@ -332,5 +334,6 @@ export function EmployeeEditPanel({
         </div>
       </CardContent>
     </Card>
+    </WorkforcePeopleViewRoot>
   );
 }

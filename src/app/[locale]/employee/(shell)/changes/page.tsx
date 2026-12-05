@@ -1,5 +1,5 @@
 import { ChangesOrgListView } from '@/modules/commercial/ui/changes-org-list-view';
 
 export default function EmployeeChangesPage() {
-  return <ChangesOrgListView routeBase="/employee/changes" surface="employee" />;
+  return <div data-pf-region="employee"><ChangesOrgListView routeBase="/employee/changes" surface="employee" /></div>;
 }

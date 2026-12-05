@@ -146,7 +146,7 @@ export default async function EmployeeHomePage() {
   );
 
   return (
-    <div className={employeePageStackClass}>
+    <div data-pf-region="employee" className={employeePageStackClass}>
       <header className="relative w-full overflow-hidden rounded-2xl border border-[var(--pf-teal-200)] bg-[linear-gradient(135deg,var(--pf-teal-50)_0%,color-mix(in_srgb,var(--pf-teal-50)_78%,var(--pf-bg-surface))_55%,color-mix(in_srgb,var(--pf-teal-100)_55%,var(--pf-bg-surface))_100%)] px-5 py-6 shadow-[var(--pf-shadow-sm)] md:px-6 md:py-7">
         <div
           className="pointer-events-none absolute inset-0 opacity-50"

@@ -71,7 +71,7 @@ export default async function EmployeeApBillDetailPage({
       : '—';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pf-region="employee">
       <Link
         href="/employee/ap"
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

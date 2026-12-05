@@ -42,7 +42,7 @@ export default async function BusinessProfitabilityPage({
 
   if (!loaded) {
     return (
-      <MainAppPage>
+      <MainAppPage data-pf-region="finance">
         <PageHeader title={t('pageTitle')} description={t('pageHint')} />
       <MainAppSection>
         <EmptyState title={t('noAccessTitle')} description={t('noAccessBody')} />
@@ -53,7 +53,7 @@ export default async function BusinessProfitabilityPage({
   }
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="finance">
       <PageHeader
         title={t('pageTitle')}
         description={

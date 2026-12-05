@@ -32,7 +32,9 @@ export default async function AcceptInvitePage({ searchParams }: AcceptInvitePag
     return (
       <div className="flex flex-col gap-4">
         <div>
-          <h1 className="text-xl font-semibold">{t('acceptInvalidTitle')}</h1>
+          <h1 className="text-xl font-semibold" data-pf-block="title">
+            {t('acceptInvalidTitle')}
+          </h1>
           <p className="mt-2 text-sm text-[var(--pf-text-secondary)]">{t('acceptInvalidBody')}</p>
         </div>
         <Button asChild variant="secondary">
@@ -48,7 +50,7 @@ export default async function AcceptInvitePage({ searchParams }: AcceptInvitePag
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-xl font-semibold" data-pf-block="title">
           {t('acceptTitle', { organization: preview.organizationName })}
         </h1>
         <p className="mt-2 text-sm text-[var(--pf-text-secondary)]">

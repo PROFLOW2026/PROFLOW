@@ -29,7 +29,7 @@ export default async function ContractorDefectDetailPage({
 
   return (
     <WithPortalClientMessages extra={['defects']}>
-      <div className="flex min-w-0 flex-col gap-4 pb-6">
+      <div className="flex min-w-0 flex-col gap-4 pb-6" data-pf-region="contractor">
         <PageHeader
           title={t('detailTitle', { ref: defect.referenceNo })}
           description={defect.title}

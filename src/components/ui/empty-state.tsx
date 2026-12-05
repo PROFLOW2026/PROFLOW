@@ -27,6 +27,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
+      data-pf-primitive="empty"
       className={cn(
         'flex flex-col items-center justify-center text-center',
         size === 'md' ? 'gap-3 px-4 py-8 sm:px-6 sm:py-10' : 'gap-2 px-4 py-6',
@@ -38,12 +39,25 @@ export function EmptyState({
           <Icon className="size-5" aria-hidden />
         </span>
       ) : null}
-      <h3 className={cn('font-semibold', size === 'md' ? 'text-base' : 'text-sm')}>{title}</h3>
+      <h3
+        className={cn('font-semibold', size === 'md' ? 'text-base' : 'text-sm')}
+        data-pf-block="title"
+      >
+        {title}
+      </h3>
       {description ? (
-        <p className="max-w-prose text-sm text-[var(--pf-text-secondary)]">{description}</p>
+        <p
+          className="max-w-prose text-sm text-[var(--pf-text-secondary)]"
+          data-pf-block="description"
+        >
+          {description}
+        </p>
       ) : null}
       {action || secondaryAction ? (
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+        <div
+          className="mt-1 flex flex-wrap items-center justify-center gap-2"
+          data-pf-block="actions"
+        >
           {action}
           {secondaryAction}
         </div>

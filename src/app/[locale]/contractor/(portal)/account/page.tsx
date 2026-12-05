@@ -34,7 +34,7 @@ export default async function ContractorAccountPage({ params }: { params: Promis
 
   return (
     <WithPortalClientMessages extra={['auth', 'contractorAccess']}>
-      <div className={portalPageStackClass}>
+      <div className={portalPageStackClass} data-pf-region="contractor">
         <header className={portalPageHeaderClass}>
           <h1 className={portalPageTitleClass}>{t('account.title')}</h1>
           <p className={portalPageSubtitleClass}>{t('account.subtitle')}</p>

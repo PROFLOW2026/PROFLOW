@@ -36,7 +36,7 @@ export default async function EmployeeCreateExpensePage() {
   const showProjectField = payload.scope !== 'assigned_only' || payload.projects.length > 0;
 
   return (
-    <div className="space-y-4">
+    <div data-pf-region="employee" className="space-y-4">
       <Link
         href="/employee/expenses"
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

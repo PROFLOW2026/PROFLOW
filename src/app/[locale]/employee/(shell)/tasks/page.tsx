@@ -92,7 +92,7 @@ export default async function EmployeeTasksPage({ searchParams }: PageProps) {
     : 'field-items';
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <EmployeeTaskAttentionBlock
         title={t('attention.title')}
         items={attention}

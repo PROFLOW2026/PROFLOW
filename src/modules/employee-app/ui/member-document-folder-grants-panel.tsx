@@ -48,7 +48,7 @@ export function MemberDocumentFolderGrantsPanel({
   if (members.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-4 border-t border-[var(--pf-border-default)] pt-5">
+    <section className="flex flex-col gap-4 border-t border-[var(--pf-border-default)] pt-5" data-pf-region="employee">
       <div>
         <h2 className="text-base font-semibold">{t('title')}</h2>
         <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">{t('hint')}</p>

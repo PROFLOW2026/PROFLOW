@@ -17,11 +17,11 @@ export default async function EmployeeBillingPage({
 }) {
   const [{ locale }, search] = await Promise.all([params, searchParams]);
   return (
-    <BillingOrgHubView
+    <div data-pf-region="employee"><BillingOrgHubView
       routeBase="/employee/billing"
       surface="employee"
       locale={locale}
       searchParams={search}
-    />
+    /></div>
   );
 }

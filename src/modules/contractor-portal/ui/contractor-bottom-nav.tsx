@@ -18,14 +18,14 @@ export function ContractorBottomNav({ items }: { items: readonly PortalNavItem[]
       data-pf-slot="bottom-nav"
       className="fixed inset-x-0 bottom-0 z-40 box-border w-full min-w-0 max-w-full border-t border-[var(--pf-border-default)] bg-[color-mix(in_srgb,var(--pf-bg-surface)_94%,transparent)] pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden print:hidden supports-[backdrop-filter]:bg-[color-mix(in_srgb,var(--pf-bg-surface)_88%,transparent)]"
       aria-label={t('shell.navLabel')}
-      data-pf-contractor-mobile-nav=""
+      data-pf-contractor-mobile-nav="" data-pf-region="contractor"
     >
       <ul className="flex h-[var(--pf-bottomnav-height)] w-full min-w-0 items-stretch">
         {items.map((item) => {
           const active = item.key === activeTab;
           const iconKey = contractorMobileTabIconKey(item.key as Parameters<typeof contractorMobileTabIconKey>[0]);
           return (
-            <li key={item.key} className="min-w-0 flex-1">
+            <li key={item.key} className="min-w-0 flex-1" data-pf-region="contractor">
               <PendingChromeLink
                 href={item.href}
                 active={active}

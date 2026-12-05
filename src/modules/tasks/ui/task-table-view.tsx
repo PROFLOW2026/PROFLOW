@@ -191,7 +191,7 @@ export function TaskTableView({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-pf-region="tasks">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold uppercase text-[var(--pf-text-muted)]">
           {t('table.columnsLabel')}
@@ -252,7 +252,7 @@ export function TaskTableView({
         </p>
       ) : null}
 
-      <div className={cn(uwmListPanelClass, 'hidden md:block')}>
+      <div className={cn(uwmListPanelClass, 'hidden md:block')} data-pf-block="table">
         <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="border-b border-[var(--pf-border-default)] bg-[var(--pf-bg-subtle)] text-start text-xs uppercase text-[var(--pf-text-muted)]">

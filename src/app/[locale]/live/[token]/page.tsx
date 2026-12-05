@@ -12,5 +12,9 @@ export const metadata: Metadata = {
  */
 export default async function LiveShareViewerPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  return <LiveShareViewer viewerToken={decodeURIComponent(token)} />;
+  return (
+    <div data-pf-region="live">
+      <LiveShareViewer viewerToken={decodeURIComponent(token)} />
+    </div>
+  );
 }

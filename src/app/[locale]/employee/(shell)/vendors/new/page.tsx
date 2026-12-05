@@ -19,7 +19,7 @@ export default async function EmployeeCreateVendorPage() {
   if (!allowed) notFound();
 
   return (
-    <div className="space-y-4">
+    <div data-pf-region="employee" className="space-y-4">
       <Link
         href="/employee/vendors"
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

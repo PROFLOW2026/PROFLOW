@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /** Mirrors src/proxy.ts matcher — static assets must bypass locale redirect. */
 const PROXY_MATCHER =
-  '/((?!api|auth|_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|sw\\.js|manifest\\.webmanifest|offline\\.html|pdf\\.worker\\.min\\.mjs|pdf\\.worker\\.version\\.json|cad/|cad-workers/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|mjs|wasm)$).*)';
+  '/((?!api|auth|theme|_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|sw\\.js|manifest\\.webmanifest|offline\\.html|pdf\\.worker\\.min\\.mjs|pdf\\.worker\\.version\\.json|cad/|cad-workers/|pf-cad/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|mjs|wasm|js)$).*)';
 
 function proxyMatches(pathname: string): boolean {
   return new RegExp(`^${PROXY_MATCHER}$`).test(pathname);
@@ -27,6 +27,12 @@ describe('proxy static asset exclusions', () => {
   it('still locale-handles app routes', () => {
     expect(proxyMatches('/projects')).toBe(true);
     expect(proxyMatches('/he-IL/projects')).toBe(true);
+  });
+
+  it('does not locale-redirect DS design stylesheets', () => {
+    expect(proxyMatches('/theme/ds/a')).toBe(false);
+    expect(proxyMatches('/theme/ds/b')).toBe(false);
+    expect(proxyMatches('/theme/ds/c')).toBe(false);
   });
 
   it('does not reserve a matcher exclusion for a missing employee manifest', () => {

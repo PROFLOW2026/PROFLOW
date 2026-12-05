@@ -10,7 +10,7 @@ export default async function EmployeeDocumentsPage() {
   const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
 
   return (
-    <div className={employeePageStackClass}>
+    <div data-pf-region="employee" className={employeePageStackClass}>
       <EmployeeDocumentsBrowser
         items={docs.map((doc) => ({
           id: doc.id,

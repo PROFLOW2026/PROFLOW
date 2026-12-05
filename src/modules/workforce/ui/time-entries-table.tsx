@@ -27,6 +27,7 @@ import {
   resolveTimeEntryStatusLabel,
 } from './time-entry-display';
 import { TimeEntriesMobileList } from './time-entries-mobile-list';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 interface TimeEntriesTableProps {
   readonly entries: readonly TimeEntryListItem[];
@@ -55,18 +56,20 @@ export async function TimeEntriesTable({
 
   if (entries.length === 0) {
     return (
-      <EmptyState
-        icon={Clock}
-        title={t('time.empty.title')}
-        description={t('time.empty.description')}
-        action={
-          canLogTime && !suppressEmptyCreate ? (
-            <Button asChild>
-              <Link href="/workforce/time/new">{t('time.empty.action')}</Link>
-            </Button>
-          ) : undefined
-        }
-      />
+      <WorkforcePeopleViewRoot className="gap-4">
+        <EmptyState
+          icon={Clock}
+          title={t('time.empty.title')}
+          description={t('time.empty.description')}
+          action={
+            canLogTime && !suppressEmptyCreate ? (
+              <Button asChild>
+                <Link href="/workforce/time/new">{t('time.empty.action')}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      </WorkforcePeopleViewRoot>
     );
   }
 
@@ -77,7 +80,8 @@ export async function TimeEntriesTable({
       : entry.timeCodeName ?? t('time.nonProject'));
 
   return (
-    <>
+    <WorkforcePeopleViewRoot className="gap-4">
+      <div data-pf-block="table" className="min-w-0 max-w-full">
       <ResponsiveTable
         items={entries}
         getRowKey={(entry) => entry.id}
@@ -199,6 +203,7 @@ export async function TimeEntriesTable({
         renderMobileCard={() => null}
         mobileListClassName="hidden"
       />
+      </div>
       <div className="lg:hidden">
         <TimeEntriesMobileList
           entries={entries}
@@ -210,7 +215,7 @@ export async function TimeEntriesTable({
           todayDate={todayDate}
         />
       </div>
-    </>
+    </WorkforcePeopleViewRoot>
   );
 }
 

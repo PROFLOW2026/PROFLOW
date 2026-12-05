@@ -82,7 +82,7 @@ export function EmployeeTaskDocumentAttachments(props: {
       linkProviderFileAction={linkProviderFileAction}
       linkDocumentAction={linkDocumentAction as Parameters<typeof DocumentAttachments>[0]['linkDocumentAction']}
       unlinkDocumentAction={unlinkDocumentAction}
-      afterFinalizeAction={(documentId) => employeeRecordTaskAttachmentAddedAction(taskId, documentId)}
+      afterFinalizeAction={(documentId) => employeeRecordTaskAttachmentAddedAction(taskId, documentId)} data-pf-region="employee"
     />
   );
 }

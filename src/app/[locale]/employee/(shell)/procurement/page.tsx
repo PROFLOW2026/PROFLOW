@@ -6,10 +6,10 @@ export default function EmployeeProcurementPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <ProcurementOrdersOrgListView
+    <div data-pf-region="employee"><ProcurementOrdersOrgListView
       routeBase="/employee/procurement"
       surface="employee"
       searchParams={searchParams}
-    />
+    /></div>
   );
 }

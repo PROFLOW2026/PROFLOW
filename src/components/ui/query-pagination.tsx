@@ -88,7 +88,10 @@ export function QueryPagination({
     'rounded-md border border-[var(--pf-border)] px-3 py-1.5 text-sm opacity-40 cursor-not-allowed';
 
   return (
-    <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+    <div
+      className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between"
+      data-pf-primitive="pagination"
+    >
       <p className="text-sm text-[var(--pf-text-secondary)]">
         <LtrIsland className="tabular-nums">{pageOfLabel}</LtrIsland>
         {totalCount > 0 ? (
@@ -101,7 +104,11 @@ export function QueryPagination({
         ) : null}
       </p>
 
-      <nav aria-label={navLabel} className="flex flex-wrap items-center justify-center gap-1">
+      <nav
+        aria-label={navLabel}
+        className="flex flex-wrap items-center justify-center gap-1"
+        data-pf-block="actions"
+      >
         {currentPage > 1 ? (
           <Link
             href={makePageHref(basePath, currentParams, currentPage - 1)}

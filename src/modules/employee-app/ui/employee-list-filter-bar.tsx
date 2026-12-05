@@ -35,7 +35,7 @@ export function EmployeeListFilterBar({
   const [open, setOpen] = useState(false);
 
   return (
-    <section className={employeeFilterBarClass} aria-label={title ?? t('title')}>
+    <section className={employeeFilterBarClass} aria-label={title ?? t('title')} data-pf-region="employee">
       <div className="flex items-start justify-between gap-3">
         <h2 className={employeeFilterTitleClass}>{title ?? t('title')}</h2>
         {isActive ? (
@@ -96,7 +96,7 @@ export function EmployeeListFilterBar({
 
 export function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block space-y-1">
+    <label className="block space-y-1" data-pf-region="employee">
       <span className="text-xs font-semibold text-[var(--pf-text-secondary)]">{label}</span>
       {children}
     </label>

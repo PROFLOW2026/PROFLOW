@@ -9,6 +9,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
         className,
       )}
       {...props}
+      data-pf-primitive="card"
     />
   );
 }
@@ -23,11 +24,13 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 }
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn('text-base font-semibold', className)} {...props} />;
+  return <h3 className={cn('text-base font-semibold', className)} {...props} data-pf-block="title" />;
 }
 
 export function CardDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-sm text-[var(--pf-text-secondary)]', className)} {...props} />;
+  return (
+    <p className={cn('text-sm text-[var(--pf-text-secondary)]', className)} {...props} data-pf-block="description" />
+  );
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -41,6 +44,7 @@ export function CardFooter({ className, ...props }: React.HTMLAttributes<HTMLDiv
         'flex min-w-0 max-w-full flex-wrap items-center gap-2 border-t border-[var(--pf-border-default)] px-4 py-3 sm:px-5',
         className,
       )}
+      data-pf-block="actions"
       {...props}
     />
   );

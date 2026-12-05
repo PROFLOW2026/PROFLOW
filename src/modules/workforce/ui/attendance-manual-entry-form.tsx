@@ -199,7 +199,9 @@ export function AttendanceManualEntryForm({
       data-pf-confirm-stage={confirmStage}
     >
       <div>
-        <h2 className="text-base font-semibold">{t('manual.updateTitle')}</h2>
+        <h2 className="text-base font-semibold" data-pf-block="title">
+          {t('manual.updateTitle')}
+        </h2>
         <p className="text-sm text-[var(--pf-text-muted)]">{t('manual.descriptionSimple')}</p>
       </div>
 

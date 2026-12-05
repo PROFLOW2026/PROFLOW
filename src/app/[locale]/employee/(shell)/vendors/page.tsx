@@ -12,6 +12,6 @@ export default function EmployeeVendorsPage({
   }>;
 }) {
   return (
-    <VendorsOrgListView routeBase="/employee/vendors" surface="employee" searchParams={searchParams} />
+    <div data-pf-region="employee"><VendorsOrgListView routeBase="/employee/vendors" surface="employee" searchParams={searchParams} /></div>
   );
 }

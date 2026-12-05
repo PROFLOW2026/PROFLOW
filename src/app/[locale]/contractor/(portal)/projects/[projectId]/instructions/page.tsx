@@ -35,7 +35,7 @@ export default async function ContractorInstructionsPage({
   const pending = items.filter((item) => item.status === 'issued');
 
   return (
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <header className={cn(portalPageHeaderClass, 'flex flex-wrap items-start justify-between gap-3')}>
         <div className="min-w-0 space-y-1.5">
           <h1 className={portalPageTitleClass}>{t('portal.instructions.title')}</h1>

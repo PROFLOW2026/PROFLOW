@@ -90,7 +90,7 @@ export function EmployeeAttendanceHistory({
   }
 
   return (
-    <div className="flex flex-col gap-3" data-pf-employee-attendance-history>
+    <div className="flex flex-col gap-3" data-pf-employee-attendance-history data-pf-region="employee">
       {groups.map((group) => {
         const summaryParts = [t('monthDayCount', { count: group.dayCount })];
         if (group.totalHours != null) {
@@ -98,7 +98,7 @@ export function EmployeeAttendanceHistory({
         }
 
         return (
-          <CollapsibleSection
+          <div data-pf-region="employee"><CollapsibleSection
             key={group.monthKey}
             title={group.monthLabel}
             summary={summaryParts.join(' · ')}
@@ -136,7 +136,7 @@ export function EmployeeAttendanceHistory({
                 </li>
               ))}
             </ul>
-          </CollapsibleSection>
+          </CollapsibleSection></div>
         );
       })}
     </div>

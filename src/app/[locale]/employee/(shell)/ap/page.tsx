@@ -21,7 +21,7 @@ export default async function EmployeeApPage({
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pf-region="employee">
       {access.canRead ? (
         <nav className="flex flex-wrap gap-3 text-sm">
           <Link href="/employee/ap/aging" className="underline">

@@ -20,7 +20,7 @@ export function ContractorEvidenceFileOpen({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2" data-pf-region="contractor">
       <button
         type="button"
         className="truncate text-sm font-medium text-[var(--pf-text-brand)] hover:underline"

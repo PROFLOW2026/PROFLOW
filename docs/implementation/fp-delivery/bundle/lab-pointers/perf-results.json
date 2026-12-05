@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-12-04T20:36:53.483Z",
+  "status": "pass",
+  "budgetMs": 3914.21,
+  "rule": "max(median Off LCP, 2500) + 150",
+  "clsCeiling": 0.1,
+  "samplesPerDesign": 5,
+  "dropped": [],
+  "designs": {
+    "off": { "medianLcp": 3764.21, "minLcp": 3762.44, "maxLcp": 3770.39, "pass": true },
+    "a": { "medianLcp": 3769.4, "minLcp": 3762.67, "maxLcp": 3781.69, "pass": true },
+    "b": { "medianLcp": 3786.46, "minLcp": 3785.11, "maxLcp": 3789.75, "pass": true },
+    "c": { "medianLcp": 3763.28, "minLcp": 3763.24, "maxLcp": 3765.68, "pass": true }
+  },
+  "marketing": {
+    "webglOff": { "lcp": 4694.09, "cls": 0.0001, "tbt": 9.5 },
+    "webglOn": { "lcp": 4849.47, "cls": 0.0001, "tbt": 138.5 }
+  },
+  "inp": "not field INP. One Event Timing click on financials C reported at the 16ms floor.",
+  "tbtIsNotInp": true,
+  "indexBytes": 348316,
+  "detail": "delivery/perf-runs/lighthouse-summary.json"
+}

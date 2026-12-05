@@ -17,6 +17,7 @@ import { UserMenu } from './user-menu';
 import { ScrollToTop } from '@/components/ui/scroll-to-top';
 import { HiddenCapabilityNotice } from './hidden-capability-notice';
 import { DesignProductFrame } from '@/shared/theme/design/design-product-frame';
+import { isDsFlagEnabled } from '@/shared/theme/ds/resolve';
 
 /**
  * Authenticated application frame.
@@ -48,6 +49,7 @@ export async function AppShell({
   });
 
   const organizationLogoUrl = shell.organizationLogoUrl;
+  const showDsPicker = isDsFlagEnabled() && shell.roleKeys.includes('owner');
   const experiencePreviewSwitcher = shell.experiencePreview.allowed ? (
     <ExperiencePreviewSwitcher
       selection={shell.experiencePreview.selection}
@@ -95,11 +97,13 @@ export async function AppShell({
               ) : undefined
             }
             quickCreate={<QuickCreateDeferred shellCore={shell} />}
+            showDsPicker={showDsPicker}
             userMenu={
               <UserMenu
                 displayName={shell.user.displayName}
                 email={shell.user.email}
                 userId={shell.user.id}
+                showDsPicker={showDsPicker}
               />
             }
           />

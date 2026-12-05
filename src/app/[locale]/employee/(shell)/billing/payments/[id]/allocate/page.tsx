@@ -7,10 +7,10 @@ interface PageProps {
 export default async function EmployeeAllocatePaymentPage({ params }: PageProps) {
   const { id: paymentId } = await params;
   return (
-    <BillingOrgAllocateView
+    <div data-pf-region="employee"><BillingOrgAllocateView
       paymentId={paymentId}
       routeBase="/employee/billing"
       surface="employee"
-    />
+    /></div>
   );
 }

@@ -27,7 +27,7 @@ export default async function EmployeeTeamPage() {
   });
 
   return (
-    <div className={employeeOfficePageStackClass}>
+    <div data-pf-region="employee" className={employeeOfficePageStackClass}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={employeePageSubtitleClass}>{t('intro')}</p>
         {showWorkforceHubLink ? (
@@ -44,7 +44,7 @@ export default async function EmployeeTeamPage() {
           {members.map((member) => {
             const tasksHref = `/employee/tasks?scope=company&assignee=${encodeURIComponent(member.id)}&status=open`;
             return (
-              <li
+              <li data-pf-region="employee"
                 key={member.id}
                 className="flex items-center gap-3 bg-[var(--pf-bg-surface)] px-4 py-2.5 text-sm transition-colors hover:bg-[var(--pf-bg-subtle)] md:px-4 md:py-2"
               >

@@ -37,7 +37,7 @@ export function CashFlowForecastView({
   readonly copy: CashFlowForecastViewCopy;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div data-pf-region="finance" className="flex min-w-0 flex-col gap-4">
       <MainAppSection title={copy.title} description={copy.hint} className="text-start">
         <div className="flex min-w-0 flex-col gap-3">
           {forecast.showInflows ? (
@@ -45,6 +45,7 @@ export function CashFlowForecastView({
               <p className="text-xs font-medium uppercase tracking-wide text-[var(--pf-text-secondary)]">
                 {copy.inTitle}
               </p>
+              <div data-pf-block="metrics" className="min-w-0 max-w-full">
               <MainAppSummaryGrid className={cn('mt-2', forecastBucketGridClassName)}>
                 {forecast.periods.map((period) => (
                   <div
@@ -72,6 +73,7 @@ export function CashFlowForecastView({
                   </div>
                 ))}
               </MainAppSummaryGrid>
+              </div>
             </div>
           ) : (
             <p className="text-sm text-[var(--pf-text-secondary)]">{copy.inHidden}</p>
@@ -82,6 +84,7 @@ export function CashFlowForecastView({
               <p className="text-xs font-medium uppercase tracking-wide text-[var(--pf-text-secondary)]">
                 {copy.outTitle}
               </p>
+              <div data-pf-block="metrics" className="min-w-0 max-w-full">
               <MainAppSummaryGrid className={cn('mt-2', forecastBucketGridClassName)}>
                 {forecast.periods.map((period) => (
                   <div
@@ -100,6 +103,7 @@ export function CashFlowForecastView({
                   </div>
                 ))}
               </MainAppSummaryGrid>
+              </div>
             </div>
           ) : (
             <p className="text-sm text-[var(--pf-text-secondary)]">{copy.outHidden}</p>
@@ -112,6 +116,7 @@ export function CashFlowForecastView({
         {forecast.items.length === 0 ? (
           <p className="text-sm text-[var(--pf-text-secondary)]">{copy.empty}</p>
         ) : (
+          <div data-pf-block="table" className="min-w-0 max-w-full">
           <MainAppTableShell>
             <ul className="m-0 flex min-w-0 list-none flex-col gap-0 p-0">
               {forecast.items.map((item) => (
@@ -156,6 +161,7 @@ export function CashFlowForecastView({
               ))}
             </ul>
           </MainAppTableShell>
+          </div>
         )}
       </MainAppSection>
     </div>

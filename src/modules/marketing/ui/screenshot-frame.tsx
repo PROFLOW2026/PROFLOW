@@ -31,7 +31,11 @@ export function ScreenshotFrame({
   const frameHeight = height ?? dimensions.height;
 
   return (
-    <figure className={cn('min-w-0 max-w-full', className)} data-pf-screenshot-frame={mobile ? 'mobile' : 'desktop'}>
+    <figure
+      className={cn('min-w-0 max-w-full', className)}
+      data-pf-screenshot-frame={mobile ? 'mobile' : 'desktop'}
+      data-pf-slot="marketing-stage"
+    >
       <div
         className={cn(
           'max-w-full overflow-hidden border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] shadow-[var(--pf-shadow-sm)]',

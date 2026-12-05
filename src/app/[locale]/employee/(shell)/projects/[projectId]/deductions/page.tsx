@@ -10,9 +10,9 @@ export default async function EmployeeProjectDeductionsPage({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, 'claim.view');
   return (
-    <ProjectDeductionsScreen
+    <div data-pf-region="employee"><ProjectDeductionsScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

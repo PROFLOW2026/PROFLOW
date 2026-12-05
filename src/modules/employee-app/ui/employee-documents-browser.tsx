@@ -35,12 +35,12 @@ export function EmployeeDocumentsBrowser({ items }: { readonly items: readonly E
 
   return (
     <>
-      <ul className={employeeListPanelClass}>
+      <ul className={employeeListPanelClass} data-pf-region="employee">
         {items.map((doc) => {
           const downloadUrl = buildDocumentContentPath(doc.id, 'attachment');
           const canOpen = doc.status === 'available';
           return (
-            <li key={doc.id} className={employeeListRowClass}>
+            <li key={doc.id} className={employeeListRowClass} data-pf-region="employee">
               <EmployeeFileTypeIcon mimeType={doc.mimeType} filename={doc.filename} />
               <button
                 type="button"

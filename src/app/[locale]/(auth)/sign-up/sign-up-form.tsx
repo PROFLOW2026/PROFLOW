@@ -40,7 +40,9 @@ export function SignUpForm() {
   if (state.notice === 'check-email') {
     return (
       <div className="flex flex-col gap-3">
-        <h1 className="text-xl font-semibold">{t('checkEmailTitle')}</h1>
+        <h1 className="text-xl font-semibold" data-pf-block="title">
+          {t('checkEmailTitle')}
+        </h1>
         <p className="text-sm text-[var(--pf-text-secondary)]">
           {t('checkEmailBody', { email: state.email ?? '' })}
         </p>
@@ -54,7 +56,9 @@ export function SignUpForm() {
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
       <div>
-        <h1 className="text-xl font-semibold">{t('title')}</h1>
+        <h1 className="text-xl font-semibold" data-pf-block="title">
+          {t('title')}
+        </h1>
         <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">{t('subtitle')}</p>
       </div>
 

@@ -572,6 +572,7 @@ export async function ReportsAnalyticsView({
           items={rollup.rows}
           getRowKey={(row) => row.projectId}
           desktop={
+            <div data-pf-block="table" className="min-w-0 max-w-full">
             <MainAppTableShell>
             <Table>
               <TableHeader>
@@ -634,6 +635,7 @@ export async function ReportsAnalyticsView({
               </TableBody>
             </Table>
             </MainAppTableShell>
+            </div>
           }
           renderMobileCard={(row) => (
             <Link

@@ -77,7 +77,7 @@ export function Field({
 
   return (
     <FieldContext.Provider value={value}>
-      <div className={cn('flex flex-col gap-1.5', className)}>
+      <div className={cn('flex flex-col gap-1.5', className)} data-pf-primitive="field">
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1">
             <Label htmlFor={value.id}>
@@ -104,7 +104,11 @@ export function Field({
         {children(controlProps)}
 
         {description && descriptionMode === 'inline' ? (
-          <p id={value.descriptionId} className="text-xs text-[var(--pf-text-muted)]">
+          <p
+            id={value.descriptionId}
+            className="text-xs text-[var(--pf-text-muted)]"
+            data-pf-block="description"
+          >
             {description}
           </p>
         ) : null}
@@ -114,6 +118,7 @@ export function Field({
             id={value.errorId}
             role="alert"
             className="text-xs font-medium text-[var(--pf-status-danger-fg)]"
+            data-pf-block="error"
           >
             {error}
           </p>

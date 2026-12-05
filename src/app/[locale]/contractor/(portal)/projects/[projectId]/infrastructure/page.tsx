@@ -34,7 +34,7 @@ export default async function ContractorInfrastructurePage({ params, searchParam
   if (!grant) notFound();
 
   return (
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <InfraWorkspaceContractor projectId={projectId} organizationId={grant.organizationId} taskId={taskId ?? null} />
     </div>
   );

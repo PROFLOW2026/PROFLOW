@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { hasLocale } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
+import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui/toast';
@@ -15,6 +16,8 @@ import { getThemeBootstrap } from '@/shared/theme/get-theme-bootstrap';
 import { ThemeProvider } from '@/shared/theme/theme-provider';
 import { StyleProvider } from '@/shared/theme/style/style-provider';
 import { DesignProvider } from '@/shared/theme/design/design-provider';
+import { DsProvider } from '@/shared/theme/ds/ds-provider';
+import { DS_COOKIE_NAME, isDsFlagEnabled, resolveProductDs } from '@/shared/theme/ds/resolve';
 import { ThemeColorSync } from '@/shared/theme/theme-color-sync';
 import { PWA_THEME_COLOR_DARK, PWA_THEME_COLOR_LIGHT } from '@/shared/theme/pwa-theme-colors';
 
@@ -75,6 +78,8 @@ export default async function LocaleLayout({
 
   // Server Components still see full catalogs via getRequestConfig.
   // Client flights carry only universal shell namespaces; app/auth/marketing scopes nest below.
+  const cookieStore = await cookies();
+  const ds = resolveProductDs(cookieStore.get(DS_COOKIE_NAME)?.value, isDsFlagEnabled());
   const [clientMessages, themeBootstrap] = await Promise.all([
     pickClientMessages(await getMessages(), ROOT_CLIENT_MESSAGE_NAMESPACES),
     getThemeBootstrap(),
@@ -85,12 +90,14 @@ export default async function LocaleLayout({
       <ThemeProvider preference={themeBootstrap.preference} userId={themeBootstrap.userId}>
         <StyleProvider style={themeBootstrap.style} userId={themeBootstrap.userId}>
         <DesignProvider design={themeBootstrap.design}>
+        <DsProvider ds={ds}>
         <ThemeColorSync />
         <LocaleDocumentAttributes />
         <PwaBootstrap />
         <TooltipProvider delayDuration={200}>
           <ToastProvider>{children}</ToastProvider>
         </TooltipProvider>
+        </DsProvider>
         </DesignProvider>
         </StyleProvider>
       </ThemeProvider>

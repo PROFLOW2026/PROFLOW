@@ -209,6 +209,7 @@ export function StagesPanel({
       </MainAppSection>
 
       <MainAppSection className="w-full min-w-0">
+        <div className="min-w-0 max-w-full" data-pf-block="table">
         <MainAppTableShell className="w-full min-w-0 p-4">
           {active.length === 0 && (
             <p className="text-sm text-[var(--pf-text-muted)]">{t('emptyState')}</p>
@@ -217,6 +218,7 @@ export function StagesPanel({
             <StageRow key={stage.id} stage={stage} canEdit={canEdit} />
           ))}
         </MainAppTableShell>
+        </div>
       </MainAppSection>
 
       <MainAppSection className="w-full min-w-0">
@@ -234,11 +236,13 @@ export function StagesPanel({
             {showArchived ? t('hideArchived') : t('showArchived', { count: archived.length })}
           </Button>
           {showArchived && (
+            <div className="min-w-0 max-w-full" data-pf-block="table">
             <MainAppTableShell className="mt-2 w-full min-w-0 p-4 opacity-60">
               {archived.map((stage) => (
                 <StageRow key={stage.id} stage={stage} canEdit={canEdit} />
               ))}
             </MainAppTableShell>
+            </div>
           )}
         </MainAppSection>
       )}

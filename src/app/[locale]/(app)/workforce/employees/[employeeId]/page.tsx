@@ -313,7 +313,7 @@ export default async function EmployeeDetailPage({
 
   return (
     <EmployeeDetailUnsavedProvider>
-      <MainAppPage className="gap-6 overflow-x-hidden">
+      <MainAppPage data-pf-region="people" className="gap-6 overflow-x-hidden">
       <Suspense fallback={null}>
         <EmployeePageAlertFocus />
       </Suspense>

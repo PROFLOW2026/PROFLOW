@@ -323,7 +323,7 @@ export function MyWorkView({
   }
 
   return (
-    <div className="flex min-w-0 max-w-full flex-col gap-0">
+    <div className="flex min-w-0 max-w-full flex-col gap-0" data-pf-region="tasks">
       <ViewTabBar
         views={VIEWS}
         current={activeView}

@@ -24,7 +24,7 @@ export default async function ContractorSafetyPage({ params }: { params: Promise
 
   return (
     <WithPortalClientMessages extra={['contractorCompliance']}>
-      <div className="flex min-w-0 flex-col gap-4 pb-6">
+      <div className="flex min-w-0 flex-col gap-4 pb-6" data-pf-region="contractor">
         <PageHeader title={t('safety.portalTitle')} description={t('safety.portalDescription')} />
 
         <SafetyReportForm mode="portal" projectId={projectId} organizationId={organizationId} />

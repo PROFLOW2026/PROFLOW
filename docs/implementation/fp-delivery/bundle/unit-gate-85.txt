@@ -1,0 +1,4 @@
+﻿EXLFY FP delivery — unit gate
+Date: 2026-12-05 (post-agent integrate)
+Command: npx vitest run --project unit tests/unit/theme tests/unit/ui/fp2-primitive-attrs.test.ts
+Result: 20 files, 85 tests passed, 0 failed

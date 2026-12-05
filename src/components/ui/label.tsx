@@ -17,6 +17,7 @@ export const Label = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-primitive="label"
     />
   );
 });

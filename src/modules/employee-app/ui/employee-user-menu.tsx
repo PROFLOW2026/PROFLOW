@@ -48,7 +48,7 @@ export function EmployeeUserMenu({
   const initials = displayName.trim().charAt(0).toUpperCase();
 
   return (
-    <DropdownMenu>
+    <div data-pf-region="employee"><DropdownMenu>
       <DropdownMenuTrigger
         aria-label={tCommon('a11y.userMenu')}
         className={cn(
@@ -124,6 +124,6 @@ export function EmployeeUserMenu({
           {t('signOut')}
         </DropdownMenuItem>
       </DropdownMenuContent>
-    </DropdownMenu>
+    </DropdownMenu></div>
   );
 }

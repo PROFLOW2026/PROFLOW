@@ -56,7 +56,7 @@ export default async function ContractorPortalProjectPage({ params }: PageProps)
     .filter((name): name is string => Boolean(name));
 
   return (
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <header data-pf-slot="hero" className={portalHeroClass}>
         <p className={portalSectionLabelClass}>{portalOrganizationLabel(t, project.organizationName)}</p>
         <h1 className={portalPageTitleClass}>{portalProjectLabel(t, project)}</h1>

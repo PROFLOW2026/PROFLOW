@@ -50,7 +50,7 @@ export function EmployeeTaskCreateFields({
   const activeAssigneeOptions = projectId ? assigneeOptions : [];
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} className="space-y-4" data-pf-region="employee">
       <input type="hidden" name="assigneeKeys" value={assigneeKeys.join(',')} />
       <input type="hidden" name="assignAllProjectTeam" value={assignAllProjectTeam ? '1' : '0'} />
 

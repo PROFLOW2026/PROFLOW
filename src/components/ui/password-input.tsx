@@ -50,6 +50,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
           aria-label={visible ? t('hide') : t('show')}
           aria-pressed={visible}
           title={visible ? t('hide') : t('show')}
+          data-pf-slot="control"
           onClick={() => setVisible((current) => !current)}
         >
           {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}

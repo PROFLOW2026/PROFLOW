@@ -23,7 +23,7 @@ export default async function WorkforcePage({ params }: { params: Promise<{ loca
   }
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader title={t('title')} description={t('description')} />
       <MainAppSection>
         <Alert tone="info">{t('noPermission')}</Alert>

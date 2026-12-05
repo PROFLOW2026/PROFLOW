@@ -16,7 +16,7 @@ function Figure({
   readonly unavailable: string;
 }) {
   return (
-    <div className="min-w-0 rounded-md bg-[var(--pf-bg-muted)] p-3 text-start">
+    <div className="min-w-0 rounded-md bg-[var(--pf-bg-muted)] p-3 text-start" data-pf-slot="kpi-card">
       <p className="text-xs text-[var(--pf-text-secondary)]">{label}</p>
       <p className="mt-0.5 text-[11px] text-[var(--pf-text-muted)]">{hint}</p>
       <p className="mt-1 text-base font-semibold">
@@ -43,7 +43,7 @@ export async function EmployerCostOverview({
         {data.monthFactCount === 0 ? (
           <p className="text-start text-sm text-[var(--pf-text-secondary)]">{t('empty')}</p>
         ) : (
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-pf-slot="kpi-grid">
             <Figure label={t('estimated')} hint={t('estimatedHint')} value={data.estimated} unavailable={t('unavailable')} />
             <Figure label={t('actual')} hint={t('actualHint')} value={data.actual} unavailable={t('unavailable')} />
             <Figure

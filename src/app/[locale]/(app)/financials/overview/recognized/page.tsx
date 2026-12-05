@@ -46,7 +46,7 @@ export default async function RecognizedCostBreakdownPage({
 
   if (!result.allowed || !result.data || !result.today) {
     return (
-      <MainAppPage>
+      <MainAppPage data-pf-region="finance">
         <PageHeader title={t('pageTitle')} description={t('pageHint')} />
       <MainAppSection>
         <EmptyState title={t('noAccessTitle')} description={t('noAccessBody')} />
@@ -57,7 +57,7 @@ export default async function RecognizedCostBreakdownPage({
   }
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="finance">
       <PageHeader
         title={t('pageTitle')}
         description={

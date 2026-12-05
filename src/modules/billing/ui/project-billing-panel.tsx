@@ -169,6 +169,7 @@ export async function ProjectBillingPanel({ projectId, contractId }: ProjectBill
               items={records}
               getRowKey={(record) => record.id}
               desktop={
+                <div data-pf-block="table" className="min-w-0 max-w-full">
                 <MainAppTableShell>
                   <Table>
                     <TableHeader>
@@ -219,6 +220,7 @@ export async function ProjectBillingPanel({ projectId, contractId }: ProjectBill
                     </TableBody>
                   </Table>
                 </MainAppTableShell>
+                </div>
               }
               renderMobileCard={(record) => (
                 <Link

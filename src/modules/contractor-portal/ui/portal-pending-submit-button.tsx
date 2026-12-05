@@ -14,7 +14,7 @@ export function PortalPendingSubmitButton({
   readonly className?: string;
 }) {
   return (
-    <SubmitButton variant="secondary" className={cn(portalSecondaryButtonClass, className)}>
+    <SubmitButton variant="secondary" className={cn(portalSecondaryButtonClass, className)} data-pf-region="contractor">
       {children}
     </SubmitButton>
   );

@@ -16,6 +16,7 @@ import {
   type NavItem,
 } from './navigation';
 import { ShellNavLink } from './shell-nav-link';
+import { usePfDsNavProps } from './ds-nav-mode';
 
 const MobileNavMore = dynamic(
   () => import('./mobile-nav-more').then((mod) => mod.MobileNavMore),
@@ -63,6 +64,7 @@ export function MobileNav({
 
   const primary = selectMobilePrimaryItems(items);
   const overflow = items.filter((item) => !primary.includes(item));
+  const dsNavProps = usePfDsNavProps();
 
   function openMore() {
     setMoreMounted(true);
@@ -72,6 +74,7 @@ export function MobileNav({
   const navBar = (
     <nav
       data-pf-slot="bottom-nav"
+      {...dsNavProps}
       aria-label={tCommon('a11y.mainNavigation')}
       data-pf-mobile-nav=""
       className={cn(

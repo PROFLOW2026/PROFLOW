@@ -50,6 +50,7 @@ export function PaymentHistoryTable({
       items={rows}
       getRowKey={(row) => row.id}
       desktop={
+        <div data-pf-block="table" className="min-w-0 max-w-full">
         <TableShell>
           <Table>
             <TableHeader>
@@ -101,6 +102,7 @@ export function PaymentHistoryTable({
             </TableBody>
           </Table>
         </TableShell>
+        </div>
       }
       renderMobileCard={(row) => (
         <Link

@@ -61,7 +61,7 @@ export function TaxSettingsPanel({
       ) : null}
 
       <section className="min-w-0">
-        <h2 className="text-start text-sm font-semibold">
+        <h2 data-pf-block="title" className="text-start text-sm font-semibold">
           {hasCountryPack
             ? t('countryPackTitle', { country: countryLabel })
             : t('unsupportedCountryTitle', { country: countryLabel })}
@@ -81,7 +81,7 @@ export function TaxSettingsPanel({
       </section>
 
       <section className="min-w-0">
-        <h2 className="text-start text-sm font-semibold">{t('orgRulesTitle')}</h2>
+        <h2 data-pf-block="title" className="text-start text-sm font-semibold">{t('orgRulesTitle')}</h2>
         <TaxRulesTable
           rules={orgRules}
           t={t}
@@ -93,7 +93,7 @@ export function TaxSettingsPanel({
 
       {canEdit ? (
         <section className="min-w-0 rounded-lg border border-[var(--pf-border-default)] p-4">
-          <h2 className="text-start font-medium">{t('addRule')}</h2>
+          <h2 data-pf-block="title" className="text-start font-medium">{t('addRule')}</h2>
           <form action={action} className="mt-3 flex w-full max-w-lg flex-col gap-3">
             {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
             {state.ok ? (
@@ -182,7 +182,7 @@ function TaxRulesTable({
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-3 min-w-0 max-w-full" data-pf-block="table">
       <ResponsiveTable
         items={rules}
         getRowKey={(rule) => rule.id}

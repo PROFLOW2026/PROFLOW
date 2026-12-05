@@ -86,7 +86,7 @@ export default async function TimesheetApprovalsPage({
   const approvableEntryIds = data.entries.filter(entryApprovableNow).map((entry) => entry.id);
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader title={t('time.approvals.title')} description={t('time.approvals.queueHint')} />
       <MainAppSection>
         <WorkforceSubNav active="approvals" />

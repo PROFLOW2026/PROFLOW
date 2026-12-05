@@ -17,11 +17,11 @@ export default async function ContractorProfessionalToolsPage() {
   );
   if (grant) await sweepOrgExternalTools(grant.organizationId);
   return (
-    <ExternalToolsHome
+    <div data-pf-region="contractor"><ExternalToolsHome
       canView={view}
       canTakeoff={takeoff}
       wasmReady={externalWasmEnabled()}
       canBrowseCloud={false}
-    />
+    /></div>
   );
 }

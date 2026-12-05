@@ -54,7 +54,10 @@ export function GanttChart({
           </li>
         ))}
       </ul>
-      <div className="hidden w-full min-w-0 max-w-full overflow-x-auto rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] md:block">
+      <div
+        className="hidden w-full min-w-0 max-w-full overflow-x-auto rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] md:block"
+        data-pf-block="chart"
+      >
       <div className="flex min-w-0" dir={dir}>
         <ul
           className="shrink-0 border-[var(--pf-border-default)] text-start text-sm"

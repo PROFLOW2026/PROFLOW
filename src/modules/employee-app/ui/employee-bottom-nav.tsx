@@ -16,6 +16,7 @@ import {
   selectEmployeeMobilePrimaryItems,
 } from '@/modules/employee-app/application/employee-navigation';
 import { EmployeeNavIcon } from './employee-nav-icon';
+import { usePfDsNavProps } from '@/components/shell/ds-nav-mode';
 
 const EmployeeMobileNavMore = dynamic(
   () =>
@@ -44,11 +45,13 @@ export function EmployeeBottomNav({ items }: { items: readonly EmployeeNavItem[]
   }
 
   const moreActive = overflow.some((item) => isNavActive(pathname, item.href));
+  const dsNavProps = usePfDsNavProps();
 
   return (
     <>
       <nav
         data-pf-slot="bottom-nav"
+        {...dsNavProps}
         className="fixed inset-x-0 bottom-0 z-40 box-border w-full min-w-0 max-w-full border-t border-[var(--pf-border-default)] bg-[color-mix(in_srgb,var(--pf-bg-surface)_94%,transparent)] pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden print:hidden supports-[backdrop-filter]:bg-[color-mix(in_srgb,var(--pf-bg-surface)_88%,transparent)]"
         aria-label={t('employeeApp.title')}
         data-pf-employee-mobile-nav=""

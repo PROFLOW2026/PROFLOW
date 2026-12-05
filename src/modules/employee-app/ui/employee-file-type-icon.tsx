@@ -56,7 +56,7 @@ export function EmployeeFileTypeIcon({
   readonly className?: string;
 }) {
   return (
-    <span className={cn(employeeIconTileMutedClass, className)} aria-hidden>
+    <span className={cn(employeeIconTileMutedClass, className)} aria-hidden data-pf-region="employee">
       {createElement(resolveFileIcon(mimeType, filename), { className: 'size-4' })}
     </span>
   );

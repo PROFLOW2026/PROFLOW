@@ -67,6 +67,7 @@ export function ContextualInfo({
         )}
         aria-label={ariaLabel}
         data-testid={testId}
+        data-pf-slot="control"
         onClick={() => handleOpenChange(true)}
       >
         <Info className={size === 'sm' ? 'size-3.5' : 'size-4'} aria-hidden />

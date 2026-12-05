@@ -37,7 +37,7 @@ export default async function EmployeeCreateProjectPage({
   const currencySymbol = sample.replace(/[\d\s.,\u2212+-]/g, '').trim() || '₪';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pf-region="employee">
       <p className="text-sm text-[var(--pf-text-secondary)]">{t('createDescription')}</p>
       <ProjectCreateForm
         formAction={employeeCreateProjectAction}

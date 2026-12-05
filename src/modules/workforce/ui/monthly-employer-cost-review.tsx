@@ -418,7 +418,7 @@ export function MonthlyEmployerCostReview({
   return (
     <Card className="flex flex-col gap-4 p-4 sm:p-6">
       <div className="text-start">
-        <h2 className="text-base font-semibold">
+        <h2 className="text-base font-semibold" data-pf-block="title">
           {payrollApprovalMode ? t('monthReview.payrollTitle') : t('monthReview.title')}
         </h2>
         <p className="text-sm text-[var(--pf-text-secondary)]">

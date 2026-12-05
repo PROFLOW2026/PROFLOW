@@ -7,6 +7,7 @@ export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEl
       aria-hidden
       className={cn('animate-pulse rounded-md bg-[var(--pf-bg-muted)]', className)}
       {...props}
+      data-pf-primitive="skeleton"
     />
   );
 }

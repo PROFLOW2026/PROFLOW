@@ -72,7 +72,7 @@ export default async function EmployeeWorkforceEmployeePage({
   if (!data) notFound();
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <header className="space-y-1">
         <h1 className="text-lg font-semibold">{data.employee.name}</h1>
         <p className="text-sm text-[var(--pf-text-secondary)]">{t('employerCostSection')}</p>

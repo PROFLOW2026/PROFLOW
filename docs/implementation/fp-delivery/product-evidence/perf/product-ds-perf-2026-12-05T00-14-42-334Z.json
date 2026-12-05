@@ -1,0 +1,291 @@
+{
+  "kind": "product-ds-perf",
+  "measuredAt": "2026-12-05T00:14:42.335Z",
+  "tool": "playwright-chromium-vitals",
+  "note": "Not lab Lighthouse. Playwright PerformanceObserver + navigation/resource timing.",
+  "baseUrl": "http://127.0.0.1:3010",
+  "perfRounds": 1,
+  "perfMode": "all",
+  "storageState": "tests\\e2e\\.auth\\owner.json",
+  "auth": {
+    "financialsRequiresSession": true,
+    "harness": "Authenticated /he-IL/financials needs owner Playwright storage (run setup-owner or set PLAYWRIGHT_STORAGE_STATE).",
+    "storageStateUsed": true
+  },
+  "budgets": {
+    "lcp": "max(median Off LCP, 2500) + 150 ms (lab formula — not loosened)",
+    "cls": "≤ 0.1",
+    "dsOffNetwork": "no /theme/ds/ and no Three-related chunk requests",
+    "heapSwitches": "Δ usedJSHeapSize < 64 MiB after 10 DS switches when memory API available"
+  },
+  "financials": {
+    "samples": [
+      {
+        "id": "_he-IL_financials-off-r1",
+        "path": "/he-IL/financials",
+        "ds": "off",
+        "round": 1,
+        "status": 404,
+        "finalUrl": "/he-IL/financials",
+        "authWall": false,
+        "gotoMs": 511,
+        "vitals": {
+          "lcp": 508,
+          "cls": 0.000034811997413635255,
+          "fcp": 508
+        },
+        "navigation": {
+          "domContentLoaded": 505.29999999981374,
+          "loadEventEnd": 547.0999999996275,
+          "responseEnd": 168.29999999981374,
+          "transferSize": 22521
+        },
+        "resources": {
+          "total": 24,
+          "themeDs": [],
+          "threeRelated": [],
+          "themeDsCount": 0,
+          "threeCount": 0
+        },
+        "measuredAt": "2026-12-05T00:14:45.221Z"
+      },
+      {
+        "id": "_he-IL_financials-a-r1",
+        "path": "/he-IL/financials",
+        "ds": "a",
+        "round": 1,
+        "status": 404,
+        "finalUrl": "/he-IL/financials",
+        "authWall": false,
+        "gotoMs": 186,
+        "vitals": {
+          "lcp": 176,
+          "cls": 0,
+          "fcp": 176
+        },
+        "navigation": {
+          "domContentLoaded": 182.20000000018626,
+          "loadEventEnd": 206.80000000074506,
+          "responseEnd": 102.90000000037253,
+          "transferSize": 22725
+        },
+        "resources": {
+          "total": 26,
+          "themeDs": [
+            "/theme/ds/a",
+            "/he-IL/theme/ds/a"
+          ],
+          "threeRelated": [],
+          "themeDsCount": 2,
+          "threeCount": 0
+        },
+        "measuredAt": "2026-12-05T00:14:47.471Z"
+      },
+      {
+        "id": "_he-IL_financials-b-r1",
+        "path": "/he-IL/financials",
+        "ds": "b",
+        "round": 1,
+        "status": 404,
+        "finalUrl": "/he-IL/financials",
+        "authWall": false,
+        "gotoMs": 199,
+        "vitals": {
+          "lcp": 212,
+          "cls": 0,
+          "fcp": 212
+        },
+        "navigation": {
+          "domContentLoaded": 195.30000000074506,
+          "loadEventEnd": 216.70000000018626,
+          "responseEnd": 116.20000000018626,
+          "transferSize": 22725
+        },
+        "resources": {
+          "total": 27,
+          "themeDs": [
+            "/theme/ds/b",
+            "/he-IL/theme/ds/b"
+          ],
+          "threeRelated": [],
+          "themeDsCount": 2,
+          "threeCount": 0
+        },
+        "measuredAt": "2026-12-05T00:14:49.734Z"
+      },
+      {
+        "id": "_he-IL_financials-c-r1",
+        "path": "/he-IL/financials",
+        "ds": "c",
+        "round": 1,
+        "status": 404,
+        "finalUrl": "/he-IL/financials",
+        "authWall": false,
+        "gotoMs": 4685,
+        "vitals": {
+          "lcp": 4676,
+          "cls": 0,
+          "fcp": 4676
+        },
+        "navigation": {
+          "domContentLoaded": 4680.899999999441,
+          "loadEventEnd": 4708.200000000186,
+          "responseEnd": 4586.399999999441,
+          "transferSize": 22725
+        },
+        "resources": {
+          "total": 27,
+          "themeDs": [
+            "/theme/ds/c",
+            "/he-IL/theme/ds/c"
+          ],
+          "threeRelated": [],
+          "themeDsCount": 2,
+          "threeCount": 0
+        },
+        "measuredAt": "2026-12-05T00:14:56.464Z"
+      }
+    ],
+    "skipped": null
+  },
+  "marketing": {
+    "samples": [
+      {
+        "id": "_he-IL-off-r1",
+        "path": "/he-IL",
+        "ds": "off",
+        "round": 1,
+        "status": 200,
+        "finalUrl": "/he-IL",
+        "authWall": false,
+        "gotoMs": 1051,
+        "vitals": {
+          "lcp": 1056,
+          "cls": 0.0005815191745758057,
+          "fcp": 904
+        },
+        "navigation": {
+          "domContentLoaded": 1032.2999999998137,
+          "loadEventEnd": 1286.5,
+          "responseEnd": 673.0999999996275,
+          "transferSize": 197711
+        },
+        "resources": {
+          "total": 40,
+          "themeDs": [],
+          "threeRelated": [],
+          "themeDsCount": 0,
+          "threeCount": 0
+        },
+        "measuredAt": "2026-12-05T00:15:13.572Z"
+      },
+      {
+        "id": "_he-IL-c-r1",
+        "path": "/he-IL",
+        "ds": "c",
+        "round": 1,
+        "status": 200,
+        "finalUrl": "/he-IL",
+        "authWall": false,
+        "gotoMs": 488,
+        "vitals": {
+          "lcp": 556,
+          "cls": 0,
+          "fcp": 556
+        },
+        "navigation": {
+          "domContentLoaded": 485,
+          "loadEventEnd": 567.7000000001863,
+          "responseEnd": 416.70000000018626,
+          "transferSize": 209246
+        },
+        "resources": {
+          "total": 47,
+          "themeDs": [
+            "/theme/ds/c",
+            "/he-IL/theme/ds/c"
+          ],
+          "threeRelated": [
+            "/_next/static/chunks/node_modules_three_build_three_module_0hrtnl7izronv.js",
+            "/_next/static/chunks/src_shared_theme_ds_motion-c_1vtsrz3ko6tqc._.js",
+            "/_next/static/chunks/node_modules_three_build_three_core_18d0oq6so9l-t.js",
+            "/_next/static/chunks/node_modules_three_build_three_module_03rsyo66totzs.js",
+            "/_next/static/chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js"
+          ],
+          "themeDsCount": 2,
+          "threeCount": 5
+        },
+        "measuredAt": "2026-12-05T00:15:16.167Z"
+      }
+    ]
+  },
+  "heap": {
+    "status": "measured",
+    "targetPath": "/he-IL/financials",
+    "switches": 10,
+    "sequence": [
+      "off",
+      "a",
+      "b",
+      "c",
+      "a",
+      "c",
+      "b",
+      "c",
+      "a",
+      "off"
+    ],
+    "memoryApi": true,
+    "heapBefore": 24188742,
+    "heapAfter": 51341676,
+    "deltaBytes": 27152934,
+    "deltaMiB": 25.895055770874023,
+    "budgetDeltaMiB": 64,
+    "pass": true
+  },
+  "evaluation": {
+    "lcpBudgetFormula": "max(medianOffLcp, 2500) + 150",
+    "medianOffLcpMs": 508,
+    "lcpBudgetMs": 2650,
+    "clsCeiling": 0.1,
+    "financialsByDs": {
+      "off": {
+        "samples": 1,
+        "medianLcp": 508,
+        "medianCls": 0.000034811997413635255,
+        "lcpWithinBudget": true,
+        "clsWithinCeiling": true
+      },
+      "a": {
+        "samples": 1,
+        "medianLcp": 176,
+        "medianCls": 0,
+        "lcpWithinBudget": true,
+        "clsWithinCeiling": true
+      },
+      "b": {
+        "samples": 1,
+        "medianLcp": 212,
+        "medianCls": 0,
+        "lcpWithinBudget": true,
+        "clsWithinCeiling": true
+      },
+      "c": {
+        "samples": 1,
+        "medianLcp": 4676,
+        "medianCls": 0,
+        "lcpWithinBudget": false,
+        "clsWithinCeiling": true
+      }
+    },
+    "isolation": {
+      "marketingOff": {
+        "themeDsCount": 0,
+        "threeCount": 0,
+        "pass": true
+      },
+      "marketingCThreeRequested": true,
+      "marketingCThemeDsCount": 2
+    }
+  }
+}

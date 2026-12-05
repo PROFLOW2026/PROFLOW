@@ -32,7 +32,7 @@ export default async function ContractorClaimsPage({ params }: { params: Promise
 
   return (
     <WithPortalClientMessages extra={['subcontractClaims']}>
-      <div className={portalPageStackClass}>
+      <div className={portalPageStackClass} data-pf-region="contractor">
         <header className={portalPageHeaderClass}>
           <h1 className={portalPageTitleClass}>{t('portal.claimsTitle')}</h1>
         </header>

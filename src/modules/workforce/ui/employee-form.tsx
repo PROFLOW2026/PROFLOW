@@ -16,6 +16,7 @@ import { RATE_UNITS } from '@/modules/workforce/domain/types';
 import type { createEmployeeAction } from '@/app/[locale]/(app)/workforce/employees/actions';
 import { formatOrgMemberLabel } from '@/modules/employee-app/domain/auth-email';
 import type { OrgMemberLinkOption } from '@/modules/workforce';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 const UNLINKED = '__none__';
 
@@ -77,6 +78,7 @@ export function EmployeeForm({
   ]);
 
   return (
+    <WorkforcePeopleViewRoot className="gap-4">
     <form action={formAction} className="flex w-full min-w-0 flex-col gap-4">
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
 
@@ -357,5 +359,6 @@ export function EmployeeForm({
         <ContextualInfo content={t('employees.form.assignmentHintMuted')} size="sm" />
       </div>
     </form>
+    </WorkforcePeopleViewRoot>
   );
 }

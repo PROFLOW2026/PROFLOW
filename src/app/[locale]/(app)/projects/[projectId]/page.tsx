@@ -120,7 +120,7 @@ async function ProjectStructuredTabPanel({
 }) {
   if (activeTab === 'work') {
     return (
-      <div className="pt-4">
+      <div className="pt-4" data-pf-region="projects">
         <Suspense fallback={<TabPanelSkeleton />}>
           <ProjectWorkWorkspace projectId={projectId} locale={locale} />
         </Suspense>
@@ -130,7 +130,7 @@ async function ProjectStructuredTabPanel({
 
   if (activeTab === 'details') {
     return (
-      <div className="pt-4">
+      <div className="pt-4" data-pf-region="projects">
         <Suspense fallback={<TabPanelSkeleton />}>
           <ProjectDetailsWorkspace projectId={projectId} locale={locale} />
         </Suspense>
@@ -150,7 +150,7 @@ function renderModuleTab(input: {
   experienceShowHidden?: boolean;
 }) {
   return (
-    <div className="pt-4">
+    <div className="pt-4" data-pf-region="projects">
       <Suspense fallback={<TabPanelSkeleton />}>
         <ModuleTabWithHubNav {...input} />
       </Suspense>
@@ -223,7 +223,7 @@ async function ModuleTabWithHubNav(input: {
     const panel = await loadActiveModulePanel({ ...input, activeTab: activeSection });
 
     return (
-      <MainAppPage>
+      <MainAppPage data-pf-region="projects">
       <MainAppSection>
         {sections.length > 1 || hiddenCount > 0 ? (
           <ProjectHubSectionNav

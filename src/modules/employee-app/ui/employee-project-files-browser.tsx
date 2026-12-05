@@ -216,7 +216,7 @@ export function EmployeeProjectFilesBrowser({
     files.length === 0;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-pf-region="employee">
       {browserContext.semanticShortcuts.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {browserContext.semanticShortcuts.map((shortcut) => (

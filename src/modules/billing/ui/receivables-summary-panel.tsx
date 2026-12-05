@@ -15,7 +15,7 @@ export async function ReceivablesSummaryPanel({
   return (
     <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-[var(--pf-border-default)] p-4">
       <div className="min-w-0 text-start">
-        <h2 className="text-sm font-semibold">{t('title')}</h2>
+        <h2 data-pf-block="title" className="text-sm font-semibold">{t('title')}</h2>
         <details className="mt-1 text-xs text-[var(--pf-text-secondary)]">
           <summary className="cursor-pointer font-medium text-[var(--pf-text-muted)]">
             {t('integritySummary')}
@@ -23,7 +23,7 @@ export async function ReceivablesSummaryPanel({
           <p className="mt-2">{t('integrityNote')}</p>
         </details>
       </div>
-      <div data-pf-slot="kpi-grid" className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div data-pf-slot="kpi-card" className="min-w-0 rounded-md bg-[var(--pf-bg-muted)] p-3 text-start">
           <p className="text-xs text-[var(--pf-text-secondary)]">{t('totalOutstanding')}</p>
           <p className="mt-1 break-words text-base font-semibold">

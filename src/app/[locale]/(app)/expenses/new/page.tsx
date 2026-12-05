@@ -103,7 +103,7 @@ export default async function NewExpensePage({
   const defaultCurrency = shell?.organization.baseCurrency ?? 'ILS';
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="finance">
       <PageHeader
         title={t('capture.title')}
         description={t('capture.subtitle')}

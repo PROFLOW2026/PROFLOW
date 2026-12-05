@@ -9,6 +9,7 @@ import { cn } from '@/shared/ui/cn';
 import { ThemeBootScript } from '@/shared/theme/theme-boot-script';
 import { STYLE_COOKIE_NAME, normalizeStylePreference } from '@/shared/theme/style/config';
 import { DESIGN_COOKIE_NAME, normalizeDesignPreference } from '@/shared/theme/design/config';
+import { DS_COOKIE_NAME, isDsFlagEnabled, resolveProductDs } from '@/shared/theme/ds/resolve';
 import { premiumFont } from '@/shared/theme/styles/premium-font';
 import './globals.css';
 
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const metadata = LOCALE_METADATA[locale];
   const style = normalizeStylePreference(cookieStore.get(STYLE_COOKIE_NAME)?.value);
   const design = normalizeDesignPreference(cookieStore.get(DESIGN_COOKIE_NAME)?.value);
+  const ds = resolveProductDs(cookieStore.get(DS_COOKIE_NAME)?.value, isDsFlagEnabled());
 
   return (
     <html
@@ -49,15 +51,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       dir={metadata.dir}
       data-pf-style={style}
       data-pf-design={design}
+      data-pf-ds={ds}
       className={cn(notoSans.variable, notoHebrew.variable, premiumFont.variable)}
       suppressHydrationWarning
     >
+      <head>
+        {/* Boot before paint in <head> — avoids body-child hydration churn with React. */}
+        <ThemeBootScript />
+      </head>
       <body
         className="min-h-dvh min-w-0 max-w-full bg-page text-content antialiased"
         dir={metadata.dir}
         suppressHydrationWarning
       >
-        <ThemeBootScript />
         {children}
       </body>
     </html>

@@ -258,7 +258,7 @@ export async function BillingOrgHubView({
   if (!canRead) {
     if (surface === 'employee' && tEmployee) {
       return (
-        <div className="space-y-4">
+        <div data-pf-region="finance" className="space-y-4">
           <EmptyState
             icon={Wallet}
             title={tEmployee('noAccess.title')}
@@ -269,7 +269,7 @@ export async function BillingOrgHubView({
     }
 
     return (
-      <MainAppPage>
+      <MainAppPage data-pf-region="finance">
         <PageHeader title={t('title')} description={t('subtitle')} />
       <MainAppSection>
         <EmptyState
@@ -296,7 +296,7 @@ export async function BillingOrgHubView({
   const isOwnerSurface = surface === 'owner';
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div data-pf-region="finance" className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title={t('title')}
         description={t('subtitle')}
@@ -515,7 +515,7 @@ export async function BillingOrgHubView({
       {payments.length > 0 || paymentsView ? (
         <section className="flex flex-col gap-3">
           <div>
-            <h2 className="text-sm font-semibold">{t('paymentHistory.title')}</h2>
+            <h2 data-pf-block="title" className="text-sm font-semibold">{t('paymentHistory.title')}</h2>
             <p className="mt-1 text-xs text-[var(--pf-text-secondary)]">
               {t('paymentHistory.subtitle')}
             </p>

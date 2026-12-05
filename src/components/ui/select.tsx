@@ -12,7 +12,7 @@ export function Select({
   ...props
 }: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root>) {
   const localeDir = useLocaleDir();
-  return <SelectPrimitive.Root dir={dir ?? localeDir} {...props} />;
+  return <SelectPrimitive.Root dir={dir ?? localeDir} data-pf-primitive="select" {...props} />;
 }
 
 export const SelectGroup = SelectPrimitive.Group;
@@ -37,6 +37,7 @@ export const SelectTrigger = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-primitive="input"
       data-pf-slot="control"
       data-size="md"
     >
@@ -83,6 +84,7 @@ export const SelectContent = React.forwardRef<
           className,
         )}
         {...props}
+        data-pf-primitive="select"
       >
         <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
@@ -104,6 +106,7 @@ export const SelectItem = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-slot="control"
     >
       <span className="absolute start-2 flex size-4 items-center justify-center">
         <SelectPrimitive.ItemIndicator>

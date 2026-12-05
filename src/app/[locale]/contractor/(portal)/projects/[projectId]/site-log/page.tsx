@@ -46,7 +46,7 @@ export default async function ContractorSiteLogPage({ params }: { params: Promis
 
   return (
     <WithPortalClientMessages extra={['siteOps', 'projectPlans']}>
-    <div className={portalPageStackClass}>
+    <div className={portalPageStackClass} data-pf-region="contractor">
       <header className={portalPageHeaderClass}>
         <h1 className={portalPageTitleClass}>{t('portal.siteLog.title')}</h1>
         <p className={portalPageSubtitleClass}>{t('portal.siteLog.description')}</p>

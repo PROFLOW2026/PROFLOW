@@ -129,6 +129,7 @@ export function Table({ className, children, layout = 'stack', ...props }: Table
           className,
         )}
         {...props}
+        data-pf-primitive="table"
       >
         {tableChildren}
       </table>

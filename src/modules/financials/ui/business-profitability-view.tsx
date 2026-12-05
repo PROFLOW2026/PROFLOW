@@ -24,7 +24,7 @@ async function KpiCard({
   links?: readonly { href: string; label: string }[];
 }) {
   return (
-    <Card className="min-w-0">
+    <Card data-pf-slot="kpi-card" className="min-w-0">
       <CardHeader className="pb-2">
         <div className="flex items-start gap-1">
           <CardTitle className="min-w-0 flex-1 text-start text-sm font-medium">{title}</CardTitle>
@@ -73,8 +73,8 @@ export async function BusinessProfitabilityView({
       <FinancialReportPrintPanel payload={printPayload} />
 
       <section className="flex min-w-0 flex-col gap-3">
-        <h2 className="text-base font-semibold">{t('sections.commercial')}</h2>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <h2 data-pf-block="title" className="text-base font-semibold">{t('sections.commercial')}</h2>
+        <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <KpiCard
             title={t('kpis.currentContract')}
             hint={t('kpis.currentContractHint')}
@@ -101,10 +101,10 @@ export async function BusinessProfitabilityView({
 
       <section className="flex min-w-0 flex-col gap-3">
         <div className="flex items-center gap-1.5">
-          <h2 className="text-base font-semibold">{t('sections.billing')}</h2>
+          <h2 data-pf-block="title" className="text-base font-semibold">{t('sections.billing')}</h2>
           <ContextualInfo dialogTitle={t('sections.billing')} content={t('billingNote')} size="sm" />
         </div>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <KpiCard
             title={t('kpis.netBilled')}
             hint={t('kpis.netBilledHint')}
@@ -130,8 +130,8 @@ export async function BusinessProfitabilityView({
       </section>
 
       <section className="flex min-w-0 flex-col gap-3">
-        <h2 className="text-base font-semibold">{t('sections.costs')}</h2>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <h2 data-pf-block="title" className="text-base font-semibold">{t('sections.costs')}</h2>
+        <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <KpiCard
             title={t('kpis.directProjectCost')}
             hint={t('kpis.directProjectCostHint')}
@@ -179,10 +179,10 @@ export async function BusinessProfitabilityView({
 
       <section className="flex min-w-0 flex-col gap-3">
         <div className="flex items-center gap-1.5">
-          <h2 className="text-base font-semibold">{t('sections.forecast')}</h2>
+          <h2 data-pf-block="title" className="text-base font-semibold">{t('sections.forecast')}</h2>
           <ContextualInfo dialogTitle={t('sections.forecast')} content={t('forecastFormula')} size="sm" />
         </div>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <KpiCard
             title={t('kpis.openCommitments')}
             hint={t('kpis.openCommitmentsHint')}

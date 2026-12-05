@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 import { withOrgContext } from '@/shared/auth/session';
 import { canApproveScopedProjectTime } from '@/modules/workforce/application/timesheets';
 import { hasAnyPermission, hasPermission } from '@/shared/permissions/assert';
@@ -11,10 +13,11 @@ import {
 
 interface WorkforceSubNavProps {
   readonly active: WorkforceTab;
+  readonly children?: ReactNode;
 }
 
 /** Local workforce tab strip - shell More nav is owned by Agent 8. */
-export async function WorkforceSubNav({ active }: WorkforceSubNavProps) {
+export async function WorkforceSubNav({ active, children }: WorkforceSubNavProps) {
   const t = await getTranslations('workforce');
   const { showEmployees, showAttendance, showApprovals, showTimesheets } = await withOrgContext(
     async (context) => ({
@@ -70,7 +73,12 @@ export async function WorkforceSubNav({ active }: WorkforceSubNavProps) {
     });
   }
 
-  return <WorkforceSubNavClient active={active} tabs={tabs} />;
+  return (
+    <WorkforcePeopleViewRoot className={children ? 'gap-4' : undefined}>
+      <WorkforceSubNavClient active={active} tabs={tabs} />
+      {children}
+    </WorkforcePeopleViewRoot>
+  );
 }
 
 export type { WorkforceTab };

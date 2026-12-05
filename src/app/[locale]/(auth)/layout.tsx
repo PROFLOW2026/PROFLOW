@@ -17,13 +17,19 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
 
   return (
     <WithClientMessages namespaces={[...AUTH_CLIENT_MESSAGE_NAMESPACES]}>
-      <div className="flex min-h-dvh min-w-0 max-w-full flex-col items-center justify-center bg-[var(--pf-bg-page)] px-4 py-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:py-10">
+      <div
+        className="flex min-h-dvh min-w-0 max-w-full flex-col items-center justify-center bg-[var(--pf-bg-page)] px-4 py-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:py-10"
+        data-pf-region="auth"
+      >
         <header className="order-1 mb-6 flex min-w-0 max-w-full justify-center">
           <ProductMark variant="auth" label={t('appName')} />
         </header>
 
         {/* DOM order puts the form before the switcher so the first tab stop is a field. Visual order stays brand, language, form. */}
-        <main className="order-3 w-full min-w-0 max-w-sm rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4 shadow-[var(--pf-shadow-sm)] sm:p-6">
+        <main
+          className="order-3 w-full min-w-0 max-w-sm rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4 shadow-[var(--pf-shadow-sm)] sm:p-6"
+          data-pf-slot="auth-card"
+        >
           {children}
         </main>
 

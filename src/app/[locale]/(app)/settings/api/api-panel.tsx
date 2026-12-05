@@ -115,7 +115,7 @@ export function ApiSettingsPanel({
 
       {canEdit ? (
         <section className="rounded-lg border border-[var(--pf-border-default)] p-4">
-          <h2 className="font-medium">{t('addClient')}</h2>
+          <h2 data-pf-block="title" className="font-medium">{t('addClient')}</h2>
           <form action={clientAction} className="mt-3 flex w-full max-w-xl min-w-0 flex-col gap-3">
             {clientState.error ? <Alert tone="danger">{clientState.error}</Alert> : null}
             {clientState.ok ? (
@@ -135,7 +135,7 @@ export function ApiSettingsPanel({
 
       {canEdit && clients.length > 0 ? (
         <section className="rounded-lg border border-[var(--pf-border-default)] p-4">
-          <h2 className="font-medium">{t('addKey')}</h2>
+          <h2 data-pf-block="title" className="font-medium">{t('addKey')}</h2>
           <form action={keyAction} className="mt-3 flex w-full max-w-2xl min-w-0 flex-col gap-3">
             {keyState.error ? <Alert tone="danger">{keyState.error}</Alert> : null}
             {shownPlaintextKey ? (
@@ -190,13 +190,13 @@ export function ApiSettingsPanel({
       ) : null}
 
       <section>
-        <h2 className="text-sm font-semibold">{t('keysTitle')}</h2>
+        <h2 data-pf-block="title" className="text-sm font-semibold">{t('keysTitle')}</h2>
         {revokeState.error ? <Alert tone="danger">{revokeState.error}</Alert> : null}
         {rotateState.error ? <Alert tone="danger">{rotateState.error}</Alert> : null}
         {keys.length === 0 ? (
           <p className="mt-2 text-sm text-[var(--pf-text-muted)]">{t('keysEmpty')}</p>
         ) : (
-          <div className="mt-3">
+          <div className="mt-3 min-w-0 max-w-full" data-pf-block="table">
             <ResponsiveTable
               items={keys}
               getRowKey={(key) => key.id}
@@ -325,7 +325,7 @@ export function ApiSettingsPanel({
 
       {canEdit ? (
         <section className="rounded-lg border border-[var(--pf-border-default)] p-4">
-          <h2 className="font-medium">{t('addWebhook')}</h2>
+          <h2 data-pf-block="title" className="font-medium">{t('addWebhook')}</h2>
           <form action={hookAction} className="mt-3 flex w-full max-w-2xl min-w-0 flex-col gap-3">
             {hookState.error ? <Alert tone="danger">{hookState.error}</Alert> : null}
             {shownPlaintextSecret ? (
@@ -365,7 +365,7 @@ export function ApiSettingsPanel({
       ) : null}
 
       <section>
-        <h2 className="text-sm font-semibold">{t('webhooksTitle')}</h2>
+        <h2 data-pf-block="title" className="text-sm font-semibold">{t('webhooksTitle')}</h2>
         {revokeHookState.error ? <Alert tone="danger">{revokeHookState.error}</Alert> : null}
         {rotateSecretState.error ? (
           <Alert tone="danger">{rotateSecretState.error}</Alert>
@@ -373,7 +373,7 @@ export function ApiSettingsPanel({
         {endpoints.length === 0 ? (
           <p className="mt-2 text-sm text-[var(--pf-text-muted)]">{t('webhooksEmpty')}</p>
         ) : (
-          <div className="mt-3">
+          <div className="mt-3 min-w-0 max-w-full" data-pf-block="table">
             <ResponsiveTable
               items={endpoints}
               getRowKey={(endpoint) => endpoint.id}
@@ -542,7 +542,7 @@ export function ApiSettingsPanel({
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold">{t('deliveriesTitle')}</h2>
+        <h2 data-pf-block="title" className="text-sm font-semibold">{t('deliveriesTitle')}</h2>
         {attemptState.error ? <Alert tone="danger">{attemptState.error}</Alert> : null}
         {attemptState.ok ? (
           <Alert tone="success" className="mt-2" role="status">
@@ -552,7 +552,10 @@ export function ApiSettingsPanel({
         {deliveries.length === 0 ? (
           <p className="mt-2 text-sm text-[var(--pf-text-muted)]">{t('deliveriesEmpty')}</p>
         ) : (
-          <ul className="mt-2 space-y-2 text-sm text-[var(--pf-text-secondary)]">
+          <ul
+            className="mt-2 space-y-2 text-sm text-[var(--pf-text-secondary)]"
+            data-pf-block="table"
+          >
             {deliveries.map((delivery) => {
               const canRecordAttempt =
                 canEdit && (delivery.status === 'pending' || delivery.status === 'failed');

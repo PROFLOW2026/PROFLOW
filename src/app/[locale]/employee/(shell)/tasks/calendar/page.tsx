@@ -22,7 +22,7 @@ export default async function EmployeeTasksCalendarPage() {
   if (!data) notFound();
 
   return (
-    <div className={employeePageStackClass}>
+    <div data-pf-region="employee" className={employeePageStackClass}>
       <EmployeeTasksCalendarClient tasks={[...data.tasks]} today={data.today} />
     </div>
   );

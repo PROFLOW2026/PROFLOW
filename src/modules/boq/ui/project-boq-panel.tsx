@@ -243,7 +243,7 @@ export async function ProjectBoqPanel({ projectId, contractId }: ProjectBoqPanel
   }));
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4">
+    <div className="flex w-full min-w-0 flex-col gap-4" data-pf-region="boq">
       <MainAppSection
         title={t('panel.title')}
         description={t('panel.description')}
@@ -307,7 +307,8 @@ export async function ProjectBoqPanel({ projectId, contractId }: ProjectBoqPanel
 
       {boq ? (
         <MainAppSection title={t('kpis.title')} className="w-full min-w-0">
-          <MainAppSummaryGrid>
+          <div data-pf-block="metrics">
+            <MainAppSummaryGrid>
             <MainAppSummaryItem label={t('kpis.performed')}>
               <span className="text-lg font-semibold" dir="ltr">
                 {formatDecimalDisplay(performedQty.toString(), locale)}
@@ -324,6 +325,7 @@ export async function ProjectBoqPanel({ projectId, contractId }: ProjectBoqPanel
               </span>
             </MainAppSummaryItem>
           </MainAppSummaryGrid>
+          </div>
         </MainAppSection>
       ) : null}
 

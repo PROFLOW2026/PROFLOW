@@ -69,10 +69,10 @@ export function TaskInsightsView({ insights }: { insights: TaskInsights }) {
   const maxProject = Math.max(...insights.byProject.map((r) => r.openCount), 1);
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="tasks">
       <section>
         <h2 className={cn('mb-3', uwmSectionHeadingClass)}>{t('insights.sections.summary')}</h2>
-        <div data-pf-slot="kpi-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard
             icon={<Clock className="size-4" />}
             label={t('insights.stats.open')}

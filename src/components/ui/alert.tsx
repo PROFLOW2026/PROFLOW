@@ -46,11 +46,20 @@ export function Alert({ tone = 'info', title, icon, className, children, ...prop
       role={config.role}
       className={cn('flex gap-3 rounded-md border p-3 text-sm text-start', config.className, className)}
       {...props}
+      data-pf-primitive="alert"
     >
       {Icon ? <Icon className="mt-0.5 size-4 shrink-0" aria-hidden /> : null}
       <div className="min-w-0 flex-1">
-        {title ? <p className="font-semibold">{title}</p> : null}
-        {children ? <div className={cn(title && 'mt-0.5')}>{children}</div> : null}
+        {title ? (
+          <p className="font-semibold" data-pf-block="title">
+            {title}
+          </p>
+        ) : null}
+        {children ? (
+          <div className={cn(title && 'mt-0.5')} data-pf-block="description">
+            {children}
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -334,7 +334,7 @@ function BillingCycleWorkspaceInner({
               </article>
             ))}
           </div>
-          <div className="hidden min-w-0 overflow-x-auto md:block">
+          <div data-pf-block="table" className="hidden min-w-0 max-w-full overflow-x-auto md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -387,6 +387,8 @@ function BillingCycleWorkspaceInner({
             </Table>
           </div>
           <div
+            data-pf-slot="kpi-grid"
+            data-pf-block="metrics"
             className="grid min-w-0 gap-3 rounded-md bg-[var(--pf-bg-muted)]/40 p-4 sm:grid-cols-2 lg:grid-cols-5"
             data-testid="cycle-account-summary"
           >

@@ -25,6 +25,11 @@ export default async function ContractorActivatePage({
     return <ContractorLinkProblem message={t(`errors.link_${inspection?.reason ?? 'invalid'}`)} />;
   }
   return (
-    <ContractorSetPasswordForm action={contractorActivateAction} token={token} username={inspection.username} mode="activate" />
+    <ContractorSetPasswordForm
+      action={contractorActivateAction}
+      token={token}
+      username={inspection.username}
+      mode="activate"
+    />
   );
 }

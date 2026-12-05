@@ -70,7 +70,7 @@ export function StorageFilePreviewShell({
 
   return createPortal(
     <div
-      data-pf-style="classic"
+      data-pf-region="field"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -80,7 +80,10 @@ export function StorageFilePreviewShell({
         'md:inset-auto md:left-1/2 md:top-1/2 md:h-[92vh] md:w-[92vw] md:max-h-[92vh] md:max-w-[92vw] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg md:border md:border-[var(--pf-border-default)] md:shadow-[var(--pf-shadow-lg)]',
       )}
     >
-      <header className="flex min-w-0 shrink-0 items-center gap-2 overflow-x-hidden border-b border-[var(--pf-border-default)] px-2 py-2 md:px-3">
+      <header
+        data-pf-block="actions"
+        className="flex min-w-0 shrink-0 items-center gap-2 overflow-x-hidden border-b border-[var(--pf-border-default)] px-2 py-2 md:px-3"
+      >
         <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label={closeLabel}>
           <X className="size-5" aria-hidden />
         </Button>
@@ -94,7 +97,12 @@ export function StorageFilePreviewShell({
         </p>
         {headerActions ? <div className="flex shrink-0 items-center gap-1">{headerActions}</div> : null}
       </header>
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
+      <div
+        data-pf-engine-island="classic"
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+      >
+        {children}
+      </div>
     </div>,
     document.body,
   );

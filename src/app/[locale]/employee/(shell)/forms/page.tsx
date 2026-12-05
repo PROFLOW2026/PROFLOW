@@ -28,7 +28,7 @@ export default async function EmployeeFormsPage({
   });
 
   return (
-    <div className={employeeOfficePageStackClass}>
+    <div className={employeeOfficePageStackClass} data-pf-region="employee">
       <p className="text-sm text-[var(--pf-text-secondary)]">{t('intro')}</p>
       {query.submitted === '1' ? (
         <p className="rounded-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] px-4 py-3 text-sm">

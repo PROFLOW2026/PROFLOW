@@ -54,7 +54,7 @@ export default async function EmployeePurchaseOrderDetailPage({
   const { order, lines, receipts } = data;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pf-region="employee">
       <Link
         href="/employee/procurement"
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

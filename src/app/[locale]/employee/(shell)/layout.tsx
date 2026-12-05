@@ -44,7 +44,7 @@ export default async function EmployeeShellLayout({ children }: { children: Reac
 
   return (
     <WithAppClientMessages>
-      <div className="flex min-h-svh bg-[var(--pf-bg-page)]" data-pf-employee-app>
+      <div className="flex min-h-svh bg-[var(--pf-bg-page)]" data-pf-employee-app data-pf-shell="employee">
         <EmployeeSideNav items={shell.nav} organizationName={shell.organizationName} />
         <div className="relative flex min-w-0 flex-1 flex-col">
           <a

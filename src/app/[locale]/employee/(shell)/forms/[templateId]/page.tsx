@@ -130,7 +130,7 @@ export default async function EmployeeFormSubmitPage({
     'w-full rounded-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] px-3 py-2 text-sm';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pf-region="employee">
       <Link
         href="/employee/forms"
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

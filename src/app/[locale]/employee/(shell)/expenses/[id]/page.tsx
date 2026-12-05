@@ -8,11 +8,11 @@ interface PageProps {
 export default async function EmployeeExpenseDetailPage({ params, searchParams }: PageProps) {
   const [{ id: expenseId }, rawSearchParams] = await Promise.all([params, searchParams]);
   return (
-    <ExpensesOrgDetailPage
+    <div data-pf-region="employee"><ExpensesOrgDetailPage
       expenseId={expenseId}
       routeBase="/employee/expenses"
       surface="employee"
       searchParams={rawSearchParams}
-    />
+    /></div>
   );
 }

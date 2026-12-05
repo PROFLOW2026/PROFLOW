@@ -49,7 +49,10 @@ function MetricCard({
   readonly children: ReactNode;
 }) {
   return (
-    <div className="min-w-0 max-w-full rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-2.5 text-start sm:p-3">
+    <div
+      data-pf-slot="kpi-card"
+      className="min-w-0 max-w-full rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-2.5 text-start sm:p-3"
+    >
       <p className="break-words text-xs text-[var(--pf-text-secondary)]">{label}</p>
       <div className="mt-1 min-w-0">{children}</div>
     </div>

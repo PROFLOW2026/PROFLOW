@@ -6,7 +6,7 @@ import { WithClientMessages } from '@/shared/i18n/with-client-messages';
 export default async function EmployeePublicLayout({ children }: { children: ReactNode }) {
   return (
     <WithClientMessages namespaces={[...EMPLOYEE_AUTH_CLIENT_MESSAGE_NAMESPACES]}>
-      {children}
+      <div data-pf-region="auth">{children}</div>
     </WithClientMessages>
   );
 }

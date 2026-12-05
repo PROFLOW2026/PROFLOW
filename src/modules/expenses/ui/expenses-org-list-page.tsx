@@ -137,7 +137,7 @@ export async function ExpensesOrgListPage({
   const pageCount = expenseListPageCount(listResult.total, EXPENSE_LIST_PAGE_SIZE);
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="finance">
       {isOwnerSurface ? (
         <PageHeader
           title={t('title')}

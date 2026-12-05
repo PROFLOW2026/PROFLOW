@@ -126,7 +126,7 @@ export function OrgWorkFrameworkForm({
       className="flex w-full min-w-0 flex-col gap-4 rounded-lg border border-[var(--pf-border-default)] p-4 sm:p-6"
     >
       <div className="text-start">
-        <h2 className="text-base font-semibold">{t('workFramework.title')}</h2>
+        <h2 data-pf-block="title" className="text-base font-semibold">{t('workFramework.title')}</h2>
         <p className="text-sm text-[var(--pf-text-secondary)]">
           {setupRequired ? t('workFramework.setupRequired') : t('workFramework.description')}
         </p>

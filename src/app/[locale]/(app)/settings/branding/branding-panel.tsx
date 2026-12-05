@@ -220,7 +220,7 @@ export function BrandingSettingsPanel({
 
       <section className="flex flex-col gap-3 rounded-lg border border-[var(--pf-border-default)] p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{t('brands.title')}</h2>
+          <h2 data-pf-block="title" className="text-sm font-semibold">{t('brands.title')}</h2>
           <p className="text-xs text-[var(--pf-text-muted)]">{t('brands.advancedHint')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -304,7 +304,7 @@ export function BrandingSettingsPanel({
           {saveState.ok ? <Alert tone="success">{t('saved')}</Alert> : null}
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold">{t('sections.identity')}</h2>
+            <h2 data-pf-block="title" className="text-sm font-semibold">{t('sections.identity')}</h2>
             <MainAppFormGrid dense className="gap-4">
             <Field label={t('fields.brandName')} required className={mainAppFieldSpan.lg}>
               {(props) => (
@@ -315,7 +315,7 @@ export function BrandingSettingsPanel({
           </section>
 
           <section id="brand-logo-primary" className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold">{t('sections.logos')}</h2>
+            <h2 data-pf-block="title" className="text-sm font-semibold">{t('sections.logos')}</h2>
             <BrandAssetField
               brandProfileId={selected.id}
               assetKind="logo_primary"
@@ -350,7 +350,7 @@ export function BrandingSettingsPanel({
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold">{t('sections.colors')}</h2>
+            <h2 data-pf-block="title" className="text-sm font-semibold">{t('sections.colors')}</h2>
             <p className="text-xs text-[var(--pf-text-muted)]">{t('colors.documentOnly')}</p>
             <MainAppFormGrid dense className="gap-4">
               <Field label={t('fields.primaryColor')} className={mainAppFieldSpan.lg}>
@@ -403,7 +403,7 @@ export function BrandingSettingsPanel({
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold">{t('sections.layout')}</h2>
+            <h2 data-pf-block="title" className="text-sm font-semibold">{t('sections.layout')}</h2>
             <MainAppFormGrid dense className="gap-4">
               <Field label={t('fields.headerLayout')} className={mainAppFieldSpan.lg}>
                 {(props) => (
@@ -449,7 +449,7 @@ export function BrandingSettingsPanel({
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold">{t('sections.visibility')}</h2>
+            <h2 data-pf-block="title" className="text-sm font-semibold">{t('sections.visibility')}</h2>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="flex items-start gap-2 text-sm">
                 <input
@@ -563,7 +563,7 @@ export function BrandingSettingsPanel({
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold">{t('sections.texts')}</h2>
+            <h2 data-pf-block="title" className="text-sm font-semibold">{t('sections.texts')}</h2>
             <MainAppFormGrid dense className="gap-4">
             <Field label={t('fields.footerCustomText')} optionalLabel={tCommon('labels.optional')} className={mainAppFieldSpan.full}>
               {(props) => (
@@ -672,7 +672,7 @@ export function BrandingSettingsPanel({
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold">{t('sections.signature')}</h2>
+            <h2 data-pf-block="title" className="text-sm font-semibold">{t('sections.signature')}</h2>
             <Alert tone="warning">{t('signature.disclaimer')}</Alert>
             <BrandAssetField
               brandProfileId={selected.id}

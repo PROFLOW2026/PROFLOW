@@ -62,7 +62,7 @@ export default async function EmployeeProjectOverviewPage({ params }: PageProps)
   if (!overview) notFound();
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <header className="space-y-1 border-b border-[var(--pf-border-default)] pb-4">
         <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--pf-accent)]">
           {t('overview.eyebrow')}

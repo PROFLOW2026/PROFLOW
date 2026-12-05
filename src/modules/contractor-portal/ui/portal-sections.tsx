@@ -58,7 +58,7 @@ export async function PortalSectionList({
   const projectNames = new Map(projects.map((project) => [project.projectId, portalProjectLabel(t, project)]));
 
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
+    <div className="flex flex-col gap-4 md:gap-5" data-pf-region="contractor">
       {sections.map((section) => {
         const viewAll = projectId && section.projectRoute ? portalHref(section.projectRoute, { projectId }) : null;
         return (
@@ -66,7 +66,7 @@ export async function PortalSectionList({
             key={section.id}
             className={cn(portalPanelClass, 'space-y-3.5')}
             aria-labelledby={`pf-portal-section-${section.id}`}
-            data-pf-portal-section={section.id}
+            data-pf-portal-section={section.id} data-pf-region="contractor"
           >
             <header className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
@@ -137,7 +137,7 @@ export async function PortalSectionList({
                     </div>
                   );
                   return (
-                    <li key={`${item.projectId}:${item.id}`}>
+                    <li key={`${item.projectId}:${item.id}`} data-pf-region="contractor">
                       {item.href ? (
                         <Link href={item.href} className={portalListRowLinkClass}>
                           {body}

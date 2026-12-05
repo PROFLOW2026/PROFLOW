@@ -12,6 +12,7 @@ import {
 import { ShellNavLink } from './shell-nav-link';
 import { OrgShellMark } from './org-shell-mark';
 import { OrganizationSwitcher, type OrganizationSwitcherProps } from './organization-switcher';
+import { usePfDsNavProps } from './ds-nav-mode';
 
 export interface SidebarProps {
   items: NavItem[];
@@ -37,10 +38,12 @@ export function Sidebar({
   const tCommon = useTranslations('common');
   const pathname = usePathname();
   const { core, groups, standalone } = partitionNavItems(items);
+  const dsNavProps = usePfDsNavProps();
 
   return (
     <nav
       data-pf-slot="sidebar"
+      {...dsNavProps}
       aria-label={tCommon('a11y.mainNavigation')}
       className="hidden w-[var(--pf-sidebar-width)] shrink-0 flex-col border-e border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] print:hidden lg:flex"
     >

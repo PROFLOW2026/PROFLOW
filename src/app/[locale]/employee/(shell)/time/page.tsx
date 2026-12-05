@@ -187,7 +187,7 @@ export default async function EmployeeTimePage() {
   }
 
   return (
-    <div className={employeePageStackClass}>
+    <div data-pf-region="employee" className={employeePageStackClass}>
       {payload.canAttendance && payload.shell.clock && payload.shell.linked ? (
         <section id="attendance" className="space-y-4">
           <h2 className="text-sm font-semibold">{t('time.attendanceSection')}</h2>

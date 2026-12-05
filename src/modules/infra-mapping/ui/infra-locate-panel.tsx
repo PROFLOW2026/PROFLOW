@@ -289,7 +289,11 @@ export function InfraLocatePanel({
         ) : comparisons.length === 0 ? (
           <p className="text-sm text-[var(--pf-text-secondary)]">{INFRA_TEXT.locate.savedEmpty}</p>
         ) : (
-          <ul className="grid min-w-0 gap-2 sm:grid-cols-2" data-testid="infra-saved-comparisons">
+          <ul
+            className="grid min-w-0 gap-2 sm:grid-cols-2"
+            data-testid="infra-saved-comparisons"
+            data-pf-block="compare"
+          >
             {comparisons.map((comparison) => {
               const thumb = comparison.resultEvidenceId ?? comparison.afterEvidenceId ?? comparison.beforeEvidenceId;
               const canRemove = canManageCaptures || comparison.createdBy.type === viewer;

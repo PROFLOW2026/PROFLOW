@@ -23,12 +23,12 @@ export async function UnallocatedReceiptsPanel({
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="text-sm font-semibold">{t('receivables.unallocatedReceipts')}</h2>
+        <h2 data-pf-block="title" className="text-sm font-semibold">{t('receivables.unallocatedReceipts')}</h2>
         <p className="mt-1 text-xs text-[var(--pf-text-secondary)]">
           {t('receivables.unallocatedReceiptsHint')}
         </p>
       </div>
-      <ul className="flex flex-col gap-2">
+      <ul data-pf-block="table" className="flex flex-col gap-2">
         {rows.map((row) => (
           <li
             key={row.id}

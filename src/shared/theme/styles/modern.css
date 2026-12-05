@@ -1,5 +1,5 @@
 @media screen and (forced-colors: none) {
-  [data-pf-style='modern'] {
+  [data-pf-style='modern']:not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c']) {
     --pf-bg-page: #f5f7f9;
     --pf-bg-surface: #ffffff;
     --pf-bg-elevated: #ffffff;
@@ -59,8 +59,8 @@
     --pf-hero-bg: color-mix(in srgb, #0a6b63 6%, var(--pf-bg-surface));
   }
 
-  .dark [data-pf-style='modern'],
-  [data-pf-style='modern'].dark {
+  .dark [data-pf-style='modern']:not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c']),
+  [data-pf-style='modern']:not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c']).dark {
     --pf-bg-page: #0e1318;
     --pf-bg-surface: #161d25;
     --pf-bg-elevated: #1d262f;

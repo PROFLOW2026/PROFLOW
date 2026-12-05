@@ -47,7 +47,7 @@ export function PortalDrawingDetail({
   const activeUrl = active ? `${EXTERNAL_REVISION_DOWNLOAD_PATH}/${active.id}` : null;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5" data-pf-region="contractor">
       <header className="space-y-1.5">
         <h1 className={portalPageTitleClass}>
           {detail.drawing.drawingNumber} · {detail.drawing.title}

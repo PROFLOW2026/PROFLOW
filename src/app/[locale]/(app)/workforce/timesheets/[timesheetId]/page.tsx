@@ -83,7 +83,7 @@ export default async function TimesheetDetailPage({
   const periodLabel = `${formatBusinessDate(businessDate(sheet.periodStart), locale, 'short')} – ${formatBusinessDate(businessDate(sheet.periodEnd), locale, 'short')}`;
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader
         title={sheet.employeeName || t('timesheets.detailTitle')}
         description={t('timesheets.detailDescription')}

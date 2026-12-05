@@ -72,7 +72,7 @@ export async function ProjectSetupChecklist({
         <CardDescription>{t('description', { count: remaining })}</CardDescription>
       </CardHeader>
       <CardContent>
-        <ul className="flex flex-col gap-3">
+        <ul data-pf-block="table" className="flex flex-col gap-3">
           {steps.map((step) => (
             <li key={step.key} className="flex items-start gap-3 text-sm">
               {step.done ? (

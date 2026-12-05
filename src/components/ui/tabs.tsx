@@ -11,7 +11,7 @@ export function Tabs({
   ...props
 }: React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>) {
   const localeDir = useLocaleDir();
-  return <TabsPrimitive.Root dir={dir ?? localeDir} {...props} />;
+  return <TabsPrimitive.Root dir={dir ?? localeDir} data-pf-primitive="tabs" {...props} />;
 }
 
 export const TabsList = React.forwardRef<
@@ -66,5 +66,12 @@ export const TabsContent = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>
 >(function TabsContent({ className, ...props }, ref) {
-  return <TabsPrimitive.Content ref={ref} className={cn('pt-4 outline-none', className)} {...props} />;
+  return (
+    <TabsPrimitive.Content
+      ref={ref}
+      className={cn('pt-4 outline-none', className)}
+      data-pf-slot="tab-panel"
+      {...props}
+    />
+  );
 });

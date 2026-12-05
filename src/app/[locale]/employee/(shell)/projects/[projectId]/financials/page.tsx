@@ -22,7 +22,7 @@ export default async function EmployeeProjectFinancialsPage({ params }: PageProp
   if (!allowed) notFound();
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <Link
         href={`/employee/projects/${projectId}`}
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

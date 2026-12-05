@@ -20,7 +20,7 @@ export async function ContractorFolderFilesPanel({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-pf-region="contractor">
       <p className="text-sm text-[var(--pf-text-secondary)]">
         {t('folderLabel', { name: listing.folderName })}
       </p>

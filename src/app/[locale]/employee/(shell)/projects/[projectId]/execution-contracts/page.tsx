@@ -7,9 +7,9 @@ export default async function EmployeeExecutionContractsPage({
 }) {
   const { projectId } = await params;
   return (
-    <ContractsExecutionHub
+    <div data-pf-region="employee"><ContractsExecutionHub
       params={Promise.resolve({ projectId })}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

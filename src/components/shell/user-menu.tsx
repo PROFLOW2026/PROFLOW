@@ -18,6 +18,7 @@ import { persistLocalePreferenceAction } from '@/shared/i18n/persist-locale-pref
 import { Link, usePathname, useRouter } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
 import { ThemeMenuSection } from './theme-switcher';
+import { DsPicker } from '@/shared/theme/ds/ds-picker';
 import { clearThemeClientState } from '@/shared/theme/theme-provider';
 import { resetThemeCookieForSignOutAction } from '@/shared/theme/persist-theme-preference';
 
@@ -25,9 +26,10 @@ export interface UserMenuProps {
   displayName: string | null;
   email: string;
   userId?: string | null;
+  showDsPicker?: boolean;
 }
 
-export function UserMenu({ displayName, email, userId = null }: UserMenuProps) {
+export function UserMenu({ displayName, email, userId = null, showDsPicker = false }: UserMenuProps) {
   const t = useTranslations('nav');
   const tCommon = useTranslations('common');
   const locale = useLocale() as Locale;
@@ -94,6 +96,11 @@ export function UserMenu({ displayName, email, userId = null }: UserMenuProps) {
           </DropdownMenuItem>
         ))}
 
+        {showDsPicker ? (
+          <div className="px-2 py-1 lg:hidden">
+            <DsPicker />
+          </div>
+        ) : null}
         <ThemeMenuSection />
 
         <DropdownMenuSeparator />

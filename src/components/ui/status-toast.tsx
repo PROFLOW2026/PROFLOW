@@ -47,6 +47,7 @@ export function StatusToast({ open, tone, message, onDismiss, className }: Statu
         className,
       )}
       data-pf-status-toast=""
+      data-pf-primitive="toast"
     >
       <Alert
         tone={tone}

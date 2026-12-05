@@ -681,6 +681,8 @@ export function OverlayBar({
   return (
     <BarHintContext.Provider value={showHint}>
       <div
+        data-pf-block="actions"
+        data-pf-slot="overlay-actions"
         className="pointer-events-none absolute inset-x-0 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-1 px-2"
         onPointerDown={(e) => e.stopPropagation()}
         data-testid="infra-overlay-bar"
@@ -698,7 +700,10 @@ export function OverlayBar({
         ) : null}
         {notice}
         {tray ? <div className="pointer-events-auto max-w-full">{tray}</div> : null}
-        <div className="pointer-events-auto flex max-w-full flex-col gap-0.5 rounded-3xl bg-(--pf-lit-black)/60 px-1.5 py-1 backdrop-blur">
+        <div
+          data-pf-slot="overlay-bar-shell"
+          className="pointer-events-auto flex max-w-full flex-col gap-0.5 rounded-3xl bg-(--pf-lit-black)/60 px-1.5 py-1 backdrop-blur"
+        >
           {compact ? null : (
             <label className="flex items-center gap-2 px-2 text-[11px] text-(--pf-lit-white)/80" dir="rtl">
               <span className="shrink-0">{OVERLAY_TEXT.opacity}</span>

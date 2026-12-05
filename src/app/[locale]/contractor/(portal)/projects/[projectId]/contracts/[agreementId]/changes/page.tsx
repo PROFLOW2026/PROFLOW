@@ -40,7 +40,7 @@ export default async function ContractorChangesPage({
 
   return (
     <WithPortalClientMessages extra={['subcontracts']}>
-      <div className="flex flex-col gap-4 pb-6">
+      <div className="flex flex-col gap-4 pb-6" data-pf-region="contractor">
         <PageHeader title={agreementView.agreement.title} description={t('portal.changesDescription')} />
         <AgreementSubNav linesHref={base} changesHref={`${base}/changes`} current="changes" />
 

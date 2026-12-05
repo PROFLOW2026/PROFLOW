@@ -11,9 +11,9 @@ export default async function EmployeeContractor360Page({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.CONTRACTOR_VIEW);
   return (
-    <Contractor360Screen
+    <div data-pf-region="employee"><Contractor360Screen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

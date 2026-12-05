@@ -19,6 +19,7 @@ export async function RateHistoryTable({ versions }: RateHistoryTableProps) {
   }
 
   return (
+    <div className="min-w-0 max-w-full" data-pf-block="table">
     <ResponsiveTable
       items={versions}
       getRowKey={(version) => version.id}
@@ -91,5 +92,6 @@ export async function RateHistoryTable({ versions }: RateHistoryTableProps) {
         </div>
       )}
     />
+    </div>
   );
 }

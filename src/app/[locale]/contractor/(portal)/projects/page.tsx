@@ -53,7 +53,7 @@ export default async function ContractorPortalProjectsHubPage() {
   const groups = groupProjectsByOrganization(projects);
 
   return (
-    <div className={portalPageStackClass}>
+    <div data-pf-region="contractor" className={portalPageStackClass}>
       <header className={portalPageHeaderClass}>
         <h1 className={portalPageTitleClass}>{t('nav.projects')}</h1>
         <p className={portalPageSubtitleClass}>{t('hub.projects.subtitle')}</p>
@@ -78,7 +78,7 @@ export default async function ContractorPortalProjectsHubPage() {
                     .map((vendor) => vendor.vendorName)
                     .filter((name): name is string => Boolean(name));
                   return (
-                    <li key={project.projectId}>
+                    <li data-pf-region="contractor" key={project.projectId}>
                       <Link href={projectHomeHref(project.projectId)} className={portalHubCardClass}>
                         <span className={portalIconTileClass}>
                           <PortalNavIcon navKey="project.home" className="size-4" />

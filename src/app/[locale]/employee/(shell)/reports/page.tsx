@@ -35,7 +35,7 @@ export default async function EmployeeReportsPage() {
   });
 
   return (
-    <div className={employeeOfficePageStackClass}>
+    <div data-pf-region="employee" className={employeeOfficePageStackClass}>
       <h1 className={employeeSectionTitleClass}>{t('title')}</h1>
       <p className="text-sm text-[var(--pf-text-secondary)]">{t('description')}</p>
       <ul className={employeeOfficeListPanelClass}>

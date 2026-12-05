@@ -95,6 +95,7 @@ export function CashRunningPositionView({
           {summaryTiles.map((tile) => (
             <div
               key={tile.key}
+              data-pf-slot="kpi-card"
               className="min-w-0 max-w-full rounded-md bg-[var(--pf-bg-muted)] p-2.5 sm:p-3"
             >
               <p className="break-words text-xs text-[var(--pf-text-secondary)]">{tile.label}</p>
@@ -115,6 +116,7 @@ export function CashRunningPositionView({
           {position.steps.map((step) => (
             <div
               key={step.key}
+              data-pf-slot="kpi-card"
               className="min-w-0 rounded-md border border-[var(--pf-border-default)] p-2.5 sm:p-3"
             >
               <p className="break-words text-xs text-[var(--pf-text-secondary)]">

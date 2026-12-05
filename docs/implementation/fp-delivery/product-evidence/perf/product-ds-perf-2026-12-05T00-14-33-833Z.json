@@ -1,0 +1,165 @@
+{
+  "kind": "product-ds-perf",
+  "measuredAt": "2026-12-05T00:14:33.834Z",
+  "tool": "playwright-chromium-vitals",
+  "note": "Not lab Lighthouse. Playwright PerformanceObserver + navigation/resource timing.",
+  "baseUrl": "http://127.0.0.1:3010",
+  "perfRounds": 1,
+  "perfMode": "marketing",
+  "storageState": "tests\\e2e\\.auth\\owner.json",
+  "auth": {
+    "financialsRequiresSession": true,
+    "harness": "Authenticated /he-IL/financials needs owner Playwright storage (run setup-owner or set PLAYWRIGHT_STORAGE_STATE).",
+    "storageStateUsed": true
+  },
+  "budgets": {
+    "lcp": "max(median Off LCP, 2500) + 150 ms (lab formula — not loosened)",
+    "cls": "≤ 0.1",
+    "dsOffNetwork": "no /theme/ds/ and no Three-related chunk requests",
+    "heapSwitches": "Δ usedJSHeapSize < 64 MiB after 10 DS switches when memory API available"
+  },
+  "financials": {
+    "samples": [],
+    "skipped": null
+  },
+  "marketing": {
+    "samples": [
+      {
+        "id": "_he-IL-off-r1",
+        "path": "/he-IL",
+        "ds": "off",
+        "round": 1,
+        "status": 200,
+        "finalUrl": "/he-IL",
+        "authWall": false,
+        "gotoMs": 5117,
+        "vitals": {
+          "lcp": 5128,
+          "cls": 0.0005815191745758057,
+          "fcp": 5128
+        },
+        "navigation": {
+          "domContentLoaded": 5104.299999999814,
+          "loadEventEnd": 5342.299999999814,
+          "responseEnd": 4666.9000000003725,
+          "transferSize": 197621
+        },
+        "resources": {
+          "total": 40,
+          "themeDs": [],
+          "threeRelated": [],
+          "themeDsCount": 0,
+          "threeCount": 0
+        },
+        "measuredAt": "2026-12-05T00:14:41.551Z"
+      },
+      {
+        "id": "_he-IL-c-r1",
+        "path": "/he-IL",
+        "ds": "c",
+        "round": 1,
+        "status": 200,
+        "finalUrl": "/he-IL",
+        "authWall": false,
+        "gotoMs": 752,
+        "vitals": {
+          "lcp": 800,
+          "cls": 0,
+          "fcp": 800
+        },
+        "navigation": {
+          "domContentLoaded": 747.4000000003725,
+          "loadEventEnd": 850,
+          "responseEnd": 659.4000000003725,
+          "transferSize": 209246
+        },
+        "resources": {
+          "total": 47,
+          "themeDs": [
+            "/theme/ds/c",
+            "/he-IL/theme/ds/c"
+          ],
+          "threeRelated": [
+            "/_next/static/chunks/node_modules_three_build_three_module_0hrtnl7izronv.js",
+            "/_next/static/chunks/src_shared_theme_ds_motion-c_1vtsrz3ko6tqc._.js",
+            "/_next/static/chunks/node_modules_three_build_three_core_18d0oq6so9l-t.js",
+            "/_next/static/chunks/node_modules_three_build_three_module_03rsyo66totzs.js",
+            "/_next/static/chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js"
+          ],
+          "themeDsCount": 2,
+          "threeCount": 5
+        },
+        "measuredAt": "2026-12-05T00:14:44.429Z"
+      }
+    ]
+  },
+  "heap": {
+    "status": "measured",
+    "targetPath": "/he-IL",
+    "switches": 10,
+    "sequence": [
+      "off",
+      "a",
+      "b",
+      "c",
+      "a",
+      "c",
+      "b",
+      "c",
+      "a",
+      "off"
+    ],
+    "memoryApi": true,
+    "heapBefore": 46799938,
+    "heapAfter": 119571973,
+    "deltaBytes": 72772035,
+    "deltaMiB": 69.4008207321167,
+    "budgetDeltaMiB": 64,
+    "pass": false
+  },
+  "evaluation": {
+    "lcpBudgetFormula": "max(medianOffLcp, 2500) + 150",
+    "medianOffLcpMs": null,
+    "lcpBudgetMs": 2650,
+    "clsCeiling": 0.1,
+    "financialsByDs": {
+      "off": {
+        "samples": 0,
+        "medianLcp": null,
+        "medianCls": null,
+        "lcpWithinBudget": null,
+        "clsWithinCeiling": null
+      },
+      "a": {
+        "samples": 0,
+        "medianLcp": null,
+        "medianCls": null,
+        "lcpWithinBudget": null,
+        "clsWithinCeiling": null
+      },
+      "b": {
+        "samples": 0,
+        "medianLcp": null,
+        "medianCls": null,
+        "lcpWithinBudget": null,
+        "clsWithinCeiling": null
+      },
+      "c": {
+        "samples": 0,
+        "medianLcp": null,
+        "medianCls": null,
+        "lcpWithinBudget": null,
+        "clsWithinCeiling": null
+      }
+    },
+    "isolation": {
+      "marketingOff": {
+        "themeDsCount": 0,
+        "threeCount": 0,
+        "pass": true
+      },
+      "marketingCThreeRequested": true,
+      "marketingCThemeDsCount": 2
+    }
+  }
+}

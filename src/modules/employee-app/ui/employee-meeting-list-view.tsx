@@ -115,7 +115,7 @@ export function EmployeeMeetingListView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pf-region="employee">
       <MeetingFilterControls
         key={searchParams.toString()}
         appliedFilters={appliedFilters}
@@ -138,7 +138,7 @@ export function EmployeeMeetingListView({
           const when = new Date(meeting.scheduledAt);
           const isPast = when.getTime() < nowMs;
           return (
-            <li key={meeting.id} className={employeeListRowClass}>
+            <li key={meeting.id} className={employeeListRowClass} data-pf-region="employee">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="text-sm font-semibold leading-snug text-[var(--pf-text-primary)]">

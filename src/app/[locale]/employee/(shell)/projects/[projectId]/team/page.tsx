@@ -26,7 +26,7 @@ export default async function EmployeeProjectTeamPage({ params }: PageProps) {
   const me = data.members.find((member) => member.userId === data.viewer.userId && member.status === 'active');
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <header className="flex flex-col gap-1">
         <Link
           href="/employee/projects"

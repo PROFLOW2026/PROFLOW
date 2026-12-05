@@ -179,7 +179,7 @@ export function EmployeeTaskListView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pf-region="employee">
       {hasMore ? (
         <p role="status" className="text-sm text-[var(--pf-text-muted)]">
           {tTaskLists('list.hasMore')}
@@ -244,7 +244,7 @@ export function EmployeeTaskListView({
           {filtered.map((task) => {
             const tone = dueDateTone(task.dueDate, today as never, task.status);
             return (
-              <li key={task.id} className="group relative">
+              <li key={task.id} className="group relative" data-pf-region="employee">
                 <Link href={`/employee/tasks/${task.id}`} className={employeeListRowLinkClass}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1.5">

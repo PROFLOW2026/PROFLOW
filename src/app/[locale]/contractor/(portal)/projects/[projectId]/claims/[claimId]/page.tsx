@@ -24,7 +24,7 @@ export default async function ContractorClaimDetailPage({
 
   return (
     <WithPortalClientMessages extra={['subcontractClaims']}>
-      <Link href={`/contractor/projects/${projectId}/claims`} className="text-sm text-[var(--pf-text-brand)] hover:underline">
+      <Link href={`/contractor/projects/${projectId}/claims`} className="text-sm text-[var(--pf-text-brand)] hover:underline" data-pf-region="contractor">
         ← {t('portal.claimsTitle')}
       </Link>
       <PortalClaimDetail

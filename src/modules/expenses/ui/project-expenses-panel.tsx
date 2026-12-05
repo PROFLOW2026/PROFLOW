@@ -82,6 +82,7 @@ export async function ProjectExpensesPanel({ projectId, limit = 10 }: ProjectExp
         items={items}
         getRowKey={(expense) => expense.id}
         desktop={
+          <div data-pf-block="table" className="min-w-0 max-w-full">
           <MainAppTableShell>
             <Table>
               <TableHeader>
@@ -158,6 +159,7 @@ export async function ProjectExpensesPanel({ projectId, limit = 10 }: ProjectExp
               </TableBody>
             </Table>
           </MainAppTableShell>
+          </div>
         }
         renderMobileCard={(expense) => {
           const showNet = hasRecoverableTax(expense.taxAmount);

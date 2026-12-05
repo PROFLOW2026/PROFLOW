@@ -34,7 +34,12 @@ export default async function EmployeeLoginPage({
         <ProductMark variant="auth" label={tCommon('appName')} />
       </div>
       <LocaleSwitcherInline className="mb-6" />
-      <EmployeeLoginForm defaultUsername={defaultUsername} />
+      <div
+        className="w-full min-w-0 rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4 shadow-[var(--pf-shadow-sm)] sm:p-6"
+        data-pf-slot="auth-card"
+      >
+        <EmployeeLoginForm defaultUsername={defaultUsername} />
+      </div>
     </div>
   );
 }

@@ -85,7 +85,7 @@ export default async function TimeEntriesPage({
     : 0;
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader
         title={t('time.title')}
         description={selfScoped ? t('time.selfDescription') : t('time.description')}

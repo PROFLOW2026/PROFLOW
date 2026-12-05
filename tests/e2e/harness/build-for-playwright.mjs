@@ -4,8 +4,8 @@
  */
 import { spawnSync } from 'node:child_process';
 
-const AUTH_PORT = 55321;
-const APP_PORT = 3100;
+const AUTH_PORT = process.env.E2E_AUTH_PORT ?? '55321';
+const APP_PORT = process.env.PLAYWRIGHT_APP_PORT ?? '3100';
 
 const env = {
   ...process.env,

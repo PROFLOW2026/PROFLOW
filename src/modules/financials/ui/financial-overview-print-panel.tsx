@@ -18,7 +18,7 @@ export async function FinancialOverviewPrintPanel({
   const t = await getTranslations('financial.overview.printActions');
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div data-pf-region="finance" className="flex min-w-0 flex-col gap-3">
       <FinancialOverviewPrintActions
         menuLabel={t('menu')}
         shortLabel={t('short')}

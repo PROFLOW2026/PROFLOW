@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import {
   ANON_KEY,
   APP_URL,
+  AUTH_PORT,
   AUTH_URL,
   DATABASE_PORT,
   DATABASE_URL as PGLITE_DATABASE_URL,
@@ -33,6 +34,8 @@ const harnessEnv: Record<string, string> = {
   SUPABASE_SERVICE_ROLE_KEY: E2E_SUPABASE_SERVICE_ROLE_KEY,
   EMPLOYEE_AUTH_PASSWORD_PEPPER: E2E_EMPLOYEE_AUTH_PASSWORD_PEPPER,
   PF_DESIGN_SPECIMEN: '1',
+  /** Local DS acceptance — never Production. Empty disables A/B/C sheets. */
+  NEXT_PUBLIC_ENABLED_DS: process.env.NEXT_PUBLIC_ENABLED_DS ?? '1',
   TAKEOFF_USE_FAKE_WORKER:
     process.env.TAKEOFF_E2E_REAL === '1' ? '0' : (process.env.TAKEOFF_USE_FAKE_WORKER ?? '1'),
   TAKEOFF_WORKER_URL: process.env.TAKEOFF_WORKER_URL ?? '',
@@ -49,6 +52,8 @@ if (!isPostgresHarnessMode()) {
 const harnessServerEnv: Record<string, string> = {
   E2E_DATABASE_MODE: e2eDatabaseMode(),
   E2E_DATABASE_PORT: String(DATABASE_PORT),
+  E2E_AUTH_PORT: String(Number(process.env.E2E_AUTH_PORT ?? AUTH_PORT)),
+  E2E_AUTH_HEALTH_URL: `${AUTH_URL}/health`,
   DATABASE_URL: harnessDatabaseUrl,
   DIRECT_DATABASE_URL: harnessDatabaseUrl,
   STORAGE_TOKEN_ENCRYPTION_KEY: E2E_STORAGE_TOKEN_ENCRYPTION_KEY,
@@ -60,6 +65,14 @@ const harnessServerEnv: Record<string, string> = {
 const harnessEnvWithPort: Record<string, string> = {
   ...harnessEnv,
   E2E_DATABASE_PORT: String(DATABASE_PORT),
+  E2E_AUTH_PORT: String(Number(process.env.E2E_AUTH_PORT ?? AUTH_PORT)),
+  E2E_AUTH_HEALTH_URL: `${AUTH_URL}/health`,
+  ...(process.env.E2E_USE_NEXT_DEV === '1'
+    ? {
+        E2E_USE_NEXT_DEV: '1',
+        NEXT_DIST_DIR: process.env.NEXT_DIST_DIR ?? '.next-e2e-ds',
+      }
+    : {}),
 };
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? APP_URL;
@@ -99,7 +112,7 @@ export default defineConfig({
     },
     {
       name: 'desktop-he-authenticated',
-      testMatch: /authenticated\/(owner|regression|performance-verify|performance-signoff|jobs-flows|master-completion-journeys|pwa-startup|ocr-review|boq-happy-path|capture-marketing-screenshots|branding|hebrew-runtime-closure|overnight-surfaces|billing-plan|project-time-mobile-gate|project-centric-money-chain|release-smoke|locale-profile-persistence|electrical-takeoff|electrical-takeoff-real|exlfy-w5-isolated-3096|exlfy-w6-library-verify|exlfy-master-paths-abc|exlfy-focused-ui|exlfy-boq-ui-acceptance|exlfy-boq-visual-xref)\.spec\.ts/,
+      testMatch: /authenticated\/(owner|regression|performance-verify|performance-signoff|jobs-flows|master-completion-journeys|pwa-startup|ocr-review|boq-happy-path|capture-marketing-screenshots|branding|hebrew-runtime-closure|overnight-surfaces|billing-plan|project-time-mobile-gate|project-centric-money-chain|release-smoke|locale-profile-persistence|electrical-takeoff|electrical-takeoff-real|exlfy-w5-isolated-3096|exlfy-w6-library-verify|exlfy-master-paths-abc|exlfy-focused-ui|exlfy-boq-ui-acceptance|exlfy-boq-visual-xref|ds-product-six-designs|ds-product-surfaces|ds-product-evidence|ds-product-interactions)\.spec\.ts/,
       dependencies:
         process.env.E2E_SKIP_OWNER_SETUP === '1'
           ? []

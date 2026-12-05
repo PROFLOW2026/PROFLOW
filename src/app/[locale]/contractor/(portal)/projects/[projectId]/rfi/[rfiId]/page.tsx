@@ -39,7 +39,7 @@ export default async function ContractorRfiDetailPage({
   const base = `/contractor/projects/${projectId}/rfi`;
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
+    <div className="flex flex-col gap-4 pb-6" data-pf-region="contractor">
       <PageHeader
         breadcrumb={
           <Link href={base} className="inline-flex min-h-11 items-center gap-1 text-sm text-[var(--pf-text-secondary)]">

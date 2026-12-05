@@ -652,7 +652,7 @@ export function BoardView({
   );
 
   return (
-    <div className="flex min-w-0 max-w-full flex-col gap-3">
+    <div className="flex min-w-0 max-w-full flex-col gap-3" data-pf-region="tasks">
       {/* Toolbar */}
       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
         <GroupByToggle value={groupBy} onChange={setGroupBy} />

@@ -6,10 +6,10 @@ export default async function EmployeeExpensesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <ExpensesOrgListPage
+    <div data-pf-region="employee"><ExpensesOrgListPage
       routeBase="/employee/expenses"
       surface="employee"
       searchParams={searchParams}
-    />
+    /></div>
   );
 }

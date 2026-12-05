@@ -40,18 +40,23 @@ export default async function SupplierRfqAccessPage({
   const loaded = await loadSupplierRfqView(token);
   if (!loaded.ok) {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-4 py-10">
-        <Alert tone="danger">{t(`errors.${loaded.reason}` as 'errors.invalid')}</Alert>
-      </main>
+      <div data-pf-region="auth">
+        <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-4 py-10">
+          <Alert tone="danger">{t(`errors.${loaded.reason}` as 'errors.invalid')}</Alert>
+        </main>
+      </div>
     );
   }
 
   const view = loaded.view;
   return (
+    <div data-pf-region="auth">
       <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 px-4 py-10">
         <header className="flex flex-col gap-2">
           <p className="text-xs text-[var(--pf-text-secondary)]">{view.organizationName}</p>
-          <h1 className="text-xl font-semibold">{view.rfqTitle}</h1>
+          <h1 className="text-xl font-semibold" data-pf-block="title">
+            {view.rfqTitle}
+          </h1>
           <p className="text-sm text-[var(--pf-text-secondary)]">
             {t('invitedAs', { vendor: view.vendorName })}
           </p>
@@ -97,5 +102,6 @@ export default async function SupplierRfqAccessPage({
           </WithClientMessages>
         </section>
       </main>
+    </div>
   );
 }

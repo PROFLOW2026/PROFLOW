@@ -194,14 +194,16 @@ export function TaskTemplatesPanel({
       </MainAppSection>
 
       <MainAppSection className="w-full min-w-0">
-        <MainAppTableShell className="w-full min-w-0 p-4">
-          {active.length === 0 && (
-            <p className="text-sm text-[var(--pf-text-muted)]">{t('emptyState')}</p>
-          )}
-          {active.map((tpl) => (
-            <TemplateRow key={tpl.id} template={tpl} canEdit={canEdit} />
-          ))}
-        </MainAppTableShell>
+        <div className="min-w-0 max-w-full" data-pf-block="table">
+          <MainAppTableShell className="w-full min-w-0 p-4">
+            {active.length === 0 && (
+              <p className="text-sm text-[var(--pf-text-muted)]">{t('emptyState')}</p>
+            )}
+            {active.map((tpl) => (
+              <TemplateRow key={tpl.id} template={tpl} canEdit={canEdit} />
+            ))}
+          </MainAppTableShell>
+        </div>
       </MainAppSection>
 
       <MainAppSection className="w-full min-w-0">
@@ -214,11 +216,13 @@ export function TaskTemplatesPanel({
             {showArchived ? t('hideArchived') : t('showArchived', { count: archived.length })}
           </Button>
           {showArchived && (
-            <MainAppTableShell className="mt-2 w-full min-w-0 p-4 opacity-60">
-              {archived.map((tpl) => (
-                <TemplateRow key={tpl.id} template={tpl} canEdit={canEdit} />
-              ))}
-            </MainAppTableShell>
+            <div className="min-w-0 max-w-full" data-pf-block="table">
+              <MainAppTableShell className="mt-2 w-full min-w-0 p-4 opacity-60">
+                {archived.map((tpl) => (
+                  <TemplateRow key={tpl.id} template={tpl} canEdit={canEdit} />
+                ))}
+              </MainAppTableShell>
+            </div>
           )}
         </MainAppSection>
       )}

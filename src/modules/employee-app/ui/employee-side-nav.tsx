@@ -7,6 +7,7 @@ import { partitionEmployeeNavItems } from '@/modules/employee-app/application/em
 import type { EmployeeNavItem } from '@/modules/employee-app/application/get-employee-shell';
 import { cn } from '@/shared/ui/cn';
 import { EmployeeNavIcon, employeeNavIconKeyFromHref } from './employee-nav-icon';
+import { usePfDsNavProps } from '@/components/shell/ds-nav-mode';
 
 function NavLink({
   item,
@@ -92,10 +93,12 @@ export function EmployeeSideNav({
   const pathname = usePathname();
   const { planner, management } = partitionEmployeeNavItems(items);
   const showManagementSection = management.length > 0;
+  const dsNavProps = usePfDsNavProps();
 
   return (
     <nav
       data-pf-slot="sidebar"
+      {...dsNavProps}
       className="sticky top-0 hidden h-svh w-[var(--pf-sidebar-width)] shrink-0 flex-col border-e border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] lg:flex print:hidden"
       aria-label={t('employeeApp.title')}
     >

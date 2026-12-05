@@ -70,7 +70,7 @@ export function EmployeeMobileNavMore({
   const showManagementSection = management.length > 0;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <div data-pf-region="employee"><Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="pf-employee-mobile-nav-more"
         closeLabel={tCommon('actions.close')}
@@ -124,6 +124,6 @@ export function EmployeeMobileNavMore({
           </div>
         </DialogBody>
       </DialogContent>
-    </Dialog>
+    </Dialog></div>
   );
 }

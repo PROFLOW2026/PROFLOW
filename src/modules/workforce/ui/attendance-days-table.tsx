@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { AttendanceDayListItem } from '@/modules/workforce';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 interface AttendanceDaysTableProps {
   readonly days: readonly AttendanceDayListItem[];
@@ -38,15 +39,19 @@ export async function AttendanceDaysTable({ days }: AttendanceDaysTableProps) {
 
   if (days.length === 0) {
     return (
-      <EmptyState
-        icon={Clock}
-        title={t('list.empty.title')}
-        description={t('list.empty.description')}
-      />
+      <WorkforcePeopleViewRoot className="gap-4">
+        <EmptyState
+          icon={Clock}
+          title={t('list.empty.title')}
+          description={t('list.empty.description')}
+        />
+      </WorkforcePeopleViewRoot>
     );
   }
 
   return (
+    <WorkforcePeopleViewRoot className="gap-4">
+      <div data-pf-block="table" className="min-w-0 max-w-full">
     <ResponsiveTable
       items={days}
       getRowKey={(day) => day.id}
@@ -123,5 +128,7 @@ export async function AttendanceDaysTable({ days }: AttendanceDaysTableProps) {
         </div>
       )}
     />
+      </div>
+    </WorkforcePeopleViewRoot>
   );
 }

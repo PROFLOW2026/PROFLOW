@@ -17,7 +17,10 @@ export default async function ContractorAuthLayout({ children }: { children: Rea
 
   return (
     <WithClientMessages namespaces={[...CONTRACTOR_AUTH_CLIENT_MESSAGE_NAMESPACES]}>
-      <div className="flex min-h-dvh min-w-0 max-w-full flex-col items-center justify-center bg-[var(--pf-bg-page)] px-4 py-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:py-10">
+      <div
+        className="flex min-h-dvh min-w-0 max-w-full flex-col items-center justify-center bg-[var(--pf-bg-page)] px-4 py-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:py-10"
+        data-pf-region="auth"
+      >
         <div className="mb-6 flex min-w-0 max-w-full items-center justify-center gap-2.5">
           <ProductMark variant="mark-only" label={t('brand')} />
           <span className="min-w-0 truncate text-lg font-semibold">{t('brand')}</span>
@@ -25,7 +28,10 @@ export default async function ContractorAuthLayout({ children }: { children: Rea
 
         <LocaleSwitcherInline className="mb-4" />
 
-        <div className="w-full min-w-0 max-w-sm rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4 shadow-[var(--pf-shadow-sm)] sm:p-6">
+        <div
+          className="w-full min-w-0 max-w-sm rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4 shadow-[var(--pf-shadow-sm)] sm:p-6"
+          data-pf-slot="auth-card"
+        >
           {children}
         </div>
 

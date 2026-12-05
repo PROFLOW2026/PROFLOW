@@ -484,8 +484,12 @@ function MarkStep({
     [w, h, photo.width, photo.height],
   );
   return (
-    <div className="flex h-full w-full flex-col" dir="rtl">
-      <div className="flex min-h-11 items-center gap-1 bg-(--pf-lit-black)/80 px-2 pt-[env(safe-area-inset-top)]">
+    <div data-pf-region="field" className="flex h-full w-full flex-col" dir="rtl">
+      <div
+        data-pf-block="actions"
+        data-pf-slot="overlay-actions"
+        className="flex min-h-11 items-center gap-1 bg-(--pf-lit-black)/80 px-2 pt-[env(safe-area-inset-top)]"
+      >
         <button type="button" className={barButtonClass} onClick={onBack} aria-label={TEXT.back}>
           <X className="size-5" />
         </button>
@@ -514,6 +518,7 @@ function MarkStep({
       </div>
       <div
         ref={areaRef}
+        data-pf-engine-island="classic"
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-(--pf-lit-neutral-900)"
       >
         {ready ? (
@@ -882,7 +887,14 @@ function LiveStep({
     ) : null;
 
   return (
-    <div ref={rootRef} className="relative h-full w-full overflow-hidden bg-(--pf-lit-black)" dir="ltr">
+    <div data-pf-region="field" className="relative h-full w-full overflow-hidden bg-(--pf-lit-black)" dir="ltr">
+      <div
+        ref={rootRef}
+        data-pf-slot="viewport-chrome"
+        data-pf-overlay="infra"
+        data-pf-engine-island="classic"
+        className="absolute inset-0 overflow-hidden"
+      >
       {size.w > 0 ? (
         <PinSurface
           width={size.w}
@@ -930,6 +942,7 @@ function LiveStep({
           <span className="rounded-full bg-(--pf-lit-black)/60 px-2.5 py-1 text-[11px] text-(--pf-lit-white) backdrop-blur">{TEXT.frozen}</span>
         </div>
       ) : null}
+      </div>
 
       <OverlayBar
         opacity={opacity}
@@ -1332,24 +1345,32 @@ function CompareStep({
 
   return (
     <div
-      ref={rootRef}
+      data-pf-region="field"
       className="relative h-full w-full overflow-hidden bg-(--pf-lit-neutral-900)"
       dir="ltr"
       data-testid="infra-compare"
       data-display={shown}
-      onWheel={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        const zoom = userAdjustMatrix(
-          { x: e.clientX - r.left, y: e.clientY - r.top },
-          { tx: 0, ty: 0, scale: Math.exp(-e.deltaY * 0.002), rotation: 0 },
-        );
-        setView((prev) => {
-          const next = multiplyMat3(zoom, prev);
-          const s = matrixScale(next);
-          return s < VIEW_MIN_SCALE || s > VIEW_MAX_SCALE ? prev : next;
-        });
-      }}
     >
+      <div
+        ref={rootRef}
+        data-pf-slot="viewport-chrome"
+        data-pf-block="compare"
+        data-pf-overlay="infra"
+        data-pf-engine-island="classic"
+        className="absolute inset-0 overflow-hidden"
+        onWheel={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const zoom = userAdjustMatrix(
+            { x: e.clientX - r.left, y: e.clientY - r.top },
+            { tx: 0, ty: 0, scale: Math.exp(-e.deltaY * 0.002), rotation: 0 },
+          );
+          setView((prev) => {
+            const next = multiplyMat3(zoom, prev);
+            const s = matrixScale(next);
+            return s < VIEW_MIN_SCALE || s > VIEW_MAX_SCALE ? prev : next;
+          });
+        }}
+      >
       {size.w > 0 ? (
         <PinSurface
           width={size.w}
@@ -1427,6 +1448,7 @@ function CompareStep({
       {alignFailed ? (
         <ReferenceThumb photo={before} pins={beforePins} nextIndex={-1} label={TEXT.referenceLabel} />
       ) : null}
+      </div>
 
       <OverlayBar
         opacity={opacity}

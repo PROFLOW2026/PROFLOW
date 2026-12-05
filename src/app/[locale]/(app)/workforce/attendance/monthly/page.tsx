@@ -76,7 +76,7 @@ export default async function AttendanceMonthlyPage({
   });
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader
         title={t('attendance.monthlyGrid.title')}
         description={t('attendance.monthlyGrid.description')}

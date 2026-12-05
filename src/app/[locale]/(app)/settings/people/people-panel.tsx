@@ -102,6 +102,7 @@ export function PeopleSettingsPanel({
         {members.length === 0 ? (
           <EmptyState title={t('members.empty')} description={t('members.emptyHint')} />
         ) : (
+          <div data-pf-block="table" className="min-w-0 max-w-full">
           <ResponsiveTable
             items={members}
             getRowKey={(member) => member.membershipId}
@@ -200,13 +201,14 @@ export function PeopleSettingsPanel({
                 </div>
             )}
           />
+          </div>
         )}
       </MainAppSection>
 
       {canInvite ? (
         <MainAppSection title={t('invitations.title')}>
           {pendingInvitations.length > 0 ? (
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2" data-pf-block="table">
               {pendingInvitations.map((invitation) => {
                 const role = roleIdToKey[invitation.roleId] as RoleTemplateKey | undefined;
                 return (

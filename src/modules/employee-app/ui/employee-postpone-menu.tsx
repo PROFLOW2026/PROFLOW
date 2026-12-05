@@ -162,7 +162,7 @@ export function EmployeePostponeMenu({ taskId, dueDate, today, compact }: Employ
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-pf-region="employee">
       {!open ? (
         <button
           type="button"

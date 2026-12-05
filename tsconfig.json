@@ -54,7 +54,9 @@
     ".next-exlfy-w5-webpack/types/**/*.ts",
     ".next-exlfy-w5-webpack/dev/types/**/*.ts",
     ".next-exlfy-isolated-real/types/**/*.ts",
-    ".next-exlfy-isolated-real/dev/types/**/*.ts"
+    ".next-exlfy-isolated-real/dev/types/**/*.ts",
+    ".next-e2e-ds/types/**/*.ts",
+    ".next-e2e-ds/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
@@ -62,6 +64,7 @@
     "playwright-report",
     "test-results",
     "scripts",
-    "docs/audits"
+    "docs/audits",
+    "docs/design/systems-lab"
   ]
 }

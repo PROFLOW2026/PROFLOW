@@ -405,7 +405,10 @@ export function DocumentAttachments({
   };
 
   return (
-    <Card className={suppressCardHeader ? `border-0 shadow-none ${className ?? ''}` : className}>
+    <Card
+      data-pf-region="documents"
+      className={suppressCardHeader ? `border-0 shadow-none ${className ?? ''}` : className}
+    >
       <CardHeader
         className={`flex flex-row flex-wrap items-center gap-2 pb-3 ${suppressCardHeader ? 'justify-end' : 'justify-between'}`}
       >
@@ -651,7 +654,7 @@ export function DocumentAttachments({
         {documents.length === 0 ? (
           <EmptyState size="sm" title={t('empty')} description={t('dropzone')} className="py-6" />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-2" data-pf-block="table">
             {documents.map((document) => {
               const canPreview =
                 canRead &&

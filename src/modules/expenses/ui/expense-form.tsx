@@ -783,7 +783,7 @@ export function ExpenseForm({
   }
 
   return (
-    <div className="flex min-w-0 w-full flex-col gap-4">
+    <div data-pf-region="finance" className="flex min-w-0 w-full flex-col gap-4">
       {displayError ? (
         <p
           role="alert"

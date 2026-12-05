@@ -30,7 +30,7 @@ export default async function EmployeeProjectFilesPage({ params }: PageProps) {
   if (!data) notFound();
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <p className="text-sm font-medium text-[var(--pf-text-secondary)]">{data.overview.displayName}</p>
       <EmployeeProjectFilesBrowser
         projectId={projectId}

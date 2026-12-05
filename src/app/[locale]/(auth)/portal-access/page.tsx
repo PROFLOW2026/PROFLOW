@@ -17,7 +17,9 @@ export default async function PortalAccessPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold">{t('title')}</h1>
+        <h1 className="text-xl font-semibold" data-pf-block="title">
+          {t('title')}
+        </h1>
         <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">{t('subtitle')}</p>
       </div>
       <div className="grid grid-cols-1 gap-3">

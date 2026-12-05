@@ -14,7 +14,12 @@ export function Breadcrumbs({
   ...props
 }: React.ComponentPropsWithoutRef<'nav'>) {
   return (
-    <nav aria-label={ariaLabel} className={cn(className)} {...props}>
+    <nav
+      aria-label={ariaLabel}
+      className={cn(className)}
+      data-pf-primitive="breadcrumb"
+      {...props}
+    >
       <ol className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--pf-text-secondary)]">
         {children}
       </ol>

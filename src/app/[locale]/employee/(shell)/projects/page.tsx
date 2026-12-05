@@ -47,7 +47,7 @@ export default async function EmployeeProjectsPage() {
   });
 
   return (
-    <div className={employeePageStackClass}>
+    <div data-pf-region="employee" className={employeePageStackClass}>
       {payload.canCreate ? (
         <div className="flex justify-end">
           <Link href="/employee/projects/new" className={employeePrimaryButtonClass}>

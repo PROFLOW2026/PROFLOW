@@ -30,7 +30,10 @@ export default function LocaleError({
   }, [error]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
+    <div
+      className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-4 text-center"
+      data-pf-region="public-error"
+    >
       <h1 className="text-xl font-semibold">{denied ? tErrors('notAllowed') : t('title')}</h1>
       {denied ? null : <p className="text-sm text-[var(--pf-text-secondary)]">{t('body')}</p>}
       {denied ? (

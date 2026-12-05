@@ -31,7 +31,7 @@ export default async function EmployeeProjectMeetingsPage({ params }: PageProps)
   if (!data) notFound();
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <p className="text-sm font-medium text-[var(--pf-text-secondary)]">{data.overview.displayName}</p>
       <ul className={employeeListPanelClass}>
         {data.meetings.map((meeting) => (

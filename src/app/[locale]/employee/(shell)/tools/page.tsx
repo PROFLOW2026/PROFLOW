@@ -8,10 +8,10 @@ export default async function EmployeeProfessionalToolsPage() {
     return loadExternalToolsScreenAccess(context);
   });
   return (
-    <ExternalToolsScreen
+    <div data-pf-region="employee"><ExternalToolsScreen
       view={access.view}
       takeoff={access.takeoff}
       canBrowseCloud={access.canBrowseCloud}
-    />
+    /></div>
   );
 }

@@ -13,6 +13,7 @@ import type {
   AttendanceActionState,
 } from '@/app/[locale]/(app)/workforce/attendance/actions';
 import type { ClockPresenceState } from '@/modules/workforce/domain/attendance';
+import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 interface AttendanceClockPanelProps {
   readonly employeeName: string | null;
@@ -69,10 +70,11 @@ export function AttendanceClockPanel({
   const pending = inPending || outPending || breakStartPending || breakEndPending;
 
   return (
+    <WorkforcePeopleViewRoot className="gap-4">
     <section className="mx-auto flex w-full max-w-lg flex-col gap-4 rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-4 sm:p-6">
       <div className="text-center">
         <p className="text-sm text-[var(--pf-text-muted)]">{t('clock.today', { date: workDate })}</p>
-        <h2 className="mt-1 text-xl font-semibold text-[var(--pf-text-primary)]">
+        <h2 data-pf-block="title" className="mt-1 text-xl font-semibold text-[var(--pf-text-primary)]">
           {employeeName ?? t('clock.noLinkedEmployee')}
         </h2>
         <p className="mt-2 text-sm text-[var(--pf-text-secondary)]">
@@ -145,5 +147,6 @@ export function AttendanceClockPanel({
         </div>
       )}
     </section>
+    </WorkforcePeopleViewRoot>
   );
 }

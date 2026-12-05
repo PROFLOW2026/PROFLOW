@@ -299,7 +299,7 @@ export function PressureHistoryChart({
 
   if (single) {
     return (
-      <div className="w-full min-w-0" dir="ltr">
+      <div className="w-full min-w-0" dir="ltr" data-pf-block="chart">
         <div className="flex flex-col items-center justify-center gap-1 rounded-lg border border-border bg-muted/20 px-4 py-4">
           <p className="text-xs text-muted-foreground">
             {tooltipDateFormatter.format(new Date(single.time))}
@@ -312,7 +312,7 @@ export function PressureHistoryChart({
   }
 
   return (
-    <div className="w-full min-w-0" dir="ltr">
+    <div className="w-full min-w-0" dir="ltr" data-pf-block="chart">
       <figure className="relative w-full">
         <svg
           viewBox={`0 0 ${CHART_WIDTH} ${chartHeight}`}

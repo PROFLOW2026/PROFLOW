@@ -4,10 +4,10 @@ import { ExternalToolsScreen, loadExternalToolsScreenAccess } from '@/modules/ex
 export default async function EmployeeProfessionalToolsViewPage() {
   const access = await withOrgContext(async (context) => loadExternalToolsScreenAccess(context));
   return (
-    <ExternalToolsScreen
+    <div data-pf-region="employee"><ExternalToolsScreen
       view={access.view}
       takeoff={access.takeoff}
       canBrowseCloud={access.canBrowseCloud}
-    />
+    /></div>
   );
 }

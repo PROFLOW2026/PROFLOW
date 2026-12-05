@@ -70,6 +70,7 @@ export const DialogContent = React.forwardRef<
           className,
         )}
         {...props}
+        data-pf-primitive="dialog"
       >
         {children}
         <DialogPrimitive.Close
@@ -79,6 +80,7 @@ export const DialogContent = React.forwardRef<
             'hover:bg-[var(--pf-bg-muted)] hover:text-[var(--pf-text-primary)] active:bg-[var(--pf-action-subtle-active)]',
           )}
           aria-label={resolvedCloseLabel}
+          data-pf-slot="control"
         >
           <X className="size-4" aria-hidden />
         </DialogPrimitive.Close>
@@ -91,6 +93,7 @@ export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLD
   return (
     <div
       className={cn('flex flex-col gap-1 border-b border-[var(--pf-border-default)] px-5 py-4 pe-12', className)}
+      data-pf-block="header"
       {...props}
     />
   );
@@ -109,6 +112,7 @@ export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLD
         'flex flex-col-reverse gap-2 border-t border-[var(--pf-border-default)] px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:pb-4',
         className,
       )}
+      data-pf-block="actions"
       {...props}
     />
   );
@@ -118,7 +122,14 @@ export const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(function DialogTitle({ className, ...props }, ref) {
-  return <DialogPrimitive.Title ref={ref} className={cn('text-base font-semibold', className)} {...props} />;
+  return (
+    <DialogPrimitive.Title
+      ref={ref}
+      className={cn('text-base font-semibold', className)}
+      data-pf-block="title"
+      {...props}
+    />
+  );
 });
 
 export const DialogDescription = React.forwardRef<
@@ -129,6 +140,7 @@ export const DialogDescription = React.forwardRef<
     <DialogPrimitive.Description
       ref={ref}
       className={cn('text-sm text-[var(--pf-text-secondary)]', className)}
+      data-pf-block="description"
       {...props}
     />
   );

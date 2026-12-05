@@ -63,5 +63,5 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
 
 export function PortalNavIcon({ navKey, className }: { navKey: string; className?: string }) {
   const Icon = ICONS[navKey] ?? KeyRound;
-  return <Icon className={className ?? 'size-5'} aria-hidden />;
+  return <Icon className={className ?? 'size-5'} aria-hidden data-pf-region="contractor" />;
 }

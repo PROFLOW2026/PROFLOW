@@ -17,10 +17,10 @@ export default async function EmployeeProjectCoordinationPage({
     { mode: 'any' },
   );
   return (
-    <ProjectCoordinationScreen
+    <div data-pf-region="employee"><ProjectCoordinationScreen
       params={Promise.resolve(resolved)}
       searchParams={searchParams}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

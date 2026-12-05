@@ -1,0 +1,182 @@
+{
+  "capturedAt": "2026-12-05T00:20:59.293Z",
+  "baseUrl": "http://127.0.0.1:3010",
+  "authStorage": "tests\\e2e\\.auth\\owner.json",
+  "files": [
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-off-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-off-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-a-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-a-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-b-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-b-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-c-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-c-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-off-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-off-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-a-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-a-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-b-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-b-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-c-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-c-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/financials-off-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/financials-off-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/financials-a-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/financials-a-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/financials-b-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/financials-b-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/financials-c-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/financials-c-dark-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-off-light-390.png",
+      "viewport": "390x844"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-a-light-390.png",
+      "viewport": "390x844"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-c-dark-390.png",
+      "viewport": "390x844"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-off-light-390.png",
+      "viewport": "390x844"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-a-light-390.png",
+      "viewport": "390x844"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/sign-in-c-dark-390.png",
+      "viewport": "390x844"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-design-current-off-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-design-v9-off-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/screenshots/marketing-design-v10-off-light-1440.png",
+      "viewport": "1440x900"
+    },
+    {
+      "path": "docs/implementation/fp-delivery/product-evidence/videos/ds-cookie-marketing-roundtrip.webm",
+      "kind": "video",
+      "scenario": "marketing-cookie-off-a-b-c-off"
+    }
+  ],
+  "gaps": [
+    "Auth route today (off-light): redirected to sign-in",
+    "Auth route today (off-dark): redirected to sign-in",
+    "Auth route today (a-light): redirected to sign-in",
+    "Auth route today (a-dark): redirected to sign-in",
+    "Auth route today (b-light): redirected to sign-in",
+    "Auth route today (b-dark): redirected to sign-in",
+    "Auth route today (c-light): redirected to sign-in",
+    "Auth route today (c-dark): redirected to sign-in",
+    "Auth route projects (off-light): redirected to sign-in",
+    "Auth route projects (off-dark): redirected to sign-in",
+    "Auth route projects (a-light): redirected to sign-in",
+    "Auth route projects (a-dark): redirected to sign-in",
+    "Auth route projects (b-light): redirected to sign-in",
+    "Auth route projects (b-dark): redirected to sign-in",
+    "Auth route projects (c-light): redirected to sign-in",
+    "Auth route projects (c-dark): redirected to sign-in",
+    "Video (picker): projects redirected to sign-in",
+    "Video (picker): projects redirected to sign-in — falling back to marketing cookie video"
+  ],
+  "designAxisProbes": [
+    {
+      "design": "current",
+      "applied": "current",
+      "reachable": true
+    },
+    {
+      "design": "v9",
+      "applied": "v9",
+      "reachable": true
+    },
+    {
+      "design": "v10",
+      "applied": "v10",
+      "reachable": true
+    }
+  ],
+  "authNote": "owner.json partial on 3010: financials OK; today/projects redirect; e2e seed sign-in failed"
+}

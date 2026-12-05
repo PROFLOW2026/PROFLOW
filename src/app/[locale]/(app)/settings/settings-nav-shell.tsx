@@ -99,14 +99,20 @@ export function SettingsGroupHub({
   const tSections = useTranslations('settings.sections');
 
   return (
-    <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div
+      className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      data-pf-slot="hub-grid"
+    >
       {groups.map(({ group, href, sectionKeys }) => (
         <Link
           key={group}
           href={href}
+          data-pf-slot="hub-card"
           className={cn(pressableCardLinkClassName, 'flex min-w-0 flex-col gap-2 p-4 text-start')}
         >
-          <p className="font-semibold">{tGroups(group)}</p>
+          <p className="font-semibold" data-pf-block="title">
+            {tGroups(group)}
+          </p>
           <p className="text-xs text-[var(--pf-text-secondary)]">{tHub(`groupHint.${group}`)}</p>
           <ul className="mt-1 flex flex-col gap-0.5 text-xs text-[var(--pf-text-muted)]">
             {sectionKeys.slice(0, 4).map((key) => (

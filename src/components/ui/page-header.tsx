@@ -37,11 +37,17 @@ export function PageHeader({
 
   const inlineDescription =
     description && descriptionMode === 'inline' ? (
-      <p className="mt-1 break-words text-sm text-[var(--pf-text-secondary)]">{description}</p>
+      <p data-pf-block="description" className="mt-1 break-words text-sm text-[var(--pf-text-secondary)]">
+        {description}
+      </p>
     ) : null;
 
   return (
-    <header data-pf-page-header="" className={cn('flex min-w-0 max-w-full flex-col gap-3', className)}>
+    <header
+      data-pf-primitive="page-header"
+      data-pf-page-header=""
+      className={cn('flex min-w-0 max-w-full flex-col gap-3', className)}
+    >
       {breadcrumb}
       <div className="flex min-w-0 max-w-full flex-wrap items-start justify-between gap-3">
         {startAccessory ? (
@@ -51,6 +57,7 @@ export function PageHeader({
           >
             <div className="flex min-w-0 flex-1 items-start gap-1.5">
               <h1
+                data-pf-block="title"
                 dir="auto"
                 className="min-w-0 flex-1 truncate text-start text-xl font-semibold sm:text-2xl"
               >
@@ -65,15 +72,22 @@ export function PageHeader({
         ) : (
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-start gap-1.5">
-              <h1 className="min-w-0 flex-1 break-words text-xl font-semibold sm:text-2xl">{title}</h1>
+              <h1 data-pf-block="title" className="min-w-0 flex-1 break-words text-xl font-semibold sm:text-2xl">
+                {title}
+              </h1>
               {titleInfo}
             </div>
             {inlineDescription}
-            {meta ? <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">{meta}</div> : null}
+            {meta ? (
+              <div data-pf-block="meta" className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+                {meta}
+              </div>
+            ) : null}
           </div>
         )}
         {actions ? (
           <div
+            data-pf-block="actions"
             data-pf-page-actions=""
             className="flex min-w-0 w-full max-w-full flex-wrap items-center gap-2 sm:w-auto sm:max-w-[min(100%,28rem)] sm:justify-end lg:max-w-none"
           >
@@ -84,7 +98,11 @@ export function PageHeader({
       {startAccessory && (inlineDescription || meta) ? (
         <div className="min-w-0 max-w-full">
           {inlineDescription}
-          {meta ? <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">{meta}</div> : null}
+          {meta ? (
+            <div data-pf-block="meta" className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+              {meta}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </header>

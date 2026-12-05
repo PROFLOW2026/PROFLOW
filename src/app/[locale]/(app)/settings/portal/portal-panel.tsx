@@ -107,7 +107,7 @@ function GrantTable({
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-3 min-w-0 max-w-full" data-pf-block="table">
       <ResponsiveTable
         items={grants}
         getRowKey={(grant) => grant.id}
@@ -1077,7 +1077,9 @@ export function PortalGrantsPanel({
       </div>
 
       <section className="flex min-w-0 flex-col gap-6">
-        <h2 className="text-base font-semibold">{t('customerSection')}</h2>
+        <h2 className="text-base font-semibold" data-pf-block="title">
+          {t('customerSection')}
+        </h2>
 
         {canEdit ? (
           <section className="min-w-0 rounded-lg border border-[var(--pf-border-default)] p-4">
@@ -1197,7 +1199,9 @@ export function PortalGrantsPanel({
 
       <section className="flex min-w-0 flex-col gap-6 border-t border-[var(--pf-border-default)] pt-8">
         <div>
-          <h2 className="text-base font-semibold">{t('vendorSection')}</h2>
+          <h2 className="text-base font-semibold" data-pf-block="title">
+            {t('vendorSection')}
+          </h2>
           <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">{t('vendorSubtitle')}</p>
           <p className="mt-2 text-xs text-[var(--pf-text-muted)]">{t('vendorFoundationNote')}</p>
         </div>

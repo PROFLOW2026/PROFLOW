@@ -57,7 +57,11 @@ export async function RecognizedCostBreakdownView({
         <CardHeader>
           <CardTitle className="min-w-0 text-base">{t('totalTitle')}</CardTitle>
         </CardHeader>
-        <CardContent className="flex min-w-0 flex-wrap gap-6">
+        <CardContent
+          data-pf-slot="kpi-grid"
+          data-pf-block="metrics"
+          className="flex min-w-0 flex-wrap gap-6"
+        >
           <div>
             <p className="text-xs text-[var(--pf-text-secondary)]">{t('columnNet')}</p>
             <MoneyText value={data.totalNet} className="text-lg font-semibold" />
@@ -82,6 +86,7 @@ export async function RecognizedCostBreakdownView({
         items={data.lines}
         getRowKey={(line) => line.id}
         desktop={
+          <div data-pf-block="table" className="min-w-0 max-w-full">
           <MainAppTableShell>
             <Table>
               <TableHeader>
@@ -116,6 +121,7 @@ export async function RecognizedCostBreakdownView({
               </TableBody>
             </Table>
           </MainAppTableShell>
+          </div>
         }
         renderMobileCard={(line) => (
           <RecognizedMobileCard

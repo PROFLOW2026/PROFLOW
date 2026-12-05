@@ -25,7 +25,7 @@ export function EmployeeProjectSearch({ projects }: { projects: readonly Project
   }, [normalized, projects.length]);
 
   return (
-    <label className="relative block">
+    <label className="relative block" data-pf-region="employee">
       <span className="mb-1.5 block text-xs font-semibold text-[var(--pf-text-secondary)]">
         {t('projectSearchLabel')}
       </span>

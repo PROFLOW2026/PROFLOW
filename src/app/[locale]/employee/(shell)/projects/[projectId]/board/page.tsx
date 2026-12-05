@@ -89,7 +89,7 @@ export default async function EmployeeProjectBoardPage({ params }: PageProps) {
   }
 
   return (
-    <EmployeeProjectBoardShell
+    <div data-pf-region="employee"><EmployeeProjectBoardShell
       projectId={projectId}
       projectName={data.overview.displayName}
       buckets={data.buckets}
@@ -102,6 +102,6 @@ export default async function EmployeeProjectBoardPage({ params }: PageProps) {
         moveTask: moveTaskAction,
         getTaskDetail: getTaskDetailAction,
       }}
-    />
+    /></div>
   );
 }

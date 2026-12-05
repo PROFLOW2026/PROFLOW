@@ -5,7 +5,9 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const AUTH_HEALTH = process.env.E2E_AUTH_HEALTH_URL ?? 'http://127.0.0.1:55321/health';
+const AUTH_PORT = process.env.E2E_AUTH_PORT ?? '55321';
+const AUTH_HEALTH =
+  process.env.E2E_AUTH_HEALTH_URL ?? `http://127.0.0.1:${AUTH_PORT}/health`;
 const MAX_WAIT_MS = Number(process.env.E2E_HARNESS_WAIT_MS ?? 240_000);
 const SETTLE_MS = Number(process.env.E2E_HARNESS_SETTLE_MS ?? 3_000);
 

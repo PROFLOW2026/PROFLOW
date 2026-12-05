@@ -43,7 +43,7 @@ export default async function EmployeeNewMeetingPage({
 
   return (
     <WithAppClientMessages extra={['tasks']}>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6" data-pf-region="employee">
         <PageHeader
           title={t('meetings.form.createMeetingTitle')}
           description={t('meetings.pageDescription')}

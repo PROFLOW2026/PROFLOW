@@ -26,7 +26,7 @@ export default async function EmployeeMeetingsPage() {
 
   if (!payload?.data) {
     return (
-      <ul className={employeeListPanelClass}>
+      <ul data-pf-region="employee" className={employeeListPanelClass}>
         <li className="px-4 py-6 text-center text-sm text-[var(--pf-text-secondary)]">{t('empty')}</li>
       </ul>
     );
@@ -35,7 +35,7 @@ export default async function EmployeeMeetingsPage() {
   const { data, canManage } = payload;
 
   return (
-    <div className="space-y-4">
+    <div data-pf-region="employee" className="space-y-4">
       {canManage ? (
         <Link href="/employee/meetings/new" className={employeePrimaryButtonClass}>
           {tCommon('actions.create')}

@@ -25,6 +25,11 @@ export default async function ContractorResetPasswordPage({
     return <ContractorLinkProblem message={t(`errors.link_${inspection?.reason ?? 'invalid'}`)} />;
   }
   return (
-    <ContractorSetPasswordForm action={contractorResetPasswordAction} token={token} username={inspection.username} mode="reset" />
+    <ContractorSetPasswordForm
+      action={contractorResetPasswordAction}
+      token={token}
+      username={inspection.username}
+      mode="reset"
+    />
   );
 }

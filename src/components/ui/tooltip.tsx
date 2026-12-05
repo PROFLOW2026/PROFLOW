@@ -7,7 +7,12 @@ import { cn } from '@/shared/ui/cn';
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 export const Tooltip = TooltipPrimitive.Root;
-export const TooltipTrigger = TooltipPrimitive.Trigger;
+export const TooltipTrigger = React.forwardRef<
+  React.ElementRef<typeof TooltipPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Trigger>
+>(function TooltipTrigger(props, ref) {
+  return <TooltipPrimitive.Trigger ref={ref} data-pf-slot="control" {...props} />;
+});
 
 export const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,
@@ -26,6 +31,7 @@ export const TooltipContent = React.forwardRef<
           className,
         )}
         {...props}
+        data-pf-primitive="tooltip"
       />
     </TooltipPrimitive.Portal>
   );

@@ -69,7 +69,7 @@ export function EmployeeCredentialsShareDialog({
   const smsHref = buildSmsShareUrl(normalizeWhatsAppPhone(employeePhone), message);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <div data-pf-region="employee"><Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent closeLabel={tCommon('actions.close')} className="w-full min-w-0 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('shareDialogTitle')}</DialogTitle>
@@ -128,6 +128,6 @@ export function EmployeeCredentialsShareDialog({
           />
         </DialogBody>
       </DialogContent>
-    </Dialog>
+    </Dialog></div>
   );
 }

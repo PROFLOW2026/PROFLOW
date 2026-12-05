@@ -36,7 +36,7 @@ export default async function ReceivedExpensesPage() {
   });
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="finance">
       <PageHeader
         title={t('received.title')}
         description={t('received.subtitle')}

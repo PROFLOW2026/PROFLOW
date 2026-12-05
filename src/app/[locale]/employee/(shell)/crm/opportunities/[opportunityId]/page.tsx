@@ -6,5 +6,5 @@ export default async function EmployeeOpportunityDetailPage({
   params: Promise<{ opportunityId: string }>;
 }) {
   const { opportunityId } = await params;
-  return <CrmOpportunityDetailView opportunityId={opportunityId} surface="employee" />;
+  return <div data-pf-region="employee"><CrmOpportunityDetailView opportunityId={opportunityId} surface="employee" /></div>;
 }

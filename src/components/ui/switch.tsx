@@ -22,6 +22,8 @@ export const Switch = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-primitive="switch"
+      data-pf-slot="control"
     >
       <SwitchPrimitive.Thumb
         className={cn(

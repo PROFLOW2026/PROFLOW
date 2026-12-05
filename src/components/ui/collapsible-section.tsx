@@ -61,6 +61,7 @@ export function CollapsibleSection({
     <section
       id={id}
       className={cn('min-w-0 max-w-full rounded-lg border border-[var(--pf-border-default)]', className)}
+      data-pf-primitive="collapsible"
     >
       <div className="flex min-w-0 max-w-full items-stretch">
         <button
@@ -68,10 +69,16 @@ export function CollapsibleSection({
           className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-start"
           aria-expanded={open}
           aria-controls={panelId}
+          data-pf-slot="control"
           onClick={() => setOpen(!open)}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="break-words text-sm font-medium text-[var(--pf-text-primary)]">{title}</span>
+            <span
+              className="break-words text-sm font-medium text-[var(--pf-text-primary)]"
+              data-pf-block="title"
+            >
+              {title}
+            </span>
             {!open && summary ? (
               <span className="truncate text-xs text-[var(--pf-text-secondary)]">{summary}</span>
             ) : null}
@@ -87,6 +94,7 @@ export function CollapsibleSection({
         {!open && collapsedActions ? (
           <div
             className="flex shrink-0 items-center gap-2 pe-3"
+            data-pf-block="actions"
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
           >

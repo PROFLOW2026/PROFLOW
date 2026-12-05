@@ -72,7 +72,7 @@ export default async function TimesheetsListPage({
   });
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader title={t('timesheets.title')} />
       <MainAppSection>
         <WorkforceSubNav active="timesheets" />

@@ -16,6 +16,7 @@ const PUBLIC_ASSET_ROOTS = new Set([
   'cad',
   'cad-workers',
   'icons',
+  'theme',
   'pdf.worker.min.mjs',
   'sw.js',
   'manifest.webmanifest',

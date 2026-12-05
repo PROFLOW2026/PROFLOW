@@ -40,7 +40,7 @@ export default async function ContractorEventPage({
     );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-pf-region="contractor">
       <PageHeader
         breadcrumb={
           <Link

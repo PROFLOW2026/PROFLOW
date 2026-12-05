@@ -11,9 +11,9 @@ export default async function EmployeeAgreementChangesPage({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.CONTRACTOR_VIEW);
   return (
-    <AgreementChangesScreen
+    <div data-pf-region="employee"><AgreementChangesScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

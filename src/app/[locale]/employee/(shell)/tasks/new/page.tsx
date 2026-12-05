@@ -38,7 +38,7 @@ export default async function EmployeeCreateTaskPage({ searchParams }: PageProps
     : null;
 
   return (
-    <div className={employeePageStackClass}>
+    <div className={employeePageStackClass} data-pf-region="employee">
       <h1 className={employeeSectionTitleClass}>{t('formTitle')}</h1>
       <div className={cn(employeePanelClass)}>
         <EmployeeTaskCreateFields

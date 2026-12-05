@@ -23,7 +23,7 @@ export async function FinancialsOverviewView({
   const tRange = await getTranslations('common.dateRange');
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div data-pf-region="finance" className="flex min-w-0 flex-col gap-6">
       <DateRangeGetForm
         today={data.today}
         defaultFrom={data.period.fromDate}
@@ -44,8 +44,8 @@ export async function FinancialsOverviewView({
       />
 
       <section className="flex min-w-0 flex-col gap-3">
-        <h2 className="text-base font-semibold">{t('costsTitle')}</h2>
-        <div data-pf-slot="kpi-grid" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <h2 data-pf-block="title" className="text-base font-semibold">{t('costsTitle')}</h2>
+        <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <OverviewKpiCard
             title={t('recognizedActual')}
             hint={t('recognizedActualHint')}
@@ -92,8 +92,8 @@ export async function FinancialsOverviewView({
       </section>
 
       <section className="flex min-w-0 flex-col gap-3">
-        <h2 className="text-base font-semibold">{t('revenueTitle')}</h2>
-        <div data-pf-slot="kpi-grid" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <h2 data-pf-block="title" className="text-base font-semibold">{t('revenueTitle')}</h2>
+        <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <OverviewKpiCard
             title={t('billed')}
             hint={t('billedHint')}
@@ -133,8 +133,8 @@ export async function FinancialsOverviewView({
 
       {data.upcomingCashOut ? (
         <section className="flex min-w-0 flex-col gap-3">
-          <h2 className="text-base font-semibold">{t('cashOutTitle')}</h2>
-          <div data-pf-slot="kpi-grid" className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <h2 data-pf-block="title" className="text-base font-semibold">{t('cashOutTitle')}</h2>
+          <div data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 sm:grid-cols-2">
             <OverviewKpiCard
               title={t('upcomingCashOut')}
               hint={t('upcomingCashOutHint')}

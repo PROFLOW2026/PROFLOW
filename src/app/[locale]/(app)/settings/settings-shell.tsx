@@ -24,14 +24,16 @@ export async function SettingsPageShell({
   );
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="settings">
       <PageHeader title={title} description={description} className="gap-2" />
       <MainAppSection>
         <div className="flex w-full min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
-          <aside className="w-full min-w-0 shrink-0 lg:w-56">
+          <aside className="w-full min-w-0 shrink-0 lg:w-56" data-pf-slot="sidebar">
             <SettingsNavShell items={navItems} />
           </aside>
-          <div className="min-w-0 max-w-full flex-1">{children}</div>
+          <div className="min-w-0 max-w-full flex-1" data-pf-block="content">
+            {children}
+          </div>
         </div>
       </MainAppSection>
     </MainAppPage>

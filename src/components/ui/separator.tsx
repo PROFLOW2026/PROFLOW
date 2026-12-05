@@ -19,6 +19,7 @@ export const Separator = React.forwardRef<
         className,
       )}
       {...props}
+      data-pf-primitive="separator"
     />
   );
 });

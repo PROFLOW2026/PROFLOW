@@ -43,7 +43,7 @@ export default async function ContractorPortalWorkHubPage() {
     .filter((block) => block.links.length > 0);
 
   return (
-    <div className={portalPageStackClass}>
+    <div data-pf-region="contractor" className={portalPageStackClass}>
       <header className={portalPageHeaderClass}>
         <h1 className={portalPageTitleClass}>{t('nav.work')}</h1>
         <p className={portalPageSubtitleClass}>{t('hub.work.subtitle')}</p>

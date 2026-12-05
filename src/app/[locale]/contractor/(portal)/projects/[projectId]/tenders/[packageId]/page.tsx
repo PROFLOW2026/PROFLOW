@@ -28,7 +28,7 @@ export default async function ContractorTenderDetailPage({
 
   return (
     <WithPortalClientMessages extra={['awards', 'subcontracts']}>
-      <div className="flex flex-col gap-4 pb-6">
+      <div className="flex flex-col gap-4 pb-6" data-pf-region="contractor">
         <PageHeader
           title={pkg.title}
           description={

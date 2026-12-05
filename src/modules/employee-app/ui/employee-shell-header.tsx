@@ -34,7 +34,7 @@ export function EmployeeShellHeader() {
   }
 
   return (
-    <header className="-mx-4 mb-5 border-b border-[var(--pf-border-default)] bg-[var(--pf-bg-page)] px-4 pb-3 pt-0.5 md:-mx-6 md:px-6">
+    <header data-pf-region="employee" className="-mx-4 mb-5 border-b border-[var(--pf-border-default)] bg-[var(--pf-bg-page)] px-4 pb-3 pt-0.5 md:-mx-6 md:px-6">
       <div className="flex items-center gap-2">
         {header.showBack ? (
           <button

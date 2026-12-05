@@ -146,11 +146,11 @@ export async function EmployeeProjectHubNav({
   const visible = links.filter((link) => link.visible);
 
   return (
-    <nav className="grid gap-2 sm:grid-cols-2" aria-label={t('hub.navAriaLabel')}>
+    <nav className="grid gap-2 sm:grid-cols-2" aria-label={t('hub.navAriaLabel')} data-pf-region="employee">
       {visible.map((link) => {
         const Icon = iconForHref(link.href);
         return (
-          <Link key={link.href} href={link.href} className={employeeHubCardClass}>
+          <Link key={link.href} href={link.href} className={employeeHubCardClass} data-pf-region="employee">
             <span className="flex min-w-0 items-center gap-3">
               <span className={employeeIconTileClass} aria-hidden>
                 <Icon className="size-4" />

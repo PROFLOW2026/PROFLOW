@@ -32,7 +32,7 @@ export default async function EmployeeVendorDetailPage({
   const inactive = Boolean(vendor.archivedAt) || vendor.status === 'inactive';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pf-region="employee">
       <Link
         href="/employee/vendors"
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

@@ -291,26 +291,30 @@ export function ExpensesOrgListView({
 
   if (scopeEmpty && items.length === 0 && !hasActiveFilters(initialFilters)) {
     return (
-      <EmptyState
-        icon={Receipt}
-        title={t('list.scopeLimited.title')}
-        description={t('list.scopeLimited.description')}
-      />
+      <div data-pf-region="finance">
+        <EmptyState
+          icon={Receipt}
+          title={t('list.scopeLimited.title')}
+          description={t('list.scopeLimited.description')}
+        />
+      </div>
     );
   }
 
   if (items.length === 0 && !hasActiveFilters(initialFilters)) {
     return (
-      <EmptyState
-        icon={Receipt}
-        title={t('list.empty.title')}
-        description={t('list.empty.description')}
-        action={
-          <Button asChild>
-            <Link href={`${routeBase}/new`}>{t('list.empty.action')}</Link>
-          </Button>
-        }
-      />
+      <div data-pf-region="finance">
+        <EmptyState
+          icon={Receipt}
+          title={t('list.empty.title')}
+          description={t('list.empty.description')}
+          action={
+            <Button asChild>
+              <Link href={`${routeBase}/new`}>{t('list.empty.action')}</Link>
+            </Button>
+          }
+        />
+      </div>
     );
   }
 
@@ -325,7 +329,7 @@ export function ExpensesOrgListView({
   });
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div data-pf-region="finance" className="flex min-w-0 flex-col gap-3">
         {scopeLimited && !scopeEmpty ? (
         <div
           role="status"
@@ -536,6 +540,7 @@ export function ExpensesOrgListView({
         <p className="text-sm text-[var(--pf-text-muted)]">{tCommon('states.noResults')}</p>
       ) : (
         <>
+          <div data-pf-block="table" className="min-w-0 max-w-full">
           <ResponsiveTable
             items={items}
             getRowKey={(expense) => expense.id}
@@ -752,6 +757,7 @@ export function ExpensesOrgListView({
               );
             }}
           />
+          </div>
 
           {pageCount > 1 ? (
             <Pagination

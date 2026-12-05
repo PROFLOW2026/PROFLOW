@@ -25,6 +25,7 @@ export function LandingHeader() {
     <header
       className="sticky top-0 z-40 border-b border-[var(--pf-border-default)] bg-[color-mix(in_srgb,var(--pf-bg-surface)_92%,transparent)] backdrop-blur-md"
       data-pf-landing-header
+      data-pf-slot="marketing-header"
     >
       <div className="mx-auto flex h-16 w-full min-w-0 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Link

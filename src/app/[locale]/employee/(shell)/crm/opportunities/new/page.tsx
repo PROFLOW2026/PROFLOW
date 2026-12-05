@@ -8,10 +8,10 @@ export default async function EmployeeNewOpportunityPage({
 }) {
   const params = await searchParams;
   return (
-    <CrmNewOpportunityView
+    <div data-pf-region="employee"><CrmNewOpportunityView
       surface="employee"
       searchParams={params}
       createOpportunityAction={employeeCreateOpportunityAction}
-    />
+    /></div>
   );
 }

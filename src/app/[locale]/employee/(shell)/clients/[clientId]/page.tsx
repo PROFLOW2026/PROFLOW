@@ -7,11 +7,11 @@ interface PageProps {
 export default async function EmployeeClientDetailPage({ params }: PageProps) {
   const { locale, clientId } = await params;
   return (
-    <ClientsOrgDetailPage
+    <div data-pf-region="employee"><ClientsOrgDetailPage
       clientId={clientId}
       routeBase="/employee/clients"
       surface="employee"
       locale={locale}
-    />
+    /></div>
   );
 }

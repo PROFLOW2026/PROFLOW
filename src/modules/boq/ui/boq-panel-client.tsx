@@ -310,7 +310,7 @@ export function BoqPanelClient({
       ) : null}
 
       {permissions.showAmounts ? (
-        <section data-pf-slot="kpi-grid" className="grid min-w-0 gap-3 rounded-md border border-[var(--pf-border-default)] p-3 sm:grid-cols-2">
+        <section data-pf-slot="kpi-grid" data-pf-block="metrics" className="grid min-w-0 gap-3 rounded-md border border-[var(--pf-border-default)] p-3 sm:grid-cols-2">
           <div data-pf-slot="kpi-card" className="min-w-0 text-start">
             <p className="text-xs text-[var(--pf-text-muted)]">{t('totals.original')}</p>
             <p className="text-lg font-semibold">
@@ -412,7 +412,7 @@ export function BoqPanelClient({
         {filtered.length === 0 ? (
           <p className="text-sm text-[var(--pf-text-secondary)]">{t('nodes.empty')}</p>
         ) : (
-          <ul className="flex min-w-0 flex-col gap-2">
+          <ul className="flex min-w-0 flex-col gap-2" data-pf-block="table">
             {filtered.map(({ node, depth }) => (
               <li
                 key={node.id}

@@ -1,9 +1,12 @@
 import { isDemoEntryEnabled } from '@/modules/demo/application/flags';
 import dynamic from 'next/dynamic';
+import { cookies } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/button';
 import { marketingScreenshotSrc } from '@/modules/marketing/domain/marketing-screenshots';
 import { Link } from '@/shared/i18n/navigation';
+import { DS_COOKIE_NAME, isDsFlagEnabled, resolveProductDs } from '@/shared/theme/ds/resolve';
+import { DsMotionAccentLazy } from './ds-motion-accent-lazy';
 import { LandingFooter } from './landing-footer';
 import { LandingHeader } from './landing-header';
 import { ScreenshotFrame } from './screenshot-frame';
@@ -26,6 +29,9 @@ const LandingFaq = dynamic(() => import('./landing-faq').then((mod) => mod.Landi
  * Authenticated users never reach this tree - locale root branches first.
  */
 export async function PublicHomepage() {
+  const cookieStore = await cookies();
+  const showMotionC =
+    resolveProductDs(cookieStore.get(DS_COOKIE_NAME)?.value, isDsFlagEnabled()) === 'c';
   const [t, locale] = await Promise.all([getTranslations('marketing'), getLocale()]);
   const shot = (file: string) => marketingScreenshotSrc(locale, file);
 
@@ -41,7 +47,11 @@ export async function PublicHomepage() {
   const audienceChips = t.raw('audience.chips') as string[];
 
   return (
-    <div className="min-h-dvh min-w-0 max-w-full bg-[var(--pf-bg-page)]" data-pf-public-homepage>
+    <div
+      className="min-h-dvh min-w-0 max-w-full bg-[var(--pf-bg-page)]"
+      data-pf-region="marketing"
+      data-pf-public-homepage
+    >
       <LandingHeader />
 
       <main id="main">
@@ -50,12 +60,14 @@ export async function PublicHomepage() {
           id="hero"
           className="relative overflow-hidden bg-[linear-gradient(180deg,var(--pf-bg-surface)_0%,var(--pf-bg-page)_100%)]"
           aria-labelledby="landing-hero-heading"
+          data-pf-block="hero"
           data-pf-landing-section="hero"
         >
           <div
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_85%_20%,color-mix(in_srgb,var(--pf-teal-600)_12%,transparent),transparent_55%)]"
             aria-hidden
           />
+          {showMotionC ? <DsMotionAccentLazy /> : null}
           <div className="relative mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[0.95fr_1.15fr] lg:items-center lg:gap-12 lg:px-8 lg:py-16">
             <div className="min-w-0">
               <p className="mb-3 text-2xl font-bold tracking-tight text-[var(--pf-text-brand)] sm:text-[1.75rem]">
@@ -63,6 +75,7 @@ export async function PublicHomepage() {
               </p>
               <h1
                 id="landing-hero-heading"
+                data-pf-block="title"
                 className="max-w-[14em] text-[1.85rem] font-bold leading-tight tracking-tight text-[var(--pf-text-primary)] sm:text-4xl lg:text-[2.65rem]"
               >
                 {t('hero.title')}
@@ -70,7 +83,10 @@ export async function PublicHomepage() {
               <p className="mt-4 max-w-[36em] text-base leading-relaxed text-[var(--pf-text-secondary)] sm:text-lg">
                 {t('hero.subtitle')}
               </p>
-              <div className="mt-6 flex w-full max-w-md flex-col gap-3 sm:max-w-none sm:flex-row sm:flex-wrap">
+              <div
+                className="mt-6 flex w-full max-w-md flex-col gap-3 sm:max-w-none sm:flex-row sm:flex-wrap"
+                data-pf-slot="cta-row"
+              >
                 <Button asChild size="lg" className="min-h-12 w-full sm:w-auto">
                   <Link href="/sign-in">{t('hero.primaryCta')}</Link>
                 </Button>
@@ -275,7 +291,7 @@ export async function PublicHomepage() {
               ))}
             </ul>
 
-            <div className="mt-8">
+            <div className="mt-8" data-pf-slot="cta-row">
               <Button asChild size="lg" className="min-h-12 w-full sm:w-auto">
                 <Link href="/sign-in">{t('financial.cta')}</Link>
               </Button>
@@ -493,10 +509,12 @@ export async function PublicHomepage() {
           className="bg-[linear-gradient(145deg,var(--pf-teal-900),var(--pf-teal-700))]"
           aria-labelledby="landing-final-heading"
           data-pf-landing-section="final-cta"
+          data-pf-block="cta"
         >
           <div className="mx-auto w-full max-w-3xl px-4 py-14 text-center sm:px-6 sm:py-16 lg:px-8">
             <h2
               id="landing-final-heading"
+              data-pf-block="title"
               className="text-2xl font-bold tracking-tight text-white sm:text-[1.85rem]"
             >
               {t('finalCta.title')}
@@ -504,7 +522,7 @@ export async function PublicHomepage() {
             <p className="mx-auto mt-3 max-w-[36em] text-[0.975rem] leading-relaxed text-white/90">
               {t('finalCta.body')}
             </p>
-            <div className="mt-8 flex justify-center">
+            <div className="mt-8 flex justify-center" data-pf-slot="cta-row">
               <Button
                 asChild
                 size="lg"

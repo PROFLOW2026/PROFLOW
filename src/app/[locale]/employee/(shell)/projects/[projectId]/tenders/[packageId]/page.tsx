@@ -11,9 +11,9 @@ export default async function EmployeeTenderPackagePage({
   const projectId = resolved.projectId;
   await requireProjectCapabilityPage(projectId, PROJECT_CAPABILITIES.PROJECT_VIEW);
   return (
-    <TenderPackageScreen
+    <div data-pf-region="employee"><TenderPackageScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

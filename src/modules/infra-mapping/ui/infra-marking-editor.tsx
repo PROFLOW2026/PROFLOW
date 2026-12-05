@@ -259,9 +259,14 @@ export function InfraMarkingEditor({
   if (failed) return <Alert tone="danger">{INFRA_TEXT.retry}</Alert>;
 
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="infra-marking-editor">
+    <div data-pf-region="field" className="flex min-w-0 flex-col gap-3" data-testid="infra-marking-editor">
       <p className="text-xs text-[var(--pf-text-secondary)]">{INFRA_TEXT.marks.hint}</p>
-      <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label={INFRA_TEXT.gallery.marksTitle}>
+      <div
+        data-pf-slot="viewer-toolbar"
+        className="flex flex-wrap items-center gap-1"
+        role="toolbar"
+        aria-label={INFRA_TEXT.gallery.marksTitle}
+      >
         {TOOLS.map(({ kind, label, icon: Icon }) => (
           <Button
             key={kind}
@@ -306,7 +311,10 @@ export function InfraMarkingEditor({
           />
         ))}
       </div>
-      <div className="relative w-full overflow-hidden rounded-md border border-[var(--pf-border-default)] bg-(--pf-lit-black)">
+      <div
+        data-pf-engine-island="classic"
+        className="relative w-full overflow-hidden rounded-md border border-[var(--pf-border-default)] bg-(--pf-lit-black)"
+      >
         {!ready ? <Loader2 className="absolute start-1/2 top-1/2 size-6 -translate-x-1/2 animate-spin text-(--pf-lit-white)" aria-hidden /> : null}
         <canvas
           ref={canvasRef}

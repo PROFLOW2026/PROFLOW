@@ -53,7 +53,7 @@ export function EmployeeProjectBoardShell({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-pf-region="employee">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--pf-border-default)] pb-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--pf-accent)]">

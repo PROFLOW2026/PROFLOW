@@ -15,9 +15,9 @@ export default async function EmployeeProjectCostControlPage({
     { mode: 'any' },
   );
   return (
-    <ProjectCostControlScreen
+    <div data-pf-region="employee"><ProjectCostControlScreen
       params={Promise.resolve(resolved)}
       surfaceRoot={`/employee/projects/${projectId}`}
-    />
+    /></div>
   );
 }

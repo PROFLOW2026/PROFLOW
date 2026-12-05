@@ -39,7 +39,7 @@ export default async function EmployeeNotificationsPage() {
   }
 
   return (
-    <div className={employeePageStackClass}>
+    <div data-pf-region="employee" className={employeePageStackClass}>
       <header className="space-y-1">
         <h1 className="text-xl font-bold">{t('title')}</h1>
         <p className="text-sm text-[var(--pf-text-secondary)]">{t('pageDescription')}</p>

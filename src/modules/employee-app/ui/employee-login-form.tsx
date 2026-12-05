@@ -34,10 +34,12 @@ export function EmployeeLoginForm({ defaultUsername = '' }: { defaultUsername?: 
           return;
         }
         setPinError(null);
-      }}
+      }} data-pf-region="employee"
     >
       <div>
-        <h1 className="text-2xl font-bold">{t('title')}</h1>
+        <h1 className="text-2xl font-bold" data-pf-block="title">
+          {t('title')}
+        </h1>
         <p className="mt-2 text-sm text-[var(--pf-text-secondary)]">{t('hint')}</p>
       </div>
       {pinError || state.error ? <Alert tone="danger">{pinError ?? state.error}</Alert> : null}

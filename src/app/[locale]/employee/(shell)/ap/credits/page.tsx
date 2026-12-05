@@ -42,7 +42,7 @@ export default async function EmployeeApCreditsPage() {
   if (!credits) notFound();
 
   return (
-    <div className="space-y-4">
+    <div data-pf-region="employee" className="space-y-4">
       <Link
         href="/employee/ap"
         className="inline-flex text-sm text-[var(--pf-text-secondary)] hover:text-[var(--pf-text)]"

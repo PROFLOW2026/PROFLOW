@@ -83,7 +83,7 @@ export default async function EmployeesPage({
   const orgFrameworkConfigured = Boolean(laborDefaults?.standardHoursPerDay);
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader
         title={t('title')}
         actions={

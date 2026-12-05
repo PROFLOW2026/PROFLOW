@@ -43,7 +43,7 @@ export default async function EmployeeHoursNewPage({
   });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" data-pf-region="employee">
       <p className="text-sm text-[var(--pf-text-secondary)]">{t('time.quickLogDescription')}</p>
       <TimeEntryForm
         action={createTimeEntryAction}

@@ -610,7 +610,7 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
 
       {data.projectTableRows.length > 0 && showDashboardUi(data, 'owner.projectProfitTable') ? (
         <section className="min-w-0 max-w-full">
-          <h2 className="mb-2 text-sm font-semibold">{t('ownerHeadline.projectTableTitle')}</h2>
+          <h2 data-pf-block="title" className="mb-2 text-sm font-semibold">{t('ownerHeadline.projectTableTitle')}</h2>
           <p className="mb-2 text-sm text-[var(--pf-text-secondary)]">
             {tCommon('pagination.showing', {
               from: data.projectTableShowing.from,
@@ -622,7 +622,7 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
             items={[...data.projectTableRows]}
             getRowKey={(row) => row.projectId}
             desktop={
-              <div className="overflow-x-auto rounded-lg border border-[var(--pf-border-default)]">
+              <div data-pf-block="table" className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-[var(--pf-border-default)]">
                 <Table>
                   <TableHeader>
                     <TableRow>

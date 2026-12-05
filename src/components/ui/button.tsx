@@ -68,6 +68,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
         ref={ref}
         className={cn(buttonVariants({ variant, size, block }), className)}
         {...props}
+        data-pf-primitive="button"
         data-pf-slot="control"
         data-size={size ?? 'md'}
       >
@@ -86,6 +87,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       aria-busy={loading || undefined}
       data-loading={loading ? '' : undefined}
       {...props}
+      data-pf-primitive="button"
       data-pf-slot="control"
       data-size={size ?? 'md'}
     >

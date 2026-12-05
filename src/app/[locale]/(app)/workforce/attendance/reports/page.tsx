@@ -37,7 +37,7 @@ export default async function AttendanceReportsPage() {
   if (!defaultMonth) notFound();
 
   return (
-    <MainAppPage>
+    <MainAppPage data-pf-region="people">
       <PageHeader title={t('title')} description={t('description')} />
       <MainAppReportWorkspace
         catalog={null}
