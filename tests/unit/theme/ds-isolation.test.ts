@@ -100,6 +100,6 @@ describe('design-system CSS isolation gates', () => {
     expect(resolveProductDs('nonsense', true)).toBe('off');
     expect(resolveProductDs(null, true)).toBe('off');
     expect(dsStylesheetPath('off')).toBeNull();
-    expect(dsStylesheetPath('a')).toBe('/theme/ds/a');
+    expect(dsStylesheetPath('a')).toBe('/theme/ds/a.css');
   });
 });

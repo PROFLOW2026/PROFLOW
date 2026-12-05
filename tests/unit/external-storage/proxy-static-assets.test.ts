@@ -30,9 +30,9 @@ describe('proxy static asset exclusions', () => {
   });
 
   it('does not locale-redirect DS design stylesheets', () => {
-    expect(proxyMatches('/theme/ds/a')).toBe(false);
-    expect(proxyMatches('/theme/ds/b')).toBe(false);
-    expect(proxyMatches('/theme/ds/c')).toBe(false);
+    expect(proxyMatches('/theme/ds/a.css')).toBe(false);
+    expect(proxyMatches('/theme/ds/b.css')).toBe(false);
+    expect(proxyMatches('/theme/ds/c.css')).toBe(false);
   });
 
   it('does not reserve a matcher exclusion for a missing employee manifest', () => {

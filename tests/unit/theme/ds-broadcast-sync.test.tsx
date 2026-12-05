@@ -32,7 +32,7 @@ describe('ds broadcast', () => {
   });
 
   it('removes the stylesheet when the design is off', () => {
-    document.head.innerHTML = '<link data-pf-ds-sheet href="/theme/ds/a" rel="stylesheet" />';
+    document.head.innerHTML = '<link data-pf-ds-sheet href="/theme/ds/a.css" rel="stylesheet" />';
     applyDsToDocument('off');
     expect(document.documentElement.dataset.pfDs).toBe('off');
     expect(document.head.querySelector('link[data-pf-ds-sheet]')).toBeNull();
@@ -61,7 +61,7 @@ describe('ds broadcast', () => {
     });
     expect(heard).toEqual([{ ds: 'b' }]);
     expect(document.documentElement.dataset.pfDs).toBe('b');
-    expect(document.head.querySelector('link[data-pf-ds-sheet]')?.getAttribute('href')).toBe('/theme/ds/b');
+    expect(document.head.querySelector('link[data-pf-ds-sheet]')?.getAttribute('href')).toBe('/theme/ds/b.css');
     expect(document.cookie).toContain('pf-ui-design=v9');
     BroadcastChannel.prototype.postMessage = original;
   });

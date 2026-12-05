@@ -20,5 +20,6 @@ export function resolveProductDs(raw: string | null | undefined, flagOn: boolean
 /** Null when DS is off, so the document does not request a design stylesheet. */
 export function dsStylesheetPath(ds: DsPreference): string | null {
   if (ds === 'off') return null;
-  return `/theme/ds/${ds}`;
+  // Static public assets (not an App Router route) — keeps Vercel under the 2048-route cap.
+  return `/theme/ds/${ds}.css`;
 }

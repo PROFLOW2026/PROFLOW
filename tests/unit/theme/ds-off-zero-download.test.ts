@@ -9,7 +9,7 @@ describe('ds off does not request a stylesheet', () => {
   });
 
   it('returns a path only for an active design', () => {
-    expect(dsStylesheetPath(resolveProductDs('b', true))).toBe('/theme/ds/b');
+    expect(dsStylesheetPath(resolveProductDs('b', true))).toBe('/theme/ds/b.css');
     expect(dsStylesheetPath('off')).toBeNull();
   });
 });

@@ -41,7 +41,7 @@ export async function expectDsSheet(page: Page, ds: DsValue): Promise<void> {
   }
   await expect(page.locator(`link[data-pf-ds-sheet="${ds}"]`)).toHaveCount(1);
   const href = await page.locator(`link[data-pf-ds-sheet="${ds}"]`).getAttribute('href');
-  expect(href).toBe(`/theme/ds/${ds}`);
+  expect(href).toBe(`/theme/ds/${ds}.css`);
   // Dev / first paint can apply the sheet after the attribute is set.
   await page.waitForFunction(
     (id) => {
@@ -51,7 +51,7 @@ export async function expectDsSheet(page: Page, ds: DsValue): Promise<void> {
       const sheets = Array.from(document.styleSheets);
       return (
         link.sheet != null ||
-        sheets.some((s) => typeof s.href === 'string' && s.href.includes(`/theme/ds/${id}`))
+        sheets.some((s) => typeof s.href === 'string' && s.href.includes(`/theme/ds/${id}.css`))
       );
     },
     ds,
