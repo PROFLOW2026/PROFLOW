@@ -536,8 +536,14 @@ html[data-pf-ds='a'] [data-pf-primitive='card'] {
 
 html[data-pf-ds='a'] [data-pf-slot='table-shell'],
 html[data-pf-ds='a'] [data-pf-block='table'] {
-  margin-block-start: 1.5rem;
   border-radius: var(--pf-radius-lg);
+}
+
+html[data-pf-ds='a'] [data-pf-block='table'] > [data-pf-slot='table-shell'] {
+  margin-block-start: 0;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 
 html[data-pf-ds='a'] [data-pf-slot='table-shell'] {
@@ -578,7 +584,6 @@ html[data-pf-ds='a'] tr[aria-selected='true'] td {
     border-collapse: separate;
     border-spacing: 0;
     background: var(--pf-bg-surface);
-    border: 1px solid var(--pf-border-default);
     border-radius: var(--pf-radius-lg);
     font-size: 0.875rem;
   }
@@ -592,20 +597,21 @@ html[data-pf-ds='a'] tr[aria-selected='true'] td {
   }
 
   html[data-pf-ds='a'] :where(th) {
-    position: sticky;
-    top: var(--pf-topbar-height);
-    z-index: 1;
+    position: static;
+    top: auto;
+    z-index: auto;
     font-size: 0.75rem;
     font-weight: 500;
     letter-spacing: 0.01em;
     color: var(--pf-text-muted);
     background: var(--pf-bg-muted);
     text-align: start;
+    vertical-align: middle;
   }
 
   html[data-pf-ds='a'] :where(td) {
     border-bottom: 1px solid color-mix(in srgb, var(--pf-border-default) 75%, transparent);
-    vertical-align: top;
+    vertical-align: middle;
   }
 
   html[data-pf-ds='a'] :where(tbody tr:last-child td) {

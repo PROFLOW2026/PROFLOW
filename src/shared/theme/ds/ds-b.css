@@ -663,7 +663,7 @@ html[data-pf-ds='b'] :is(th, td) {
   padding-block: 0.3rem;
   padding-inline: 0.4rem;
   text-align: start;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 html[data-pf-ds='b'] :is(th, td).text-end,
