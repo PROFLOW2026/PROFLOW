@@ -1,15 +1,12 @@
 import { isDemoEntryEnabled } from '@/modules/demo/application/flags';
 import dynamic from 'next/dynamic';
-import { cookies } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/button';
 import { marketingScreenshotSrc } from '@/modules/marketing/domain/marketing-screenshots';
 import { Link } from '@/shared/i18n/navigation';
-import { DS_COOKIE_NAME, isDsFlagEnabled, resolveProductDs } from '@/shared/theme/ds/resolve';
-import { DsMotionAccentLazy } from './ds-motion-accent-lazy';
 import { LandingFooter } from './landing-footer';
 import { LandingHeader } from './landing-header';
-import { MarketingDsFrame } from './marketing-ds-frame';
+import { MarketingDsShield } from './marketing-ds-shield';
 import { ScreenshotFrame } from './screenshot-frame';
 
 const ProductTour = dynamic(() => import('./product-tour').then((mod) => mod.ProductTour), {
@@ -30,9 +27,6 @@ const LandingFaq = dynamic(() => import('./landing-faq').then((mod) => mod.Landi
  * Authenticated users never reach this tree - locale root branches first.
  */
 export async function PublicHomepage() {
-  const cookieStore = await cookies();
-  const showMotionC =
-    resolveProductDs(cookieStore.get(DS_COOKIE_NAME)?.value, isDsFlagEnabled()) === 'c';
   const [t, locale] = await Promise.all([getTranslations('marketing'), getLocale()]);
   const shot = (file: string) => marketingScreenshotSrc(locale, file);
 
@@ -48,12 +42,12 @@ export async function PublicHomepage() {
   const audienceChips = t.raw('audience.chips') as string[];
 
   return (
-    <MarketingDsFrame showDemo={isDemoEntryEnabled()}>
     <div
       className="min-h-dvh min-w-0 max-w-full bg-[var(--pf-bg-page)]"
       data-pf-region="marketing"
       data-pf-public-homepage
     >
+      <MarketingDsShield />
       <LandingHeader />
 
       <main id="main">
@@ -69,7 +63,6 @@ export async function PublicHomepage() {
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_85%_20%,color-mix(in_srgb,var(--pf-teal-600)_12%,transparent),transparent_55%)]"
             aria-hidden
           />
-          {showMotionC ? <DsMotionAccentLazy /> : null}
           <div className="relative mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[0.95fr_1.15fr] lg:items-center lg:gap-12 lg:px-8 lg:py-16">
             <div className="min-w-0">
               <p className="mb-3 text-2xl font-bold tracking-tight text-[var(--pf-text-brand)] sm:text-[1.75rem]">
@@ -539,6 +532,5 @@ export async function PublicHomepage() {
 
       <LandingFooter />
     </div>
-    </MarketingDsFrame>
   );
 }

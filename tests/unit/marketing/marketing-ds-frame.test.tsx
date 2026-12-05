@@ -1,11 +1,14 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarketingDsFrame } from '@/modules/marketing/ui/marketing-ds-frame';
 import { MarketingDsPicker } from '@/modules/marketing/ui/marketing-ds-picker';
+import { MarketingDsShield } from '@/modules/marketing/ui/marketing-ds-shield';
 import heMarketing from '@/locales/he-IL/marketing.json';
 import { DsProvider } from '@/shared/theme/ds/ds-provider';
 import type { DsPreference } from '@/shared/theme/ds/resolve';
@@ -42,7 +45,31 @@ function mount(ds: DsPreference) {
   );
 }
 
-describe('public marketing design picker', () => {
+describe('public marketing stays on the original page', () => {
+  it('does not mount the parked A/B/C pages or picker', () => {
+    const home = readFileSync(join(process.cwd(), 'src/modules/marketing/ui/public-homepage.tsx'), 'utf8');
+    const header = readFileSync(join(process.cwd(), 'src/modules/marketing/ui/landing-header.tsx'), 'utf8');
+    expect(home).not.toContain('MarketingDsFrame');
+    expect(home).not.toContain('MarketingDsPicker');
+    expect(home).not.toContain('DsMotionAccentLazy');
+    expect(header).not.toContain('MarketingDsPicker');
+    expect(home).toContain('MarketingDsShield');
+  });
+
+  it('keeps original tokens while the in-app design is A', () => {
+    render(
+      <DsProvider ds="a">
+        <MarketingDsShield />
+        <p>דף מקורי</p>
+      </DsProvider>,
+    );
+    expect(document.documentElement.getAttribute('data-pf-ds')).toBe('off');
+    expect(document.querySelector('link[data-pf-ds-sheet]')).toBeNull();
+    expect(screen.getByText('דף מקורי')).toBeVisible();
+  });
+});
+
+describe('parked marketing design pages', () => {
   it('keeps the original homepage when Off is selected', () => {
     mount('off');
     expect(screen.getByRole('combobox', { name: 'מערכת עיצוב' })).toHaveValue('off');

@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { applyDsToDocument } from './apply-ds-dom';
 import { writeClientDsCookie } from './cookie';
 import { DsPreferenceContext } from './ds-context';
+import { isMarketingDsHeld, subscribeMarketingDsHold } from './ds-document-hold';
 import { DS_CHANNEL_NAME, type DsPreference } from './resolve';
 
 export function DsProvider({
@@ -15,14 +16,15 @@ export function DsProvider({
 }) {
   const [ds, setDsState] = useState<DsPreference>(serverDs);
   const [seenServerDs, setSeenServerDs] = useState(serverDs);
+  const marketingHeld = useSyncExternalStore(subscribeMarketingDsHold, isMarketingDsHeld, () => false);
   if (serverDs !== seenServerDs) {
     setSeenServerDs(serverDs);
     setDsState(serverDs);
   }
 
   useEffect(() => {
-    applyDsToDocument(ds);
-  }, [ds]);
+    applyDsToDocument(marketingHeld ? 'off' : ds);
+  }, [ds, marketingHeld]);
 
   useEffect(() => {
     let channel: BroadcastChannel | null = null;
@@ -33,7 +35,7 @@ export function DsProvider({
         if (next !== 'off' && next !== 'a' && next !== 'b' && next !== 'c') return;
         setDsState(next);
         writeClientDsCookie(next);
-        applyDsToDocument(next);
+        applyDsToDocument(isMarketingDsHeld() ? 'off' : next);
       };
     } catch {
       channel = null;
@@ -44,7 +46,7 @@ export function DsProvider({
   const setDs = useCallback((next: DsPreference) => {
     setDsState(next);
     writeClientDsCookie(next);
-    applyDsToDocument(next);
+    applyDsToDocument(isMarketingDsHeld() ? 'off' : next);
     try {
       const channel = new BroadcastChannel(DS_CHANNEL_NAME);
       channel.postMessage({ ds: next });

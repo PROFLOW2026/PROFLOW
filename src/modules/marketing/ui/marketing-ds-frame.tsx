@@ -1,5 +1,7 @@
 'use client';
 
+/** Parked. The public homepage does not mount this. */
+
 import type { ReactNode } from 'react';
 import { useDs } from '@/shared/theme/ds/ds-context';
 import { MarketingPageA, MarketingPageB, MarketingPageC } from './marketing-design-pages';
