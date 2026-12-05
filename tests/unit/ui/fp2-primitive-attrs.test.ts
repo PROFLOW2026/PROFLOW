@@ -45,11 +45,12 @@ describe('FP2 primitive data attributes', () => {
     );
     expect(
       renderToStaticMarkup(
-        createElement(
-          Field,
-          { label: createElement(Label, null, 'Name') },
-          () => createElement(Input, null),
-        ),
+        // Field's public API is a render-prop `children` function (not React element children).
+        // eslint-disable-next-line react/no-children-prop -- render-prop Field API
+        createElement(Field, {
+          label: createElement(Label, null, 'Name'),
+          children: () => createElement(Input, null),
+        }),
       ),
     ).toContain('data-pf-primitive="field"');
   });
