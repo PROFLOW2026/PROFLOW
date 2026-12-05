@@ -224,7 +224,7 @@ html.dark[data-pf-ds='a'] [data-pf-shell='contractor'] {
     var(--pf-bg-page);
 }
 
-html[data-pf-ds='a'] main#main {
+html[data-pf-ds='a'] main#main:where(:not([data-pf-region='marketing'] *)) {
   padding-top: 1.75rem;
 }
 
@@ -346,9 +346,9 @@ html[data-pf-ds='a'] [data-pf-slot='bottom-nav'] [data-pf-slot='bottom-nav-item'
 
 /* —— Type: display metric, then section, then quiet table header —— */
 
-html[data-pf-ds='a'] main#main :where(h1),
+html[data-pf-ds='a'] main#main:where(:not([data-pf-region='marketing'] *)) :where(h1),
 html[data-pf-ds='a'] [data-pf-primitive='page-header'] [data-pf-block='title'],
-html[data-pf-ds='a'] h1[data-pf-block='title'] {
+html[data-pf-ds='a'] h1[data-pf-block='title']:where(:not([data-pf-region='marketing'] *)) {
   font-size: clamp(1.75rem, 3.2vw, 2.5rem);
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -412,7 +412,7 @@ html[data-pf-ds='a'] [data-pf-page-actions] {
   z-index: auto;
 }
 
-html[data-pf-ds='a'] main#main :where(h2),
+html[data-pf-ds='a'] main#main:where(:not([data-pf-region='marketing'] *)) :where(h2),
 html[data-pf-ds='a'] [data-pf-primitive='card'] [data-pf-block='title'] {
   font-size: 1.125rem;
   font-weight: 600;
@@ -706,7 +706,7 @@ html[data-pf-ds='a'] textarea[data-pf-primitive='input'] {
   resize: vertical;
 }
 
-html[data-pf-ds='a'] [data-pf-primitive='button'] {
+html[data-pf-ds='a'] [data-pf-primitive='button']:where(:not([data-pf-region='marketing'] *)) {
   border-radius: var(--pf-radius-md);
   min-height: var(--pf-ctl-h-md);
   padding-block: 0.45rem;
@@ -717,8 +717,8 @@ html[data-pf-ds='a'] [data-pf-primitive='button'] {
   line-height: 1.25;
 }
 
-html[data-pf-ds='a'] [data-pf-primitive='button'][data-size='icon'],
-html[data-pf-ds='a'] [data-pf-primitive='button'][data-size='iconSm'] {
+html[data-pf-ds='a'] [data-pf-primitive='button'][data-size='icon']:where(:not([data-pf-region='marketing'] *)),
+html[data-pf-ds='a'] [data-pf-primitive='button'][data-size='iconSm']:where(:not([data-pf-region='marketing'] *)) {
   width: var(--pf-ctl-h-md);
   min-width: var(--pf-ctl-h-md);
   height: var(--pf-ctl-h-md);
@@ -800,13 +800,13 @@ html[data-pf-ds='a'] :is(
 }
 
 @media (pointer: coarse) {
-  html[data-pf-ds='a'] [data-pf-primitive='button'],
+  html[data-pf-ds='a'] [data-pf-primitive='button']:where(:not([data-pf-region='marketing'] *)),
   html[data-pf-ds='a'] [data-pf-primitive='input']:not(textarea) {
     min-height: 2.75rem;
   }
 
-  html[data-pf-ds='a'] [data-pf-primitive='button'][data-size='icon'],
-  html[data-pf-ds='a'] [data-pf-primitive='button'][data-size='iconSm'] {
+  html[data-pf-ds='a'] [data-pf-primitive='button'][data-size='icon']:where(:not([data-pf-region='marketing'] *)),
+  html[data-pf-ds='a'] [data-pf-primitive='button'][data-size='iconSm']:where(:not([data-pf-region='marketing'] *)) {
     width: 2.75rem;
     min-width: 2.75rem;
     height: 2.75rem;
@@ -816,6 +816,12 @@ html[data-pf-ds='a'] :is(
 
 /* --- AG-DS-DEPTH: marketing, charts, field, auth chrome (product selectors) --- */
 
+html[data-pf-ds='a'] [data-pf-region='marketing'] {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  font-variant-numeric: normal;
+}
+
 html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-slot='marketing-header'] {
   border-block-end-width: 1px;
   border-block-end-style: solid;
@@ -824,27 +830,11 @@ html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-slot='marketing-heade
 }
 
 html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-block='hero'] {
-  border-block-end: 1px solid var(--pf-border-default);
   background: linear-gradient(
     165deg,
     color-mix(in srgb, var(--pf-bg-surface) 92%, var(--pf-bg-page)) 0%,
     var(--pf-bg-page) 58%
   );
-}
-
-html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-block='hero'] [data-pf-block='title'] {
-  letter-spacing: -0.02em;
-  font-weight: 750;
-  max-width: 14em;
-}
-
-html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-slot='cta-row'] {
-  gap: 0.65rem;
-}
-
-html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-slot='cta-row'] [data-pf-primitive='button'] {
-  border-radius: var(--pf-radius);
-  min-height: 2.75rem;
 }
 
 html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-slot='marketing-stage'] > div {
@@ -858,10 +848,6 @@ html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-block='cta'] {
     color-mix(in srgb, var(--pf-action-primary) 88%, #0b1017),
     color-mix(in srgb, var(--pf-accent) 42%, var(--pf-action-primary))
   );
-}
-
-html[data-pf-ds='a'] [data-pf-region='marketing'] [data-pf-block='cta'] [data-pf-block='title'] {
-  letter-spacing: -0.015em;
 }
 
 html[data-pf-ds='a'] [data-pf-block='chart'] {

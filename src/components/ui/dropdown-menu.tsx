@@ -44,7 +44,9 @@ export const DropdownMenuContent = React.forwardRef<
         className={cn(
           // Height follows content; scroll only when content exceeds available viewport
           // (incl. safe-area). No arbitrary 24rem cap that forces inner scrollbars.
-          'z-40 max-h-[min(100dvh-1.5rem,100svh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-0 w-[min(20rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] overflow-y-auto overflow-x-hidden break-words rounded-md border border-[var(--pf-border-default)] text-start',
+          'z-50 min-w-0 w-[min(20rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] overflow-x-hidden overflow-y-auto overscroll-y-contain break-words rounded-md border border-[var(--pf-border-default)] text-start',
+          'max-h-[min(var(--radix-dropdown-menu-content-available-height,100dvh),calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]',
+          'max-lg:max-h-[min(var(--radix-dropdown-menu-content-available-height,70dvh),calc(100dvh-var(--pf-topbar-height)-var(--pf-bottomnav-total-height)-0.75rem))] max-lg:scroll-pb-3 max-lg:pb-3',
           'bg-[var(--pf-bg-elevated)] p-1 shadow-[var(--pf-shadow-md)]',
           className,
         )}

@@ -8,7 +8,6 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarketingDsFrame } from '@/modules/marketing/ui/marketing-ds-frame';
 import { MarketingDsPicker } from '@/modules/marketing/ui/marketing-ds-picker';
-import { MarketingDsShield } from '@/modules/marketing/ui/marketing-ds-shield';
 import heMarketing from '@/locales/he-IL/marketing.json';
 import { DsProvider } from '@/shared/theme/ds/ds-provider';
 import type { DsPreference } from '@/shared/theme/ds/resolve';
@@ -46,25 +45,22 @@ function mount(ds: DsPreference) {
 }
 
 describe('public marketing stays on the original page', () => {
-  it('does not mount the parked A/B/C pages or picker', () => {
+  it('keeps the original page and a color picker, not the parked layouts', () => {
     const home = readFileSync(join(process.cwd(), 'src/modules/marketing/ui/public-homepage.tsx'), 'utf8');
     const header = readFileSync(join(process.cwd(), 'src/modules/marketing/ui/landing-header.tsx'), 'utf8');
     expect(home).not.toContain('MarketingDsFrame');
-    expect(home).not.toContain('MarketingDsPicker');
-    expect(home).not.toContain('DsMotionAccentLazy');
-    expect(header).not.toContain('MarketingDsPicker');
-    expect(home).toContain('MarketingDsShield');
+    expect(home).not.toContain('MarketingDsShield');
+    expect(header).toContain('MarketingDsPicker');
   });
 
-  it('keeps original tokens while the in-app design is A', () => {
-    render(
-      <DsProvider ds="a">
-        <MarketingDsShield />
-        <p>דף מקורי</p>
-      </DsProvider>,
-    );
-    expect(document.documentElement.getAttribute('data-pf-ds')).toBe('off');
-    expect(document.querySelector('link[data-pf-ds-sheet]')).toBeNull();
+  it('offers the four color languages and writes the shared cookie', () => {
+    mount('off');
+    const picker = screen.getByRole('combobox', { name: 'מערכת עיצוב' });
+    expect(picker).toHaveValue('off');
+    expect(screen.getByRole('option', { name: 'רגיל' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'עיצוב A' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'עיצוב B' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'עיצוב C' })).toBeInTheDocument();
     expect(screen.getByText('דף מקורי')).toBeVisible();
   });
 });

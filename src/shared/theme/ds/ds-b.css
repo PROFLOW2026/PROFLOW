@@ -467,7 +467,7 @@ html[data-pf-ds='b'] [data-pf-ds-nav='workstation'] {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-html[data-pf-ds='b'] main#main {
+html[data-pf-ds='b'] main#main:where(:not([data-pf-region='marketing'] *)) {
   background: transparent;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums lining-nums;
@@ -797,7 +797,7 @@ html[data-pf-ds='b'] textarea[data-pf-primitive='input'] {
   border-radius: 2px;
 }
 
-html[data-pf-ds='b'] [data-pf-primitive='button'] {
+html[data-pf-ds='b'] [data-pf-primitive='button']:where(:not([data-pf-region='marketing'] *)) {
   border-radius: 2px;
   min-height: 2rem;
   height: auto;
@@ -810,8 +810,8 @@ html[data-pf-ds='b'] [data-pf-primitive='button'] {
   box-shadow: none;
 }
 
-html[data-pf-ds='b'] [data-pf-primitive='button'][data-size='icon'],
-html[data-pf-ds='b'] [data-pf-primitive='button'][data-size='iconSm'] {
+html[data-pf-ds='b'] [data-pf-primitive='button'][data-size='icon']:where(:not([data-pf-region='marketing'] *)),
+html[data-pf-ds='b'] [data-pf-primitive='button'][data-size='iconSm']:where(:not([data-pf-region='marketing'] *)) {
   width: 2rem;
   min-width: 2rem;
   height: 2rem;
@@ -860,14 +860,14 @@ html[data-pf-ds='b'] :is(
 }
 
 @media (pointer: coarse) {
-  html[data-pf-ds='b'] [data-pf-primitive='button'],
+  html[data-pf-ds='b'] [data-pf-primitive='button']:where(:not([data-pf-region='marketing'] *)),
   html[data-pf-ds='b'] [data-pf-primitive='input']:not(textarea) {
     min-height: 2.75rem;
     height: auto;
   }
 
-  html[data-pf-ds='b'] [data-pf-primitive='button'][data-size='icon'],
-  html[data-pf-ds='b'] [data-pf-primitive='button'][data-size='iconSm'] {
+  html[data-pf-ds='b'] [data-pf-primitive='button'][data-size='icon']:where(:not([data-pf-region='marketing'] *)),
+  html[data-pf-ds='b'] [data-pf-primitive='button'][data-size='iconSm']:where(:not([data-pf-region='marketing'] *)) {
     width: 2.75rem;
     min-width: 2.75rem;
     height: 2.75rem;
@@ -914,7 +914,7 @@ html[data-pf-ds='b'] :is(
   html[data-pf-ds='b'] [data-pf-shell='app'],
   html[data-pf-ds='b'] [data-pf-shell='employee'],
   html[data-pf-ds='b'] [data-pf-shell='contractor'],
-  html[data-pf-ds='b'] main#main,
+  html[data-pf-ds='b'] main#main:where(:not([data-pf-region='marketing'] *)),
   html[data-pf-ds='b'] [data-pf-primitive='card'],
   html[data-pf-ds='b'] [data-pf-slot='table-shell'] {
     background: #ffffff;
@@ -925,39 +925,16 @@ html[data-pf-ds='b'] :is(
 
 /* --- AG-DS-DEPTH: marketing, charts, field, auth chrome (product selectors) --- */
 
+html[data-pf-ds='b'] [data-pf-region='marketing'] {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
+}
+
 html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-slot='marketing-header'] {
-  font-size: 0.82rem;
-  padding-block: 0;
   background: var(--pf-bg-surface);
   border-block-end: 1px solid var(--pf-border-default);
-}
-
-html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-block='hero'] {
-  padding-block: 0.25rem;
-  border-block-end: 1px solid var(--pf-border-default);
-}
-
-html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-block='hero'] [data-pf-block='title'] {
-  font-size: clamp(1.55rem, 4vw, 2.15rem);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
-
-html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-slot='cta-row'] {
-  gap: 0.45rem;
-}
-
-html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-slot='cta-row'] [data-pf-primitive='button'] {
-  min-height: 2.5rem;
-  font-size: 0.82rem;
-  border-radius: var(--pf-radius);
-}
-
-html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-slot='marketing-stage'] > div {
-  border-radius: var(--pf-radius);
-  box-shadow: none;
-  border-width: 1px;
 }
 
 html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-block='cta'] {
@@ -982,11 +959,6 @@ html.dark[data-pf-ds='b'] [data-pf-quick-create='fab'] {
   --pf-action-primary-fg: #0c121b;
   --pf-focus-ring: #8eb4ee;
   box-shadow: 0 10px 24px color-mix(in srgb, #8eb4ee 30%, transparent);
-}
-
-html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-block='cta'] [data-pf-block='title'] {
-  font-size: 1.35rem;
-  font-weight: 700;
 }
 
 html[data-pf-ds='b'] [data-pf-block='chart'] {

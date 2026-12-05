@@ -6,7 +6,6 @@ import { marketingScreenshotSrc } from '@/modules/marketing/domain/marketing-scr
 import { Link } from '@/shared/i18n/navigation';
 import { LandingFooter } from './landing-footer';
 import { LandingHeader } from './landing-header';
-import { MarketingDsShield } from './marketing-ds-shield';
 import { ScreenshotFrame } from './screenshot-frame';
 
 const ProductTour = dynamic(() => import('./product-tour').then((mod) => mod.ProductTour), {
@@ -47,7 +46,6 @@ export async function PublicHomepage() {
       data-pf-region="marketing"
       data-pf-public-homepage
     >
-      <MarketingDsShield />
       <LandingHeader />
 
       <main id="main">
