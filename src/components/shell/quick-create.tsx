@@ -100,6 +100,15 @@ function QuickCreateMenu({
         localeDir === 'rtl' ? 'left-4' : 'right-4',
         'bottom-[calc(var(--pf-bottomnav-total-height)+var(--pf-fab-gap))] lg:bottom-[var(--pf-fab-gap)]',
       )}
+      style={{
+        width: 'var(--pf-fab-size)',
+        height: 'var(--pf-fab-size)',
+        minWidth: 'var(--pf-fab-size)',
+        maxWidth: 'var(--pf-fab-size)',
+        minHeight: 'var(--pf-fab-size)',
+        maxHeight: 'var(--pf-fab-size)',
+        borderRadius: '50%',
+      }}
     >
       <Plus className="size-6" aria-hidden />
       <span className="sr-only">{t('trigger')}</span>
