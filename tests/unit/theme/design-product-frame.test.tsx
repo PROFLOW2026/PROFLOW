@@ -50,7 +50,7 @@ describe('DesignProductFrame active design system', () => {
     expect(screen.getByText('body')).toBeVisible();
   });
 
-  it('suppresses V9 landmarks and structural chrome when ds is not off', () => {
+  it('mounts V9 landmarks and structural chrome when Design A is active', () => {
     mockUseDs.mockReturnValue({ ds: 'a', setDs: vi.fn() });
     mockUseMountedDesign.mockReturnValue('v9');
 
@@ -61,8 +61,9 @@ describe('DesignProductFrame active design system', () => {
     );
 
     const bodyWrap = document.querySelector('[data-pf-design-family-body]');
-    expect(bodyWrap).not.toHaveAttribute('data-pf-design-landmark');
-    expect(screen.queryByText(/טבלה מלאה/)).not.toBeInTheDocument();
+    expect(bodyWrap).toHaveAttribute('data-pf-design-landmark', 'v9-table');
+    expect(document.querySelector('[data-pf-design-scope="product"]')).toHaveClass('pf-design-v9');
+    expect(screen.getByText(/טבלה מלאה/)).toBeVisible();
   });
 
   it('mounts V9 landmarks and structural chrome when ds is off', () => {
@@ -80,7 +81,7 @@ describe('DesignProductFrame active design system', () => {
     expect(screen.getByText(/טבלה מלאה/)).toBeVisible();
   });
 
-  it('suppresses V10 landmarks when ds is c', () => {
+  it('mounts V10 landmarks when Design C is active', () => {
     mockUseDs.mockReturnValue({ ds: 'c', setDs: vi.fn() });
     mockUseMountedDesign.mockReturnValue('v10');
 
@@ -91,7 +92,8 @@ describe('DesignProductFrame active design system', () => {
     );
 
     const bodyWrap = document.querySelector('[data-pf-design-family-body]');
-    expect(bodyWrap).not.toHaveAttribute('data-pf-design-landmark');
-    expect(screen.queryByRole('button', { name: 'פירוט משני' })).not.toBeInTheDocument();
+    expect(bodyWrap).toHaveAttribute('data-pf-design-landmark', 'v10-scan');
+    expect(document.querySelector('[data-pf-design-scope="product"]')).toHaveClass('pf-design-v10');
+    expect(screen.getByRole('button', { name: 'פירוט משני' })).toBeVisible();
   });
 });

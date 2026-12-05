@@ -69,7 +69,7 @@ test.describe('product DS six designs', () => {
     await expect(page.locator('html')).toHaveAttribute('data-pf-design', 'v9');
   });
 
-  test('Current/V9/V10 still work when DS=off and stay visually inert while DS=a', async ({ page }) => {
+  test('Current/V9/V10 stay mounted when DS=off and when DS=a', async ({ page }) => {
     for (const design of LEGACY) {
       await setProductAxes(page.context(), { ds: 'off', design, theme: 'light' });
       await page.goto('/he-IL/today', { waitUntil: 'domcontentloaded' });
@@ -82,8 +82,8 @@ test.describe('product DS six designs', () => {
     await page.goto('/he-IL/today', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('data-pf-ds', 'a');
     await expect(page.locator('html')).toHaveAttribute('data-pf-design', 'v10');
-    // Structural V9/V10 landmarks must not mount while DS is active.
-    await expect(page.locator('[data-pf-design-landmark^="v9-"], [data-pf-design-landmark^="v10-"]')).toHaveCount(0);
+    await expect(page.locator('[data-pf-design-scope="product"]')).toHaveClass(/pf-design-v10/);
+    await expect(page.locator('[data-pf-design-landmark^="v10-"]').first()).toBeAttached();
     await expectDsSheet(page, 'a');
   });
 

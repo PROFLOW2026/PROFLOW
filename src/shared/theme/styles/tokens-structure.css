@@ -41,7 +41,7 @@
   --pf-ctl-h-md: 2.75rem;
   --pf-ctl-h-lg: 3rem;
 }
-[data-pf-style='modern']:not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c']) .rounded:not([data-pf-style='classic'] *),
-[data-pf-style='premium']:not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c']) .rounded:not([data-pf-style='classic'] *) {
+[data-pf-style='modern'] .rounded:not([data-pf-style='classic'] *),
+[data-pf-style='premium'] .rounded:not([data-pf-style='classic'] *) {
   border-radius: var(--pf-radius-bare);
 }

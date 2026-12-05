@@ -57,7 +57,7 @@ function mount(design: DesignPreference, ds: DsPreference) {
 }
 
 describe('finance chart isolation', () => {
-  it('keeps the original V9 chart only when DS is off', async () => {
+  it('keeps the V9 chart when DS is off', async () => {
     mount('v9', 'off');
     await waitFor(() => expect(document.querySelector('[data-pf-design-variant="v9"]')).not.toBeNull());
     expect(document.querySelector('[data-pf-design-landmark="v9-chart-full"]')).not.toBeNull();
@@ -65,7 +65,7 @@ describe('finance chart isolation', () => {
     expect(screen.getByText('גוף')).toBeVisible();
   });
 
-  it('keeps the original V10 chart only when DS is off', async () => {
+  it('keeps the V10 chart when DS is off', async () => {
     mount('v10', 'off');
     await waitFor(() => expect(document.querySelector('[data-pf-design-variant="v10"]')).not.toBeNull());
     expect(document.querySelector('[data-pf-design-landmark="v10-chart-beside"]')).not.toBeNull();
@@ -81,28 +81,29 @@ describe('finance chart isolation', () => {
     expect(screen.getByText('גוף')).toBeVisible();
   });
 
-  it('gives Design A its own chart and does not mount V9 or V10 chrome', async () => {
+  it('keeps the V9 chart under Design A and does not add a second chart', async () => {
     mount('v9', 'a');
-    await waitFor(() => expect(document.querySelector('[data-pf-ds-chart="a"]')).not.toBeNull());
-    expect(document.querySelector('[data-pf-design-landmark="v9-chart-full"]')).toBeNull();
-    expect(document.querySelector('[data-pf-design-landmark="v10-chart-beside"]')).toBeNull();
-    expect(document.querySelector('.pf-design-finance-v9')).toBeNull();
-    expect(document.querySelectorAll('[data-pf-ds-chart]')).toHaveLength(1);
+    await waitFor(() => expect(document.querySelector('[data-pf-design-landmark="v9-chart-full"]')).not.toBeNull());
+    expect(document.querySelector('.pf-design-finance-v9')).not.toBeNull();
+    expect(document.querySelector('[data-pf-ds-chart]')).toBeNull();
+    expect(document.querySelectorAll('[data-pf-design-chart="paired"]')).toHaveLength(1);
     expect(screen.getByText('גוף')).toBeVisible();
   });
 
-  it('gives Design B its own chart without the V10 chrome', async () => {
+  it('keeps the V10 chart under Design B and does not add a second chart', async () => {
     mount('v10', 'b');
-    await waitFor(() => expect(document.querySelector('[data-pf-ds-chart="b"]')).not.toBeNull());
-    expect(document.querySelector('[data-pf-design-landmark="v10-chart-beside"]')).toBeNull();
-    expect(document.querySelector('.pf-design-finance-v10')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-pf-design-landmark="v10-chart-beside"]')).not.toBeNull());
+    expect(document.querySelector('.pf-design-finance-v10')).not.toBeNull();
+    expect(document.querySelector('[data-pf-ds-chart]')).toBeNull();
     expect(screen.getByText('10.00')).toBeVisible();
   });
 
-  it('gives Design C one svg chart', async () => {
+  it('does not add an A/B/C chart beside Current', async () => {
     mount('current', 'c');
-    await waitFor(() => expect(document.querySelector('[data-pf-ds-chart="c"] svg')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-pf-design-variant="current"]')).not.toBeNull());
     expect(document.querySelector('[data-pf-design-landmark="v9-chart-full"]')).toBeNull();
-    expect(document.querySelectorAll('[data-pf-ds-chart]')).toHaveLength(1);
+    expect(document.querySelector('[data-pf-design-landmark="v10-chart-beside"]')).toBeNull();
+    expect(document.querySelector('[data-pf-ds-chart]')).toBeNull();
+    expect(screen.getByText('גוף')).toBeVisible();
   });
 });

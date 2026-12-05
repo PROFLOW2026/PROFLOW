@@ -1164,3 +1164,12 @@ html[data-pf-ds='c'] [data-pf-ds-chart-empty] {
   margin: 0;
   color: var(--pf-text-muted);
 }
+
+/* V9/V10 chart geometry stays in the design sheets. This axis only colors the bars. */
+html[data-pf-ds='c'] .pf-design-bar-collected {
+  background: var(--pf-action-primary);
+}
+
+html[data-pf-ds='c'] .pf-design-bar-recognized {
+  background: var(--pf-accent);
+}

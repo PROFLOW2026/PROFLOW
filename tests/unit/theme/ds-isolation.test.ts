@@ -11,18 +11,13 @@ const STYLES_DIR = join(ROOT, 'src', 'shared', 'theme', 'styles');
 
 const DS_GATE = ":not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c'])";
 
-const GATED_STYLE_FILES: ReadonlyArray<{
+const GATED_COLOR_FILES: ReadonlyArray<{
   file: string;
   selectorRe: RegExp;
   label: string;
 }> = [
   { file: 'modern.css', selectorRe: /\[data-pf-style='modern'\]/g, label: "data-pf-style='modern'" },
-  { file: 'modern-hooks.css', selectorRe: /\[data-pf-style='modern'\]/g, label: "data-pf-style='modern'" },
   { file: 'premium.css', selectorRe: /\[data-pf-style='premium'\]/g, label: "data-pf-style='premium'" },
-  { file: 'premium-hooks.css', selectorRe: /\[data-pf-style='premium'\]/g, label: "data-pf-style='premium'" },
-  { file: 'tokens-structure.css', selectorRe: /\[data-pf-style='modern'\]|\[data-pf-style='premium'\]/g, label: 'modern or premium' },
-  { file: 'design-v9.css', selectorRe: /\[data-pf-design='v9'\]/g, label: "data-pf-design='v9'" },
-  { file: 'design-v10.css', selectorRe: /\[data-pf-design='v10'\]/g, label: "data-pf-design='v10'" },
 ];
 
 function lineAt(content: string, index: number): number {
@@ -62,9 +57,9 @@ function findClassicIncorrectlyGated(content: string, relPath: string): string[]
   return failures;
 }
 
-describe('design-system CSS isolation gates', () => {
-  for (const { file, selectorRe, label } of GATED_STYLE_FILES) {
-    it(`${file}: every [${label}] occurrence is DS-gated`, () => {
+describe('design-system CSS axis split', () => {
+  for (const { file, selectorRe, label } of GATED_COLOR_FILES) {
+    it(`${file}: color rules for [${label}] stay DS-gated so A/B/C colors win`, () => {
       const relPath = `src/shared/theme/styles/${file}`;
       const abs = join(STYLES_DIR, file);
       const content = readFileSync(abs, 'utf8');
@@ -72,6 +67,36 @@ describe('design-system CSS isolation gates', () => {
       expect(failures, failures.join('\n')).toEqual([]);
     });
   }
+
+  for (const file of ['design-v9.css', 'design-v10.css'] as const) {
+    it(`${file}: layout rules apply under A/B/C and palette rules stay gated`, () => {
+      const content = readFileSync(join(STYLES_DIR, file), 'utf8');
+      expect(content).toContain(DS_GATE);
+      expect(content).not.toContain(`.pf-design-chart${DS_GATE}`);
+      expect(content).not.toContain(`.pf-design-finance-chrome${DS_GATE}`);
+      expect(content).toMatch(
+        new RegExp(`\\[data-pf-design='${file.includes('v9') ? 'v9' : 'v10'}'\\]${DS_GATE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{`),
+      );
+    });
+  }
+
+  for (const file of ['modern-hooks.css', 'premium-hooks.css'] as const) {
+    it(`${file}: component finish is not disabled while A/B/C is active`, () => {
+      const content = readFileSync(join(STYLES_DIR, file), 'utf8');
+      expect(content).not.toContain(DS_GATE);
+    });
+  }
+
+  it('axis-compose restores style metrics inside the product and keeps auth/marketing metrics', () => {
+    const content = readFileSync(join(STYLES_DIR, 'axis-compose.css'), 'utf8');
+    for (const style of ['classic', 'modern', 'premium'] as const) {
+      expect(content).toContain(`[data-pf-style='${style}']:root`);
+      expect(content).toContain('--pf-radius-lg:');
+    }
+    expect(content).toContain(`[data-pf-region='auth']`);
+    expect(content).toContain(`[data-pf-region='marketing']`);
+    expect(content).not.toContain("--pf-action-primary:");
+  });
 
   it("tokens-structure.css: [data-pf-style='classic'] is not DS-gated", () => {
     const relPath = 'src/shared/theme/styles/tokens-structure.css';

@@ -2,8 +2,6 @@
 
 import { useState, type ReactNode } from 'react';
 import { formatPercentDisplay } from '@/shared/number/display';
-import { useDs } from '@/shared/theme/ds/ds-context';
-import { DsFinanceChart } from '@/shared/theme/ds/ds-finance-chart';
 import { useMountedDesign } from '../use-mounted-design';
 
 export interface DesignChartPoint {
@@ -271,10 +269,10 @@ export function DesignFinanceSwitch({
   snapshot: DesignFinanceSnapshot;
 }) {
   const design = useMountedDesign();
-  const { ds } = useDs();
-  // Current / V9 / V10 keep their pre-A/B/C chrome only while the fourth axis is off.
-  const legacyV9 = ds === 'off' && design === 'v9';
-  const legacyV10 = ds === 'off' && design === 'v10';
+  // Chart and card structure follow Current / V9 / V10 even when A/B/C is on.
+  // A/B/C colors those bars through tokens. A second chart is not mounted.
+  const showV9 = design === 'v9';
+  const showV10 = design === 'v10';
   const [vatOpen, setVatOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const urgent = queueOpen ? snapshot.urgent : snapshot.urgent.slice(0, 3);
@@ -285,18 +283,18 @@ export function DesignFinanceSwitch({
       data-pf-design-finance=""
       data-pf-design-variant={design}
       className={
-        legacyV9 ? 'pf-design-finance-v9' : legacyV10 ? 'pf-design-finance-v10' : undefined
+        showV9 ? 'pf-design-finance-v9' : showV10 ? 'pf-design-finance-v10' : undefined
       }
     >
       <div
         data-pf-design-finance-body=""
         data-pf-design-landmark={
-          legacyV9 ? 'v9-table' : legacyV10 ? 'v10-rest' : undefined
+          showV9 ? 'v9-table' : showV10 ? 'v10-rest' : undefined
         }
       >
         {current}
       </div>
-      {legacyV9 ? (
+      {showV9 ? (
         <div className="pf-design-finance-chrome">
           <LifetimeGroup snapshot={snapshot} />
           <MonthGroup
@@ -309,7 +307,7 @@ export function DesignFinanceSwitch({
           </div>
         </div>
       ) : null}
-      {legacyV10 ? (
+      {showV10 ? (
         <div className="pf-design-finance-chrome">
           <div data-pf-design-landmark="v10-glance" className="pf-design-glance">
             <LifetimeGroup snapshot={snapshot} />
@@ -336,9 +334,6 @@ export function DesignFinanceSwitch({
             <MonthList points={snapshot.points} />
           </div>
         </div>
-      ) : null}
-      {ds === 'a' || ds === 'b' || ds === 'c' ? (
-        <DsFinanceChart ds={ds} points={snapshot.points} />
       ) : null}
     </div>
   );

@@ -1219,3 +1219,12 @@ html[data-pf-ds='b'] [data-pf-ds-chart-empty] {
     border-block-end: 1px solid var(--pf-border-default);
   }
 }
+
+/* V9/V10 chart geometry stays in the design sheets. This axis only colors the bars. */
+html[data-pf-ds='b'] .pf-design-bar-collected {
+  background: var(--pf-action-primary);
+}
+
+html[data-pf-ds='b'] .pf-design-bar-recognized {
+  background: var(--pf-accent);
+}

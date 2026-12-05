@@ -18,8 +18,9 @@ import { dsRegionFromPathname } from '@/shared/theme/ds/ds-region-from-path';
  * template beside it, without a key and without refreshing the route.
  * Print is tokens only. Engine pages keep their canvas. The owner dashboard
  * keeps its own finance switch.
- * When DS is active, V9/V10 landmarks stay unmounted; `data-pf-region` still
- * marks the frame for language CSS and coverage.
+ * Design structure (Current / V9 / V10) stays mounted when A/B/C is active.
+ * A/B/C recolors the shell; it does not unmount landmarks. `data-pf-region`
+ * still marks the frame for language CSS and coverage.
  */
 export function DesignProductFrame({ children }: { children: ReactNode }) {
   const design = useMountedDesign();
@@ -27,9 +28,8 @@ export function DesignProductFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const family = classifyDesignHref(pathname);
   const region = dsRegionFromPathname(pathname);
-  const legacyDesign = ds === 'off';
-  const structural = legacyDesign && design !== 'current' && familyUsesStructuralTemplate(family);
-  const landmark = legacyDesign && (design === 'v9' || design === 'v10') ? familyBodyLandmark(family, design) : undefined;
+  const structural = design !== 'current' && familyUsesStructuralTemplate(family);
+  const landmark = design === 'v9' || design === 'v10' ? familyBodyLandmark(family, design) : undefined;
 
   return (
     <div
@@ -37,7 +37,8 @@ export function DesignProductFrame({ children }: { children: ReactNode }) {
       data-pf-design-variant={design}
       data-pf-design-family={family}
       data-pf-region={region}
-      className={legacyDesign && design === 'v9' ? 'pf-design-v9' : legacyDesign && design === 'v10' ? 'pf-design-v10' : undefined}
+      data-pf-ds-active={ds === 'off' ? undefined : ds}
+      className={design === 'v9' ? 'pf-design-v9' : design === 'v10' ? 'pf-design-v10' : undefined}
     >
       <div data-pf-design-family-body="" data-pf-design-landmark={landmark}>
         {children}

@@ -1,0 +1,194 @@
+/* Four-axis compose.
+   A/B/C keep color, background, and accent on html.
+   Inside the signed-in product, and in body portals, Classic / Modern / Premium
+   own radius, density, type scale, and shadow finish.
+   Auth and marketing regions keep the A/B/C metrics they already shipped with.
+   These rules apply only when data-pf-ds is a, b, or c. Off does not match. */
+
+html[data-pf-ds='a'][data-pf-style='classic']:root,
+html[data-pf-ds='b'][data-pf-style='classic']:root,
+html[data-pf-ds='c'][data-pf-style='classic']:root,
+html.dark[data-pf-ds='a'][data-pf-style='classic']:root,
+html.dark[data-pf-ds='b'][data-pf-style='classic']:root,
+html.dark[data-pf-ds='c'][data-pf-style='classic']:root {
+  --pf-radius-sm: 0.3125rem;
+  --pf-radius-md: 0.5rem;
+  --pf-radius-lg: 0.75rem;
+  --pf-radius-xl: 1rem;
+  --pf-radius-2xl: 1rem;
+  --pf-radius-3xl: 1.5rem;
+  --pf-radius-bare: 0.25rem;
+  --pf-radius: var(--pf-radius-lg);
+  --radius-sm: var(--pf-radius-sm);
+  --radius-md: var(--pf-radius-md);
+  --radius-lg: var(--pf-radius-lg);
+  --radius-xl: var(--pf-radius-xl);
+  --radius-2xl: var(--pf-radius-2xl);
+  --radius-3xl: var(--pf-radius-3xl);
+  --pf-ctl-h-sm: 2rem;
+  --pf-ctl-h-md: 2.75rem;
+  --pf-ctl-h-lg: 3rem;
+  --pf-row-py: 0.5rem;
+  --pf-card-px: 1.25rem;
+  --pf-panel-gap: 1rem;
+  --pf-fs-h1: 1.375rem;
+  --pf-fs-h2: 1.0625rem;
+  --pf-fs-kpi: 1.125rem;
+  --pf-fw-heading: 600;
+  --pf-fw-numeric: 400;
+  --pf-shadow-panel: none;
+  --pf-sidebar-width: 16rem;
+  --pf-topbar-height: 3.5rem;
+  --pf-ma-radius: var(--pf-radius-lg);
+  --pf-ma-control-height: var(--pf-ctl-h-md);
+}
+
+html[data-pf-ds='a'][data-pf-style='modern']:root,
+html[data-pf-ds='b'][data-pf-style='modern']:root,
+html[data-pf-ds='c'][data-pf-style='modern']:root,
+html.dark[data-pf-ds='a'][data-pf-style='modern']:root,
+html.dark[data-pf-ds='b'][data-pf-style='modern']:root,
+html.dark[data-pf-ds='c'][data-pf-style='modern']:root {
+  --pf-radius-sm: 0.375rem;
+  --pf-radius-md: 0.625rem;
+  --pf-radius-lg: 0.875rem;
+  --pf-radius-xl: 0.875rem;
+  --pf-radius-2xl: 0.875rem;
+  --pf-radius-3xl: 1.375rem;
+  --pf-radius-bare: 0.375rem;
+  --pf-radius: var(--pf-radius-lg);
+  --radius-sm: var(--pf-radius-sm);
+  --radius-md: var(--pf-radius-md);
+  --radius-lg: var(--pf-radius-lg);
+  --radius-xl: var(--pf-radius-xl);
+  --radius-2xl: var(--pf-radius-2xl);
+  --radius-3xl: var(--pf-radius-3xl);
+  --pf-ctl-h-md: 2.5rem;
+  --pf-row-py: 0.625rem;
+  --pf-card-px: 1.25rem;
+  --pf-fs-h1: 1.375rem;
+  --pf-fs-kpi: 1.5rem;
+  --pf-fw-numeric: 600;
+  --pf-shadow-sm: 0 1px 2px rgb(15 25 35 / 0.04);
+  --pf-shadow-md: 0 6px 16px -4px rgb(15 25 35 / 0.1), 0 2px 6px -2px rgb(15 25 35 / 0.06);
+  --pf-shadow-lg: 0 18px 40px -12px rgb(15 25 35 / 0.2);
+  --pf-shadow-panel: var(--pf-shadow-sm);
+  --pf-sidebar-width: 16rem;
+  --pf-topbar-height: 3.5rem;
+  --pf-ma-radius: var(--pf-radius-lg);
+  --pf-ma-control-height: var(--pf-ctl-h-md);
+}
+
+html[data-pf-ds='a'][data-pf-style='premium']:root,
+html[data-pf-ds='b'][data-pf-style='premium']:root,
+html[data-pf-ds='c'][data-pf-style='premium']:root,
+html.dark[data-pf-ds='a'][data-pf-style='premium']:root,
+html.dark[data-pf-ds='b'][data-pf-style='premium']:root,
+html.dark[data-pf-ds='c'][data-pf-style='premium']:root {
+  --pf-radius-sm: 0.1875rem;
+  --pf-radius-md: 0.375rem;
+  --pf-radius-lg: 0.5rem;
+  --pf-radius-xl: 0.5rem;
+  --pf-radius-2xl: 0.5rem;
+  --pf-radius-3xl: 0.75rem;
+  --pf-radius-bare: 0.1875rem;
+  --pf-radius: var(--pf-radius-lg);
+  --radius-sm: var(--pf-radius-sm);
+  --radius-md: var(--pf-radius-md);
+  --radius-lg: var(--pf-radius-lg);
+  --radius-xl: var(--pf-radius-xl);
+  --radius-2xl: var(--pf-radius-2xl);
+  --radius-3xl: var(--pf-radius-3xl);
+  --pf-ctl-h-md: 2.25rem;
+  --pf-row-py: 0.4375rem;
+  --pf-card-px: 1rem;
+  --pf-fs-h1: 1.375rem;
+  --pf-fs-kpi: 1.625rem;
+  --pf-fw-numeric: 500;
+  --pf-shadow-sm: 0 1px 0 rgb(17 24 27 / 0.04);
+  --pf-shadow-md: 0 4px 10px -4px rgb(17 24 27 / 0.14);
+  --pf-shadow-lg: 0 16px 36px -10px rgb(17 24 27 / 0.28);
+  --pf-shadow-panel: var(--pf-shadow-sm);
+  --font-sans: var(--font-plex-hebrew), var(--font-noto-hebrew), var(--font-noto-arabic), var(--font-noto-sans), system-ui, 'Segoe UI', Arial, sans-serif;
+  --pf-sidebar-width: 16rem;
+  --pf-topbar-height: 3.5rem;
+  --pf-ma-radius: var(--pf-radius-lg);
+  --pf-ma-control-height: var(--pf-ctl-h-md);
+}
+
+/* Shipped A/B/C geometry stays on auth and marketing only. */
+html[data-pf-ds='a']:root [data-pf-region='auth'],
+html[data-pf-ds='a']:root [data-pf-region='marketing'] {
+  --pf-radius-sm: 10px;
+  --pf-radius-md: 14px;
+  --pf-radius-lg: 22px;
+  --pf-radius-xl: 22px;
+  --pf-radius-2xl: 22px;
+  --pf-radius-3xl: 22px;
+  --pf-radius: var(--pf-radius-lg);
+  --radius-sm: var(--pf-radius-sm);
+  --radius-md: var(--pf-radius-md);
+  --radius-lg: var(--pf-radius-lg);
+  --radius-xl: var(--pf-radius-lg);
+  --radius-2xl: var(--pf-radius-lg);
+  --radius-3xl: var(--pf-radius-lg);
+  --pf-ctl-h-sm: 2.25rem;
+  --pf-ctl-h-md: 2.75rem;
+  --pf-ctl-h-lg: 3rem;
+  --pf-shadow-sm: 0 1px 2px rgb(30 42 50 / 0.05);
+  --pf-shadow-md: 0 18px 40px rgb(30 42 50 / 0.08);
+  --pf-shadow-lg: 0 28px 64px rgb(30 42 50 / 0.12);
+  --pf-fs-h1: 2rem;
+  --pf-fs-h2: 1.125rem;
+  --pf-fs-kpi: 1.25rem;
+  --pf-fw-heading: 700;
+  --pf-fw-numeric: 700;
+}
+
+html[data-pf-ds='b']:root [data-pf-region='auth'],
+html[data-pf-ds='b']:root [data-pf-region='marketing'] {
+  --pf-radius-sm: 2px;
+  --pf-radius-md: 2px;
+  --pf-radius-lg: 2px;
+  --pf-radius-xl: 2px;
+  --pf-radius-2xl: 2px;
+  --pf-radius-3xl: 2px;
+  --pf-radius-bare: 2px;
+  --pf-radius: var(--pf-radius-bare);
+  --pf-ctl-h-sm: 1.75rem;
+  --pf-ctl-h-md: 2rem;
+  --pf-ctl-h-lg: 2.25rem;
+  --pf-shadow-sm: none;
+  --pf-shadow-md: none;
+  --pf-shadow-lg: none;
+  --pf-shadow-panel: none;
+  --pf-fs-h1: 0.92rem;
+  --pf-fs-h2: 0.82rem;
+  --pf-fs-kpi: 0.95rem;
+  --pf-fw-heading: 600;
+  --pf-fw-numeric: 600;
+}
+
+html[data-pf-ds='c']:root [data-pf-region='auth'],
+html[data-pf-ds='c']:root [data-pf-region='marketing'] {
+  --pf-radius-sm: 12px;
+  --pf-radius-md: 18px;
+  --pf-radius-lg: 24px;
+  --pf-radius-xl: 24px;
+  --pf-radius-2xl: 28px;
+  --pf-radius-3xl: 28px;
+  --pf-radius-bare: 18px;
+  --pf-radius: var(--pf-radius-lg);
+  --pf-ctl-h-sm: 2rem;
+  --pf-ctl-h-md: 2.75rem;
+  --pf-ctl-h-lg: 3rem;
+  --pf-shadow-sm: 0 8px 22px rgb(36 28 72 / 0.07);
+  --pf-shadow-md: 0 18px 44px rgb(48 32 96 / 0.12);
+  --pf-shadow-lg: 0 28px 64px rgb(36 24 80 / 0.16);
+  --pf-shadow-panel: var(--pf-shadow-sm);
+  --pf-fs-h1: 1.75rem;
+  --pf-fs-h2: 1.125rem;
+  --pf-fs-kpi: 1.5rem;
+  --pf-fw-heading: 600;
+  --pf-fw-numeric: 650;
+}

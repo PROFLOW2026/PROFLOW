@@ -8,6 +8,7 @@
 @import '../shared/theme/styles/premium-hooks.css';
 @import '../shared/theme/styles/design-v9.css';
 @import '../shared/theme/styles/design-v10.css';
+@import '../shared/theme/styles/axis-compose.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
