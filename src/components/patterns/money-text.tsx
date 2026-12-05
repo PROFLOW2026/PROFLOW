@@ -36,6 +36,7 @@ export function MoneyText({
   return (
     <span
       dir="ltr"
+      data-pf-primitive="money"
       className={cn(
         'pf-numeric inline-block max-w-full',
         colorizeResult && positive && 'text-[var(--pf-status-success-fg)]',
