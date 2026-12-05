@@ -1124,11 +1124,39 @@ html[data-pf-ds='a'] [data-pf-ds-chart-empty] {
   color: var(--pf-text-muted);
 }
 
-/* V9/V10 chart geometry stays in the design sheets. This axis only colors the bars. */
+/* V9/V10 chart geometry stays in the design sheets. Collected stays teal; recognized stays brass. */
 html[data-pf-ds='a'] .pf-design-bar-collected {
-  background: var(--pf-action-primary);
+  background: #1e4d5c;
 }
 
 html[data-pf-ds='a'] .pf-design-bar-recognized {
-  background: var(--pf-accent);
+  background: #c6a15a;
+}
+
+html[data-pf-ds='a'] .pf-design-month-row:nth-of-type(1) > span:first-child {
+  color: #1e4d5c;
+}
+
+html[data-pf-ds='a'] .pf-design-month-row:nth-of-type(2) > span:first-child {
+  color: #c6a15a;
+}
+
+html[data-pf-ds='a'].dark .pf-design-bar-collected,
+html.dark[data-pf-ds='a'] .pf-design-bar-collected {
+  background: #7eb8c4;
+}
+
+html[data-pf-ds='a'].dark .pf-design-bar-recognized,
+html.dark[data-pf-ds='a'] .pf-design-bar-recognized {
+  background: #e4c98a;
+}
+
+html[data-pf-ds='a'].dark .pf-design-month-row:nth-of-type(1) > span:first-child,
+html.dark[data-pf-ds='a'] .pf-design-month-row:nth-of-type(1) > span:first-child {
+  color: #7eb8c4;
+}
+
+html[data-pf-ds='a'].dark .pf-design-month-row:nth-of-type(2) > span:first-child,
+html.dark[data-pf-ds='a'] .pf-design-month-row:nth-of-type(2) > span:first-child {
+  color: #e4c98a;
 }
