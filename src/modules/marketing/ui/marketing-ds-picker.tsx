@@ -4,10 +4,10 @@ import { useDs } from '@/shared/theme/ds/ds-context';
 import type { DsPreference } from '@/shared/theme/ds/resolve';
 
 const OPTIONS: readonly { value: DsPreference; label: string }[] = [
-  { value: 'off', label: 'רגיל' },
-  { value: 'a', label: 'עיצוב A' },
-  { value: 'b', label: 'עיצוב B' },
-  { value: 'c', label: 'עיצוב C' },
+  { value: 'off', label: 'רגיל (Off)' },
+  { value: 'a', label: 'A' },
+  { value: 'b', label: 'B' },
+  { value: 'c', label: 'C' },
 ];
 
 /** Public marketing switch. Uses the existing DS cookie. Visible before sign-in. */

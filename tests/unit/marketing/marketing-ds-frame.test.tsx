@@ -48,6 +48,7 @@ describe('public marketing stays on the original page', () => {
   it('keeps the original page and a color picker, not the parked layouts', () => {
     const home = readFileSync(join(process.cwd(), 'src/modules/marketing/ui/public-homepage.tsx'), 'utf8');
     const header = readFileSync(join(process.cwd(), 'src/modules/marketing/ui/landing-header.tsx'), 'utf8');
+    expect(home).toContain('DsMotionAccentLazy');
     expect(home).not.toContain('MarketingDsFrame');
     expect(home).not.toContain('MarketingDsShield');
     expect(header).toContain('MarketingDsPicker');
@@ -57,10 +58,10 @@ describe('public marketing stays on the original page', () => {
     mount('off');
     const picker = screen.getByRole('combobox', { name: 'מערכת עיצוב' });
     expect(picker).toHaveValue('off');
-    expect(screen.getByRole('option', { name: 'רגיל' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'עיצוב A' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'עיצוב B' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'עיצוב C' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'רגיל (Off)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'A' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'B' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'C' })).toBeInTheDocument();
     expect(screen.getByText('דף מקורי')).toBeVisible();
   });
 });
