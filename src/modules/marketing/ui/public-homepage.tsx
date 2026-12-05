@@ -9,6 +9,7 @@ import { DS_COOKIE_NAME, isDsFlagEnabled, resolveProductDs } from '@/shared/them
 import { DsMotionAccentLazy } from './ds-motion-accent-lazy';
 import { LandingFooter } from './landing-footer';
 import { LandingHeader } from './landing-header';
+import { MarketingDsFrame } from './marketing-ds-frame';
 import { ScreenshotFrame } from './screenshot-frame';
 
 const ProductTour = dynamic(() => import('./product-tour').then((mod) => mod.ProductTour), {
@@ -47,6 +48,7 @@ export async function PublicHomepage() {
   const audienceChips = t.raw('audience.chips') as string[];
 
   return (
+    <MarketingDsFrame showDemo={isDemoEntryEnabled()}>
     <div
       className="min-h-dvh min-w-0 max-w-full bg-[var(--pf-bg-page)]"
       data-pf-region="marketing"
@@ -537,5 +539,6 @@ export async function PublicHomepage() {
 
       <LandingFooter />
     </div>
+    </MarketingDsFrame>
   );
 }

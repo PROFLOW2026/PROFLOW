@@ -1041,135 +1041,99 @@ html[data-pf-ds='a']
   }
 }
 
-/* Finance charts under DS — same components/data as V9/V10 source chrome. */
-html[data-pf-ds='a'] .pf-design-finance-v9,
-html[data-pf-ds='a'] .pf-design-finance-v10 {
+/* DS A monthly chart. Scoped to this design. Does not style V9/V10 chrome. */
+html[data-pf-ds='a'] [data-pf-ds-chart='a'] {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-}
-
-html[data-pf-ds='a'] .pf-design-finance-chrome {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  order: -1;
-}
-
-html[data-pf-ds='a'] .pf-design-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-html[data-pf-ds='a'] .pf-design-month-group {
-  padding-block-start: 0.75rem;
-  border-block-start: 1px solid var(--pf-border-subtle);
-}
-
-html[data-pf-ds='a'] .pf-design-group-title {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-html[data-pf-ds='a'] .pf-design-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+  margin-block-start: 1.25rem;
+  padding: 1rem 1.1rem;
   min-width: 0;
+  border: 1px solid var(--pf-border-default);
+  border-radius: calc(var(--pf-radius-lg, 12px));
+  background: var(--pf-bg-surface);
 }
 
-html[data-pf-ds='a'] .pf-design-metric {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  min-width: 0;
+html[data-pf-ds='a'] [data-pf-ds-chart='a'] h2 {
   margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-html[data-pf-ds='a'] .pf-design-chart {
+html[data-pf-ds='a'] .pf-ds-fin-a-head,
+html[data-pf-ds='a'] .pf-ds-fin-legend,
+html[data-pf-ds='a'] .pf-ds-fin-legend span {
   display: flex;
-  align-items: end;
-  gap: 0.25rem;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  height: 9rem;
-  overflow-x: hidden;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
 }
 
-html[data-pf-ds='a'] .pf-design-chart-col {
+html[data-pf-ds='a'] .pf-ds-fin-a-head {
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+html[data-pf-ds='a'] .pf-ds-fin-legend {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--pf-text-muted);
+}
+
+html[data-pf-ds='a'] .pf-ds-fin-swatch {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+}
+
+html[data-pf-ds='a'] .pf-ds-fin-a-plot {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+  width: 100%;
+  height: 9.5rem;
+  min-width: 0;
+}
+
+html[data-pf-ds='a'] [data-pf-ds-chart='a'] .pf-ds-fin-col {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
+  gap: 0.25rem;
   min-width: 0;
   height: 100%;
+  font-size: 0.7rem;
 }
 
-html[data-pf-ds='a'] .pf-design-bars {
+html[data-pf-ds='a'] [data-pf-ds-chart='a'] .pf-ds-fin-bars {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
   height: 100%;
-  min-height: 0;
 }
 
-html[data-pf-ds='a'] .pf-design-chart-col > span:last-child {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 0.7rem;
-  line-height: 1;
-}
-
-html[data-pf-ds='a'] .pf-design-bar {
+html[data-pf-ds='a'] [data-pf-ds-chart='a'] .pf-ds-fin-bar {
   display: block;
-  width: 0.45rem;
+  width: 0.55rem;
   min-height: 2px;
+  border-radius: 2px 2px 0 0;
 }
 
-html[data-pf-ds='a'] .pf-design-bar-collected {
-  background: #0f766e;
+html[data-pf-ds='a'] [data-pf-ds-chart='a'] .pf-ds-fin-bar-collected {
+  background: var(--pf-action-primary);
 }
 
-html[data-pf-ds='a'] .pf-design-bar-recognized {
-  background: #1c1915;
+html[data-pf-ds='a'] [data-pf-ds-chart='a'] .pf-ds-fin-bar-recognized {
+  background: var(--pf-accent);
 }
 
-html[data-pf-ds='a'] .pf-design-beside {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 1rem;
-}
-
-html[data-pf-ds='a'] .pf-design-glance {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 1rem;
-}
-
-@media (min-width: 900px) {
-  html[data-pf-ds='a'] .pf-design-metrics {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 800px) {
-  html[data-pf-ds='a'] .pf-design-beside,
-  html[data-pf-ds='a'] .pf-design-glance {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 420px) {
-  html[data-pf-ds='a'] .pf-design-metrics {
-    grid-template-columns: 1fr;
-  }
+html[data-pf-ds='a'] [data-pf-ds-chart-empty] {
+  margin: 0;
+  color: var(--pf-text-muted);
 }

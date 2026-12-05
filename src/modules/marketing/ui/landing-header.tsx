@@ -9,6 +9,7 @@ import { PwaInstallCta } from '@/modules/offline/ui/pwa-install-cta';
 import { LocaleSwitcherInline } from '@/shared/i18n/locale-switcher-inline';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
+import { MarketingDsPicker } from './marketing-ds-picker';
 
 const NAV = [
   { href: '#how-it-works', key: 'howItWorks' as const },
@@ -49,6 +50,7 @@ export function LandingHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <MarketingDsPicker />
           <div className="hidden md:block">
             <LocaleSwitcherInline />
           </div>
