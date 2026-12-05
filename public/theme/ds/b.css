@@ -169,11 +169,12 @@ html[data-pf-ds='b'][data-pf-style] {
   --pf-ma-surface: #f4f7fb;
   --pf-ma-page-bg: #e4ebf4;
   --pf-ma-nav-active-bar: #1e4d8c;
-  --pf-rail-bg: #102033;
-  --pf-rail-ink: #e7eef8;
-  --pf-rail-muted: #b7c8dc;
-  --pf-rail-line: #2c415c;
-  --pf-rail-mark: #8eb4ee;
+  /* Light-mode rail: refined steel blue — continuous with the blue-gray page, not near-black. */
+  --pf-rail-bg: #3d536d;
+  --pf-rail-ink: #f2f6fb;
+  --pf-rail-muted: #c5d3e4;
+  --pf-rail-line: #526a86;
+  --pf-rail-mark: #9ec0ef;
   --pf-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   --pf-radius: var(--pf-radius-bare);
   --pf-brand: var(--pf-action-primary);
@@ -356,20 +357,20 @@ html.dark[data-pf-ds='b'] [data-pf-shell='contractor'] {
 html[data-pf-ds='b'] [data-pf-slot='sidebar'],
 html[data-pf-ds='b'] [data-pf-slot='sidebar'][data-pf-ds-nav='workstation'] {
   --pf-bg-surface: var(--pf-rail-bg);
-  --pf-bg-muted: #1a2c44;
-  --pf-bg-subtle: #16263a;
-  --pf-bg-elevated: #15263a;
+  --pf-bg-muted: #344b63;
+  --pf-bg-subtle: #2f465e;
+  --pf-bg-elevated: #455f7a;
   --pf-border-default: var(--pf-rail-line);
-  --pf-border-strong: #3d5674;
+  --pf-border-strong: #607891;
   --pf-text-primary: var(--pf-rail-ink);
-  --pf-text-secondary: #d5e2f2;
+  --pf-text-secondary: #e4ecf6;
   --pf-text-muted: var(--pf-rail-muted);
-  --pf-text-brand: #d6e6ff;
+  --pf-text-brand: #eaf2ff;
   --pf-text: var(--pf-rail-ink);
   --pf-accent: var(--pf-rail-mark);
-  --pf-accent-soft: rgb(142 180 238 / 0.18);
-  --pf-action-subtle-hover: rgb(142 180 238 / 0.12);
-  --pf-action-subtle-active: rgb(142 180 238 / 0.22);
+  --pf-accent-soft: rgb(158 192 239 / 0.2);
+  --pf-action-subtle-hover: rgb(158 192 239 / 0.14);
+  --pf-action-subtle-active: rgb(158 192 239 / 0.24);
   --pf-focus-ring: var(--pf-rail-mark);
   width: var(--pf-sidebar-width);
   min-width: var(--pf-sidebar-width);
@@ -405,8 +406,13 @@ html[data-pf-ds='b'] [data-pf-slot='sidebar-item'] {
   font-size: 0.78rem;
   font-weight: 600;
   line-height: 1.3;
-  color: #d5e2f2;
+  color: #e8eef6;
   box-shadow: none;
+}
+
+html[data-pf-ds='b'] [data-pf-slot='sidebar-item']:hover:not([aria-current='page']) {
+  background: rgb(158 192 239 / 0.12);
+  color: #ffffff;
 }
 
 html[data-pf-ds='b'] [data-pf-slot='sidebar-item'] .truncate {
@@ -416,8 +422,8 @@ html[data-pf-ds='b'] [data-pf-slot='sidebar-item'] .truncate {
 }
 
 html[data-pf-ds='b'] [data-pf-slot='sidebar-item'][aria-current='page'] {
-  background: rgb(142 180 238 / 0.16);
-  color: #f4f8fc;
+  background: rgb(158 192 239 / 0.22);
+  color: #ffffff;
   border-inline-start: 2px solid var(--pf-rail-mark);
 }
 
@@ -583,12 +589,27 @@ html[data-pf-ds='b'] [data-pf-slot='kpi-card'] {
   padding-inline: 0.45rem;
 }
 
-html[data-pf-ds='b'] [data-pf-slot='kpi-card'] :is(.text-lg, .text-xl, .text-2xl, .text-3xl) {
-  font-size: 0.95rem;
+html[data-pf-ds='b'] [data-pf-slot='kpi-card'] {
+  container-type: inline-size;
+  min-width: 0;
+  overflow: visible;
+}
+
+html[data-pf-ds='b'] [data-pf-slot='kpi-card'] :is(.text-lg, .text-xl, .text-2xl, .text-3xl),
+html[data-pf-ds='b'] [data-pf-slot='kpi-card'] [data-pf-primitive='money'],
+html[data-pf-ds='b'] [data-pf-slot='kpi-card'] .pf-numeric {
+  font-size: clamp(0.82rem, 0.5rem + 6.5cqi, 0.98rem);
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: visible;
+}
+
+html[data-pf-ds='b'] [data-pf-slot='kpi-card'] :is(.overflow-x-auto, .overflow-y-auto, .overflow-auto) {
+  overflow: visible;
 }
 
 html[data-pf-ds='b'] [data-pf-block='table'] {
@@ -918,6 +939,26 @@ html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-slot='marketing-stage
 
 html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-block='cta'] {
   background: linear-gradient(180deg, var(--pf-brand), color-mix(in srgb, var(--pf-brand) 72%, #0a1420));
+}
+
+/* FAB: classic scopes teal on the button — remint to Design B engineering blue. */
+html[data-pf-ds='b'] [data-pf-quick-create='fab'] {
+  --pf-action-primary: #1e4d8c;
+  --pf-action-primary-hover: #16396b;
+  --pf-action-primary-active: #102a4e;
+  --pf-action-primary-fg: #ffffff;
+  --pf-focus-ring: #1e4d8c;
+  box-shadow: 0 10px 24px color-mix(in srgb, #1e4d8c 34%, transparent);
+}
+
+html[data-pf-ds='b'].dark [data-pf-quick-create='fab'],
+html.dark[data-pf-ds='b'] [data-pf-quick-create='fab'] {
+  --pf-action-primary: #8eb4ee;
+  --pf-action-primary-hover: #a7c6f4;
+  --pf-action-primary-active: #c5d9f5;
+  --pf-action-primary-fg: #0c121b;
+  --pf-focus-ring: #8eb4ee;
+  box-shadow: 0 10px 24px color-mix(in srgb, #8eb4ee 30%, transparent);
 }
 
 html[data-pf-ds='b'] [data-pf-region='marketing'] [data-pf-block='cta'] [data-pf-block='title'] {

@@ -190,6 +190,10 @@ html[data-pf-ds='c'][data-pf-style] {
   --pf-density: layered;
   --pf-shell-pad: 0.75rem;
   --pf-bottomnav-height: 3.5rem;
+  /* Floating bottom nav + FAB + safe area — must clear the last list row on mobile. */
+  --pf-mobile-content-bottom: calc(
+    var(--pf-bottomnav-total-height) + var(--pf-fab-gap) + var(--pf-fab-size) + 1.75rem
+  );
 }
 
 html[dir='rtl'][data-pf-ds='c'] {
@@ -388,7 +392,15 @@ html[data-pf-ds='c'] main#main {
   display: flex;
   flex-direction: column;
   gap: var(--pf-panel-gap);
-  padding-block: 0.5rem 1rem;
+  /* Do not collapse mobile clearance — padding-block shorthand previously overwrote FAB/nav space. */
+  padding-block-start: 0.5rem;
+  padding-block-end: var(--pf-mobile-content-bottom);
+}
+
+@media (min-width: 1024px) {
+  html[data-pf-ds='c'] main#main {
+    padding-block-end: 2rem;
+  }
 }
 
 html[data-pf-ds='c'] :where(.grid > *, .inline-grid > *, [class*='grid-cols'] > *) {
@@ -585,6 +597,9 @@ html[data-pf-ds='c'] [data-pf-slot='kpi-grid'] {
 }
 
 html[data-pf-ds='c'] [data-pf-slot='kpi-card'] {
+  container-type: inline-size;
+  min-width: 0;
+  overflow: visible;
   border: 1px solid var(--pf-border-default);
   border-radius: var(--pf-radius-lg);
   background: var(--pf-bg-surface);
@@ -592,11 +607,21 @@ html[data-pf-ds='c'] [data-pf-slot='kpi-card'] {
   padding: 1rem 1.1rem;
 }
 
-html[data-pf-ds='c'] [data-pf-slot='kpi-card'] :is(.text-lg, .text-2xl, .text-3xl) {
+html[data-pf-ds='c'] [data-pf-slot='kpi-card'] :is(.overflow-x-auto, .overflow-y-auto, .overflow-auto) {
+  overflow: visible;
+}
+
+html[data-pf-ds='c'] [data-pf-slot='kpi-card'] :is(.text-lg, .text-2xl, .text-3xl),
+html[data-pf-ds='c'] [data-pf-slot='kpi-card'] [data-pf-primitive='money'],
+html[data-pf-ds='c'] [data-pf-slot='kpi-card'] .pf-numeric {
+  font-size: clamp(0.95rem, 0.55rem + 6.8cqi, 1.45rem);
   font-weight: 650;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--pf-text-primary);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: visible;
 }
 
 html[data-pf-ds='c'] [data-pf-slot='table-shell'],
@@ -930,6 +955,26 @@ html[data-pf-ds='c'] [data-pf-region='auth'] form [data-pf-primitive='button'][t
   border-radius: 999px;
   min-height: 2.75rem;
   box-shadow: 0 8px 22px color-mix(in srgb, var(--pf-action-primary) 28%, transparent);
+}
+
+/* FAB: classic scopes teal on the button — remint to Design C violet. */
+html[data-pf-ds='c'] [data-pf-quick-create='fab'] {
+  --pf-action-primary: #6d28d9;
+  --pf-action-primary-hover: #5b21b6;
+  --pf-action-primary-active: #4c1d95;
+  --pf-action-primary-fg: #ffffff;
+  --pf-focus-ring: #6d28d9;
+  box-shadow: 0 12px 28px color-mix(in srgb, #6d28d9 34%, transparent);
+}
+
+html[data-pf-ds='c'].dark [data-pf-quick-create='fab'],
+html.dark[data-pf-ds='c'] [data-pf-quick-create='fab'] {
+  --pf-action-primary: #c4b5fd;
+  --pf-action-primary-hover: #ddd6fe;
+  --pf-action-primary-active: #ede9fe;
+  --pf-action-primary-fg: #1a1230;
+  --pf-focus-ring: #c4b5fd;
+  box-shadow: 0 12px 28px color-mix(in srgb, #c4b5fd 30%, transparent);
 }
 
 html[data-pf-ds='c'] [data-pf-region='field'] [data-pf-slot='viewport-chrome'][data-pf-overlay='infra'] {
