@@ -21,7 +21,6 @@ const STORAGE_STATE =
   process.env.PLAYWRIGHT_STORAGE_STATE ??
   (fs.existsSync(DEFAULT_STORAGE) ? DEFAULT_STORAGE : null);
 
-const DS_VALUES = ['off', 'a', 'b', 'c'];
 const DESIGN_VALUES = ['current', 'v9', 'v10'];
 
 /** Desktop stills: representative DS × theme grid (aligned with e2e spec + dark coverage). */

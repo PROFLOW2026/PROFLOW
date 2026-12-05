@@ -45,10 +45,11 @@ describe('FP2 primitive data attributes', () => {
     );
     expect(
       renderToStaticMarkup(
-        createElement(Field, {
-          label: createElement(Label, null, 'Name'),
-          children: () => createElement(Input, null),
-        }),
+        createElement(
+          Field,
+          { label: createElement(Label, null, 'Name') },
+          () => createElement(Input, null),
+        ),
       ),
     ).toContain('data-pf-primitive="field"');
   });

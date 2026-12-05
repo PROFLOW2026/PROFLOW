@@ -54,7 +54,22 @@ describe('design tokens', () => {
       .filter((name) => name.endsWith('.css'))
       .map((name) => fs.readFileSync(path.join(styleDir, name), 'utf8'))
       .join('\n');
-    const declaredTokens = collectDeclaredTokens(globalsCss + styleCss);
+    const dsDir = path.join(REPO_ROOT, 'src/shared/theme/ds');
+    const dsCss = fs
+      .readdirSync(dsDir, { withFileTypes: true })
+      .flatMap((entry) => {
+        if (entry.isFile() && entry.name.endsWith('.css')) {
+          return [fs.readFileSync(path.join(dsDir, entry.name), 'utf8')];
+        }
+        if (!entry.isDirectory()) return [];
+        const nested = path.join(dsDir, entry.name);
+        return fs
+          .readdirSync(nested)
+          .filter((name) => name.endsWith('.css'))
+          .map((name) => fs.readFileSync(path.join(nested, name), 'utf8'));
+      })
+      .join('\n');
+    const declaredTokens = collectDeclaredTokens(globalsCss + styleCss + dsCss);
     const violations: string[] = [];
 
     for (const filePath of walkSourceFiles(SOURCE_ROOT)) {

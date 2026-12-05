@@ -5,6 +5,7 @@
 html[data-pf-ds='c'][data-pf-style] {
   color-scheme: light;
   --pf-c-glow-x: 100%;
+  --pf-brand: var(--pf-teal-600);
 
   --pf-neutral-0: #ffffff;
   --pf-neutral-25: #f7f8fc;

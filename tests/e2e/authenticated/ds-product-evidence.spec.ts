@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { gotoWithDs, setProductAxes, type DsValue } from '../helpers/ds-axis';
+import { setProductAxes, type DsValue } from '../helpers/ds-axis';
 
 /**
  * Captures product screenshots (test fixtures only) for the delivery pack.

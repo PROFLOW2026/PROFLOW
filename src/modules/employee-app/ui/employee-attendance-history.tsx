@@ -98,45 +98,46 @@ export function EmployeeAttendanceHistory({
         }
 
         return (
-          <div data-pf-region="employee"><CollapsibleSection
-            key={group.monthKey}
-            title={group.monthLabel}
-            summary={summaryParts.join(' · ')}
-            defaultOpen={group.monthKey === currentMonthKey}
-          >
-            <ul className="divide-y divide-[var(--pf-border)] rounded-lg border border-[var(--pf-border)]">
-              {group.days.map((day) => (
-                <li key={day.id} className="space-y-2 px-3 py-3 text-sm">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="font-medium">{formatWorkDate(day.workDate, locale)}</span>
-                    <span className="shrink-0 text-[var(--pf-text-secondary)]">
-                      {statusLabel(day.status)}
-                    </span>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-[var(--pf-text-secondary)]">
-                    <div>
-                      <dt className="inline">{t('clockIn')}: </dt>
-                      <dd className="inline text-[var(--pf-text-primary)]">
-                        {formatClockTime(day.clockInAt, locale, timeZone, emptyLabel)}
-                      </dd>
+          <div key={group.monthKey} data-pf-region="employee">
+            <CollapsibleSection
+              title={group.monthLabel}
+              summary={summaryParts.join(' · ')}
+              defaultOpen={group.monthKey === currentMonthKey}
+            >
+              <ul className="divide-y divide-[var(--pf-border)] rounded-lg border border-[var(--pf-border)]">
+                {group.days.map((day) => (
+                  <li key={day.id} className="space-y-2 px-3 py-3 text-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="font-medium">{formatWorkDate(day.workDate, locale)}</span>
+                      <span className="shrink-0 text-[var(--pf-text-secondary)]">
+                        {statusLabel(day.status)}
+                      </span>
                     </div>
-                    <div>
-                      <dt className="inline">{t('clockOut')}: </dt>
-                      <dd className="inline text-[var(--pf-text-primary)]">
-                        {formatClockTime(day.clockOutAt, locale, timeZone, emptyLabel)}
-                      </dd>
-                    </div>
-                    <div className="col-span-2">
-                      <dt className="inline">{t('totalHours')}: </dt>
-                      <dd className="inline text-[var(--pf-text-primary)]">
-                        {dayHoursLabel(day.clockInAt, day.clockOutAt, t, emptyLabel)}
-                      </dd>
-                    </div>
-                  </dl>
-                </li>
-              ))}
-            </ul>
-          </CollapsibleSection></div>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-[var(--pf-text-secondary)]">
+                      <div>
+                        <dt className="inline">{t('clockIn')}: </dt>
+                        <dd className="inline text-[var(--pf-text-primary)]">
+                          {formatClockTime(day.clockInAt, locale, timeZone, emptyLabel)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline">{t('clockOut')}: </dt>
+                        <dd className="inline text-[var(--pf-text-primary)]">
+                          {formatClockTime(day.clockOutAt, locale, timeZone, emptyLabel)}
+                        </dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="inline">{t('totalHours')}: </dt>
+                        <dd className="inline text-[var(--pf-text-primary)]">
+                          {dayHoursLabel(day.clockInAt, day.clockOutAt, t, emptyLabel)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleSection>
+          </div>
         );
       })}
     </div>

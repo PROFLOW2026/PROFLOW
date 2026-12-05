@@ -175,6 +175,9 @@ html[data-pf-ds='b'][data-pf-style] {
   --pf-rail-line: #2c415c;
   --pf-rail-mark: #8eb4ee;
   --pf-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
+  --pf-radius: var(--pf-radius-bare);
+  --pf-brand: var(--pf-action-primary);
+  --pf-ink: var(--pf-text-primary);
 }
 
 html[data-pf-ds='b'][data-pf-style].dark,
