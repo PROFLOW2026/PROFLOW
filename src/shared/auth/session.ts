@@ -3,8 +3,6 @@ import { cache } from 'react';
 import { revalidateTag } from 'next/cache';
 import { getLocale } from 'next-intl/server';
 import { redirect } from '@/shared/i18n/navigation';
-import { performance } from 'node:perf_hooks';
-import { armProbeFromRequest, noteOrgAuthz, probeForRequest } from '@/shared/perf/prod-probe';
 import { getSupabaseUser, isSupabaseConfigured } from '@/shared/supabase/server';
 import { isDatabaseConfigured, withUserContext } from '@/shared/db/client';
 import type { AuthenticatedUser, OrgContext, OrganizationSummary } from '@/shared/auth/context';
@@ -65,18 +63,11 @@ export type SessionState =
  * should trigger a second round trip to the auth server.
  */
 export const getSessionState = cache(async (): Promise<SessionState> => {
-  await armProbeFromRequest();
-  const store = await probeForRequest();
-  const t0 = store ? performance.now() : 0;
-  try {
   if (!isSupabaseConfigured() || !isDatabaseConfigured()) return { status: 'unconfigured' };
 
-  const tAuth = store ? performance.now() : 0;
   const authUser = await getSupabaseUser();
-  if (store) store.authProviderMs = Math.round(performance.now() - tAuth);
   if (!authUser?.email) return { status: 'anonymous' };
 
-  const tDb = store ? performance.now() : 0;
   const dbState = await loadCachedSessionDb({
     userId: authUser.id,
     email: authUser.email,
@@ -93,16 +84,12 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
     dbState.memberships[0]?.id ??
     null;
 
-  if (store) store.sessionDbMs = Math.round(performance.now() - tDb);
   return {
     status: 'authenticated',
     user: dbState.user,
     memberships: dbState.memberships,
     activeOrganizationId: active,
   } as const;
-  } finally {
-    if (store) store.authMs = Math.round(performance.now() - t0);
-  }
 });
 
 export async function requireSession(): Promise<
@@ -133,7 +120,6 @@ export async function withOrgContext<T>(
   fn: (context: OrgContext) => Promise<T>,
   options?: WithOrgContextOptions,
 ): Promise<T> {
-  await armProbeFromRequest();
   const session = await requireSession();
 
   if (!session.activeOrganizationId) {
@@ -208,13 +194,8 @@ export async function runInOrgContext<T>(
   const key = orgAuthzMemoKey(userId, organizationId, locale);
   const memoHit = memo.get(key);
 
-  const orgStore = await probeForRequest();
-  const orgStarted = orgStore ? performance.now() : 0;
   const snapshot =
     memoHit ?? (await loadCachedOrgAuthz(userId, organizationId, locale));
-  if (orgStore) {
-    noteOrgAuthz(memoHit ? 0 : Math.round(performance.now() - orgStarted), Boolean(memoHit), orgStore);
-  }
   if (!memoHit) {
     memo.set(key, snapshot);
   }
