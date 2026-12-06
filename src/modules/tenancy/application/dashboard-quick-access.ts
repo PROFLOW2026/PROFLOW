@@ -11,6 +11,7 @@ import {
   type DashboardQuickAccessKey,
 } from '../domain/dashboard-quick-access';
 import { getModuleVisibility } from './module-visibility';
+import type { ModuleVisibility } from '../domain/types';
 
 export async function getDashboardQuickAccessPreference(
   context: OrgContext,
@@ -25,12 +26,13 @@ export async function getDashboardQuickAccessPreference(
 
 export async function getDashboardQuickAccessShortcuts(
   context: OrgContext,
+  modules?: ModuleVisibility,
 ): Promise<DashboardQuickAccessDefinition[]> {
-  const [savedKeys, modules] = await Promise.all([
+  const [savedKeys, resolvedModules] = await Promise.all([
     getDashboardQuickAccessPreference(context),
-    getModuleVisibility(context),
+    modules ?? getModuleVisibility(context),
   ]);
-  return resolveDashboardQuickAccessShortcuts(savedKeys, context.permissions, modules);
+  return resolveDashboardQuickAccessShortcuts(savedKeys, context.permissions, resolvedModules);
 }
 
 export async function listDashboardQuickAccessCatalogForOrg(

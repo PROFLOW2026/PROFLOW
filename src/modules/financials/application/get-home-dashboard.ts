@@ -399,6 +399,7 @@ export async function getHomeDashboard(
     Boolean(effectiveModules.jobs) || workMixSurfacesJobs(effectiveWorkMix);
   const serviceReachable = Boolean(effectiveModules.service) && canCreateService;
   const preferServiceSurface = Boolean(effectiveSuggestedDefaults?.preferServiceSurface);
+  const quickAccessShortcutsPromise = getDashboardQuickAccessShortcuts(context, modules);
   const experienceSlice = await resolveHomeDashboardExperience(context, {
     effectiveProfileKey: effectiveProfileKey,
     effectiveWorkMix,
@@ -513,7 +514,7 @@ export async function getHomeDashboard(
 
   const isBrandNew = !hasProjects && !hasExpenses && !hasBilling;
 
-  const quickAccessShortcuts = await getDashboardQuickAccessShortcuts(context);
+  const quickAccessShortcuts = await quickAccessShortcutsPromise;
 
   if (isBrandNew) {
     return {
@@ -684,24 +685,26 @@ export async function getHomeDashboard(
       : Promise.resolve(null),
   ]);
 
-  const monthCash =
+  const [monthCash, reconciliationMismatchCount, clientNames] = await Promise.all([
     parsedWorkKindFilter === 'all' && (canReadFinancials || canReadAp)
-      ? await getMonthCashFlow(context, {
+      ? getMonthCashFlow(context, {
           from: monthStart,
           to: monthEnd,
           collectionsActual: collectionsThisMonth ?? zeroMoney(currency),
           collectionsDisplay: collectionTriplet ?? undefined,
         })
-      : null;
+      : Promise.resolve(null),
+    canReadBilling
+      ? countReconciliationMismatches(context.db, context.organizationId)
+      : Promise.resolve(0),
+    rollup && canReadFinancials
+      ? loadActiveProjectClientNames(context.db, context.organizationId)
+      : Promise.resolve(new Map<string, string | null>()),
+  ]);
 
   // Derive overdue from the billing rows already loaded - avoid a second full org load.
   const overdueBillingCount = billingRows
     ? countOverdueFromBillingRows(billingRows, today)
-    : 0;
-
-  // Reconciliation mismatch count: billing records with mismatched external statutory docs.
-  const reconciliationMismatchCount = canReadBilling
-    ? await countReconciliationMismatches(context.db, context.organizationId)
     : 0;
 
   const costCoverageBundle = expenseLayer?.coverage ?? null;
@@ -997,7 +1000,6 @@ export async function getHomeDashboard(
   let profitabilityPercent: string | null = null;
 
   if (rollup && canReadFinancials) {
-    const clientNames = await loadActiveProjectClientNames(context.db, context.organizationId);
     if (billing) {
       billing = {
         ...billing,

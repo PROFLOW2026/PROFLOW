@@ -9,7 +9,7 @@ import {
 } from '@/modules/projects/domain/entry-baseline';
 import { titleWithDocumentNumber } from '@/modules/tenancy/domain/document-numbers';
 import { resolveProjectExperienceProfile } from '@/modules/tenancy/domain/project-profiles';
-import { loadProjectDetail, loadProjectCloseoutStatus, loadProjectLayoutIdentity } from './load-project-detail';
+import { loadProjectDetail, loadProjectCloseoutStatus } from './load-project-detail';
 import { getShellContextForProject, withOrgContext, withProjectOrgContext } from '@/shared/auth/session';
 import { fromNumericString } from '@/shared/money';
 import { PERMISSIONS, type PermissionKey } from '@/shared/permissions/catalog';
@@ -83,7 +83,6 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
   const showUsageTab = can(PERMISSIONS.MATERIALS_READ) || can(PERMISSIONS.ASSETS_READ);
 
   const [
-    identity,
     locale,
     executionNav,
     operationalToolLinks,
@@ -96,7 +95,6 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
     connectedProject,
     coverImageUrl,
   ] = await Promise.all([
-      loadProjectLayoutIdentity(projectId),
       getLocale(),
       withOrgContext((context) => loadProjectExecutionNav(context, projectId)).catch(() => ({
         showGroup: false,
@@ -115,7 +113,7 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
       ).catch(() => null),
     ]);
 
-  if (!identity || !detail) notFound();
+  if (!detail) notFound();
 
   const businessProfileKey = shell?.businessProfileKey ?? null;
   const dir = localeDirection(locale);
@@ -185,8 +183,8 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
   const workChrome = (
     <>
       <ProjectOperationalContextHeader
-        projectName={identity.name}
-        documentNumber={identity.documentNumber ?? ''}
+        projectName={detail.project.name}
+        documentNumber={detail.project.documentNumber ?? ''}
         backToProjectHref={projectHref}
         workspaceKind="work"
       />
@@ -202,8 +200,8 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
   const executionChrome = executionNav.showGroup ? (
     <>
       <ProjectOperationalContextHeader
-        projectName={identity.name}
-        documentNumber={identity.documentNumber ?? ''}
+        projectName={detail.project.name}
+        documentNumber={detail.project.documentNumber ?? ''}
         backToProjectHref={projectHref}
         workspaceKind="execution"
       />
@@ -253,7 +251,7 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
                   clientLabel: t('details.clientLabel'),
                   clientName: detail.clientName,
                   link: (chunks) => (
-                    <Link href={`/clients/${detail.project.clientId}`} prefetch className="hover:underline">
+                    <Link href={`/clients/${detail.project.clientId}`} prefetch={false} className="hover:underline">
                       {chunks}
                     </Link>
                   ),

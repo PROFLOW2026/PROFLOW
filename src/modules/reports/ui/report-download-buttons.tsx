@@ -38,7 +38,9 @@ export function ReportDownloadButtons({
           size="sm"
           className="h-auto min-h-11 max-w-full whitespace-normal text-start"
         >
-          <Link href={previewHref}>{previewText}</Link>
+          <Link href={previewHref} prefetch={false}>
+            {previewText}
+          </Link>
         </Button>
       ) : null}
       {supportsGeneratedStorageSave(kind) ? (

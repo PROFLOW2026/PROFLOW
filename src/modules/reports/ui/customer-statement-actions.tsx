@@ -120,7 +120,9 @@ export function CustomerStatementActions({
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         <Button asChild variant={variant} size="sm">
-          <Link href={previewHref}>{previewText}</Link>
+          <Link href={previewHref} prefetch={false}>
+            {previewText}
+          </Link>
         </Button>
         <Button type="button" variant={variant} size="sm" disabled={pending} onClick={handleShare}>
           {t('shareButton')}

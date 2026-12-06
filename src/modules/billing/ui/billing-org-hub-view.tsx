@@ -307,16 +307,16 @@ export async function BillingOrgHubView({
             ) : null}
             {isOwnerSurface ? (
               <Button asChild variant="secondary" className="max-w-full">
-                <Link href="/recurring-drafts?kind=billing_record">{tRecurring}</Link>
+                <Link href="/recurring-drafts?kind=billing_record" prefetch={false}>{tRecurring}</Link>
               </Button>
             ) : null}
             {canManage ? (
               <>
                 <Button asChild variant="secondary" className="max-w-full">
-                  <Link href={`${routeBase}/payments/new`}>{t('paymentForm.title')}</Link>
+                  <Link href={`${routeBase}/payments/new`} prefetch={false}>{t('paymentForm.title')}</Link>
                 </Button>
                 <Button asChild className="max-w-full">
-                  <Link href={`${routeBase}/new`}>{t('panel.addBilling')}</Link>
+                  <Link href={`${routeBase}/new`} prefetch={false}>{t('panel.addBilling')}</Link>
                 </Button>
               </>
             ) : null}
@@ -333,6 +333,7 @@ export async function BillingOrgHubView({
           {summary.overdueCount > 0 ? (
             <Link
               href={billingListHref('overdue')}
+              prefetch={false}
               className="inline-flex min-h-10 items-center rounded-md border border-[var(--pf-border-strong)] bg-[var(--pf-bg-muted)] px-3 text-sm font-medium"
             >
               {t('hub.viewOverdue', { count: summary.overdueCount })}
@@ -400,7 +401,7 @@ export async function BillingOrgHubView({
       {!paymentsView && contractOptions.length > 1 ? (
         <nav data-pf-slot="tabs-list" className="flex min-w-0 flex-wrap gap-2" aria-label={t('list.contract')}>
           <Link
-            data-pf-slot="tab" href={billingListHref(filter)}
+            data-pf-slot="tab" href={billingListHref(filter)} prefetch={false}
             className={
               !contractId
                 ? 'rounded-md border border-[var(--pf-border-default)] bg-[var(--pf-bg-muted)] px-3 py-2 text-sm font-medium'
@@ -412,7 +413,7 @@ export async function BillingOrgHubView({
           {contractOptions.map((contract) => (
             <Link
               key={contract.id}
-              data-pf-slot="tab" href={billingListHref(filter, contract.id)}
+              data-pf-slot="tab" href={billingListHref(filter, contract.id)} prefetch={false}
               className={
                 contractId === contract.id
                   ? 'rounded-md border border-[var(--pf-border-default)] bg-[var(--pf-bg-muted)] px-3 py-2 text-sm font-medium'
@@ -430,7 +431,7 @@ export async function BillingOrgHubView({
         <TabsList aria-label={t('list.filtersLabel')} className="min-w-0 max-w-full">
           {FILTERS.map((value) => (
             <TabsTrigger key={value} value={value} asChild className="min-h-11">
-              <Link href={billingListHref(value, contractId)}>{t(`list.filters.${value}`)}</Link>
+              <Link href={billingListHref(value, contractId)} prefetch={false}>{t(`list.filters.${value}`)}</Link>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -444,7 +445,7 @@ export async function BillingOrgHubView({
               action={
                 canManage ? (
                   <Button asChild>
-                    <Link href={`${routeBase}/new`}>{t('list.emptyAction')}</Link>
+                    <Link href={`${routeBase}/new`} prefetch={false}>{t('list.emptyAction')}</Link>
                   </Button>
                 ) : undefined
               }

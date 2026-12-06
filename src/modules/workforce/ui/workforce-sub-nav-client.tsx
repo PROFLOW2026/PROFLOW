@@ -5,7 +5,7 @@ import {
   MainAppDetailTabsShell,
   MainAppDetailTabsTrigger,
 } from '@/components/patterns/main-app/main-app-detail-tabs-shell';
-import { Link } from '@/shared/i18n/navigation';
+import { Link, useRouter } from '@/shared/i18n/navigation';
 
 export type WorkforceTab = 'employees' | 'time' | 'attendance' | 'approvals' | 'timesheets';
 
@@ -25,12 +25,25 @@ interface WorkforceSubNavClientProps {
  * (RSC-passed Link children break Radix Slot).
  */
 export function WorkforceSubNavClient({ active, tabs }: WorkforceSubNavClientProps) {
+  const router = useRouter();
+
+  function prefetchTab(href: string) {
+    router.prefetch(href);
+  }
+
   return (
     <MainAppDetailTabsShell value={active}>
       <MainAppDetailTabsList>
         {tabs.map((tab) => (
           <MainAppDetailTabsTrigger key={tab.value} value={tab.value} asChild>
-            <Link href={tab.href}>{tab.label}</Link>
+            <Link
+              href={tab.href}
+              prefetch={false}
+              onPointerEnter={() => prefetchTab(tab.href)}
+              onPointerDown={() => prefetchTab(tab.href)}
+            >
+              {tab.label}
+            </Link>
           </MainAppDetailTabsTrigger>
         ))}
       </MainAppDetailTabsList>

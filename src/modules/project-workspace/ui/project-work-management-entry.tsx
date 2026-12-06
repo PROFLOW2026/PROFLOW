@@ -16,6 +16,7 @@ export async function ProjectWorkManagementEntry({ href }: { readonly href: stri
       <p className="mt-1 text-sm text-[var(--pf-text-secondary)]">{t('projectWork.entryHint')}</p>
       <Link
         href={href}
+        prefetch={false}
         className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--pf-action-primary)] px-4 text-sm font-semibold text-[var(--pf-action-primary-fg)] hover:opacity-95 sm:w-auto"
       >
         {t('projectWork.enterWorkspace')}

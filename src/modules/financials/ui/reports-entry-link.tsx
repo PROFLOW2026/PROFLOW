@@ -15,7 +15,9 @@ export function ReportsEntryLink({
 }) {
   return (
     <Button asChild variant="secondary" className="max-w-full">
-      <Link href={reportsHref({ section })}>{children}</Link>
+      <Link href={reportsHref({ section })} prefetch={false}>
+        {children}
+      </Link>
     </Button>
   );
 }
