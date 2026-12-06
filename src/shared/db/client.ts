@@ -11,7 +11,14 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from '@drizzle/schema';
 import { serverEnv } from '@/shared/env/server';
-import { closeTx, openTx, probeStore, runInProbe, wrapTxClient, type ProbeTxMark } from '@/shared/perf/prod-probe';
+import {
+  closeTx,
+  openTx,
+  probeForRequest,
+  runInProbe,
+  wrapTxClient,
+  type ProbeTxMark,
+} from '@/shared/perf/prod-probe';
 import type { DbExecutor } from './types';
 
 /**
@@ -101,7 +108,7 @@ export async function withUserContext<T>(
   const txLabel = `user:${userId.slice(0, 8)}`;
   const t0 = profile ? performance.now() : 0;
   if (profile) profileTxStart(txLabel);
-  const probe = probeStore();
+  const probe = await probeForRequest();
   const tCall = probe ? performance.now() : 0;
   let mark: ProbeTxMark | null = null;
 

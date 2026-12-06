@@ -64,6 +64,21 @@ export function probeStore(): ProbeStore | null {
   return storage.getStore() ?? null;
 }
 
+/** Finds the store for this HTTP request even when async context did not cross a component boundary. */
+export async function probeForRequest(): Promise<ProbeStore | null> {
+  const current = storage.getStore();
+  if (current) return current;
+  try {
+    const headerList = await headers();
+    if (headerList.get(PROBE_HEADER) !== PROBE_TOKEN) return null;
+    const route = routeOf(headerList.get(REQUEST_PATHNAME_HEADER) ?? '');
+    if (!route) return null;
+    return stores.get(route) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Re-enter the probe after a driver await that may have dropped async context. */
 export function runInProbe<T>(store: ProbeStore | null, fn: () => Promise<T>): Promise<T> {
   if (!store) return fn();
@@ -88,7 +103,7 @@ export async function armProbeFromRequest(): Promise<void> {
   if (headerList.get(PROBE_HEADER) !== PROBE_TOKEN) return;
   const route = routeOf(headerList.get(REQUEST_PATHNAME_HEADER) ?? '');
   if (!route) return;
-  const id = headerList.get('x-vercel-id') ?? route;
+  const id = route;
   let store = stores.get(id);
   if (!store) {
     store = {
@@ -120,8 +135,8 @@ export async function armProbeFromRequest(): Promise<void> {
   storage.enterWith(store);
 }
 
-export function noteOrgAuthz(ms: number, memo: boolean): void {
-  probeStore()?.org.push({ ms, memo });
+export function noteOrgAuthz(ms: number, memo: boolean, store: ProbeStore | null = probeStore()): void {
+  store?.org.push({ ms, memo });
 }
 
 export function closeTx(mark: ProbeTxMark | null, elapsedMs: number): void {

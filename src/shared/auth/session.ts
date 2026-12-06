@@ -4,7 +4,7 @@ import { revalidateTag } from 'next/cache';
 import { getLocale } from 'next-intl/server';
 import { redirect } from '@/shared/i18n/navigation';
 import { performance } from 'node:perf_hooks';
-import { armProbeFromRequest, noteOrgAuthz, probeStore } from '@/shared/perf/prod-probe';
+import { armProbeFromRequest, noteOrgAuthz, probeForRequest } from '@/shared/perf/prod-probe';
 import { getSupabaseUser, isSupabaseConfigured } from '@/shared/supabase/server';
 import { isDatabaseConfigured, withUserContext } from '@/shared/db/client';
 import type { AuthenticatedUser, OrgContext, OrganizationSummary } from '@/shared/auth/context';
@@ -66,7 +66,7 @@ export type SessionState =
  */
 export const getSessionState = cache(async (): Promise<SessionState> => {
   await armProbeFromRequest();
-  const store = probeStore();
+  const store = await probeForRequest();
   const t0 = store ? performance.now() : 0;
   try {
   if (!isSupabaseConfigured() || !isDatabaseConfigured()) return { status: 'unconfigured' };
@@ -208,10 +208,13 @@ export async function runInOrgContext<T>(
   const key = orgAuthzMemoKey(userId, organizationId, locale);
   const memoHit = memo.get(key);
 
-  const orgStarted = probeStore() ? performance.now() : 0;
+  const orgStore = await probeForRequest();
+  const orgStarted = orgStore ? performance.now() : 0;
   const snapshot =
     memoHit ?? (await loadCachedOrgAuthz(userId, organizationId, locale));
-  if (probeStore()) noteOrgAuthz(memoHit ? 0 : Math.round(performance.now() - orgStarted), Boolean(memoHit));
+  if (orgStore) {
+    noteOrgAuthz(memoHit ? 0 : Math.round(performance.now() - orgStarted), Boolean(memoHit), orgStore);
+  }
   if (!memoHit) {
     memo.set(key, snapshot);
   }
