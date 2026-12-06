@@ -35,6 +35,7 @@ import type { ProjectIncompletenessSignals } from '../data/incompleteness.reposi
 import type { MonthCloseEconomicNets } from '../data/month-close-economic.repository';
 import type { ProjectExpenseContribution } from '../domain/cost-aggregation';
 import type { ResolvedProjectGeneralAllocations } from './resolve-project-general-allocations';
+import { shareFinancialsBillingBundle } from './financials-billing-bundle-share';
 import {
   loadFinancialsBillingBundle,
   loadFinancialsGcmStoredBundle,
@@ -216,7 +217,9 @@ async function loadProjectFinancialsReadBundleUncached(
       ? loadProjectCommercialData(context.db, context.organizationId, projectId)
       : Promise.resolve(null),
     canReadBilling
-      ? loadFinancialsBillingBundle(context.db, context.organizationId, projectId)
+      ? shareFinancialsBillingBundle(context.organizationId, projectId, () =>
+          loadFinancialsBillingBundle(context.db, context.organizationId, projectId),
+        )
       : Promise.resolve(null),
     canReadProcurement
       ? loadFinancialsProcurementBundle(context.db, context.organizationId, projectId, currency)

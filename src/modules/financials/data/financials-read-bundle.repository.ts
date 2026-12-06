@@ -130,6 +130,8 @@ export type BillingRecordRow = {
   readonly status: string;
   readonly totalAmount: string;
   readonly subtotalAmount: string;
+  /** Present for cash outlook. The financials fold does not read it. */
+  readonly taxAmount?: string | null;
   readonly currency: string;
   readonly retentionHeldRemaining: string | null;
 };
@@ -165,6 +167,7 @@ export async function loadFinancialsBillingBundle(
             -- and money() refuses non-integer floats (e.g. 42758.5 on project financials).
             'totalAmount', br.total_amount::text,
             'subtotalAmount', br.subtotal_amount::text,
+            'taxAmount', br.tax_amount::text,
             'currency', br.currency,
             'retentionHeldRemaining', br.retention_held_remaining::text
           ) order by br.created_at)

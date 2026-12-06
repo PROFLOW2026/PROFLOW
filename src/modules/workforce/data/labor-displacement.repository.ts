@@ -33,7 +33,66 @@ function monthlyAllocatedJoinConditions(organizationId: string, currency: string
  * monthly_allocated employee months, grouped by project.
  * Pass `null` for projectIds to include all projects in the org.
  */
+const fullMonthlyLaborByTx = new WeakMap<
+  object,
+  Map<string, Promise<Map<string, MonthlyAllocatedLaborAggregate>>>
+>();
+
+function loadFullMonthlyAllocatedLabor(
+  db: DbExecutor,
+  organizationId: string,
+  currency: string,
+): Promise<Map<string, MonthlyAllocatedLaborAggregate>> {
+  const slot = db as object;
+  let byKey = fullMonthlyLaborByTx.get(slot);
+  if (!byKey) {
+    byKey = new Map();
+    fullMonthlyLaborByTx.set(slot, byKey);
+  }
+  const key = `${organizationId}:${currency.toUpperCase()}`;
+  const hit = byKey.get(key);
+  if (hit) return hit;
+  const pending = queryMonthlyAllocatedLaborByProject(db, organizationId, null, currency);
+  byKey.set(key, pending);
+  return pending;
+}
+
 export async function sumMonthlyAllocatedLaborByProject(
+  db: DbExecutor,
+  organizationId: string,
+  projectIds: readonly string[] | null,
+  currency: string,
+  options?: {
+    readonly excludeYearMonths?: readonly string[];
+    readonly onlyYearMonths?: readonly string[];
+  },
+): Promise<Map<string, MonthlyAllocatedLaborAggregate>> {
+  if (projectIds !== null && projectIds.length === 0) {
+    return new Map();
+  }
+  const hasMonthFilter =
+    (options?.excludeYearMonths?.length ?? 0) > 0 || (options?.onlyYearMonths?.length ?? 0) > 0;
+  if (hasMonthFilter) {
+    return queryMonthlyAllocatedLaborByProject(
+      db,
+      organizationId,
+      projectIds,
+      currency,
+      options,
+    );
+  }
+
+  const full = await loadFullMonthlyAllocatedLabor(db, organizationId, currency);
+  if (projectIds === null) return full;
+  const sliced = new Map<string, MonthlyAllocatedLaborAggregate>();
+  for (const projectId of projectIds) {
+    const row = full.get(projectId);
+    if (row) sliced.set(projectId, row);
+  }
+  return sliced;
+}
+
+async function queryMonthlyAllocatedLaborByProject(
   db: DbExecutor,
   organizationId: string,
   projectIds: readonly string[] | null,

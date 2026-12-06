@@ -8,8 +8,13 @@ import { fromNumericString, money, zeroMoney, type MoneyValue } from '@/shared/m
 import { hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { loadAllPayrollCashSnapshots } from '../data/month-cash-flow.repository';
+import type { MonthPayrollCashSnapshot } from '../domain/month-cash-flow';
 import { listOrganizationRecognizedCostBreakdownInDateRange } from '../data/expenses.repository';
-import { sumCollectionTripletsInDateRange } from '../data/billing.repository';
+import {
+  sumCollectionTripletsFromFacts,
+  sumCollectionTripletsInDateRange,
+  type CollectionFactSet,
+} from '../data/billing.repository';
 import {
   composeHomeMonthlyLedger,
   monthAsOf,
@@ -26,6 +31,15 @@ import {
 } from './get-month-cash-flow';
 
 const PAGE = 200;
+
+/** First month of the home ledger. The dashboard cash window starts here too. */
+export const HOME_LEDGER_START = businessDate('2026-01-01');
+
+export interface HomeLedgerSharedReads {
+  readonly cashBundle: Awaited<ReturnType<typeof loadMonthCashFlowBundle>> | null;
+  readonly payrollSnapshots: readonly MonthPayrollCashSnapshot[];
+  readonly collectionFacts: CollectionFactSet | null;
+}
 
 async function listAllBilling(context: OrgContext): Promise<BillingRecordSummary[]> {
   const all: BillingRecordSummary[] = [];
@@ -53,6 +67,7 @@ export async function loadHomeMonthlyLedger(
     readonly dashboardCollectedNet: MoneyValue | null;
     readonly dashboardCashOutNet: MoneyValue | null;
   },
+  shared?: HomeLedgerSharedReads,
 ): Promise<HomeMonthlyLedger | null> {
   const canReadCosts = hasPermission(context, PERMISSIONS.PROJECT_FINANCIALS_READ);
   const canReadBilling = hasPermission(context, PERMISSIONS.BILLING_READ);
@@ -61,14 +76,15 @@ export async function loadHomeMonthlyLedger(
 
   const currency = context.organization.baseCurrency.toUpperCase();
   const today = todayInTimeZone(context.organization.timezone);
-  const start = businessDate('2026-01-01');
+  const start = HOME_LEDGER_START;
   const months = yearMonthsThrough('2026-01', today.slice(0, 7));
 
   const bundle = canReadCosts
-    ? await loadMonthCashFlowBundle(context, { from: start, to: today })
+    ? (shared?.cashBundle ?? (await loadMonthCashFlowBundle(context, { from: start, to: today })))
     : null;
   const payroll = canReadCosts
-    ? await loadAllPayrollCashSnapshots(context.db, context.organizationId, currency)
+    ? (shared?.payrollSnapshots ??
+      (await loadAllPayrollCashSnapshots(context.db, context.organizationId, currency)))
     : [];
   const costs = canReadCosts
     ? await listOrganizationRecognizedCostBreakdownInDateRange(
@@ -90,19 +106,32 @@ export async function loadHomeMonthlyLedger(
   }
 
   const collections = canReadBilling
-    ? await Promise.all(
-        months.map(async (yearMonth) => {
+    ? shared?.collectionFacts
+      ? months.map((yearMonth) => {
           const asOf = monthAsOf(yearMonth, today);
-          const triplet = await sumCollectionTripletsInDateRange(
-            context.db,
-            context.organizationId,
-            currency,
-            businessDate(`${yearMonth}-01`),
-            asOf,
-          );
-          return [yearMonth, triplet] as const;
-        }),
-      )
+          return [
+            yearMonth,
+            sumCollectionTripletsFromFacts(
+              shared.collectionFacts!,
+              currency,
+              businessDate(`${yearMonth}-01`),
+              asOf,
+            ),
+          ] as const;
+        })
+      : await Promise.all(
+          months.map(async (yearMonth) => {
+            const asOf = monthAsOf(yearMonth, today);
+            const triplet = await sumCollectionTripletsInDateRange(
+              context.db,
+              context.organizationId,
+              currency,
+              businessDate(`${yearMonth}-01`),
+              asOf,
+            );
+            return [yearMonth, triplet] as const;
+          }),
+        )
     : [];
 
   const cashLines: LedgerCashLine[] = [];

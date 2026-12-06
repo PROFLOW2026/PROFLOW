@@ -1,19 +1,26 @@
+import { and, eq, isNull } from 'drizzle-orm';
+import { apBills } from '@drizzle/schema';
 import type { OrgContext } from '@/shared/auth/context';
-import { todayInTimeZone, type BusinessDate } from '@/shared/dates';
-import { ORG_LIST_EXPORT_CAP } from '@/shared/db/list-limits';
+import { businessDate, todayInTimeZone, type BusinessDate } from '@/shared/dates';
 import { NotFoundError } from '@/shared/errors';
-import { isPositiveMoney, isZeroMoney, money } from '@/shared/money';
+import { fromNumericString, isPositiveMoney, isZeroMoney, money, type MoneyValue } from '@/shared/money';
 import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
-import { listBillingRecords } from '@/modules/billing';
+import type { PaymentAmountInput } from '@/modules/billing/domain/outstanding';
+import { computeRecordRevenuePosition } from '@/modules/billing/domain/revenue-position';
+import type { BillingKind, BillingRecordStatus } from '@/modules/billing/domain/types';
 import {
   computeBillOutstanding,
   getVendorPaymentsRepository,
   isRecognizedVendorBillStatus,
   listActiveCreditAmountsForBills,
-  listApBills,
 } from '@/modules/ap';
 import { loadCashFlowPayments } from '../data/billing.repository';
+import {
+  loadFinancialsBillingBundle,
+  type FinancialsBillingBundle,
+} from '../data/financials-read-bundle.repository';
+import { shareFinancialsBillingBundle } from './financials-billing-bundle-share';
 import {
   buildCashFlowOutlook,
   type ApBillCashInput,
@@ -27,7 +34,82 @@ import { assertProjectInOrg, findProjectCurrency } from '../data/projects.reposi
  * PROJECT_FINANCIALS_READ and BILLING_READ. Outgoing uses cash outstanding
  * (bill total − active vendor payment applications) when AP_READ is present.
  * Payments never enter Actual Cost.
+ *
+ * Vendor bills are the header project only. A bill allocated to this project
+ * from another header stays out, matching the previous filter on the org list.
+ * Bills with this header stay in even when allocation lines also name other
+ * projects. Recognized cost still uses those lines in the financials bundle.
  */
+export function outstandingRecordsFromFinancialsBillingBundle(
+  bundle: FinancialsBillingBundle,
+  currency: string,
+): { readonly outstandingAmount: MoneyValue; readonly dueDate: BusinessDate | null }[] {
+  const paymentsByRecord = new Map<string, PaymentAmountInput[]>();
+  for (const payment of bundle.payments) {
+    const amount = fromNumericString(payment.amount, payment.currency);
+    if (!amount) continue;
+    const list = paymentsByRecord.get(payment.billingRecordId) ?? [];
+    list.push({
+      amount,
+      amountBasis: (payment.amountBasis as PaymentAmountInput['amountBasis']) ?? 'net',
+      status: payment.status as PaymentAmountInput['status'],
+    });
+    paymentsByRecord.set(payment.billingRecordId, list);
+  }
+
+  const outstanding = [];
+  for (const record of bundle.records) {
+    const totalAmount = fromNumericString(record.totalAmount, record.currency);
+    const subtotalAmount = fromNumericString(record.subtotalAmount, record.currency);
+    if (!totalAmount || !subtotalAmount) continue;
+    if (totalAmount.currency !== currency) continue;
+    const position = computeRecordRevenuePosition(
+      {
+        kind: record.kind as BillingKind,
+        status: record.status as BillingRecordStatus,
+        totalAmount,
+        subtotalAmount,
+        taxAmount: record.taxAmount
+          ? fromNumericString(record.taxAmount, record.currency)
+          : null,
+        payments: paymentsByRecord.get(record.id) ?? [],
+        retentionHeldRemaining: record.retentionHeldRemaining
+          ? (fromNumericString(record.retentionHeldRemaining, record.currency) ?? undefined)
+          : undefined,
+      },
+      record.currency,
+    );
+    const outstandingAmount = position?.open.net ?? money('0', record.currency);
+    if (isZeroMoney(outstandingAmount)) continue;
+    outstanding.push({
+      outstandingAmount,
+      dueDate: record.dueDate ? businessDate(record.dueDate) : null,
+    });
+  }
+  return outstanding;
+}
+
+async function listProjectHeaderApBills(context: OrgContext, projectId: string) {
+  return context.db
+    .select({
+      id: apBills.id,
+      projectId: apBills.projectId,
+      status: apBills.status,
+      currency: apBills.currency,
+      totalAmount: apBills.totalAmount,
+      dueDate: apBills.dueDate,
+      retentionHeldRemaining: apBills.retentionHeldRemaining,
+    })
+    .from(apBills)
+    .where(
+      and(
+        eq(apBills.organizationId, context.organizationId),
+        eq(apBills.projectId, projectId),
+        isNull(apBills.archivedAt),
+      ),
+    );
+}
+
 export async function getProjectCashFlowOutlook(
   context: OrgContext,
   projectId: string,
@@ -46,17 +128,19 @@ export async function getProjectCashFlowOutlook(
     context.organization.baseCurrency,
   );
 
-  const [records, paymentRows, apRows] = await Promise.all([
-    listBillingRecords(context, { filter: 'all', projectId, limit: ORG_LIST_EXPORT_CAP }),
+  const [billingBundle, paymentRows, apRows] = await Promise.all([
+    shareFinancialsBillingBundle(context.organizationId, projectId, () =>
+      loadFinancialsBillingBundle(context.db, context.organizationId, projectId),
+    ),
     loadCashFlowPayments(context.db, context.organizationId, { projectId }),
     hasPermission(context, PERMISSIONS.AP_READ)
-      ? listApBills(context.db, context.organizationId, { limit: ORG_LIST_EXPORT_CAP })
+      ? listProjectHeaderApBills(context, projectId)
       : Promise.resolve([]),
   ]);
 
-  const outstandingRecords = records.filter(
-    (record) =>
-      record.totalAmount.currency === currency && !isZeroMoney(record.outstandingAmount),
+  const outstandingRecords = outstandingRecordsFromFinancialsBillingBundle(
+    billingBundle,
+    currency,
   );
 
   const payments = paymentRows.filter((row) => row.amount.currency === currency);

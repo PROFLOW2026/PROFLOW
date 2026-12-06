@@ -7,8 +7,13 @@ import {
   sumTimeLaborPeriodReconciliation,
 } from '@/modules/workforce';
 import { getOrganizationApPayables } from '@/modules/ap';
-import { getMonthCashFlow } from './get-month-cash-flow';
-import { loadHomeMonthlyLedger } from './get-home-monthly-ledger';
+import { loadAllPayrollCashSnapshots } from '../data/month-cash-flow.repository';
+import {
+  composeMonthCashFlowFromBundle,
+  getMonthCashFlow,
+  loadMonthCashFlowBundle,
+} from './get-month-cash-flow';
+import { HOME_LEDGER_START, loadHomeMonthlyLedger } from './get-home-monthly-ledger';
 import type { HomeMonthlyLedger } from '../domain/home-monthly-ledger';
 import { listOpenCustomerBills, type OpenCustomerBill } from '../domain/open-customer-bills';
 import type { MonthCashFlow } from '../domain/month-cash-flow';
@@ -69,10 +74,10 @@ import {
   countOverdueFromBillingRows,
   countReconciliationMismatches,
   hasAnyBillingUsage,
+  invoicedAmountsFromLoadedRows,
+  loadCollectionFactsInDateRange,
   loadOrganizationBillingRows,
-  sumGrossInvoicedInDateRange,
-  sumInvoicedInDateRange,
-  sumCollectionTripletsInDateRange,
+  sumCollectionTripletsFromFacts,
 } from '../data/billing.repository';
 import {
   countPendingChanges,
@@ -353,6 +358,8 @@ export async function getHomeDashboard(
   const effectiveSelectedMonth = rawSelectedMonth ?? today.slice(0, 7);
   const monthStart = `${effectiveSelectedMonth}-01` as BusinessDate;
   const monthEnd = endOfMonth(monthStart);
+  const sharedFrom = monthStart < HOME_LEDGER_START ? monthStart : HOME_LEDGER_START;
+  const sharedTo = monthEnd > today ? monthEnd : today;
 
   const canReadFinancials = hasPermission(context, PERMISSIONS.PROJECT_FINANCIALS_READ);
   const canReadBilling = hasPermission(context, PERMISSIONS.BILLING_READ);
@@ -427,6 +434,14 @@ export async function getHomeDashboard(
   ) {
     emptyStartKind = 'job';
   }
+
+  // Full organization billing, started before the rollup so the rollup groups
+  // these rows instead of reading the same table again. A work-kind scope does
+  // not start this: the scoped project set is not the organization total.
+  const sharedOrgBillingPromise =
+    canReadBilling && parsedWorkKindFilter === 'all'
+      ? loadOrganizationBillingRows(context.db, context.organizationId)
+      : null;
 
   // Kick off org financial rollup in parallel with existence probes.
   // Brand-new orgs discard the result - empty rollup is cheap; warm path saves a full wave.
@@ -517,6 +532,7 @@ export async function getHomeDashboard(
   const quickAccessShortcuts = await quickAccessShortcutsPromise;
 
   if (isBrandNew) {
+    await sharedOrgBillingPromise;
     return {
       isBrandNew: true,
       activeProjectCount,
@@ -596,36 +612,29 @@ export async function getHomeDashboard(
   const billingLoadOptions =
     scopedProjectIds !== undefined ? { projectIds: scopedProjectIds } : {};
 
+  const collectionFactsPromise =
+    canReadBilling && canReadFinancials
+      ? loadCollectionFactsInDateRange(
+          context.db,
+          context.organizationId,
+          currency,
+          sharedFrom,
+          sharedTo,
+        )
+      : Promise.resolve(null);
+
   const [
-    billingRows,
-    invoicedThisMonth,
-    grossInvoicedThisMonth,
+    sharedOrgBilling,
+    billingRowsScoped,
     recognizedCosts,
-    collectionTriplet,
+    collectionFacts,
     generalPoolTotals,
     ownerCompanyLaborRaw,
     apPayablesSummary,
   ] = await Promise.all([
-    wantBilling
+    sharedOrgBillingPromise ?? Promise.resolve(null),
+    wantBilling && !sharedOrgBillingPromise
       ? loadOrganizationBillingRows(context.db, context.organizationId, billingLoadOptions)
-      : Promise.resolve(null),
-    wantMonthInvoiced
-      ? sumInvoicedInDateRange(
-          context.db,
-          context.organizationId,
-          currency,
-          monthStart,
-          monthEnd,
-        )
-      : Promise.resolve(null),
-    wantMonthInvoiced
-      ? sumGrossInvoicedInDateRange(
-          context.db,
-          context.organizationId,
-          currency,
-          monthStart,
-          monthEnd,
-        )
       : Promise.resolve(null),
     wantMonthCosts
       ? sumOrganizationRecognizedCostPairInDateRange(
@@ -636,15 +645,7 @@ export async function getHomeDashboard(
           monthEnd,
         )
       : Promise.resolve(null),
-    wantMonthCollections
-      ? sumCollectionTripletsInDateRange(
-          context.db,
-          context.organizationId,
-          currency,
-          monthStart,
-          monthEnd,
-        )
-      : Promise.resolve(null),
+    collectionFactsPromise,
     canReadFinancials
       ? sumOrganizationGeneralPoolTotals(context.db, context.organizationId, currency)
       : Promise.resolve(null),
@@ -655,6 +656,18 @@ export async function getHomeDashboard(
       ? getOrganizationApPayables(context, { currency })
       : Promise.resolve(null),
   ]);
+
+  const billingRows = wantBilling ? (sharedOrgBilling ?? billingRowsScoped) : null;
+  const monthInvoiced =
+    wantMonthInvoiced && billingRows
+      ? invoicedAmountsFromLoadedRows(billingRows, currency, monthStart, monthEnd)
+      : null;
+  const invoicedThisMonth = monthInvoiced?.net ?? null;
+  const grossInvoicedThisMonth = monthInvoiced?.gross ?? null;
+  const collectionTriplet =
+    wantMonthCollections && collectionFacts
+      ? sumCollectionTripletsFromFacts(collectionFacts, currency, monthStart, monthEnd)
+      : null;
 
   const costsThisMonth = recognizedCosts?.net ?? null;
   const grossCostsThisMonth = recognizedCosts?.gross ?? null;
@@ -685,15 +698,21 @@ export async function getHomeDashboard(
       : Promise.resolve(null),
   ]);
 
-  const [monthCash, reconciliationMismatchCount, clientNames] = await Promise.all([
-    parsedWorkKindFilter === 'all' && (canReadFinancials || canReadAp)
-      ? getMonthCashFlow(context, {
-          from: monthStart,
-          to: monthEnd,
-          collectionsActual: collectionsThisMonth ?? zeroMoney(currency),
-          collectionsDisplay: collectionTriplet ?? undefined,
-        })
-      : Promise.resolve(null),
+  const payrollSnapshotsPromise = canReadFinancials
+    ? loadAllPayrollCashSnapshots(context.db, context.organizationId, currency)
+    : Promise.resolve([]);
+  const sharedCashBundlePromise = canReadFinancials
+    ? loadMonthCashFlowBundle(
+        context,
+        { from: sharedFrom, to: sharedTo },
+        { payrollSnapshots: payrollSnapshotsPromise },
+      )
+    : Promise.resolve(null);
+
+  const [sharedCashBundle, payrollSnapshots, reconciliationMismatchCount, clientNames] =
+    await Promise.all([
+    sharedCashBundlePromise,
+    payrollSnapshotsPromise,
     canReadBilling
       ? countReconciliationMismatches(context.db, context.organizationId)
       : Promise.resolve(0),
@@ -701,6 +720,23 @@ export async function getHomeDashboard(
       ? loadActiveProjectClientNames(context.db, context.organizationId)
       : Promise.resolve(new Map<string, string | null>()),
   ]);
+
+  const monthCash =
+    parsedWorkKindFilter === 'all' && sharedCashBundle
+      ? composeMonthCashFlowFromBundle(sharedCashBundle, {
+          from: monthStart,
+          to: monthEnd,
+          collectionsActual: collectionsThisMonth ?? zeroMoney(currency),
+          collectionsDisplay: collectionTriplet ?? undefined,
+        })
+      : parsedWorkKindFilter === 'all' && canReadAp
+        ? await getMonthCashFlow(context, {
+            from: monthStart,
+            to: monthEnd,
+            collectionsActual: collectionsThisMonth ?? zeroMoney(currency),
+            collectionsDisplay: collectionTriplet ?? undefined,
+          })
+        : null;
 
   // Derive overdue from the billing rows already loaded - avoid a second full org load.
   const overdueBillingCount = billingRows
@@ -1030,11 +1066,19 @@ export async function getHomeDashboard(
 
   const cashForecast = await cashForecastPromise;
   const monthlyLedger = canReadFinancials
-    ? await loadHomeMonthlyLedger(context, {
-        dashboardCollectedNet: billing?.netPaid ?? null,
-        dashboardCashOutNet:
-          businessCashPosition?.actualPaidNet ?? businessCashPosition?.actualPaid ?? null,
-      })
+    ? await loadHomeMonthlyLedger(
+        context,
+        {
+          dashboardCollectedNet: billing?.netPaid ?? null,
+          dashboardCashOutNet:
+            businessCashPosition?.actualPaidNet ?? businessCashPosition?.actualPaid ?? null,
+        },
+        {
+          cashBundle: sharedCashBundle,
+          payrollSnapshots,
+          collectionFacts,
+        },
+      )
     : null;
 
   return {

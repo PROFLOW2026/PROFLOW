@@ -12,10 +12,11 @@ import {
   deriveCollectionStatusFromOpen,
   resolvePaymentTriplet,
   zeroTriplet,
+  type PaymentAmountBasis,
   type RevenueTriplet,
 } from '@/modules/billing/domain/revenue-position';
 import { listPaidAmountRowsByBillingRecordIds } from '@/modules/billing';
-import { addDays, businessDate, type BusinessDate } from '@/shared/dates';
+import { addDays, businessDate, compareBusinessDates, type BusinessDate } from '@/shared/dates';
 import { fromNumericString, isZeroMoney, money, type MoneyValue } from '@/shared/money';
 import type { DbExecutor } from '@/shared/db/types';
 import { CASH_FLOW_HORIZON_DAYS } from '../domain/cash-flow';
@@ -34,6 +35,7 @@ export interface ProjectBillingRows {
     readonly reference: string | null;
     readonly customerName: string | null;
     readonly dueDate: BusinessDate | null;
+    readonly issueDate?: BusinessDate;
     readonly payments: readonly PaymentAmountInput[];
     readonly retentionHeldRemaining?: MoneyValue;
     readonly subtotalAmount: MoneyValue;
@@ -71,6 +73,7 @@ async function mapBillingRecords(
     reference: record.reference,
     customerName: customerSnapshotName(record.customerSnapshot),
     dueDate: record.dueDate ? businessDate(record.dueDate) : null,
+    issueDate: businessDate(record.issueDate),
     kind: record.kind,
     status: record.status,
     totalAmount: fromNumericString(record.totalAmount, record.currency)!,
@@ -104,16 +107,28 @@ export async function loadProjectBillingRows(
   return mapBillingRecords(db, organizationId, records);
 }
 
-export async function loadOrganizationBillingRows(
+const billingRowsByTx = new WeakMap<object, Map<string, Promise<ProjectBillingRows>>>();
+
+function billingLoadKey(organizationId: string, projectIds: readonly string[] | undefined): string {
+  if (!projectIds || projectIds.length === 0) return `${organizationId}:*`;
+  return `${organizationId}:${[...projectIds].sort().join(',')}`;
+}
+
+function billingLoadCache(db: DbExecutor): Map<string, Promise<ProjectBillingRows>> {
+  const key = db as object;
+  let cache = billingRowsByTx.get(key);
+  if (!cache) {
+    cache = new Map();
+    billingRowsByTx.set(key, cache);
+  }
+  return cache;
+}
+
+async function queryOrganizationBillingRows(
   db: DbExecutor,
   organizationId: string,
-  options: { readonly projectIds?: readonly string[] } = {},
+  projectIds: readonly string[] | undefined,
 ): Promise<ProjectBillingRows> {
-  const { projectIds } = options;
-  if (projectIds && projectIds.length === 0) {
-    return { records: [], currency: '' };
-  }
-
   const records = await db
     .select()
     .from(billingRecords)
@@ -130,8 +145,57 @@ export async function loadOrganizationBillingRows(
   return mapBillingRecords(db, organizationId, records);
 }
 
+function filterBillingRowsToProjects(
+  rows: ProjectBillingRows,
+  projectIds: readonly string[],
+): ProjectBillingRows {
+  const allowed = new Set(projectIds);
+  return {
+    currency: rows.currency,
+    records: rows.records.filter(
+      (record) => record.projectId != null && allowed.has(record.projectId),
+    ),
+  };
+}
+
 /**
- * Billing rows grouped by project for set-based org rollup (2 queries total).
+ * Non-archived billing rows for the organization, or for an explicit project set.
+ * One transaction reuses a covering load: the full organization set can satisfy
+ * a later project-id request. A project-id load is never reused as the full set.
+ */
+export async function loadOrganizationBillingRows(
+  db: DbExecutor,
+  organizationId: string,
+  options: { readonly projectIds?: readonly string[] } = {},
+): Promise<ProjectBillingRows> {
+  const { projectIds } = options;
+  if (projectIds && projectIds.length === 0) {
+    return { records: [], currency: '' };
+  }
+
+  const cache = billingLoadCache(db);
+  const scopedIds = projectIds && projectIds.length > 0 ? projectIds : undefined;
+  const key = billingLoadKey(organizationId, scopedIds);
+  const exact = cache.get(key);
+  if (exact) return exact;
+
+  if (scopedIds) {
+    const all = cache.get(billingLoadKey(organizationId, undefined));
+    if (all) {
+      const filtered = all.then((rows) => filterBillingRowsToProjects(rows, scopedIds));
+      cache.set(key, filtered);
+      return filtered;
+    }
+  }
+
+  const pending = queryOrganizationBillingRows(db, organizationId, scopedIds);
+  cache.set(key, pending);
+  return pending;
+}
+
+/**
+ * Billing rows grouped by project. Uses the organization load already started
+ * in this transaction when that load has no project filter.
  */
 export async function loadBillingRowsGroupedByProject(
   db: DbExecutor,
@@ -141,60 +205,20 @@ export async function loadBillingRowsGroupedByProject(
   const result = new Map<string, ProjectBillingRows>();
   if (projectIds.length === 0) return result;
 
-  const records = await db
-    .select()
-    .from(billingRecords)
-    .where(
-      and(
-        eq(billingRecords.organizationId, organizationId),
-        inArray(billingRecords.projectId, [...projectIds]),
-        isNull(billingRecords.archivedAt),
-      ),
-    );
-
-  const byProject = new Map<string, (typeof billingRecords.$inferSelect)[]>();
-  for (const record of records) {
+  const flat = await loadOrganizationBillingRows(db, organizationId, { projectIds });
+  const buckets = new Map<string, ProjectBillingRows['records'][number][]>();
+  for (const record of flat.records) {
     if (!record.projectId) continue;
-    const list = byProject.get(record.projectId) ?? [];
+    const list = buckets.get(record.projectId) ?? [];
     list.push(record);
-    byProject.set(record.projectId, list);
+    buckets.set(record.projectId, list);
   }
 
-  // One payments query for all record ids, then split per project.
-  const allRecordIds = records.map((record) => record.id);
-  const paymentRows = await listPaidAmountRowsByBillingRecordIds(db, organizationId, allRecordIds);
-
-  const paymentsByRecord = new Map<string, PaymentAmountInput[]>();
-  for (const payment of paymentRows) {
-    const amount = fromNumericString(payment.amount, payment.currency);
-    if (!amount) continue;
-    const list = paymentsByRecord.get(payment.billingRecordId) ?? [];
-    list.push({ amount, amountBasis: payment.amountBasis, status: payment.status });
-    paymentsByRecord.set(payment.billingRecordId, list);
-  }
-
-  for (const [projectId, projectRecords] of byProject) {
-    if (projectRecords.length === 0) continue;
-    const currency = projectRecords[0]!.currency;
+  for (const [projectId, records] of buckets) {
+    if (records.length === 0) continue;
     result.set(projectId, {
-      currency,
-      records: projectRecords.map((record) => ({
-        id: record.id,
-        projectId: record.projectId,
-        reference: record.reference,
-        customerName: customerSnapshotName(record.customerSnapshot),
-        dueDate: record.dueDate ? businessDate(record.dueDate) : null,
-        kind: record.kind,
-        status: record.status,
-        totalAmount: fromNumericString(record.totalAmount, record.currency)!,
-        subtotalAmount: fromNumericString(record.subtotalAmount, record.currency)!,
-        taxAmount: record.taxAmount
-          ? fromNumericString(record.taxAmount, record.currency)
-          : null,
-        payments: paymentsByRecord.get(record.id) ?? [],
-        retentionHeldRemaining:
-          fromNumericString(record.retentionHeldRemaining, record.currency) ?? undefined,
-      })),
+      currency: records[0]!.totalAmount.currency,
+      records,
     });
   }
 
@@ -304,20 +328,83 @@ export async function sumGrossInvoicedInDateRange(
   return sumInvoicedAmounts(inputs, currency);
 }
 
-/** Canonical NET/VAT/GROSS collections by paymentDate. */
-export async function sumCollectionTripletsInDateRange(
+/**
+ * NET and GROSS invoiced from billing rows already loaded for this request.
+ * Same currency, issue-date window, and sum functions as the date-range queries.
+ * Rows without an issue date are left out; they are not treated as in-range.
+ */
+export function invoicedAmountsFromLoadedRows(
+  rows: ProjectBillingRows,
+  currency: string,
+  fromDate: BusinessDate,
+  toDate: BusinessDate,
+): { readonly net: MoneyValue; readonly gross: MoneyValue } {
+  const normalized = currency.toUpperCase();
+  const inputs: (BillingAmountInput & {
+    readonly subtotalAmount: MoneyValue;
+    readonly taxAmount: MoneyValue | null;
+  })[] = [];
+  for (const record of rows.records) {
+    if (record.totalAmount.currency.toUpperCase() !== normalized) continue;
+    if (!record.issueDate) continue;
+    if (
+      compareBusinessDates(record.issueDate, fromDate) < 0 ||
+      compareBusinessDates(record.issueDate, toDate) > 0
+    ) {
+      continue;
+    }
+    inputs.push({
+      kind: record.kind,
+      status: record.status,
+      totalAmount: record.totalAmount,
+      subtotalAmount: record.subtotalAmount,
+      taxAmount: record.taxAmount ?? null,
+    });
+  }
+  return {
+    net: sumNetInvoicedAmounts(inputs, currency),
+    gross: sumInvoicedAmounts(inputs, currency),
+  };
+}
+
+export interface CollectionPaymentFact {
+  readonly id: string;
+  readonly amount: string;
+  readonly amountBasis: PaymentAmountBasis | null;
+  readonly paymentCurrency: string;
+  readonly paymentDate: string;
+}
+
+export interface CollectionApplicationFact {
+  readonly paymentId: string;
+  readonly appliedAmount: string;
+  readonly appliedCurrency: string;
+  readonly subtotalAmount: string;
+  readonly totalAmount: string;
+  readonly taxAmount: string | null;
+  readonly recordCurrency: string;
+}
+
+export interface CollectionFactSet {
+  readonly payments: readonly CollectionPaymentFact[];
+  readonly applications: readonly CollectionApplicationFact[];
+}
+
+/** Recorded payments and their applications for one inclusive payment-date window. */
+export async function loadCollectionFactsInDateRange(
   db: DbExecutor,
   organizationId: string,
   currency: string,
   fromDate: BusinessDate,
   toDate: BusinessDate,
-): Promise<RevenueTriplet> {
+): Promise<CollectionFactSet> {
   const paymentRows = await db
     .select({
       id: payments.id,
       amount: payments.amount,
       amountBasis: payments.amountBasis,
       paymentCurrency: payments.currency,
+      paymentDate: payments.paymentDate,
     })
     .from(payments)
     .where(
@@ -331,10 +418,9 @@ export async function sumCollectionTripletsInDateRange(
     );
 
   if (paymentRows.length === 0) {
-    return zeroTriplet(currency);
+    return { payments: [], applications: [] };
   }
 
-  const paymentIds = paymentRows.map((row) => row.id);
   const applicationRows = await db
     .select({
       paymentId: paymentApplications.paymentId,
@@ -350,9 +436,40 @@ export async function sumCollectionTripletsInDateRange(
     .where(
       and(
         eq(paymentApplications.organizationId, organizationId),
-        inArray(paymentApplications.paymentId, paymentIds),
+        inArray(
+          paymentApplications.paymentId,
+          paymentRows.map((row) => row.id),
+        ),
       ),
     );
+
+  return { payments: paymentRows, applications: applicationRows };
+}
+
+/**
+ * Same collection loop as {@link sumCollectionTripletsInDateRange}, over facts
+ * already loaded for a window that covers `fromDate`..`toDate`.
+ */
+export function sumCollectionTripletsFromFacts(
+  facts: CollectionFactSet,
+  currency: string,
+  fromDate: BusinessDate,
+  toDate: BusinessDate,
+): RevenueTriplet {
+  const paymentRows = facts.payments.filter(
+    (row) =>
+      compareBusinessDates(row.paymentDate as BusinessDate, fromDate) >= 0 &&
+      compareBusinessDates(row.paymentDate as BusinessDate, toDate) <= 0,
+  );
+  return sumCollectionTripletsFromRows(paymentRows, facts.applications, currency);
+}
+
+function sumCollectionTripletsFromRows(
+  paymentRows: readonly CollectionPaymentFact[],
+  applicationRows: readonly CollectionApplicationFact[],
+  currency: string,
+): RevenueTriplet {
+  if (paymentRows.length === 0) return zeroTriplet(currency);
 
   let total = zeroTriplet(currency);
 
@@ -421,6 +538,24 @@ export async function sumCollectionTripletsInDateRange(
     vat: { amount: Number(total.vat.amount).toFixed(2), currency },
     gross: { amount: Number(total.gross.amount).toFixed(2), currency },
   };
+}
+
+/** Canonical NET/VAT/GROSS collections by paymentDate. */
+export async function sumCollectionTripletsInDateRange(
+  db: DbExecutor,
+  organizationId: string,
+  currency: string,
+  fromDate: BusinessDate,
+  toDate: BusinessDate,
+): Promise<RevenueTriplet> {
+  const facts = await loadCollectionFactsInDateRange(
+    db,
+    organizationId,
+    currency,
+    fromDate,
+    toDate,
+  );
+  return sumCollectionTripletsFromFacts(facts, currency, fromDate, toDate);
 }
 
 /** @deprecated Use sumCollectionTripletsInDateRange().gross */

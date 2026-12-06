@@ -163,14 +163,18 @@ describe('home dashboard cost coverage', () => {
       });
     });
 
-    const dashboard = await database.asUser(userId, async (tx) => {
-      const context = await resolveOrgContext(tx, {
-        userId,
-        organizationId: orgId,
-        locale: 'en',
-      });
-      return getHomeDashboard(context);
-    });
+    const { result: dashboard, queryCount } = await database.asUserCountingQueries(
+      userId,
+      async (tx) => {
+        const context = await resolveOrgContext(tx, {
+          userId,
+          organizationId: orgId,
+          locale: 'en',
+        });
+        return getHomeDashboard(context);
+      },
+    );
+    expect(queryCount).toBeLessThan(110);
 
     expect(dashboard.costCoverage).not.toBeNull();
     expect(

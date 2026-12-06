@@ -43,6 +43,16 @@ export interface MonthCashFlowBundle {
 export async function loadMonthCashFlowBundle(
   context: OrgContext,
   range: { readonly from: BusinessDate; readonly to: BusinessDate },
+  options?: {
+    /**
+     * Payroll rows already loaded for this request. Used only when the bundle
+     * would have queried payroll. The set must include every row the date
+     * window would return; compose filters by paid and due date.
+     */
+    readonly payrollSnapshots?:
+      | Promise<readonly MonthPayrollCashSnapshot[]>
+      | readonly MonthPayrollCashSnapshot[];
+  },
 ): Promise<MonthCashFlowBundle> {
   const currency = context.organization.baseCurrency.toUpperCase();
   const canReadCosts = hasPermission(context, PERMISSIONS.PROJECT_FINANCIALS_READ);
@@ -62,11 +72,15 @@ export async function loadMonthCashFlowBundle(
       ? loadMonthExpenseCashSnapshots(context.db, context.organizationId, currency)
       : Promise.resolve([]),
     canReadCosts && policies
-      ? loadCanonicalPayrollCashSnapshots(context.db, context.organizationId, currency, {
-          salaryPaymentDay: policies.salaryPaymentDay,
-          from: range.from,
-          to: range.to,
-        })
+      ? Promise.resolve(options?.payrollSnapshots ?? null).then((snapshots) =>
+          snapshots
+            ? snapshots
+            : loadCanonicalPayrollCashSnapshots(context.db, context.organizationId, currency, {
+                salaryPaymentDay: policies.salaryPaymentDay,
+                from: range.from,
+                to: range.to,
+              }),
+        )
       : Promise.resolve([]),
     canReadAp
       ? loadMonthAdvanceCashSnapshots(
