@@ -11,6 +11,8 @@ type PfMode = "light" | "dark";
 
 const TEXT_MIN = 4.5;
 const UI_MIN = 3;
+/** Style color stays inert while product sheets A, B, and C are selected. */
+const DS_COLOR_GATE = String.raw`:not\(\[data-pf-ds='a'\]\):not\(\[data-pf-ds='b'\]\):not\(\[data-pf-ds='c'\]\)`;
 
 function extractBalanced(css: string, openBraceIndex: number): string {
   let depth = 0;
@@ -27,15 +29,15 @@ function extractBalanced(css: string, openBraceIndex: number): string {
 
 function sliceMainThemeBlock(css: string, style: PfTheme, mode: PfMode): string {
   if (mode === "light") {
-    const re = new RegExp(String.raw`\[data-pf-style='${style}'\]\s*\{`);
+    const re = new RegExp(String.raw`\[data-pf-style='${style}'\]${DS_COLOR_GATE}\s*\{`);
     const match = re.exec(css);
     if (!match) throw new Error(`missing light block for ${style}`);
     const brace = css.indexOf("{", match.index);
     return extractBalanced(css, brace);
   }
   const re = new RegExp(
-    String.raw`(?:\.dark\s+\[data-pf-style='${style}'\]|` +
-      String.raw`\[data-pf-style='${style}'\]\.dark)\s*\{`,
+    String.raw`\.dark\s+\[data-pf-style='${style}'\]${DS_COLOR_GATE},\s*` +
+      String.raw`\[data-pf-style='${style}'\]${DS_COLOR_GATE}\.dark\s*\{`,
   );
   const match = re.exec(css);
   if (!match) throw new Error(`missing dark block for ${style}`);

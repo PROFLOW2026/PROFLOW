@@ -37,6 +37,15 @@ const LOCKED_DARK_RAIL: Array<{ variable: string; hex: string }> = [
   { variable: "--pf-accent", hex: "#4cd0c0" },
 ];
 
+/** Style color stays inert while product sheets A, B, and C are selected. */
+const DS_COLOR_GATE = ":not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c'])";
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const PREMIUM_GATED = `\\[data-pf-style='premium'\\]${escapeRegExp(DS_COLOR_GATE)}`;
+
 function tokenHexPattern(variable: string, hex: string): RegExp {
   return new RegExp(`${variable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*${hex}\\b`, "i");
 }
@@ -49,7 +58,7 @@ function readPair(): { tokens: string; hooks: string; combined: string } {
 
 function lightRailBlock(tokens: string): string {
   const match = tokens.match(
-    /\[data-pf-style='premium'\] \[data-pf-slot='sidebar'\]\s*\{([^}]+)\}/,
+    new RegExp(`${PREMIUM_GATED} \\[data-pf-slot='sidebar'\\]\\s*\\{([^}]+)\\}`),
   );
   expect(match, "light sidebar rail block").not.toBeNull();
   return match?.[1] ?? "";
@@ -57,21 +66,23 @@ function lightRailBlock(tokens: string): string {
 
 function darkRailBlock(tokens: string): string {
   const match = tokens.match(
-    /\.dark \[data-pf-style='premium'\] \[data-pf-slot='sidebar'\]\s*\{([^}]+)\}/,
+    new RegExp(`\\.dark ${PREMIUM_GATED} \\[data-pf-slot='sidebar'\\]\\s*\\{([^}]+)\\}`),
   );
   expect(match, "dark sidebar rail block").not.toBeNull();
   return match?.[1] ?? "";
 }
 
 function lightRootAccentBlock(tokens: string): string {
-  const match = tokens.match(/\[data-pf-style='premium'\]\s*\{([\s\S]*?)\n\s*\}/);
+  const match = tokens.match(new RegExp(`${PREMIUM_GATED}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`));
   expect(match, "light premium root block").not.toBeNull();
   return match?.[1] ?? "";
 }
 
 function darkRootAccentBlock(tokens: string): string {
   const match = tokens.match(
-    /\.dark \[data-pf-style='premium'\],\s*\n\s*\[data-pf-style='premium'\]\.dark\s*\{([\s\S]*?)\n\s*\}/,
+    new RegExp(
+      `\\.dark ${PREMIUM_GATED},\\s*\\n\\s*${PREMIUM_GATED}\\.dark\\s*\\{([\\s\\S]*?)\\n\\s*\\}`,
+    ),
   );
   expect(match, "dark premium root block").not.toBeNull();
   return match?.[1] ?? "";

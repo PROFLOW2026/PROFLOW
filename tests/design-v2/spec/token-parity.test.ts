@@ -21,6 +21,17 @@ const NEW_STYLE_CSS_FILES = [
 
 const CLASSIC_DARK_NEUTRAL_EXCEPTION = new Set(["--pf-neutral-300"]);
 const CLASSIC_GUARD = ":not([data-pf-style='classic'] *)";
+/** Style color stays inert while product sheets A, B, and C are selected. */
+const DS_COLOR_GATE = ":not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c'])";
+
+function gatedStyle(style: "modern" | "premium"): string {
+  return `[data-pf-style='${style}']${DS_COLOR_GATE}`;
+}
+
+function gatedDarkPair(style: "modern" | "premium"): string {
+  const gated = gatedStyle(style);
+  return `.dark ${gated}, ${gated}.dark`;
+}
 
 function readUtf8(filePath: string): string {
   return fs.readFileSync(filePath, "utf8");
@@ -197,14 +208,14 @@ describe("EXLFY Design V2 token parity", () => {
   it("modern light root tokens are all redeclared in modern dark root", () => {
     const light = expectBlock(
       "modern light",
-      extractRuleBlock(modern, (s) => normalizeSelector(s) === "[data-pf-style='modern']"),
+      extractRuleBlock(modern, (s) => normalizeSelector(s) === gatedStyle("modern")),
     );
     const dark = expectBlock(
       "modern dark",
       extractRuleBlock(
         modern,
         (s) =>
-          normalizeSelector(s) === ".dark [data-pf-style='modern'], [data-pf-style='modern'].dark",
+          normalizeSelector(s) === gatedDarkPair("modern"),
       ),
     );
     const missing = missingLightInDark(light, dark);
@@ -214,14 +225,14 @@ describe("EXLFY Design V2 token parity", () => {
   it("premium light root tokens are all redeclared in premium dark root", () => {
     const light = expectBlock(
       "premium light",
-      extractRuleBlock(premium, (s) => normalizeSelector(s) === "[data-pf-style='premium']"),
+      extractRuleBlock(premium, (s) => normalizeSelector(s) === gatedStyle("premium")),
     );
     const dark = expectBlock(
       "premium dark",
       extractRuleBlock(
         premium,
         (s) =>
-          normalizeSelector(s) === ".dark [data-pf-style='premium'], [data-pf-style='premium'].dark",
+          normalizeSelector(s) === gatedDarkPair("premium"),
       ),
     );
     const missing = missingLightInDark(light, dark);
@@ -234,7 +245,7 @@ describe("EXLFY Design V2 token parity", () => {
       extractRuleBlock(
         premium,
         (s) =>
-          normalizeSelector(s) === "[data-pf-style='premium'] [data-pf-slot='sidebar']",
+          normalizeSelector(s) === `${gatedStyle("premium")} [data-pf-slot='sidebar']`,
       ),
     );
     const dark = expectBlock(
@@ -243,7 +254,7 @@ describe("EXLFY Design V2 token parity", () => {
         premium,
         (s) =>
           normalizeSelector(s) ===
-          ".dark [data-pf-style='premium'] [data-pf-slot='sidebar']",
+          `.dark ${gatedStyle("premium")} [data-pf-slot='sidebar']`,
       ),
     );
     const missing = missingLightInDark(light, dark);
@@ -260,7 +271,7 @@ describe("EXLFY Design V2 token parity", () => {
       extractRuleBlock(
         modern,
         (s) =>
-          normalizeSelector(s) === ".dark [data-pf-style='modern'], [data-pf-style='modern'].dark",
+          normalizeSelector(s) === gatedDarkPair("modern"),
       ),
     );
     const premiumDark = expectBlock(
@@ -268,7 +279,7 @@ describe("EXLFY Design V2 token parity", () => {
       extractRuleBlock(
         premium,
         (s) =>
-          normalizeSelector(s) === ".dark [data-pf-style='premium'], [data-pf-style='premium'].dark",
+          normalizeSelector(s) === gatedDarkPair("premium"),
       ),
     );
 

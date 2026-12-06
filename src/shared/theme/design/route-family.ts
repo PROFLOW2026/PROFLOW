@@ -27,7 +27,7 @@ export const EXCLUDED_DESIGN_FAMILIES = ['dev-harness', 'public-auth', 'public-l
 export type ExcludedDesignFamily = (typeof EXCLUDED_DESIGN_FAMILIES)[number];
 
 /** Recounted from src/app page.tsx. The coverage test fails if the tree drifts. */
-export const EXPECTED_DESIGN_PAGE_COUNT = 445;
+export const EXPECTED_DESIGN_PAGE_COUNT = 446;
 
 const EXCLUSION_REASON: Record<ExcludedDesignFamily, string> = {
   'dev-harness': 'Development harness, including the design lab. Not a product screen.',

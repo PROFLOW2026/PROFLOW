@@ -9,6 +9,14 @@ const PREMIUM_CSS = path.join(REPO_ROOT, "src/shared/theme/styles/premium.css");
 const PREMIUM_HOOKS_CSS = path.join(REPO_ROOT, "src/shared/theme/styles/premium-hooks.css");
 
 const CLASSIC_GUARD = ":not([data-pf-style='classic'] *)";
+/** Style color stays inert while product sheets A, B, and C are selected. */
+const DS_COLOR_GATE = ":not([data-pf-ds='a']):not([data-pf-ds='b']):not([data-pf-ds='c'])";
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const PREMIUM_GATED = `\\[data-pf-style='premium'\\]${escapeRegExp(DS_COLOR_GATE)}`;
 
 function readUtf8(filePath: string): string {
   return fs.readFileSync(filePath, "utf8");
@@ -32,7 +40,7 @@ function modernTabSelectedBlock(hooks: string): string {
 
 function premiumLightSidebarBlock(tokens: string): string {
   const match = tokens.match(
-    /\[data-pf-style='premium'\] \[data-pf-slot='sidebar'\]\s*\{([^}]+)\}/,
+    new RegExp(`${PREMIUM_GATED} \\[data-pf-slot='sidebar'\\]\\s*\\{([^}]+)\\}`),
   );
   expect(match, "premium light sidebar block").not.toBeNull();
   return match?.[1] ?? "";
@@ -40,7 +48,7 @@ function premiumLightSidebarBlock(tokens: string): string {
 
 function premiumDarkSidebarBlock(tokens: string): string {
   const match = tokens.match(
-    /\.dark \[data-pf-style='premium'\] \[data-pf-slot='sidebar'\]\s*\{([^}]+)\}/,
+    new RegExp(`\\.dark ${PREMIUM_GATED} \\[data-pf-slot='sidebar'\\]\\s*\\{([^}]+)\\}`),
   );
   expect(match, "premium dark sidebar block").not.toBeNull();
   return match?.[1] ?? "";
