@@ -26,6 +26,24 @@ export const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 export const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
+/** Keeps overlay menus above the mobile bottom nav, safe area, and 56px FAB. */
+export function useOverlayCollisionPadding(): {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+} {
+  const [bottom, setBottom] = React.useState(8);
+  React.useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const apply = () => setBottom(media.matches ? 200 : 8);
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, []);
+  return { top: 8, right: 8, bottom, left: 8 };
+}
+
 export const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content> & {
@@ -33,18 +51,19 @@ export const DropdownMenuContent = React.forwardRef<
   }
 >(function DropdownMenuContent({ className, sideOffset = 6, dir, ...props }, ref) {
   const localeDir = useLocaleDir();
+  const collisionPadding = useOverlayCollisionPadding();
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         ref={ref}
         sideOffset={sideOffset}
-        collisionPadding={8}
+        collisionPadding={collisionPadding}
         // Radix omits `dir` from the content props type; the DOM attribute is still valid.
         {...{ dir: dir ?? localeDir }}
         className={cn(
           // Height follows content; scroll only when content exceeds available viewport
           // (incl. safe-area). No arbitrary 24rem cap that forces inner scrollbars.
-          'z-40 max-h-[min(100dvh-1.5rem,100svh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-0 w-[min(20rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] overflow-y-auto overflow-x-hidden break-words rounded-md border border-[var(--pf-border-default)] text-start',
+          'z-40 max-h-[min(var(--radix-dropdown-menu-content-available-height,100dvh),100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-0 w-[min(20rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] overflow-y-auto overflow-x-clip overscroll-y-contain break-words rounded-md border border-[var(--pf-border-default)] text-start',
           'bg-[var(--pf-bg-elevated)] p-1 shadow-[var(--pf-shadow-md)]',
           className,
         )}

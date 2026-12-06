@@ -1256,3 +1256,13 @@ html[data-pf-ds='b'].dark .pf-design-month-row:nth-of-type(2) > span:first-child
 html.dark[data-pf-ds='b'] .pf-design-month-row:nth-of-type(2) > span:first-child {
   color: #f3d7a1;
 }
+
+/* Mobile only: stacked tables must not open a horizontal scroller. Desktop is unchanged. */
+@media (max-width: 767px) {
+  html[data-pf-ds='b'] [data-pf-slot='table-shell']:not([data-pf-region='field'] *),
+  html[data-pf-ds='b'] [data-pf-block='table']:not([data-pf-region='field'] *) {
+    overflow-x: visible;
+    min-width: 0;
+    max-width: 100%;
+  }
+}

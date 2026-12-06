@@ -612,7 +612,7 @@
       display: block;
       min-width: 0;
       max-width: 100%;
-      overflow: hidden;
+      overflow: visible;
       border: 1px solid var(--pf-border-default);
       border-radius: 0.5rem;
       background: var(--pf-bg-surface);
@@ -729,4 +729,118 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/*
+ * Unlayered on purpose: these must beat Tailwind width utilities such as
+ * min-w-[720px]. Mobile only. Desktop is untouched. Field/CAD and live
+ * viewers are excluded so pan and zoom stay intact. Content is restacked,
+ * not clipped.
+ */
+@media (max-width: 767px) {
+  html [data-pf-shell='app'],
+  html [data-pf-shell='employee'],
+  html [data-pf-shell='contractor'] {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(table):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(table):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) :where(thead, caption) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(table):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(table):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) tbody > tr {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--pf-border-default);
+    border-radius: 0.5rem;
+    background: var(--pf-bg-surface);
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(table):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) tbody > tr > :where(td, th) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.125rem;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.625rem 0.75rem;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    border-bottom: 1px solid var(--pf-border-default);
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(.overflow-x-auto, .overflow-x-scroll):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) {
+    overflow-x: visible;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(.overflow-x-auto, .overflow-x-scroll):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) .flex:not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *):not([data-pf-region='marketing'] *) {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where([class*='min-w-max'], [class*='min-w-[']):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) .whitespace-nowrap:not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *):not(.pf-numeric):not([data-pf-primitive='money']) {
+    white-space: normal;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(img, video, pre):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) {
+    max-width: 100%;
+  }
+
+  html :where([data-pf-shell] :where(main, [role='main']), [data-pf-primitive='dialog']) :where(table):not([data-pf-region='field']):not([data-pf-region='field'] *):not([data-pf-region='live']):not([data-pf-region='live'] *) tbody > tr > :where(td, th) :where(.pf-numeric, [data-pf-primitive='money']) {
+    overflow-wrap: normal;
+    word-break: normal;
+    white-space: nowrap;
+  }
+
+  html [data-pf-primitive='dropdown'][data-pf-slot='menu'],
+  html [data-pf-primitive='popover'][data-pf-slot='menu'] {
+    max-height: min(
+      var(--radix-dropdown-menu-content-available-height, var(--radix-popover-content-available-height, 70dvh)),
+      calc(100dvh - var(--pf-mobile-content-bottom) - env(safe-area-inset-top) - 0.5rem)
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }

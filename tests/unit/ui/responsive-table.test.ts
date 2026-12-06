@@ -57,7 +57,7 @@ describe('responsive table cards', () => {
     expect(markup).not.toContain('whitespace-nowrap');
   });
 
-  it('keeps a scrollable table layout when stack cards are opted out', () => {
+  it('keeps a desktop scroller and still labels mobile cards when scroll layout is requested', () => {
     const markup = renderToStaticMarkup(
       createElement(
         Table,
@@ -75,10 +75,10 @@ describe('responsive table cards', () => {
       ),
     );
 
-    expect(markup).not.toContain('data-pf-responsive-table');
-    expect(markup).toContain('overflow-x-auto');
+    expect(markup).toContain('data-pf-responsive-table');
+    expect(markup).toContain('md:overflow-x-auto');
+    expect(markup).toContain('data-label="Employee"');
     expect(markup).toContain('Dana');
-    expect(markup).not.toContain('data-label=');
   });
 
   it('joins labels when a cell spans columns', () => {

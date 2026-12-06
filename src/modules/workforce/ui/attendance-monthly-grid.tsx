@@ -129,7 +129,50 @@ export async function AttendanceMonthlyGrid({
       {grid.rows.length === 0 ? (
         <p className="text-sm text-[var(--pf-text-secondary)]">{t('empty')}</p>
       ) : (
-        <div data-pf-block="table" className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-[var(--pf-border-default)]">
+        <>
+        <div className="flex min-w-0 flex-col gap-3 md:hidden">
+          {grid.rows.map((row) => (
+            <article
+              key={row.employeeId}
+              className="min-w-0 rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-3"
+            >
+              <div className="mb-2 font-medium">{row.employeeName}</div>
+              {row.missingCount > 0 ? (
+                <div className="mb-2 text-xs text-(--pf-lit-red-600) dark:text-(--pf-lit-red-400)">
+                  {t('missingCount', { count: row.missingCount })}
+                </div>
+              ) : null}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1">
+                {row.cells.map((cell) => {
+                  const title = [
+                    cell.workDate,
+                    t(`legend.${cell.kind}`),
+                    cell.projectNames.length > 0 ? cell.projectNames.join(', ') : null,
+                    cell.hours != null ? `${cell.hours}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <Link
+                      key={cell.workDate}
+                      href={cellHref(grid.yearMonth, row.employeeId, cell)}
+                      title={title}
+                      className={cn(
+                        'flex min-h-11 min-w-0 flex-col items-center justify-center rounded border text-xs leading-tight',
+                        CELL_STYLES[cell.kind],
+                        selectedDay === cell.workDate && 'ring-2 ring-[var(--pf-action-primary)]',
+                      )}
+                    >
+                      <span dir="ltr">{Number(cell.workDate.slice(8, 10))}</span>
+                      <span>{cell.kind === 'missing' ? '!' : cell.hours != null ? Math.round(cell.hours) : ''}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
+        </div>
+        <div data-pf-block="table" className="hidden min-w-0 max-w-full overflow-x-auto rounded-xl border border-[var(--pf-border-default)] md:block">
           <table className="min-w-max border-collapse text-xs">
             <thead>
               <tr className="bg-[var(--pf-bg-subtle)]">
@@ -188,10 +231,21 @@ export async function AttendanceMonthlyGrid({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </section>
     </WorkforcePeopleViewRoot>
   );
+}
+
+function cellHref(
+  yearMonth: string,
+  employeeId: string,
+  cell: { dayId: string | null; workDate: string },
+): string {
+  return cell.dayId
+    ? `/workforce/attendance?dayId=${cell.dayId}&employeeId=${employeeId}&month=${yearMonth}`
+    : `/workforce/attendance?employeeId=${employeeId}&workDate=${cell.workDate}&update=1&month=${yearMonth}`;
 }
 
 function Legend({ color, label }: { color: string; label: string }) {

@@ -104,28 +104,29 @@ export type TableLayout = 'stack' | 'scroll';
 
 export interface TableProps extends React.TableHTMLAttributes<HTMLTableElement> {
   /**
-   * `stack` (default): below md, rows become labeled cards via `data-pf-responsive-table`.
-   * `scroll`: keep a normal table at all widths; horizontal scroll stays inside the table region only.
+   * `stack` (default) and `scroll` both become labeled cards below md.
+   * `scroll` keeps an in-region horizontal scroller from the `md` breakpoint up only.
+   * Mobile never scrolls a table sideways; every column stays in the card.
    */
   layout?: TableLayout;
 }
 
 export function Table({ className, children, layout = 'stack', ...props }: TableProps) {
-  const labels = layout === 'stack' ? extractTableHeaderLabels(children) : [];
-  const tableChildren = layout === 'stack' ? withBodyLabels(children, labels) : children;
+  const labels = extractTableHeaderLabels(children);
+  const tableChildren = withBodyLabels(children, labels);
   return (
     <div
       data-pf-slot="table-shell"
-      {...(layout === 'stack' ? { [RESPONSIVE_TABLE_ATTR]: '' } : {})}
+      {...{ [RESPONSIVE_TABLE_ATTR]: '' }}
       className={cn(
         'relative min-w-0 w-full max-w-full',
-        layout === 'scroll' && 'overflow-x-auto',
+        layout === 'scroll' && 'md:overflow-x-auto',
       )}
     >
       <table
         className={cn(
-          'caption-bottom border-collapse text-sm',
-          layout === 'scroll' ? 'min-w-full' : 'w-full max-w-full',
+          'caption-bottom w-full max-w-full border-collapse text-sm',
+          layout === 'scroll' && 'md:min-w-full',
           className,
         )}
         {...props}
