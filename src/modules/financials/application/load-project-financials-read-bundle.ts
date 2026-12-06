@@ -190,6 +190,7 @@ async function loadProjectFinancialsReadBundleUncached(
   seedCachedClosedYearMonthsSet(context.db as object, orgPreflight.closedYearMonths);
   seedCachedLaborCostDefaults(
     context.db as object,
+    context.organizationId,
     parseLaborCostDefaults(orgPreflight.laborCostDefaultsRaw),
   );
   const projectProfitabilityMode = parseProjectProfitabilityMode(

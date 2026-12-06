@@ -1,4 +1,5 @@
 import type { DbExecutor } from '@/shared/db/types';
+import { createRequestSlot } from '@/shared/request/request-slot';
 import {
   getApOrgReadFactsCache,
   seedApOrgReadFactsCache,
@@ -15,6 +16,8 @@ import {
 } from './financials-batch-load-metrics';
 
 const orgPreflightByTx = new WeakMap<object, Promise<FinancialsOrgPreflightRow>>();
+const orgPreflightSlot = createRequestSlot<FinancialsOrgPreflightRow>();
+const apOrgFactsSlot = createRequestSlot<FinancialsApFactsBundle>();
 
 /** One org-wide preflight read per DB transaction (margin batch + multi-project pages). */
 export function loadCachedFinancialsOrgPreflightBundle(
@@ -26,7 +29,9 @@ export function loadCachedFinancialsOrgPreflightBundle(
   if (hit) return hit;
 
   noteFinancialsOrgPreflightLoad();
-  const pending = loadFinancialsOrgPreflightBundle(db, organizationId);
+  const pending = orgPreflightSlot(organizationId, () =>
+    loadFinancialsOrgPreflightBundle(db, organizationId),
+  );
   orgPreflightByTx.set(key, pending);
   return pending;
 }
@@ -40,7 +45,9 @@ export async function loadCachedFinancialsApOrgFactsBundle(
   if (cached) return cached;
 
   noteFinancialsApOrgBundleLoad();
-  const facts = await loadFinancialsApOrgFactsBundle(db, organizationId);
+  const facts = await apOrgFactsSlot(organizationId, () =>
+    loadFinancialsApOrgFactsBundle(db, organizationId),
+  );
   seedApOrgReadFactsCache(db as object, facts);
   return facts;
 }

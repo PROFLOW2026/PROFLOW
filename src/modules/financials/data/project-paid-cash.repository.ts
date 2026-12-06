@@ -1,6 +1,10 @@
 /**
  * One read of cash already paid and attributable to a project.
  * Expenses matched to an AP bill are omitted here; the bill payment is authoritative.
+ *
+ * Each source is gathered once. The time-entry amount is scanned once and then
+ * aggregated by month and by project. Fact rows stay the same shape the
+ * composer already attributes.
  */
 
 import { sql } from 'drizzle-orm';
@@ -30,7 +34,34 @@ export async function loadProjectPaidCashFacts(
   currency: string,
 ): Promise<readonly ProjectPaidFact[]> {
   const result = await db.execute(sql`
-    WITH paid_expenses AS (
+    WITH alloc_expense_ids AS MATERIALIZED (
+      SELECT a.expense_id
+      FROM expense_allocations a
+      WHERE a.organization_id = ${organizationId}
+      GROUP BY a.expense_id
+    ),
+    matched_expense_ids AS MATERIALIZED (
+      SELECT m.expense_id
+      FROM ap_po_matches m
+      INNER JOIN ap_bills b
+        ON b.id = m.ap_bill_id
+        AND b.organization_id = m.organization_id
+      WHERE m.organization_id = ${organizationId}
+        AND m.expense_id IS NOT NULL
+        AND m.status = 'accepted'
+        AND b.status IN ('open', 'partially_matched', 'matched')
+        AND b.archived_at IS NULL
+      GROUP BY m.expense_id
+    ),
+    voided_expense_ids AS MATERIALIZED (
+      SELECT rev.voids_expense_id AS expense_id
+      FROM expenses rev
+      WHERE rev.organization_id = ${organizationId}
+        AND rev.voids_expense_id IS NOT NULL
+        AND rev.archived_at IS NULL
+      GROUP BY rev.voids_expense_id
+    ),
+    paid_expenses AS MATERIALIZED (
       SELECT
         e.id,
         e.project_id,
@@ -38,14 +69,12 @@ export async function loadProjectPaidCashFacts(
         e.gross_amount,
         e.paid_gross_amount,
         cc.key AS category_key,
-        EXISTS (
-          SELECT 1
-          FROM expense_allocations a
-          WHERE a.organization_id = e.organization_id
-            AND a.expense_id = e.id
-        ) AS has_allocation
+        (alloc.expense_id IS NOT NULL) AS has_allocation
       FROM expenses e
       LEFT JOIN cost_categories cc ON cc.id = e.cost_category_id
+      LEFT JOIN alloc_expense_ids alloc ON alloc.expense_id = e.id
+      LEFT JOIN matched_expense_ids matched ON matched.expense_id = e.id
+      LEFT JOIN voided_expense_ids voided ON voided.expense_id = e.id
       WHERE e.organization_id = ${organizationId}
         AND upper(e.currency) = upper(${currency})
         AND e.status = 'finalized'
@@ -53,27 +82,29 @@ export async function loadProjectPaidCashFacts(
         AND e.voids_expense_id IS NULL
         AND e.paid_gross_amount::numeric > 0
         AND coalesce(cc.key, '') <> 'internal_employee_payroll'
-        AND NOT EXISTS (
-          SELECT 1
-          FROM ap_po_matches m
-          INNER JOIN ap_bills b
-            ON b.id = m.ap_bill_id
-            AND b.organization_id = m.organization_id
-          WHERE m.organization_id = e.organization_id
-            AND m.expense_id = e.id
-            AND m.status = 'accepted'
-            AND b.status IN ('open', 'partially_matched', 'matched')
-            AND b.archived_at IS NULL
-        )
-        AND NOT EXISTS (
-          SELECT 1
-          FROM expenses rev
-          WHERE rev.organization_id = e.organization_id
-            AND rev.voids_expense_id = e.id
-            AND rev.archived_at IS NULL
-        )
+        AND matched.expense_id IS NULL
+        AND voided.expense_id IS NULL
     ),
-    paid_bills AS (
+    bill_paid AS MATERIALIZED (
+      SELECT app.ap_bill_id, sum(app.applied_amount) AS paid_gross
+      FROM ap_payment_applications app
+      INNER JOIN ap_payments pay
+        ON pay.id = app.ap_payment_id
+        AND pay.organization_id = app.organization_id
+      WHERE app.organization_id = ${organizationId}
+        AND pay.status = 'recorded'
+        AND pay.voided_at IS NULL
+        AND upper(app.currency) = upper(${currency})
+      GROUP BY app.ap_bill_id
+    ),
+    bill_alloc_ids AS MATERIALIZED (
+      SELECT a.ap_bill_id
+      FROM ap_bill_project_allocations a
+      WHERE a.organization_id = ${organizationId}
+        AND a.status = 'applied'
+      GROUP BY a.ap_bill_id
+    ),
+    paid_bills AS MATERIALIZED (
       SELECT
         b.id,
         b.project_id,
@@ -81,30 +112,53 @@ export async function loadProjectPaidCashFacts(
         b.gross_amount,
         b.subcontract_agreement_id,
         paid.paid_gross,
-        EXISTS (
-          SELECT 1
-          FROM ap_bill_project_allocations a
-          WHERE a.organization_id = b.organization_id
-            AND a.ap_bill_id = b.id
-            AND a.status = 'applied'
-        ) AS has_allocation
+        (alloc.ap_bill_id IS NOT NULL) AS has_allocation
       FROM ap_bills b
-      INNER JOIN (
-        SELECT app.ap_bill_id, sum(app.applied_amount) AS paid_gross
-        FROM ap_payment_applications app
-        INNER JOIN ap_payments pay
-          ON pay.id = app.ap_payment_id
-          AND pay.organization_id = app.organization_id
-        WHERE app.organization_id = ${organizationId}
-          AND pay.status = 'recorded'
-          AND pay.voided_at IS NULL
-          AND upper(app.currency) = upper(${currency})
-        GROUP BY app.ap_bill_id
-      ) paid ON paid.ap_bill_id = b.id
+      INNER JOIN bill_paid paid ON paid.ap_bill_id = b.id
+      LEFT JOIN bill_alloc_ids alloc ON alloc.ap_bill_id = b.id
       WHERE b.organization_id = ${organizationId}
         AND b.archived_at IS NULL
         AND b.status IN ('open', 'partially_matched', 'matched')
         AND paid.paid_gross > 0
+    ),
+    time_entry_amounts AS MATERIALIZED (
+      SELECT
+        te.employee_id,
+        to_char(te.work_date, 'YYYY-MM') AS year_month,
+        te.project_id,
+        te.kind,
+        CASE
+          WHEN te.cost_amount IS NULL THEN 0
+          WHEN te.excess_hours IS NULL OR te.excess_hours = 0 THEN te.cost_amount
+          WHEN te.excess_approval_status = 'approved' THEN te.cost_amount
+          ELSE te.cost_amount * (te.hours - te.excess_hours) / NULLIF(te.hours, 0)
+        END AS entry_cost
+      FROM time_entries te
+      WHERE te.organization_id = ${organizationId}
+        AND te.status = 'recorded'
+        AND te.approval_status = 'approved'
+        AND te.archived_at IS NULL
+        AND upper(te.cost_currency) = upper(${currency})
+    ),
+    time_month_totals AS MATERIALIZED (
+      SELECT employee_id, year_month, sum(entry_cost) AS total_cost
+      FROM time_entry_amounts
+      GROUP BY employee_id, year_month
+    ),
+    time_project_lines AS MATERIALIZED (
+      SELECT employee_id, year_month, project_id, sum(entry_cost) AS line_cost
+      FROM time_entry_amounts
+      WHERE kind = 'project'
+        AND project_id IS NOT NULL
+      GROUP BY employee_id, year_month, project_id
+    ),
+    displaced_months AS MATERIALIZED (
+      SELECT cost.employee_id, cost.year_month
+      FROM employee_month_costs cost
+      WHERE cost.organization_id = ${organizationId}
+        AND cost.status IN ('applied', 'closed')
+        AND cost.recognition_source = 'monthly_allocated'
+      GROUP BY cost.employee_id, cost.year_month
     )
     SELECT
       'expense_header'::text AS kind,
@@ -225,80 +279,39 @@ export async function loadProjectPaidCashFacts(
     SELECT
       'payroll_line'::text,
       pay.id::text,
-      te.project_id::text,
+      lines.project_id::text,
       pr.name,
       NULL::text,
       NULL::text,
       pay.paid_amount::text,
       pay.paid_amount::text,
       pay.paid_amount::text,
-      sum(
-        CASE
-          WHEN te.cost_amount IS NULL THEN 0
-          WHEN te.excess_hours IS NULL OR te.excess_hours = 0 THEN te.cost_amount
-          WHEN te.excess_approval_status = 'approved' THEN te.cost_amount
-          ELSE te.cost_amount * (te.hours - te.excess_hours) / NULLIF(te.hours, 0)
-        END
-      )::text,
+      lines.line_cost::text,
       'net'::text,
       coalesce(cost.known_amount, totals.total_cost)::text,
       false
     FROM employee_payroll_payments pay
-    INNER JOIN time_entries te
-      ON te.organization_id = pay.organization_id
-      AND te.employee_id = pay.employee_id
-      AND to_char(te.work_date, 'YYYY-MM') = pay.year_month
-      AND te.kind = 'project'
-      AND te.status = 'recorded'
-      AND te.approval_status = 'approved'
-      AND te.archived_at IS NULL
-      AND te.project_id IS NOT NULL
-      AND upper(te.cost_currency) = upper(${currency})
+    INNER JOIN time_project_lines lines
+      ON lines.employee_id = pay.employee_id
+      AND lines.year_month = pay.year_month
+    INNER JOIN time_month_totals totals
+      ON totals.employee_id = pay.employee_id
+      AND totals.year_month = pay.year_month
     LEFT JOIN employee_month_costs cost
       ON cost.organization_id = pay.organization_id
       AND cost.employee_id = pay.employee_id
       AND cost.year_month = pay.year_month
       AND cost.status IN ('draft', 'applied', 'closed')
-    LEFT JOIN projects pr ON pr.id = te.project_id
-    INNER JOIN (
-      SELECT
-        te2.organization_id,
-        te2.employee_id,
-        to_char(te2.work_date, 'YYYY-MM') AS year_month,
-        sum(
-          CASE
-            WHEN te2.cost_amount IS NULL THEN 0
-            WHEN te2.excess_hours IS NULL OR te2.excess_hours = 0 THEN te2.cost_amount
-            WHEN te2.excess_approval_status = 'approved' THEN te2.cost_amount
-            ELSE te2.cost_amount * (te2.hours - te2.excess_hours) / NULLIF(te2.hours, 0)
-          END
-        ) AS total_cost
-      FROM time_entries te2
-      WHERE te2.organization_id = ${organizationId}
-        AND te2.status = 'recorded'
-        AND te2.approval_status = 'approved'
-        AND te2.archived_at IS NULL
-        AND upper(te2.cost_currency) = upper(${currency})
-      GROUP BY te2.organization_id, te2.employee_id, to_char(te2.work_date, 'YYYY-MM')
-    ) totals
-      ON totals.organization_id = pay.organization_id
-      AND totals.employee_id = pay.employee_id
-      AND totals.year_month = pay.year_month
+    LEFT JOIN projects pr ON pr.id = lines.project_id
+    LEFT JOIN displaced_months displaced
+      ON displaced.employee_id = pay.employee_id
+      AND displaced.year_month = pay.year_month
     WHERE pay.organization_id = ${organizationId}
       AND pay.paid_at IS NOT NULL
       AND pay.voided_at IS NULL
       AND pay.paid_amount::numeric > 0
       AND upper(pay.currency) = upper(${currency})
-      AND NOT EXISTS (
-        SELECT 1
-        FROM employee_month_costs displaced
-        WHERE displaced.organization_id = pay.organization_id
-          AND displaced.employee_id = pay.employee_id
-          AND displaced.year_month = pay.year_month
-          AND displaced.status IN ('applied', 'closed')
-          AND displaced.recognition_source = 'monthly_allocated'
-      )
-    GROUP BY pay.id, te.project_id, pr.name, pay.paid_amount, cost.known_amount, totals.total_cost
+      AND displaced.employee_id IS NULL
     UNION ALL
     SELECT
       'advance'::text,
@@ -330,7 +343,11 @@ export async function loadProjectPaidCashFacts(
       )
   `);
 
-  return sqlRows<ProjectPaidFactRow>(result).map((row) => ({
+  return sqlRows<ProjectPaidFactRow>(result).map(mapProjectPaidFactRow);
+}
+
+export function mapProjectPaidFactRow(row: ProjectPaidFactRow): ProjectPaidFact {
+  return {
     kind: row.kind,
     parentId: row.parent_id,
     projectId: row.project_id,
@@ -343,6 +360,7 @@ export async function loadProjectPaidCashFacts(
     lineAmount: row.line_amount,
     amountBasis: row.amount_basis,
     knownAmount: row.known_amount,
-    hasAllocation: row.has_allocation === true || row.has_allocation === 't' || row.has_allocation === 'true',
-  }));
+    hasAllocation:
+      row.has_allocation === true || row.has_allocation === 't' || row.has_allocation === 'true',
+  };
 }

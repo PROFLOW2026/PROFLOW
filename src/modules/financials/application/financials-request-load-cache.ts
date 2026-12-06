@@ -1,6 +1,7 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { monthCloseAdjustments } from '@drizzle/schema';
 import type { DbExecutor } from '@/shared/db/types';
+import { createRequestSlot } from '@/shared/request/request-slot';
 import { netEconomicAdjustments } from '@/modules/month-close/domain/economic-corrections';
 import {
   LABOR_COST_DEFAULTS_SETTING_KEY,
@@ -19,6 +20,21 @@ const orgInventoryByTx = new WeakMap<object, Promise<readonly ProjectExpenseCont
 const monthCloseByTx = new WeakMap<object, Promise<Map<string, MonthCloseEconomicNets>>>();
 const laborDefaultsByTx = new WeakMap<object, Promise<LaborCostDefaults>>();
 
+const orgExpensesSlot = createRequestSlot<readonly ProjectExpenseContribution[]>();
+const orgInventorySlot = createRequestSlot<readonly ProjectExpenseContribution[]>();
+const laborDefaultsSlot = createRequestSlot<LaborCostDefaults>();
+
+type MonthCloseEconomicRow = {
+  readonly id: string;
+  readonly projectId: string | null;
+  readonly amount: string | null;
+  readonly currency: string | null;
+  readonly effectSide: string | null;
+  readonly supersedesAdjustmentId: string | null;
+};
+
+const monthCloseRowsSlot = createRequestSlot<readonly MonthCloseEconomicRow[]>();
+
 /** One org-wide expense contribution load per DB transaction — slice + GCM basis share it. */
 export function loadCachedOrganizationExpenseContributions(
   db: DbExecutor,
@@ -27,7 +43,9 @@ export function loadCachedOrganizationExpenseContributions(
   const key = db as object;
   const hit = orgExpensesByTx.get(key);
   if (hit) return hit;
-  const pending = loadOrganizationExpenseContributions(db, organizationId);
+  const pending = orgExpensesSlot(organizationId, () =>
+    loadOrganizationExpenseContributions(db, organizationId),
+  );
   orgExpensesByTx.set(key, pending);
   return pending;
 }
@@ -40,7 +58,9 @@ export function loadCachedOrganizationInventoryContributions(
   const key = db as object;
   const hit = orgInventoryByTx.get(key);
   if (hit) return hit;
-  const pending = loadOrganizationInventoryConsumptionContributions(db, organizationId);
+  const pending = orgInventorySlot(organizationId, () =>
+    loadOrganizationInventoryConsumptionContributions(db, organizationId),
+  );
   orgInventoryByTx.set(key, pending);
   return pending;
 }
@@ -95,8 +115,8 @@ export async function loadCachedMonthCloseEconomicByProject(
   const hit = monthCloseByTx.get(key);
   if (hit) return hit;
 
-  const pending = (async () => {
-    const rows = await db
+  const pending = monthCloseRowsSlot(organizationId, () =>
+    db
       .select({
         id: monthCloseAdjustments.id,
         projectId: monthCloseAdjustments.projectId,
@@ -112,7 +132,8 @@ export async function loadCachedMonthCloseEconomicByProject(
           isNotNull(monthCloseAdjustments.projectId),
           isNotNull(monthCloseAdjustments.amount),
         ),
-      );
+      ),
+  ).then((rows) => {
 
     const like = rows.map((row) => ({
       id: row.id,
@@ -134,7 +155,7 @@ export async function loadCachedMonthCloseEconomicByProject(
       result.set(projectId, netEconomicAdjustments(like, { currency, projectId }));
     }
     return result;
-  })();
+  });
 
   monthCloseByTx.set(key, pending);
   return pending;
@@ -168,9 +189,12 @@ export async function loadCachedMonthCloseEconomicForProjects(
 /** One labor-cost defaults read per DB transaction (Financials labor preview). */
 export function seedCachedLaborCostDefaults(
   db: object,
+  organizationId: string,
   laborDefaults: LaborCostDefaults,
 ): void {
-  laborDefaultsByTx.set(db, Promise.resolve(laborDefaults));
+  const pending = Promise.resolve(laborDefaults);
+  laborDefaultsByTx.set(db, pending);
+  void laborDefaultsSlot(organizationId, () => pending);
 }
 
 export function loadCachedLaborCostDefaults(
@@ -180,11 +204,11 @@ export function loadCachedLaborCostDefaults(
   const key = db as object;
   const hit = laborDefaultsByTx.get(key);
   if (hit) return hit;
-  const pending = getOrganizationSettingValue<unknown>(
-    db,
-    organizationId,
-    LABOR_COST_DEFAULTS_SETTING_KEY,
-  ).then(parseLaborCostDefaults);
+  const pending = laborDefaultsSlot(organizationId, () =>
+    getOrganizationSettingValue<unknown>(db, organizationId, LABOR_COST_DEFAULTS_SETTING_KEY).then(
+      parseLaborCostDefaults,
+    ),
+  );
   laborDefaultsByTx.set(key, pending);
   return pending;
 }

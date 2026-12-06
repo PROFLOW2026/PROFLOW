@@ -5,6 +5,7 @@
 
 import { sql } from 'drizzle-orm';
 import type { DbExecutor } from '@/shared/db/types';
+import { createRequestSlot } from '@/shared/request/request-slot';
 import { isAllocationIntentSchemaReady } from './allocation-intent-schema';
 import { sqlFirstRow } from './sql-rows';
 import { LABOR_COST_DEFAULTS_SETTING_KEY } from '@/modules/tenancy/domain/labor-cost-defaults';
@@ -242,6 +243,7 @@ export type ApBillFactRow = {
   readonly currency: string;
   readonly retentionHeldRemaining: string;
   readonly billDate: string | null;
+  readonly dueDate?: string | null;
   readonly remainderAllocationIntent?: 'auto_pool' | 'company_only' | null;
   readonly inventoryStockPurchase?: boolean;
   readonly stockLineNet?: string | null;
@@ -314,6 +316,7 @@ export async function loadFinancialsApOrgFactsBundle(
             'currency', b.currency,
             'retentionHeldRemaining', b.retention_held_remaining::text,
             'billDate', b.bill_date,
+            'dueDate', b.due_date,
             'remainderAllocationIntent', ${remainderIntentExpr},
             'stockLineNet', coalesce((
               select sum(stock_line.net_amount)
@@ -472,7 +475,25 @@ export type LaborAggregateRow = {
   readonly excludedForeignCurrencyEntries: number;
 };
 
-export async function loadFinancialsLaborAggregateBundle(
+const laborAggregateSlot = createRequestSlot<{
+  readonly residual: LaborAggregateRow;
+  readonly appliedPriorTotal: string;
+}>();
+
+export function loadFinancialsLaborAggregateBundle(
+  db: DbExecutor,
+  organizationId: string,
+  projectId: string,
+  currency: string,
+  excludeYearMonth: string,
+): Promise<{ readonly residual: LaborAggregateRow; readonly appliedPriorTotal: string }> {
+  const key = `${organizationId}:${projectId}:${currency.toUpperCase()}:${excludeYearMonth}`;
+  return laborAggregateSlot(key, () =>
+    queryFinancialsLaborAggregateBundle(db, organizationId, projectId, currency, excludeYearMonth),
+  );
+}
+
+async function queryFinancialsLaborAggregateBundle(
   db: DbExecutor,
   organizationId: string,
   projectId: string,

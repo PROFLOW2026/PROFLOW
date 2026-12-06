@@ -1,4 +1,5 @@
 import type { OrgContext } from '@/shared/auth/context';
+import { createRequestSlot } from '@/shared/request/request-slot';
 import {
   listOrganizationSettingValues,
   upsertOrganizationSettingValue,
@@ -16,9 +17,18 @@ import {
   type SalaryPaymentConfirmationMode,
 } from '../domain/org-financial-policies';
 
-export async function getOrgFinancialPolicies(
-  context: OrgContext,
-): Promise<OrgFinancialPolicies> {
+const policiesByTx = new WeakMap<object, Promise<OrgFinancialPolicies>>();
+const policiesSlot = createRequestSlot<OrgFinancialPolicies>();
+
+export function getOrgFinancialPolicies(context: OrgContext): Promise<OrgFinancialPolicies> {
+  const cached = policiesByTx.get(context.db);
+  if (cached) return cached;
+  const pending = policiesSlot(context.organizationId, () => loadOrgFinancialPolicies(context));
+  policiesByTx.set(context.db, pending);
+  return pending;
+}
+
+async function loadOrgFinancialPolicies(context: OrgContext): Promise<OrgFinancialPolicies> {
   const map = await listOrganizationSettingValues(context.db, context.organizationId, [
     EXPENSE_PAYMENT_CONFIRMATION_MODE_KEY,
     SALARY_PAYMENT_CONFIRMATION_MODE_KEY,

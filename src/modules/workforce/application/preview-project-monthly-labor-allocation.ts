@@ -3,6 +3,7 @@
  */
 
 import type { OrgContext } from '@/shared/auth/context';
+import { createRequestSlot } from '@/shared/request/request-slot';
 import { todayInTimeZone } from '@/shared/dates';
 import { addMoney, fromNumericString, zeroMoney, type MoneyValue } from '@/shared/money';
 import { loadCachedLaborCostDefaults } from '@/modules/financials/application/financials-request-load-cache';
@@ -20,6 +21,7 @@ import {
 } from './monthly-cost-recompute';
 
 const previewByTx = new WeakMap<object, Map<string, Promise<MoneyValue>>>();
+const previewSlot = createRequestSlot<MoneyValue>();
 
 export async function previewCurrentMonthAllocatedLaborForProject(
   context: OrgContext,
@@ -40,7 +42,9 @@ export async function previewCurrentMonthAllocatedLaborForProject(
   const hit = byProject.get(cacheKey);
   if (hit) return hit;
 
-  const pending = previewCurrentMonthAllocatedLaborForProjectUncached(context, projectId, currency);
+  const pending = previewSlot(`${context.organizationId}:${cacheKey}`, () =>
+    previewCurrentMonthAllocatedLaborForProjectUncached(context, projectId, currency),
+  );
   byProject.set(cacheKey, pending);
   return pending;
 }

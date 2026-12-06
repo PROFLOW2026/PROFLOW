@@ -1,5 +1,3 @@
-import { and, eq, isNull } from 'drizzle-orm';
-import { apBills } from '@drizzle/schema';
 import type { OrgContext } from '@/shared/auth/context';
 import { businessDate, todayInTimeZone, type BusinessDate } from '@/shared/dates';
 import { NotFoundError } from '@/shared/errors';
@@ -9,18 +7,15 @@ import { PERMISSIONS } from '@/shared/permissions/catalog';
 import type { PaymentAmountInput } from '@/modules/billing/domain/outstanding';
 import { computeRecordRevenuePosition } from '@/modules/billing/domain/revenue-position';
 import type { BillingKind, BillingRecordStatus } from '@/modules/billing/domain/types';
-import {
-  computeBillOutstanding,
-  getVendorPaymentsRepository,
-  isRecognizedVendorBillStatus,
-  listActiveCreditAmountsForBills,
-} from '@/modules/ap';
+import { computeBillOutstanding, isRecognizedVendorBillStatus } from '@/modules/ap';
 import { loadCashFlowPayments } from '../data/billing.repository';
 import {
   loadFinancialsBillingBundle,
+  type FinancialsApFactsBundle,
   type FinancialsBillingBundle,
 } from '../data/financials-read-bundle.repository';
 import { shareFinancialsBillingBundle } from './financials-billing-bundle-share';
+import { loadCachedFinancialsApOrgFactsBundle } from './financials-org-read-cache';
 import {
   buildCashFlowOutlook,
   type ApBillCashInput,
@@ -89,25 +84,50 @@ export function outstandingRecordsFromFinancialsBillingBundle(
   return outstanding;
 }
 
-async function listProjectHeaderApBills(context: OrgContext, projectId: string) {
-  return context.db
-    .select({
-      id: apBills.id,
-      projectId: apBills.projectId,
-      status: apBills.status,
-      currency: apBills.currency,
-      totalAmount: apBills.totalAmount,
-      dueDate: apBills.dueDate,
-      retentionHeldRemaining: apBills.retentionHeldRemaining,
-    })
-    .from(apBills)
-    .where(
-      and(
-        eq(apBills.organizationId, context.organizationId),
-        eq(apBills.projectId, projectId),
-        isNull(apBills.archivedAt),
-      ),
-    );
+function openApBillsFromSharedFacts(
+  facts: FinancialsApFactsBundle,
+  projectId: string,
+  currency: string,
+): ApBillCashInput[] {
+  const applied = new Map<string, string[]>();
+  for (const payment of facts.vendorPayments) {
+    if (payment.paymentStatus !== 'recorded') continue;
+    const list = applied.get(payment.apBillId) ?? [];
+    list.push(payment.amount);
+    applied.set(payment.apBillId, list);
+  }
+  const credits = new Map<string, string[]>();
+  for (const credit of facts.creditReductions) {
+    const list = credits.get(credit.apBillId) ?? [];
+    list.push(credit.appliedGross);
+    credits.set(credit.apBillId, list);
+  }
+
+  const openApBills: ApBillCashInput[] = [];
+  for (const row of facts.bills) {
+    if (row.projectId !== projectId || !isRecognizedVendorBillStatus(row.status)) continue;
+    if (row.currency.toUpperCase() !== currency.toUpperCase()) continue;
+    const outstanding = computeBillOutstanding({
+      billStatus: row.status,
+      billTotal: money(row.totalAmount, row.currency),
+      applications: (applied.get(row.id) ?? []).map((amount) => ({
+        appliedAmount: money(amount, row.currency),
+        paymentStatus: 'recorded' as const,
+      })),
+      creditApplications: (credits.get(row.id) ?? []).map((amount) => ({
+        appliedAmount: money(amount, row.currency),
+        status: 'applied' as const,
+      })),
+      retentionHeldRemaining: money(row.retentionHeldRemaining, row.currency),
+    });
+    if (!isPositiveMoney(outstanding)) continue;
+    openApBills.push({
+      status: row.status,
+      dueDate: row.dueDate ? (row.dueDate as BusinessDate) : null,
+      totalAmount: outstanding,
+    });
+  }
+  return openApBills;
 }
 
 export async function getProjectCashFlowOutlook(
@@ -128,14 +148,15 @@ export async function getProjectCashFlowOutlook(
     context.organization.baseCurrency,
   );
 
-  const [billingBundle, paymentRows, apRows] = await Promise.all([
+  const canReadAp = hasPermission(context, PERMISSIONS.AP_READ);
+  const [billingBundle, paymentRows, apFacts] = await Promise.all([
     shareFinancialsBillingBundle(context.organizationId, projectId, () =>
       loadFinancialsBillingBundle(context.db, context.organizationId, projectId),
     ),
     loadCashFlowPayments(context.db, context.organizationId, { projectId }),
-    hasPermission(context, PERMISSIONS.AP_READ)
-      ? listProjectHeaderApBills(context, projectId)
-      : Promise.resolve([]),
+    canReadAp
+      ? loadCachedFinancialsApOrgFactsBundle(context.db, context.organizationId)
+      : Promise.resolve(null),
   ]);
 
   const outstandingRecords = outstandingRecordsFromFinancialsBillingBundle(
@@ -144,45 +165,9 @@ export async function getProjectCashFlowOutlook(
   );
 
   const payments = paymentRows.filter((row) => row.amount.currency === currency);
-
-  let openApBills: ApBillCashInput[] | undefined;
-  if (hasPermission(context, PERMISSIONS.AP_READ)) {
-    const projectBills = apRows.filter(
-      (row) => row.projectId === projectId && isRecognizedVendorBillStatus(row.status),
-    );
-    const billIds = projectBills.map((row) => row.id);
-    const [appliedByBillId, creditsByBillId] = await Promise.all([
-      getVendorPaymentsRepository().listActiveAppliedAmountsForBills(
-        context.db,
-        context.organizationId,
-        billIds,
-      ),
-      listActiveCreditAmountsForBills(context.db, context.organizationId, billIds),
-    ]);
-    openApBills = [];
-    for (const row of projectBills) {
-      if (row.currency.toUpperCase() !== currency.toUpperCase()) continue;
-      const outstanding = computeBillOutstanding({
-        billStatus: row.status,
-        billTotal: money(row.totalAmount, row.currency),
-        applications: (appliedByBillId.get(row.id) ?? []).map((amount) => ({
-          appliedAmount: money(amount, row.currency),
-          paymentStatus: 'recorded' as const,
-        })),
-        creditApplications: (creditsByBillId.get(row.id) ?? []).map((amount) => ({
-          appliedAmount: money(amount, row.currency),
-          status: 'applied' as const,
-        })),
-        retentionHeldRemaining: money(row.retentionHeldRemaining, row.currency),
-      });
-      if (!isPositiveMoney(outstanding)) continue;
-      openApBills.push({
-        status: row.status,
-        dueDate: (row.dueDate as BusinessDate | null) ?? null,
-        totalAmount: outstanding,
-      });
-    }
-  }
+  const openApBills = apFacts
+    ? openApBillsFromSharedFacts(apFacts, projectId, currency)
+    : undefined;
 
   return buildCashFlowOutlook({
     currency,

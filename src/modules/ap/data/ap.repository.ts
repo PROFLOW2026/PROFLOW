@@ -15,6 +15,7 @@ import {
   resolveListOffset,
 } from '@/shared/db/list-limits';
 import type { DbExecutor } from '@/shared/db/types';
+import { cache } from 'react';
 import {
   apBillSelectColumns,
   omitApBillInsertValues,
@@ -74,6 +75,71 @@ export async function countApBills(
   return row?.count ?? 0;
 }
 
+const apBillListByTx = new WeakMap<
+  object,
+  Map<string, { limit: number; promise: Promise<ApBillListItem[]> }>
+>();
+const apBillListSlot = cache(
+  () => new Map<string, { limit: number; promise: Promise<ApBillListItem[]> }>(),
+);
+
+function billListMap(
+  store: Map<string, { limit: number; promise: Promise<ApBillListItem[]> }> | undefined,
+  organizationId: string,
+): { limit: number; promise: Promise<ApBillListItem[]> } | undefined {
+  return store?.get(organizationId);
+}
+
+function rememberBillList(
+  store: Map<string, { limit: number; promise: Promise<ApBillListItem[]> }> | undefined,
+  organizationId: string,
+  entry: { limit: number; promise: Promise<ApBillListItem[]> },
+): void {
+  if (!store) return;
+  const current = store.get(organizationId);
+  if (!current || current.limit < entry.limit) store.set(organizationId, entry);
+}
+
+function apBillListHardCap(limit: number | undefined): number {
+  return limit != null && limit > ORG_LIST_HARD_CAP ? ORG_LIST_EXPORT_CAP : ORG_LIST_HARD_CAP;
+}
+
+async function queryApBillList(
+  db: DbExecutor,
+  organizationId: string,
+  options: {
+    readonly limit?: number;
+    readonly offset?: number;
+    readonly fromDate?: string;
+    readonly toDate?: string;
+    readonly billIds?: readonly string[];
+  },
+  resolvedLimit: number,
+): Promise<ApBillListItem[]> {
+  const conditions = buildApBillListConditions(organizationId, options);
+  const billCols = await apBillSelectColumns(db);
+  const rows = await db
+    .select({
+      ...billCols,
+      vendorName: vendors.name,
+    })
+    .from(apBills)
+    .leftJoin(vendors, eq(apBills.vendorId, vendors.id))
+    .where(and(...conditions))
+    .orderBy(desc(apBills.createdAt))
+    .limit(resolvedLimit)
+    .offset(resolveListOffset(options.offset));
+
+  const billKeys = Object.keys(billCols);
+  return rows.map((row) => {
+    const bill = Object.fromEntries(billKeys.map((key) => [key, row[key as keyof typeof row]]));
+    return {
+      ...withApBillLegacyDefaults(bill as typeof apBills.$inferSelect),
+      vendorName: row.vendorName,
+    };
+  });
+}
+
 export async function listApBills(
   db: DbExecutor,
   organizationId: string,
@@ -85,34 +151,55 @@ export async function listApBills(
     readonly billIds?: readonly string[];
   } = {},
 ): Promise<ApBillListItem[]> {
-  const hardCap =
-    options.limit != null && options.limit > ORG_LIST_HARD_CAP
-      ? ORG_LIST_EXPORT_CAP
-      : ORG_LIST_HARD_CAP;
+  const hardCap = apBillListHardCap(options.limit);
+  const resolvedLimit = resolveListLimit(options.limit, { hardCap });
+  const shareable =
+    options.fromDate == null &&
+    options.toDate == null &&
+    options.billIds == null &&
+    resolveListOffset(options.offset) === 0;
 
-  const conditions = buildApBillListConditions(organizationId, options);
+  if (!shareable) {
+    return queryApBillList(db, organizationId, options, resolvedLimit);
+  }
 
-  const billCols = await apBillSelectColumns(db);
-  const rows = await db
-    .select({
-      ...billCols,
-      vendorName: vendors.name,
-    })
-    .from(apBills)
-    .leftJoin(vendors, eq(apBills.vendorId, vendors.id))
-    .where(and(...conditions))
-    .orderBy(desc(apBills.createdAt))
-    .limit(resolveListLimit(options.limit, { hardCap }))
-    .offset(resolveListOffset(options.offset));
+  let requestMap: Map<string, { limit: number; promise: Promise<ApBillListItem[]> }> | undefined;
+  try {
+    requestMap = apBillListSlot();
+  } catch {
+    requestMap = undefined;
+  }
+  let txMap = apBillListByTx.get(db);
+  if (!txMap) {
+    txMap = new Map();
+    apBillListByTx.set(db, txMap);
+  }
 
-  const billKeys = Object.keys(billCols);
-  return rows.map((row) => {
-    const bill = Object.fromEntries(billKeys.map((key) => [key, row[key as keyof typeof row]]));
-    return {
-      ...withApBillLegacyDefaults(bill as typeof apBills.$inferSelect),
-      vendorName: row.vendorName,
+  const existing = billListMap(txMap, organizationId) ?? billListMap(requestMap, organizationId);
+  if (existing && existing.limit >= resolvedLimit) {
+    rememberBillList(txMap, organizationId, existing);
+    const rows = await existing.promise;
+    return rows.slice(0, resolvedLimit);
+  }
+
+  let start!: () => void;
+  const pending = new Promise<ApBillListItem[]>((resolve, reject) => {
+    start = () => {
+      queryApBillList(db, organizationId, options, resolvedLimit).then(resolve, (error: unknown) => {
+        if (billListMap(txMap, organizationId)?.promise === pending) txMap.delete(organizationId);
+        if (billListMap(requestMap, organizationId)?.promise === pending) {
+          requestMap?.delete(organizationId);
+        }
+        reject(error);
+      });
     };
   });
+  const entry = { limit: resolvedLimit, promise: pending };
+  rememberBillList(txMap, organizationId, entry);
+  rememberBillList(requestMap, organizationId, entry);
+  start();
+  const rows = await pending;
+  return rows.slice(0, resolvedLimit);
 }
 
 export async function findApBillById(
