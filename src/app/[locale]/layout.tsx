@@ -20,6 +20,7 @@ import { DsProvider } from '@/shared/theme/ds/ds-provider';
 import { DS_COOKIE_NAME, isDsFlagEnabled, resolveProductDs } from '@/shared/theme/ds/resolve';
 import { ThemeColorSync } from '@/shared/theme/theme-color-sync';
 import { PWA_THEME_COLOR_DARK, PWA_THEME_COLOR_LIGHT } from '@/shared/theme/pwa-theme-colors';
+import { armProbeFromRequest } from '@/shared/perf/prod-probe';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -71,6 +72,7 @@ export default async function LocaleLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  await armProbeFromRequest();
   if (!hasLocale(routing.locales, locale)) notFound();
 
   // Required for static rendering of locale segments.

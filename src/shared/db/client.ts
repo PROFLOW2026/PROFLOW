@@ -11,6 +11,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from '@drizzle/schema';
 import { serverEnv } from '@/shared/env/server';
+import { closeTx, openTx, probeStore, runInProbe, wrapTxClient, type ProbeTxMark } from '@/shared/perf/prod-probe';
 import type { DbExecutor } from './types';
 
 /**
@@ -100,16 +101,33 @@ export async function withUserContext<T>(
   const txLabel = `user:${userId.slice(0, 8)}`;
   const t0 = profile ? performance.now() : 0;
   if (profile) profileTxStart(txLabel);
+  const probe = probeStore();
+  const tCall = probe ? performance.now() : 0;
+  let mark: ProbeTxMark | null = null;
 
   try {
-    return await asTransactionCapable(db).transaction(async (tx) => {
-      await tx.execute(sql`select set_config('request.jwt.claim.sub', ${userId}, true)`);
-      await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
-      await tx.execute(sql`set local role authenticated`);
-      const result = await fn(tx);
-      if (profile) profileTxEnd(txLabel, Math.round(performance.now() - t0));
-      return result;
-    });
+    const result = await asTransactionCapable(db).transaction(async (tx) =>
+      runInProbe(probe, async () => {
+        mark = probe ? openTx(Math.round(performance.now() - tCall)) : null;
+        if (probe) wrapTxClient(tx as object);
+        const tSetup = probe ? performance.now() : 0;
+        await tx.execute(sql`select set_config('request.jwt.claim.sub', ${userId}, true)`);
+        await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+        await tx.execute(sql`set local role authenticated`);
+        if (mark) mark.setupMs = Math.round(performance.now() - tSetup);
+        const tWork = probe ? performance.now() : 0;
+        if (mark) mark.workT0 = tWork;
+        const value = await fn(tx);
+        if (mark) {
+          mark.workT1 = performance.now();
+          mark.workMs = Math.round(mark.workT1 - tWork);
+        }
+        if (profile) profileTxEnd(txLabel, Math.round(performance.now() - t0));
+        return value;
+      }),
+    );
+    closeTx(mark, probe ? Math.round(performance.now() - tCall) : 0);
+    return result;
   } finally {
     if (profile) flushProfileQueryStarts();
   }
