@@ -14,6 +14,7 @@ import {
   notificationInboxLoadStatus,
   type NotificationInboxDto,
 } from '../application/serialize';
+import { withNotificationInboxDeadline } from './inbox-deadline';
 import { NotificationPanel } from './notification-panel';
 
 export function NotificationInboxClient({ initialInbox }: { readonly initialInbox: NotificationInboxDto }) {
@@ -27,7 +28,7 @@ export function NotificationInboxClient({ initialInbox }: { readonly initialInbo
   async function refresh() {
     setStatus('loading');
     try {
-      const next = await listNotificationsAction();
+      const next = await withNotificationInboxDeadline(listNotificationsAction());
       setInbox(next);
       setStatus(notificationInboxLoadStatus(next));
     } catch {

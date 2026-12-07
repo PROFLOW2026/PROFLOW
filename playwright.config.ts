@@ -34,6 +34,7 @@ const harnessEnv: Record<string, string> = {
   SUPABASE_SERVICE_ROLE_KEY: E2E_SUPABASE_SERVICE_ROLE_KEY,
   EMPLOYEE_AUTH_PASSWORD_PEPPER: E2E_EMPLOYEE_AUTH_PASSWORD_PEPPER,
   PF_DESIGN_SPECIMEN: '1',
+  ...(process.env.PF_TAB_PROFILE === '1' ? { PF_TAB_PROFILE: '1' } : {}),
   /** Local DS acceptance — never Production. Empty disables A/B/C sheets. */
   NEXT_PUBLIC_ENABLED_DS: process.env.NEXT_PUBLIC_ENABLED_DS ?? '1',
   TAKEOFF_USE_FAKE_WORKER:
@@ -112,7 +113,7 @@ export default defineConfig({
     },
     {
       name: 'desktop-he-authenticated',
-      testMatch: /authenticated\/(owner|regression|performance-verify|performance-signoff|jobs-flows|master-completion-journeys|pwa-startup|ocr-review|boq-happy-path|capture-marketing-screenshots|branding|hebrew-runtime-closure|overnight-surfaces|billing-plan|project-time-mobile-gate|project-centric-money-chain|release-smoke|locale-profile-persistence|electrical-takeoff|electrical-takeoff-real|exlfy-w5-isolated-3096|exlfy-w6-library-verify|exlfy-master-paths-abc|exlfy-focused-ui|exlfy-boq-ui-acceptance|exlfy-boq-visual-xref|ds-product-six-designs|ds-product-surfaces|ds-product-evidence|ds-product-interactions)\.spec\.ts/,
+      testMatch: /authenticated\/(owner|regression|performance-verify|performance-signoff|jobs-flows|master-completion-journeys|pwa-startup|ocr-review|boq-happy-path|capture-marketing-screenshots|branding|hebrew-runtime-closure|overnight-surfaces|billing-plan|project-time-mobile-gate|project-centric-money-chain|release-smoke|locale-profile-persistence|electrical-takeoff|electrical-takeoff-real|exlfy-w5-isolated-3096|exlfy-w6-library-verify|exlfy-master-paths-abc|exlfy-focused-ui|exlfy-boq-ui-acceptance|exlfy-boq-visual-xref|ds-product-six-designs|ds-product-surfaces|ds-product-evidence|ds-product-interactions|notification-badge-acceptance)\.spec\.ts/,
       dependencies:
         process.env.E2E_SKIP_OWNER_SETUP === '1'
           ? []

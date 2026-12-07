@@ -77,7 +77,14 @@ export async function upsertPlanningWorkItem(
     updatedAt: now,
   };
 
-  return repo.upsertWorkItem(item);
+  const saved = await repo.upsertWorkItem(item);
+  if (opts.db) {
+    const { noteNotificationSourceFamily } = await import(
+      '@/modules/notifications/application/badge-watermark'
+    );
+    await noteNotificationSourceFamily(opts.db, parsed.organizationId, 'planning');
+  }
+  return saved;
 }
 
 export async function archivePlanningWorkItem(
@@ -102,4 +109,10 @@ export async function archivePlanningWorkItem(
     input.workItemId,
     new Date(),
   );
+  if (opts.db) {
+    const { noteNotificationSourceFamily } = await import(
+      '@/modules/notifications/application/badge-watermark'
+    );
+    await noteNotificationSourceFamily(opts.db, input.organizationId, 'planning');
+  }
 }

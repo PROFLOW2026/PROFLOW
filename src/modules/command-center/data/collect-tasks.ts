@@ -664,6 +664,7 @@ export async function collectRecurringTaskGenerated(
         projectId: row.projectId ?? null,
         workspaceId: row.workspaceId,
         occurrenceId: row.occurrenceId,
+        createdAt: row.createdAt.toISOString(),
       },
     });
   });

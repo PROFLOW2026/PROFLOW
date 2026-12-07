@@ -40,12 +40,4 @@ export async function settleCollectionAlerts(
     }
   }
 
-  try {
-    const { refreshActorAttentionBadge } = await import(
-      '@/modules/notifications/application/attention-badge'
-    );
-    await refreshActorAttentionBadge(context);
-  } catch {
-    // Next shell read still applies persisted resolves via the badge delta.
-  }
 }

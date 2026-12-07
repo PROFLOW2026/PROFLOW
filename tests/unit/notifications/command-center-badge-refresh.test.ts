@@ -4,11 +4,11 @@ import type { DbExecutor } from '@/shared/db/types';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { DomainRuleError } from '@/shared/errors';
 
-const refreshActorAttentionBadge = vi.hoisted(() => vi.fn());
+const noteNotificationSourceFamilyFromContext = vi.hoisted(() => vi.fn());
 const upsertCommandCenterItemState = vi.hoisted(() => vi.fn());
 
-vi.mock('@/modules/notifications/application/attention-badge', () => ({
-  refreshActorAttentionBadge,
+vi.mock('@/modules/notifications/application/badge-watermark', () => ({
+  noteNotificationSourceFamilyFromContext,
 }));
 
 vi.mock('@/modules/command-center/data/item-states.repository', () => ({
@@ -37,11 +37,11 @@ function actor(userId = 'actor-1'): OrgContext {
   };
 }
 
-describe('command center actor badge refresh', () => {
-  it('refreshes the acting user snapshot after their command-center item changes', async () => {
-    refreshActorAttentionBadge.mockReset();
+describe('command center item state watermark', () => {
+  it('bumps item_state after the acting user changes an item', async () => {
+    noteNotificationSourceFamilyFromContext.mockReset();
     upsertCommandCenterItemState.mockReset();
-    refreshActorAttentionBadge.mockResolvedValue(undefined);
+    noteNotificationSourceFamilyFromContext.mockResolvedValue(undefined);
     upsertCommandCenterItemState.mockImplementation(async (_db: unknown, input: { userId?: string }) => ({
       id: 'state-1',
       ...input,
@@ -58,15 +58,16 @@ describe('command center actor badge refresh', () => {
     });
 
     expect(record.updatedByUserId).toBe('actor-1');
-    expect(refreshActorAttentionBadge).toHaveBeenCalledTimes(1);
-    expect(refreshActorAttentionBadge.mock.calls[0]?.[0]).toMatchObject({ userId: 'actor-1' });
-    expect(refreshActorAttentionBadge.mock.calls[0]?.[0]).toBe(context);
+    expect(noteNotificationSourceFamilyFromContext).toHaveBeenCalledTimes(1);
+    expect(noteNotificationSourceFamilyFromContext).toHaveBeenCalledWith(context, 'item_state');
   });
 
-  it('keeps the state change when the badge refresh throws', async () => {
-    refreshActorAttentionBadge.mockReset();
+  it('keeps the state change when the watermark bump throws', async () => {
+    noteNotificationSourceFamilyFromContext.mockReset();
     upsertCommandCenterItemState.mockReset();
-    refreshActorAttentionBadge.mockRejectedValue(Object.assign(new Error('permission denied'), { code: '42501' }));
+    noteNotificationSourceFamilyFromContext.mockRejectedValue(
+      Object.assign(new Error('permission denied'), { code: '42501' }),
+    );
     upsertCommandCenterItemState.mockImplementation(async (_db: unknown, input: object) => ({
       id: 'state-2',
       ...input,
@@ -82,8 +83,8 @@ describe('command center actor badge refresh', () => {
     expect(record.id).toBe('state-2');
   });
 
-  it('does not refresh when a financial dismiss is rejected', async () => {
-    refreshActorAttentionBadge.mockReset();
+  it('does not bump when a financial dismiss is rejected', async () => {
+    noteNotificationSourceFamilyFromContext.mockReset();
     upsertCommandCenterItemState.mockReset();
 
     await expect(
@@ -96,6 +97,6 @@ describe('command center actor badge refresh', () => {
     ).rejects.toBeInstanceOf(DomainRuleError);
 
     expect(upsertCommandCenterItemState).not.toHaveBeenCalled();
-    expect(refreshActorAttentionBadge).not.toHaveBeenCalled();
+    expect(noteNotificationSourceFamilyFromContext).not.toHaveBeenCalled();
   });
 });

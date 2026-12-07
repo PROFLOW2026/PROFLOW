@@ -55,16 +55,15 @@ export async function updateCommandCenterItemState(
     updatedByUserId: context.userId,
   });
 
-  // cc: rows are not notification records, so the shell delta never clears them.
-  // Recompute this actor's snapshot only. Never another user, never service role.
-  // A badge failure must not undo the state change.
+  // The item row is organization-wide. Bump that family only. Do not collect here.
+  // A watermark failure must not undo the state change.
   try {
-    const { refreshActorAttentionBadge } = await import(
-      '@/modules/notifications/application/attention-badge'
+    const { noteNotificationSourceFamilyFromContext } = await import(
+      '@/modules/notifications/application/badge-watermark'
     );
-    await refreshActorAttentionBadge(context);
+    await noteNotificationSourceFamilyFromContext(context, 'item_state');
   } catch {
-    // refreshActorAttentionBadge already isolates its savepoint.
+    // The state change is already stored. The badge lease picks up a later bump.
   }
 
   return record;

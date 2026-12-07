@@ -1,5 +1,6 @@
 import { DomainRuleError, NotFoundError, ValidationError } from '@/shared/errors';
 import { withTransaction } from '@/shared/db';
+import type { DbExecutor } from '@/shared/db/types';
 import type { OrgContext } from '@/shared/auth/context';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
@@ -184,6 +185,7 @@ export async function saveBillProjectAllocations(
     }
 
     if (resolved.lines.length === 0) {
+      await noteFinanceApAllocation(tx, context.organizationId, apply);
       return { lines: [] };
     }
 
@@ -208,6 +210,7 @@ export async function saveBillProjectAllocations(
       })),
     );
 
+    await noteFinanceApAllocation(tx, context.organizationId, apply);
     return { lines };
   });
 
@@ -273,6 +276,7 @@ export async function applyBillProjectAllocations(
 
     await supersedeAppliedBillAllocations(tx, context.organizationId, bill.id);
     const lines = await applyDraftBillAllocations(tx, context.organizationId, bill.id);
+    await noteFinanceApAllocation(tx, context.organizationId, true);
     return { lines };
   });
 
@@ -282,4 +286,18 @@ export async function applyBillProjectAllocations(
   await tryRecomputeOpenGeneralCostMonth(context, { date: billDate });
 
   return result;
+}
+
+async function noteFinanceApAllocation(
+  db: DbExecutor,
+  organizationId: string,
+  affectsProjectCost: boolean,
+): Promise<void> {
+  const { noteNotificationSourceFamily } = await import(
+    '@/modules/notifications/application/badge-watermark'
+  );
+  await noteNotificationSourceFamily(db, organizationId, 'finance_ap');
+  if (affectsProjectCost) {
+    await noteNotificationSourceFamily(db, organizationId, 'projects_budget');
+  }
 }

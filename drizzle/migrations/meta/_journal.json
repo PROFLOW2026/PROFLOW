@@ -1527,6 +1527,13 @@
             "when": 1796112000000,
             "tag": "0222_takeoff_approval_library_use",
             "breakpoints": true
+        },
+        {
+            "idx": 218,
+            "version": "7",
+            "when": 1796198400000,
+            "tag": "0223_notification_badge_sync",
+            "breakpoints": true
         }
     ]
 }

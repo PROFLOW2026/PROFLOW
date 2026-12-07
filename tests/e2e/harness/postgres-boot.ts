@@ -18,6 +18,19 @@ export async function bootPostgresHarness(): Promise<void> {
   const client = postgres(connectionString, { max: 1, prepare: false, onnotice: () => {} });
 
   try {
+    const tables = await client<{ profiles: string | null; snaps: string | null }[]>`
+      select to_regclass('public.profiles')::text as profiles,
+             to_regclass('public.notification_attention_badge_snapshots')::text as snaps
+    `;
+    if (tables[0]?.profiles && tables[0]?.snaps) {
+      const owner = await client<{ ready: boolean }[]>`
+        select exists(select 1 from profiles where email = 'owner@e2e.test') as ready
+      `;
+      if (owner[0]?.ready) {
+        console.log('[harness] reusing seeded local database');
+        return;
+      }
+    }
     console.log('[harness] applying migrations to postgres…');
     await applySqlMigrationsPostgres(client);
     const db = drizzle(client, { schema, casing: 'snake_case' }) as unknown as Database;

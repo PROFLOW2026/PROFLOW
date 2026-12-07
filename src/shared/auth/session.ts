@@ -20,6 +20,7 @@ import {
 } from '@/shared/auth/org-request-tx';
 import { canReuseNestedOrgRequestFrame } from '@/shared/auth/org-context-nesting';
 import { setActiveOrganizationPreference } from '@/modules/identity/application/ensure-profile';
+import type { WatermarkRepair } from '@/modules/notifications/application/badge-watermark';
 import { getModuleVisibility } from '@/modules/tenancy/application/read-module-visibility';
 import { loadShellOrgSettings } from '@/modules/tenancy/application/shell-org-settings';
 import { getBusinessProfile } from '@/modules/tenancy/domain/business-profiles';
@@ -190,6 +191,22 @@ export async function runInOrgContext<T>(
     return fn(context);
   }
 
+  const watermark = await import('@/modules/notifications/application/badge-watermark');
+  const pending: WatermarkRepair[] = [];
+  const result = await watermark.runNotificationRepairScope(pending, () =>
+    runOrgRequest(userId, organizationId, locale, fn, options),
+  );
+  await watermark.flushNotificationWatermarkRepairs(userId, pending);
+  return result;
+}
+
+async function runOrgRequest<T>(
+  userId: string,
+  organizationId: string,
+  locale: string,
+  fn: (context: OrgContext) => Promise<T>,
+  options?: WithOrgContextOptions,
+): Promise<T> {
   const memo = getRequestOrgAuthzMemo();
   const key = orgAuthzMemoKey(userId, organizationId, locale);
   const memoHit = memo.get(key);

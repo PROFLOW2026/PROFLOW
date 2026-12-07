@@ -247,6 +247,10 @@ export async function confirmOcrCandidate(
     rejectedFields: input.rejectedFields ?? null,
   });
   if (!retained) throw new NotFoundError('OCR extraction job');
+  const { noteNotificationSourceFamilyFromContext } = await import(
+    '@/modules/notifications/application/badge-watermark'
+  );
+  await noteNotificationSourceFamilyFromContext(context, 'ocr');
 
   const confirmed = confirmReceiptExtraction({
     candidates: workingCandidates,

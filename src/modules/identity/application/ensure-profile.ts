@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { profileWriteNeeded } from '@/modules/notifications/domain/badge-sync';
 import { profiles, userPreferences } from '@drizzle/schema';
 import type { AuthenticatedUser } from '@/shared/auth/context';
 import type { DbExecutor } from '@/shared/db/types';
@@ -14,6 +15,9 @@ export async function ensureProfile(
   db: DbExecutor,
   input: { id: string; email: string; displayName?: string | null; localePreference?: string | null },
 ): Promise<AuthenticatedUser> {
+  const existing = await findProfile(db, input.id);
+  if (!profileWriteNeeded(existing, input.email) && existing) return existing;
+
   const [row] = await db
     .insert(profiles)
     .values({

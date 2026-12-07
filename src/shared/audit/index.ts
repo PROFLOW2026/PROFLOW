@@ -100,6 +100,18 @@ export async function writeAuditEvent(db: DbExecutor, input: RawAuditEventInput)
     after: input.after === undefined ? null : redactSnapshot(input.after),
     metadata: input.metadata === undefined ? null : (redactSnapshot(input.metadata) as Record<string, unknown>),
   });
+  if (!input.organizationId) return;
+  const { notificationFamiliesForAudit } = await import(
+    '@/modules/notifications/domain/badge-audit-families'
+  );
+  const families = notificationFamiliesForAudit(input.action);
+  if (families.length === 0) return;
+  const { noteNotificationSourceFamily } = await import(
+    '@/modules/notifications/application/badge-watermark'
+  );
+  for (const family of families) {
+    await noteNotificationSourceFamily(db, input.organizationId, family);
+  }
 }
 
 /**

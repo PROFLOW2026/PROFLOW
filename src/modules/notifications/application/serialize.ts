@@ -16,6 +16,7 @@ export interface NotificationInboxDto {
   readonly items: readonly NotificationListItemDto[];
   readonly unreadCount: number;
   readonly collectionDegraded?: boolean;
+  readonly badgePending?: boolean;
 }
 
 export function notificationInboxLoadStatus(

@@ -12,6 +12,9 @@ export {
 } from './merged-inbox';
 
 export async function listMergedNotificationInbox(context: OrgContext): Promise<NotificationInbox> {
+  const { readOrRefreshMergedInbox } = await import('./badge-refresh');
+  const synced = await readOrRefreshMergedInbox(context);
+  if (synced) return synced;
   // Collectors inside the actionable inbox take nested transactions on this
   // connection. A second query in parallel aborts the request transaction, so
   // the persisted list is read first. The badge upsert is isolated and must

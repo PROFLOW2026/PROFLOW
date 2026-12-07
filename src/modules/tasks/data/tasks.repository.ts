@@ -1032,6 +1032,12 @@ export async function insertTaskActivity(
       payload: input.payload ?? null,
     })
     .returning();
+  if (input.eventType !== 'comment_added') {
+    const { noteNotificationSourceFamily } = await import(
+      '@/modules/notifications/application/badge-watermark'
+    );
+    await noteNotificationSourceFamily(db, input.organizationId, 'tasks');
+  }
   return mapActivityRow(row!);
 }
 

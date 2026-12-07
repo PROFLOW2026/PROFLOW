@@ -136,6 +136,13 @@ async function refreshBatchProgress(
  * Worker: claim queued → processing, call provider, land in needs_review or failed.
  * Idempotent. Never creates Expense / Vendor Bill / Vendor Credit.
  */
+async function noteOcrJobChanged(context: OrgContext): Promise<void> {
+  const { noteNotificationSourceFamilyFromContext } = await import(
+    '@/modules/notifications/application/badge-watermark'
+  );
+  await noteNotificationSourceFamilyFromContext(context, 'ocr');
+}
+
 export async function processQueuedJob(
   context: OrgContext,
   jobId: string,
@@ -229,6 +236,7 @@ export async function processQueuedJob(
 
       if (processed.status === 'needs_review' || processed.status === 'cancelled') {
         await refreshBatchProgress(context.organizationId, processed.batchId, repo);
+        if (processed.status === 'needs_review') await noteOcrJobChanged(context);
         return processed;
       }
 
@@ -246,6 +254,7 @@ export async function processQueuedJob(
       }
 
       await refreshBatchProgress(context.organizationId, processed.batchId, repo);
+      if (processed.status === 'failed') await noteOcrJobChanged(context);
       return processed;
     }
   } finally {

@@ -1,5 +1,4 @@
-import { withExecutor, type OrgContext } from '@/shared/auth/context';
-import type { DbExecutor } from '@/shared/db/types';
+import type { OrgContext } from '@/shared/auth/context';
 import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import {
@@ -9,14 +8,6 @@ import {
 import { countUnreadForRecipient } from '../data/notifications.repository';
 
 export { computeMergedAttentionCount } from './merged-inbox';
-
-type TransactionCapableDb = DbExecutor & {
-  transaction: <T>(fn: (tx: DbExecutor) => Promise<T>) => Promise<T>;
-};
-
-function asTransactionCapable(db: DbExecutor): TransactionCapableDb {
-  return db as TransactionCapableDb;
-}
 
 /**
  * Bell badge semantics: **active attention** count (merged inbox items with no readAt).
@@ -73,9 +64,15 @@ export function mergeShellAttentionCount(input: {
   );
 }
 
-/** Cheap shell badge. One SQL when the snapshot table exists; otherwise persisted unread. */
-export async function getShellNotificationBadgeCount(context: OrgContext): Promise<number> {
+/** Cheap shell badge. Collectors run only when the stored snapshot is not fresh. */
+export async function getShellNotificationBadgeCount(
+  context: OrgContext,
+  options: { readonly collect?: boolean } = {},
+): Promise<number> {
   assertPermission(context, PERMISSIONS.NOTIFICATIONS_READ);
+  const { readShellBadgeCount } = await import('./badge-refresh');
+  const synced = await readShellBadgeCount(context, options);
+  if (synced != null) return synced.count;
   const figures = await readShellAttentionFigures(
     context.db,
     context.organizationId,
@@ -93,14 +90,6 @@ export async function getShellNotificationBadgeCount(context: OrgContext): Promi
  * transaction, never the service role) and writes only context.userId.
  * `cc:*` rows that are no longer in the inbox leave the count.
  */
-export async function refreshActorAttentionBadge(context: OrgContext): Promise<void> {
-  if (!hasPermission(context, PERMISSIONS.NOTIFICATIONS_READ)) return;
-  try {
-    await asTransactionCapable(context.db).transaction(async (tx) => {
-      const { listMergedNotificationInbox } = await import('./actionable-inbox');
-      await listMergedNotificationInbox(withExecutor(context, tx));
-    });
-  } catch {
-    // Best-effort. The caller's transaction (item state, payment) stays usable.
-  }
+export async function refreshActorAttentionBadge(_context: OrgContext): Promise<void> {
+  // Family watermarks replace this full collect. Persisted rows stay on the live count.
 }

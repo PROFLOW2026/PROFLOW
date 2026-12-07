@@ -14,9 +14,15 @@ import {
   runNotificationScanAction,
 } from '../application/actions';
 import {
+  badgeChannelName,
+  badgeScopesMatch,
+  nextBadgePollDelay,
+} from '../domain/badge-sync';
+import {
   notificationInboxLoadStatus,
   type NotificationInboxDto,
 } from '../application/serialize';
+import { withNotificationInboxDeadline } from './inbox-deadline';
 import { NotificationPanel } from './notification-panel';
 
 function inboxOrEmpty(value: NotificationInboxDto | null | undefined): NotificationInboxDto {
@@ -30,10 +36,12 @@ export function NotificationBell({
   initialInbox,
   loadInbox,
   inboxHref = '/notifications',
+  scope,
 }: {
   readonly initialInbox?: NotificationInboxDto;
   readonly loadInbox?: () => Promise<NotificationInboxDto>;
   readonly inboxHref?: string;
+  readonly scope?: { readonly organizationId: string; readonly userId: string };
 } = {}) {
   const t = useTranslations('notifications');
   const [open, setOpen] = React.useState(false);
@@ -45,61 +53,179 @@ export function NotificationBell({
   const inFlightRef = React.useRef(false);
   const badgeFlightRef = React.useRef(false);
   const lastBadgeAtRef = React.useRef(0);
+  const allowImmediateRef = React.useRef(false);
   const openRef = React.useRef(false);
   React.useEffect(() => {
     openRef.current = open;
   }, [open]);
 
+  const scopeKey = scope ? badgeChannelName(scope.organizationId, scope.userId) : '';
+  const scopeRef = React.useRef(scope);
+  const [seenScope, setSeenScope] = React.useState(scopeKey);
+  const badgePending = initialInbox?.badgePending === true;
+  const [busy, setBusy] = React.useState(badgePending);
+  if (scopeKey !== seenScope) {
+    setSeenScope(scopeKey);
+    setInbox(inboxOrEmpty(initialInbox));
+    setStatus(initialInbox ? notificationInboxLoadStatus(initialInbox) : 'idle');
+    setBusy(initialInbox?.badgePending === true);
+  }
+  React.useEffect(() => {
+    scopeRef.current = scope;
+  }, [scope]);
+
   const serverUnread = initialInbox?.unreadCount;
   React.useEffect(() => {
     if (typeof serverUnread !== 'number') return;
-    lastBadgeAtRef.current = Date.now();
+    if (!badgePending) lastBadgeAtRef.current = Date.now();
     if (openRef.current) return;
     setInbox((prev) => (prev.unreadCount === serverUnread ? prev : { ...prev, unreadCount: serverUnread }));
-  }, [serverUnread]);
+  }, [badgePending, serverUnread]);
 
-  const refreshBadgeCount = React.useCallback(async () => {
-    if (badgeFlightRef.current || openRef.current || inFlightRef.current) return;
+  const refreshBadgeCount = React.useCallback(async (): Promise<number | null> => {
+    if (badgeFlightRef.current || openRef.current || inFlightRef.current) return null;
     const now = Date.now();
-    if (now - lastBadgeAtRef.current < BADGE_REFRESH_MS) return;
+    if (!allowImmediateRef.current && now - lastBadgeAtRef.current < BADGE_REFRESH_MS) return null;
+    allowImmediateRef.current = false;
     badgeFlightRef.current = true;
     lastBadgeAtRef.current = now;
     try {
       const count = await getShellNotificationBadgeCountAction();
-      if (openRef.current) return;
-      setInbox((prev) => (prev.unreadCount === count ? prev : { ...prev, unreadCount: count }));
+      if (typeof count === 'number') {
+        setBusy(false);
+        if (!openRef.current) {
+          setInbox((prev) => (prev.unreadCount === count ? prev : { ...prev, unreadCount: count }));
+        }
+      } else {
+        setBusy(true);
+        allowImmediateRef.current = true;
+        lastBadgeAtRef.current = Date.now() - (BADGE_REFRESH_MS - 2_000);
+      }
+      return count;
     } catch {
-      lastBadgeAtRef.current = 0;
+      setBusy(true);
+      allowImmediateRef.current = true;
+      lastBadgeAtRef.current = Date.now() - (BADGE_REFRESH_MS - 2_000);
+      return null;
     } finally {
       badgeFlightRef.current = false;
     }
   }, []);
 
   React.useEffect(() => {
-    lastBadgeAtRef.current = Date.now();
+    if (!badgePending) lastBadgeAtRef.current = Date.now();
+    const current = scopeRef.current;
+    const channel =
+      current && typeof BroadcastChannel !== 'undefined'
+        ? new BroadcastChannel(badgeChannelName(current.organizationId, current.userId))
+        : null;
+    channel?.addEventListener('message', (event: MessageEvent<{ type?: string; count?: number; at?: number; organizationId?: string; userId?: string }>) => {
+      const data = event.data;
+      if (!data || !current || !scopeRef.current) return;
+      if (!badgeScopesMatch(current, scopeRef.current)) return;
+      if (data.organizationId !== current.organizationId || data.userId !== current.userId) return;
+      if (data.type === 'count' && typeof data.count === 'number') {
+        lastBadgeAtRef.current = data.at ?? Date.now();
+        if (!openRef.current) {
+          setInbox((prev) => (prev.unreadCount === data.count ? prev : { ...prev, unreadCount: data.count ?? prev.unreadCount }));
+        }
+      }
+    });
+    let stopped = false;
+    const publish = (count: number) => {
+      if (!current) return;
+      channel?.postMessage({
+        type: 'count',
+        count,
+        at: Date.now(),
+        organizationId: current.organizationId,
+        userId: current.userId,
+      });
+    };
+    const leaderLoop = async () => {
+      while (!stopped && document.visibilityState === 'visible') {
+        const wait = nextBadgePollDelay(lastBadgeAtRef.current, Date.now());
+        await new Promise<void>((resolve) => {
+          const finish = () => {
+            window.clearTimeout(timer);
+            document.removeEventListener('visibilitychange', onHide);
+            resolve();
+          };
+          const onHide = () => {
+            if (document.visibilityState === 'hidden') finish();
+          };
+          const timer = window.setTimeout(finish, wait);
+          document.addEventListener('visibilitychange', onHide);
+        });
+        if (stopped || document.visibilityState !== 'visible') return;
+        const count = await refreshBadgeCount();
+        if (typeof count === 'number') publish(count);
+      }
+    };
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    const controller = new AbortController();
+    let holding = false;
+    const holdLeader = () => {
+      if (!channel || !locks || !current || holding || stopped) return;
+      if (document.visibilityState !== 'visible') return;
+      holding = true;
+      void locks
+        .request(
+          badgeChannelName(current.organizationId, current.userId),
+          { signal: controller.signal },
+          async () => {
+            try {
+              await leaderLoop();
+            } finally {
+              holding = false;
+            }
+          },
+        )
+        .catch(() => {
+          holding = false;
+        });
+    };
+    holdLeader();
     const tick = () => {
       if (document.visibilityState !== 'visible') return;
+      if (channel && locks) return;
       void refreshBadgeCount();
     };
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void refreshBadgeCount();
+      if (document.visibilityState !== 'visible') return;
+      if (channel && locks) {
+        holdLeader();
+        return;
+      }
+      void refreshBadgeCount();
     };
+    if (!(channel && locks)) tick();
     const id = window.setInterval(tick, BADGE_REFRESH_MS);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      stopped = true;
+      controller.abort();
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
+      channel?.close();
     };
-  }, [refreshBadgeCount]);
+  }, [badgePending, refreshBadgeCount, scopeKey]);
 
   const fetchInbox = React.useCallback(async () => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     setStatus('loading');
     try {
-      const next = loadInbox ? await loadInbox() : await listNotificationsAction();
-      setInbox(next);
-      setStatus(notificationInboxLoadStatus(next));
+      const next = await withNotificationInboxDeadline(
+        loadInbox ? loadInbox() : listNotificationsAction(),
+      );
+      if (notificationInboxLoadStatus(next) === 'partial') {
+        setInbox((prev) => ({ ...next, unreadCount: prev.unreadCount }));
+        setStatus('partial');
+      } else {
+        setInbox(next);
+        setStatus(notificationInboxLoadStatus(next));
+      }
     } catch {
       setStatus('error');
     } finally {
@@ -161,6 +287,7 @@ export function NotificationBell({
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pf-focus-ring)]',
           )}
           aria-label={label}
+          aria-busy={busy}
         >
           <Bell className="size-4.5" aria-hidden />
           {unread > 0 ? (
