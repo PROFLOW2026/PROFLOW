@@ -3,7 +3,14 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { badgeChannelName } from '@/modules/notifications/domain/badge-sync';
 
 async function boot(page: Page, scope: { organizationId: string; userId: string }): Promise<void> {
-  await page.goto('https://example.com', { waitUntil: 'domcontentloaded' });
+  await page.route('**/*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html><body></body></html>',
+    }),
+  );
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
   await page.evaluate((input) => {
     const state = {
       polls: 0,
@@ -44,11 +51,25 @@ async function boot(page: Page, scope: { organizationId: string; userId: string 
   }, scope);
 }
 
+async function launchBrowser(): Promise<Browser> {
+  try {
+    return await chromium.launch({ headless: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes("Executable doesn't exist")) throw error;
+    return await chromium.launch({
+      channel: 'chrome',
+      headless: true,
+      args: ['--no-sandbox', '--disable-dev-shm-usage'],
+    });
+  }
+}
+
 describe('notification badge tabs in a real browser', () => {
   let browser: Browser;
 
   it('shares one count, ignores another organization, and hands off the leader', async () => {
-    browser = await chromium.launch({ headless: true });
+    browser = await launchBrowser();
     const context = await browser.newContext();
     const otherDevice = await browser.newContext();
     const scope = { organizationId: 'org-a', userId: 'user-1' };

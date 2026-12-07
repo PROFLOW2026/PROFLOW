@@ -6,7 +6,7 @@ import { seedSystemData } from '@drizzle/seed/system';
 import { composeProjectPaidCash, type ProjectPaidFact } from '@/modules/financials/domain/project-paid-cash';
 import { loadProjectPaidCashFacts } from '@/modules/financials/data/project-paid-cash.repository';
 import { assignRole, provisionOrganizationRoles } from '@/modules/rbac';
-import { createTestDatabase, resultRows, type TestDatabase } from '../../setup/database';
+import { createTestDatabase, type TestDatabase } from '../../setup/database';
 import { ensureMaterialsCategory } from '../../setup/cost-category-fixtures';
 import { loadLegacyProjectPaidCashFacts } from './paid-cash-legacy-statement';
 

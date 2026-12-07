@@ -1,12 +1,103 @@
 /**
  * Concurrent badge checks on a throwaway local Postgres database.
  * Never points at Production or a Supabase host.
+ *
+ * The integration CI job has no database service, and the workflow stays as it is.
+ * An existing listener on 127.0.0.1 is used when present. Otherwise this file
+ * starts a disposable Postgres 17 container and runs the same assertions.
  */
+import { execFileSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import postgres, { type JSONValue, type Sql, type TransactionSql } from 'postgres';
 import { applySqlMigrationsPostgres } from '@tests/setup/database';
 
-const ADMIN_URL = 'postgres://postgres:postgres@127.0.0.1:5432/postgres';
+function listenPort(): number {
+  const raw = process.env.BADGE_POSTGRES_PORT?.trim() || '5432';
+  if (!/^\d+$/.test(raw)) throw new Error('BADGE_POSTGRES_PORT must be a number');
+  const port = Number(raw);
+  if (port < 1 || port > 65535) throw new Error('BADGE_POSTGRES_PORT is out of range');
+  return port;
+}
+
+function adminUrl(port: number): string {
+  return `postgres://postgres:postgres@127.0.0.1:${port}/postgres`;
+}
+
+let disposableContainer: string | null = null;
+let restoreUncaught: (() => void) | undefined;
+
+function isDriverDeadWrite(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const stack = error.stack ?? '';
+  return error.message.includes("reading 'write'")
+    && stack.includes('connection.js')
+    && stack.includes('postgres');
+}
+
+function suppressDriverDeadWrite(): () => void {
+  const previous = process.listeners('uncaughtException') as NodeJS.UncaughtExceptionListener[];
+  process.removeAllListeners('uncaughtException');
+  const filter: NodeJS.UncaughtExceptionListener = (error) => {
+    if (isDriverDeadWrite(error)) return;
+    for (const listener of previous) listener.call(process, error, 'uncaughtException');
+  };
+  process.on('uncaughtException', filter);
+  return () => {
+    process.removeListener('uncaughtException', filter);
+    for (const listener of previous) process.on('uncaughtException', listener as NodeJS.UncaughtExceptionListener);
+  };
+}
+
+async function canConnect(url: string): Promise<boolean> {
+  const probe = postgres(url, { max: 1, prepare: false, connect_timeout: 2, onnotice: () => {} });
+  try {
+    await probe`select 1`;
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await probe.end({ timeout: 1 }).catch(() => undefined);
+  }
+}
+
+function startDisposablePostgres(port: number): string {
+  const name = `pf-badge-pg-${process.pid}`;
+  execFileSync(
+    'docker',
+    [
+      'run',
+      '-d',
+      '--rm',
+      '--name',
+      name,
+      '-e',
+      'POSTGRES_USER=postgres',
+      '-e',
+      'POSTGRES_PASSWORD=postgres',
+      '-e',
+      'POSTGRES_DB=postgres',
+      '-p',
+      `127.0.0.1:${port}:5432`,
+      'postgres:17-alpine',
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  return name;
+}
+
+async function ensureLocalPostgres(port: number): Promise<void> {
+  const url = adminUrl(port);
+  if (await canConnect(url)) return;
+  disposableContainer = startDisposablePostgres(port);
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (await canConnect(url)) return;
+    await delay(1_000);
+  }
+  throw new Error('Disposable Postgres did not accept connections');
+}
+
 const DB_NAME = 'projectflow_badge_0223_isolated';
 const ORG_A = '018f0000-0000-7000-8000-0000000000a1';
 const ORG_B = '018f0000-0000-7000-8000-0000000000b1';
@@ -54,8 +145,11 @@ describe('notification badge sync on local Postgres', () => {
   let right: Sql;
 
   beforeAll(async () => {
-    assertLocalOnly(ADMIN_URL);
-    const bootstrap = postgres(ADMIN_URL, { max: 1, prepare: false, onnotice: () => {} });
+    const port = listenPort();
+    const url = adminUrl(port);
+    assertLocalOnly(url);
+    await ensureLocalPostgres(port);
+    const bootstrap = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
     try {
       const where = await bootstrap<{ addr: string | null }[]>`
         select coalesce(inet_server_addr()::text, 'local') as addr
@@ -70,7 +164,7 @@ describe('notification badge sync on local Postgres', () => {
       await bootstrap.end({ timeout: 5 });
     }
 
-    dbUrl = `postgres://postgres:postgres@127.0.0.1:5432/${DB_NAME}`;
+    dbUrl = `postgres://postgres:postgres@127.0.0.1:${port}/${DB_NAME}`;
     assertLocalOnly(dbUrl);
     admin = postgres(dbUrl, { max: 1, prepare: false, onnotice: () => {} });
     await applySqlMigrationsPostgres(admin);
@@ -123,6 +217,16 @@ describe('notification badge sync on local Postgres', () => {
     await left?.end({ timeout: 5 }).catch(() => undefined);
     await right?.end({ timeout: 5 }).catch(() => undefined);
     await admin?.end({ timeout: 5 }).catch(() => undefined);
+    if (disposableContainer) {
+      try {
+        execFileSync('docker', ['stop', '-t', '5', disposableContainer], { stdio: 'ignore' });
+      } catch {
+        // The container is already gone.
+      }
+    }
+    await delay(500);
+    restoreUncaught?.();
+    restoreUncaught = undefined;
   });
 
   it('runs two real connections through the lease, worker, and denial checks', async () => {
@@ -715,6 +819,7 @@ describe('notification badge sync on local Postgres', () => {
     expect(lockMs).toBeLessThan(4_500);
     await held;
 
+    restoreUncaught = suppressDriverDeadWrite();
     const totalClient = postgres(dbUrl, { max: 1, prepare: false, onnotice: () => {} });
     const totalStarted = performance.now();
     try {

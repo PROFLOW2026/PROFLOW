@@ -8,7 +8,9 @@ const reconcileMock = vi.hoisted(() => vi.fn(async () => 0));
 const actionableMock = vi.hoisted(() =>
   vi.fn(async () => ({ items: [{ itemKey: 'today' }], totalActive: 1, hiddenByState: 0 })),
 );
-const unreadMock = vi.hoisted(() => vi.fn(async () => 4));
+const unreadMock = vi.hoisted(() =>
+  vi.fn(async () => ({ count: 4, pending: false, definitive: true })),
+);
 const mergedInboxMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/modules/financials/application/get-organization-project-rollup', () => ({
@@ -26,9 +28,13 @@ vi.mock('@/modules/command-center/application/get-actionable-inbox', () => ({
 }));
 
 vi.mock('@/modules/notifications/application/attention-badge', () => ({
-  getShellNotificationBadgeCount: unreadMock,
+  getShellNotificationBadgeCount: vi.fn(async () => 4),
   persistAttentionBadgeSnapshot: vi.fn(),
   computeMergedAttentionCount: vi.fn(),
+}));
+
+vi.mock('@/modules/notifications/application/badge-refresh', () => ({
+  readShellBadgeCount: unreadMock,
 }));
 
 vi.mock('@/modules/notifications/application/actionable-inbox', () => ({
@@ -105,7 +111,8 @@ describe('notification bell shell', () => {
       path.join(process.cwd(), 'src/modules/notifications/ui/notification-bell-loader.tsx'),
       'utf8',
     );
-    expect(loaderSource).toContain('getShellNotificationBadgeCount');
+    expect(loaderSource).toContain('readShellBadgeCount');
+    expect(loaderSource).toContain('collect: false');
     expect(loaderSource).not.toMatch(/collectAllSources|getOrganizationProjectRollup|listMergedNotificationInbox|getActionableInbox/);
 
     const shellSource = readFileSync(
@@ -116,14 +123,18 @@ describe('notification bell shell', () => {
 
     unreadMock.mockClear();
     mergedInboxMock.mockClear();
-    unreadMock.mockResolvedValue(4);
+    unreadMock.mockResolvedValue({ count: 4, pending: false, definitive: true });
     const { NotificationBellLoader } = await import(
       '@/modules/notifications/ui/notification-bell-loader'
     );
     const element = await NotificationBellLoader();
     expect(unreadMock).toHaveBeenCalledTimes(1);
     expect(mergedInboxMock).not.toHaveBeenCalled();
-    expect(element.props.initialInbox).toEqual({ items: [], unreadCount: 4 });
+    expect(element.props.initialInbox).toEqual({
+      items: [],
+      unreadCount: 4,
+      badgePending: false,
+    });
 
     const actionsSource = readFileSync(
       path.join(process.cwd(), 'src/modules/notifications/application/actions.ts'),
