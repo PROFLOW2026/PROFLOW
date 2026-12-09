@@ -7,7 +7,8 @@ import { canOpenPanelDesigner, canSavePanelBoard } from '@/modules/panel-designe
 import { apartmentBoardDocument } from '@/modules/panel-designer/domain/apartment';
 import { PDFDocument } from 'pdf-lib';
 import { renderPanelBoqXlsx } from '@/modules/panel-designer/application/boq-xlsx';
-import { renderPanelPdf, visualRtl } from '@/modules/panel-designer/application/pdf';
+import { renderPanelPdf } from '@/modules/panel-designer/application/pdf';
+import { pageToSvg, singleLinePages, drawingContext, symbolNameFor } from '@/modules/panel-designer/domain/drawing';
 
 function contextWith(keys: readonly string[]): OrgContext {
   return { permissions: new Set(keys) } as unknown as OrgContext;
@@ -28,14 +29,22 @@ describe('panel designer delivery gates', () => {
     expect(canOpenPanelDesigner(contextWith([]))).toBe(false);
   });
 
-  it('keeps Hebrew in visual order and Latin ratings readable', () => {
-    expect(visualRtl('לוח')).toBe('חול');
-    expect(visualRtl('C16')).toBe('C16');
-    expect(visualRtl('מא״ז C16')).toContain('C16');
+  it('draws extracted symbols and keeps Hebrew logical in the sheet', () => {
+    expect(symbolNameFor('mcb', 1)).toBe('1X16A');
+    expect(symbolNameFor('rcbo', 1)).toBeNull();
+    const pages = singleLinePages(apartmentBoardDocument(), drawingContext('חברה לדוגמה', '10.12.2026'));
+    const names = pages.flatMap((page) => page.marks.filter((mark) => mark.t === 'symbol').map((mark) => mark.name));
+    expect(names).toContain('3PBreaker');
+    expect(names).toContain('1X16A');
+    expect(names).toContain('3PRCD');
+    const svg = pages.map(pageToSvg).join('\n');
+    expect(svg).toContain('<path');
+    expect(svg).toContain('חברה לדוגמה');
+    expect(svg).toContain('direction="rtl"');
   });
 
   it('writes a Hebrew PDF that names the apartment board', async () => {
-    const bytes = await renderPanelPdf(apartmentBoardDocument());
+    const bytes = await renderPanelPdf(apartmentBoardDocument(), 'set', { companyName: 'חברה לדוגמה', date: '10.12.2026' });
     expect(Buffer.from(bytes.subarray(0, 5)).toString('utf8')).toBe('%PDF-');
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getPageCount()).toBeGreaterThanOrEqual(4);
