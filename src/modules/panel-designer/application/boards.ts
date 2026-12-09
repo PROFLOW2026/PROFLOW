@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { panelDesignerBoards } from '@drizzle/schema';
 import type { OrgContext } from '@/shared/auth/context';
 import { canSavePanelBoard } from './access';
@@ -10,6 +10,7 @@ import type { PanelDocument } from '../domain/types';
 export interface PanelBoardSummary {
   readonly id: string;
   readonly name: string;
+  readonly createdAt: string;
   readonly updatedAt: string;
 }
 
@@ -23,11 +24,18 @@ export async function listPanelBoards(context: OrgContext): Promise<PanelBoardSu
     .select({
       id: panelDesignerBoards.id,
       name: panelDesignerBoards.name,
+      createdAt: panelDesignerBoards.createdAt,
       updatedAt: panelDesignerBoards.updatedAt,
     })
     .from(panelDesignerBoards)
-    .where(eq(panelDesignerBoards.organizationId, context.organizationId));
-  return rows.map((row) => ({ id: row.id, name: row.name, updatedAt: row.updatedAt.toISOString() }));
+    .where(eq(panelDesignerBoards.organizationId, context.organizationId))
+    .orderBy(desc(panelDesignerBoards.updatedAt));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }));
 }
 
 export async function loadPanelBoard(context: OrgContext, id: string): Promise<PanelDocument | null> {

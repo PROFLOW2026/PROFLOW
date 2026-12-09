@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apartmentBoardDocument } from '@/modules/panel-designer/domain/apartment';
+import { emptyPanelDocument, resizeCabinet } from '@/modules/panel-designer/domain/cabinet';
 import {
   addFeedLink,
   boqLines,
@@ -129,5 +130,35 @@ describe('panel designer document', () => {
       description: 'נורית',
     });
     expect(placed.ok).toBe(true);
+  });
+
+  it('starts a new board empty and refuses to drop devices when the cabinet shrinks', () => {
+    const empty = emptyPanelDocument({ name: 'חדש', kind: 'apartment', rows: 3, modules: 18, fields: 1 });
+    expect(activeBoard(empty).devices).toHaveLength(0);
+    expect(activeBoard(empty).circuits).toHaveLength(0);
+    const shrunk = resizeCabinet(apartmentBoardDocument(), 1, 4, 1);
+    expect(shrunk.ok).toBe(false);
+    if (shrunk.ok) return;
+    expect(activeBoard(shrunk.document).devices).toHaveLength(14);
+  });
+
+  it('groups identical equipment by rating and does not use a block name or a circuit title', () => {
+    const lines = boqLines(apartmentBoardDocument());
+    const twenty = lines.find((line) => line.amps === 20 && line.poles === 1);
+    expect(twenty?.quantity).toBe(2);
+    expect(twenty?.label).toContain('מא״ז');
+    expect(twenty?.label).not.toContain('1X16A');
+    expect(twenty?.label).not.toContain('דוד');
+    expect(twenty?.tags).toEqual(['Q7', 'Q8']);
+  });
+
+  it('keeps the electrical feed when a device moves to another rail', () => {
+    const document = apartmentBoardDocument();
+    const moved = moveDevice(document, 'dev-q1', 'rail-b', 0);
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    const feed = activeBoard(moved.document).links.find((link) => link.toDeviceId === 'dev-q1' && link.role === 'power');
+    expect(feed?.fromId).toBe('dev-rcd');
+    expect(activeBoard(moved.document).devices.find((device) => device.id === 'dev-q1')?.railId).toBe('rail-b');
   });
 });

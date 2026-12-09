@@ -1,71 +1,122 @@
 'use client';
 
-import type { PanelDevice } from '../domain/types';
-import { symbolByName } from '../domain/library';
+import { useState } from 'react';
+import { familyOf } from '../domain/catalog';
+import type { PanelDevice, PanelRail } from '../domain/types';
+import { DeviceFace } from './device-glyph';
 
-const MODULE_PX = 44;
+const MODULE_PX = 52;
 
 export function PanelFront({
   devices,
   rails,
   selectedId,
   scale,
+  armedId,
+  dragWidth,
+  dragDeviceId,
   onSelect,
   onDropItem,
+  onMoveDevice,
+  onArmSlot,
 }: {
   devices: readonly PanelDevice[];
-  rails: readonly { id: string; modules: number; order: number }[];
+  rails: readonly PanelRail[];
   selectedId: string | null;
   scale: number;
+  armedId: string | null;
+  dragWidth: number;
+  dragDeviceId: string | null;
   onSelect: (id: string) => void;
-  onDropItem: (railId: string, moduleIndex: number, libraryItemId: string) => void;
+  onDropItem: (railId: string, moduleIndex: number, libraryItemId: string, width: number) => void;
+  onMoveDevice: (deviceId: string, railId: string, moduleIndex: number) => void;
+  onArmSlot: (railId: string, moduleIndex: number) => void;
 }) {
   const modulePx = MODULE_PX * scale;
+  const [ghost, setGhost] = useState<{ railId: string; index: number; width: number; ok: boolean } | null>(null);
+
+  function slotOf(rail: PanelRail, clientX: number, rect: DOMRect, width: number) {
+    const fromRight = rect.right - clientX;
+    const index = Math.max(0, Math.min(rail.modules - width, Math.floor(fromRight / modulePx)));
+    const free = !devices.some((device) => {
+      if (device.id === dragDeviceId || device.railId !== rail.id) return false;
+      return index < device.moduleIndex + device.widthModules && device.moduleIndex < index + width;
+    });
+    return { index, ok: free };
+  }
+
   return (
     <div className="min-w-0 overflow-auto rounded-lg border border-[var(--pf-border-strong)] bg-[var(--pf-surface-muted)] p-3" data-testid="panel-front">
-      <div className="mx-auto flex w-max max-w-none flex-col gap-3 rounded-md bg-[var(--pf-surface)] p-3 shadow-sm">
+      <div className="mx-auto flex w-max max-w-none flex-col gap-4 rounded-md border border-[var(--pf-border)] bg-[var(--pf-surface)] p-4 shadow-sm">
         {rails.map((rail) => (
           <div key={rail.id} className="flex min-w-0 flex-col gap-1">
-            <div className="text-xs text-[var(--pf-text-secondary)]">מסילה {rail.order + 1}</div>
+            <div className="text-xs text-[var(--pf-text-secondary)]">מסילה {rail.order + 1} · {rail.modules} מודולים</div>
             <div
-              className="relative flex h-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface-muted)]"
+              className="relative h-28 rounded border border-[var(--pf-border)] bg-[var(--pf-surface-muted)]"
               style={{ width: rail.modules * modulePx }}
-              onDragOver={(event) => event.preventDefault()}
+              onDragOver={(event) => {
+                event.preventDefault();
+                const width = dragWidth || 1;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const slot = slotOf(rail, event.clientX, rect, width);
+                setGhost({ railId: rail.id, index: slot.index, width, ok: slot.ok });
+              }}
+              onDragLeave={() => setGhost((current) => (current?.railId === rail.id ? null : current))}
               onDrop={(event) => {
                 event.preventDefault();
-                const libraryItemId = event.dataTransfer.getData('text/panel-symbol');
-                if (!libraryItemId) return;
+                const width = Number(event.dataTransfer.getData('text/panel-width') || '1') || 1;
                 const rect = event.currentTarget.getBoundingClientRect();
-                const fromRight = rect.right - event.clientX;
-                const index = Math.max(0, Math.min(rail.modules - 1, Math.floor(fromRight / modulePx)));
-                onDropItem(rail.id, index, libraryItemId);
+                const slot = slotOf(rail, event.clientX, rect, width);
+                const moving = event.dataTransfer.getData('text/panel-move');
+                const libraryItemId = event.dataTransfer.getData('text/panel-symbol');
+                setGhost(null);
+                if (moving) onMoveDevice(moving, rail.id, slot.index);
+                else if (libraryItemId) onDropItem(rail.id, slot.index, libraryItemId, width);
+              }}
+              onClick={(event) => {
+                if (!armedId) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const index = Math.max(0, Math.min(rail.modules - 1, Math.floor((rect.right - event.clientX) / modulePx)));
+                onArmSlot(rail.id, index);
               }}
             >
+              {ghost?.railId === rail.id ? (
+                <div
+                  className={`pointer-events-none absolute top-2 h-24 rounded border-2 border-dashed ${ghost.ok ? 'border-[var(--pf-text-brand)] bg-[var(--pf-status-info-bg)]' : 'border-[var(--pf-status-danger-fg)] bg-[var(--pf-status-danger-bg)]'}`}
+                  style={{ width: ghost.width * modulePx - 4, insetInlineStart: ghost.index * modulePx + 2 }}
+                />
+              ) : null}
               {devices
                 .filter((device) => device.railId === rail.id)
                 .map((device) => (
                   <button
                     key={device.id}
                     type="button"
+                    draggable
                     data-testid={`device-${device.id}`}
-                    className={`absolute top-2 flex h-20 flex-col justify-between overflow-hidden rounded border px-1 text-start ${
-                      selectedId === device.id
-                        ? 'border-[var(--pf-text-brand)] bg-[var(--pf-status-info-bg)]'
-                        : 'border-[var(--pf-border-strong)] bg-[var(--pf-surface)]'
+                    className={`absolute top-2 h-24 overflow-hidden rounded text-[var(--pf-text-primary)] ${
+                      selectedId === device.id ? 'ring-2 ring-[var(--pf-text-brand)]' : ''
                     }`}
                     style={{
                       width: device.widthModules * modulePx - 4,
                       insetInlineStart: device.moduleIndex * modulePx + 2,
                     }}
-                    onClick={() => onSelect(device.id)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSelect(device.id);
+                    }}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData('text/panel-move', device.id);
+                      event.dataTransfer.setData('text/panel-width', String(device.widthModules));
+                      event.dataTransfer.effectAllowed = 'move';
+                    }}
                   >
-                    <span className="truncate text-xs font-semibold">{device.tag}</span>
-                    <span className="truncate text-[10px]">{device.rating.description || symbolByName(device.libraryItemId)?.name}</span>
-                    <span className="truncate text-[10px] text-[var(--pf-text-secondary)]">
-                      {device.poles}P {device.rating.curve ?? ''}
-                      {device.rating.amps ?? '—'}A
-                      {device.widthSource === 'estimated' ? ' · רוחב משוער' : ''}
-                    </span>
+                    <DeviceFace
+                      family={familyOf(device)}
+                      tag={device.tag}
+                      poles={device.poles}
+                      rating={[device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ')}
+                    />
                   </button>
                 ))}
             </div>

@@ -1,3 +1,4 @@
+import { equipmentLabel } from './catalog';
 import type {
   BoqLine,
   FeedLink,
@@ -128,7 +129,7 @@ export function boqLines(document: PanelDocument): BoqLine[] {
   for (const board of document.boards) {
     for (const device of board.devices) {
       const key = [
-        device.libraryItemId,
+        equipmentLabel(device),
         device.poles,
         device.rating.amps ?? '',
         device.rating.curve ?? '',
@@ -137,16 +138,20 @@ export function boqLines(document: PanelDocument): BoqLine[] {
       ].join('|');
       const existing = grouped.get(key);
       if (existing) {
-        grouped.set(key, { ...existing, quantity: existing.quantity + 1 });
+        grouped.set(key, { ...existing, quantity: existing.quantity + 1, tags: [...existing.tags, device.tag] });
         continue;
       }
       grouped.set(key, {
         key,
         libraryItemId: device.libraryItemId,
-        label: deviceLabel(device).replace(device.tag, device.libraryItemId),
+        label: equipmentLabel(device),
         quantity: 1,
         amps: device.rating.amps,
         poles: device.poles,
+        curve: device.rating.curve,
+        residualMa: device.rating.residualMa,
+        kiloAmps: device.rating.kiloAmps,
+        tags: [device.tag],
         widthSource: device.widthSource,
         verified: false,
       });

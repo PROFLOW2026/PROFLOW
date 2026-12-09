@@ -5,7 +5,9 @@ import type { OrgContext } from '@/shared/auth/context';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { canOpenPanelDesigner, canSavePanelBoard } from '@/modules/panel-designer/application/access';
 import { apartmentBoardDocument } from '@/modules/panel-designer/domain/apartment';
-import { renderPanelPdf } from '@/modules/panel-designer/application/pdf';
+import { PDFDocument } from 'pdf-lib';
+import { renderPanelBoqXlsx } from '@/modules/panel-designer/application/boq-xlsx';
+import { renderPanelPdf, visualRtl } from '@/modules/panel-designer/application/pdf';
 
 function contextWith(keys: readonly string[]): OrgContext {
   return { permissions: new Set(keys) } as unknown as OrgContext;
@@ -26,9 +28,20 @@ describe('panel designer delivery gates', () => {
     expect(canOpenPanelDesigner(contextWith([]))).toBe(false);
   });
 
+  it('keeps Hebrew in visual order and Latin ratings readable', () => {
+    expect(visualRtl('לוח')).toBe('חול');
+    expect(visualRtl('C16')).toBe('C16');
+    expect(visualRtl('מא״ז C16')).toContain('C16');
+  });
+
   it('writes a Hebrew PDF that names the apartment board', async () => {
     const bytes = await renderPanelPdf(apartmentBoardDocument());
-    expect(bytes.byteLength).toBeGreaterThan(1000);
     expect(Buffer.from(bytes.subarray(0, 5)).toString('utf8')).toBe('%PDF-');
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPageCount()).toBeGreaterThanOrEqual(4);
+    const front = await PDFDocument.load(await renderPanelPdf(apartmentBoardDocument(), 'front'));
+    expect(front.getPageCount()).toBe(1);
+    const xlsx = await renderPanelBoqXlsx(apartmentBoardDocument());
+    expect(Buffer.from(xlsx.subarray(0, 2)).toString('utf8')).toBe('PK');
   });
 });

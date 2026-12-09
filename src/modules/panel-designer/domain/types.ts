@@ -98,6 +98,10 @@ export interface PanelDocument {
   readonly boards: readonly PanelBoard[];
   /** Owner decisions. A shared geometry hash never writes this map. */
   readonly approvals: Readonly<Record<string, 'approved' | 'not_a_symbol'>>;
+  readonly projectId?: string | null;
+  readonly projectName?: string | null;
+  readonly drawingNumber?: string | null;
+  readonly revision?: string | null;
 }
 
 export interface StructuralIssue {
@@ -112,6 +116,10 @@ export interface BoqLine {
   readonly quantity: number;
   readonly amps: number | null;
   readonly poles: number;
+  readonly curve: string | null;
+  readonly residualMa: number | null;
+  readonly kiloAmps: number | null;
+  readonly tags: readonly string[];
   readonly widthSource: WidthSource;
   readonly verified: false;
 }
