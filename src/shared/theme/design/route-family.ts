@@ -27,7 +27,7 @@ export const EXCLUDED_DESIGN_FAMILIES = ['dev-harness', 'public-auth', 'public-l
 export type ExcludedDesignFamily = (typeof EXCLUDED_DESIGN_FAMILIES)[number];
 
 /** Recounted from src/app page.tsx. The coverage test fails if the tree drifts. */
-export const EXPECTED_DESIGN_PAGE_COUNT = 446;
+export const EXPECTED_DESIGN_PAGE_COUNT = 447;
 
 const EXCLUSION_REASON: Record<ExcludedDesignFamily, string> = {
   'dev-harness': 'Development harness, including the design lab. Not a product screen.',
@@ -65,7 +65,8 @@ function isEngine(rel: string): boolean {
     rel.includes('/plans/') ||
     rel.includes('/tools/view/') ||
     rel.endsWith('/tools/view/page.tsx') ||
-    rel.includes('/tools/sessions/')
+    rel.includes('/tools/sessions/') ||
+    rel.includes('/tools/panels/')
   );
 }
 
@@ -179,7 +180,7 @@ function isSurfaceHref(path: string): boolean {
 
 function isEngineHref(path: string): boolean {
   if (path === 'tools' || path === 'employee/tools' || path === 'contractor/tools') return true;
-  if (/(^|\/)tools\/(view|sessions)(\/|$)/.test(path)) return true;
+  if (/(^|\/)tools\/(view|sessions|panels)(\/|$)/.test(path)) return true;
   return /(^|\/)(takeoff|infrastructure|boq-measure|plans)(\/|$)/.test(path);
 }
 

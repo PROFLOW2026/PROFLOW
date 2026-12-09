@@ -22,13 +22,13 @@ export function PanelFront({
 }) {
   const modulePx = MODULE_PX * scale;
   return (
-    <div className="min-w-0 overflow-auto rounded-lg border border-[var(--pf-border-strong)] bg-[var(--pf-surface-sunken)] p-3" data-testid="panel-front">
+    <div className="min-w-0 overflow-auto rounded-lg border border-[var(--pf-border-strong)] bg-[var(--pf-surface-muted)] p-3" data-testid="panel-front">
       <div className="mx-auto flex w-max max-w-none flex-col gap-3 rounded-md bg-[var(--pf-surface)] p-3 shadow-sm">
         {rails.map((rail) => (
           <div key={rail.id} className="flex min-w-0 flex-col gap-1">
             <div className="text-xs text-[var(--pf-text-secondary)]">מסילה {rail.order + 1}</div>
             <div
-              className="relative flex h-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface-sunken)]"
+              className="relative flex h-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface-muted)]"
               style={{ width: rail.modules * modulePx }}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {

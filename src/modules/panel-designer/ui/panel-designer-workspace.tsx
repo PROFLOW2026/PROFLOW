@@ -4,7 +4,7 @@ import { PanelDesignerScreen } from './panel-designer-screen';
 import { exportPanelPdfAction, savePanelBoardAction } from '../application/actions';
 import type { PanelDocument } from '../domain/types';
 
-function downloadPdf(base64: string, name: string) {
+function openPanelPdfFile(base64: string, name: string) {
   const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
   const anchor = document.createElement('a');
@@ -25,7 +25,7 @@ export function PanelDesignerWorkspace({ initial }: { initial?: PanelDocument })
       onExportPdf={async (document) => {
         const result = await exportPanelPdfAction(document);
         if (!result.ok) return result.message;
-        downloadPdf(result.value, document.name);
+        openPanelPdfFile(result.value, document.name);
         return 'ה־PDF ירד';
       }}
     />
