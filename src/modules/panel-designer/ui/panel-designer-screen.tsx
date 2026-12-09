@@ -218,7 +218,7 @@ export function PanelDesignerScreen({
                 <button type="button" className="text-start text-sm" onClick={() => void onExportPdf(document, 'set').then(setNotice)}>PDF סט מסמכים</button>
               </>
             ) : null}
-            {onExportExcel ? <button type="button" className="text-start text-sm" onClick={() => void onExportExcel(document).then(setNotice)}>Excel כמויות</button> : null}
+            {onExportExcel ? <button type="button" className="text-start text-sm" onClick={() => void onExportExcel(document).then(setNotice)}>אקסל כמויות</button> : null}
           </div>
         </details>
       </header>
