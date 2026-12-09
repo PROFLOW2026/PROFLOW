@@ -33,6 +33,7 @@ import { collectExternalToolsCloudTreeAction } from './cloud-source-actions';
 import { ExternalCloudPicker, type ExternalCloudPick } from './external-cloud-picker';
 import { bindFileInputChange } from '@/shared/ui/bind-file-input-change';
 import { useClientReady } from '@/shared/ui/use-client-ready';
+import { Link } from '@/shared/i18n/navigation';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
@@ -97,11 +98,13 @@ export function ExternalToolsHome({
   canTakeoff,
   wasmReady,
   canBrowseCloud = false,
+  canDesignPanels = false,
 }: {
   canView: boolean;
   canTakeoff: boolean;
   wasmReady: boolean;
   canBrowseCloud?: boolean;
+  canDesignPanels?: boolean;
 }) {
   const [rows, setRows] = useState<LocalFileRow[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -674,6 +677,22 @@ export function ExternalToolsHome({
         <TakeoffHelpButton topic="tools" />
       </header>
       <div className={`grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 ${workspaceLive ? 'hidden' : ''}`}>
+        {canDesignPanels ? (
+          <Link
+            href="/tools/panels"
+            data-testid="panel-designer-entry"
+            className={cn(
+              actionCardClass,
+              'border-[var(--pf-border-strong)] bg-[var(--pf-action-secondary)] text-[var(--pf-text-primary)]',
+              'hover:bg-[var(--pf-action-secondary-hover)] active:bg-[var(--pf-action-secondary-active)]',
+            )}
+          >
+            <span className="text-base font-semibold">תכנון לוחות</span>
+            <span className="text-sm font-normal text-[var(--pf-text-secondary)]">
+              חזית, חד־קווי וכמויות מאותו לוח. הסמלים שחולצו אינם מאומתים עד אישור.
+            </span>
+          </Link>
+        ) : null}
         {canView ? (
           <section
             className="min-w-0"

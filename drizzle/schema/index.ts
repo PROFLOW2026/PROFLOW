@@ -82,5 +82,6 @@ export * from './dg-surfaces';
 export * from './infra-mapping';
 export * from './electrical-takeoff';
 export * from './external-tools';
+export * from './panel-designer';
 export * from './connected-projects';
 

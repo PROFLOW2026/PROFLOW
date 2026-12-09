@@ -24,10 +24,12 @@ export function ExternalToolsScreen({
   view,
   takeoff,
   canBrowseCloud = false,
+  canDesignPanels = false,
 }: {
   view: boolean;
   takeoff: boolean;
   canBrowseCloud?: boolean;
+  canDesignPanels?: boolean;
 }) {
   if (!externalToolsEnabled() || (!view && !takeoff)) notFound();
   return (
@@ -36,6 +38,7 @@ export function ExternalToolsScreen({
       canTakeoff={takeoff}
       wasmReady={externalWasmEnabled()}
       canBrowseCloud={canBrowseCloud}
+      canDesignPanels={canDesignPanels}
     />
   );
 }

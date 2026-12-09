@@ -500,6 +500,7 @@ describe('migration journal', () => {
     expect(tags.at(-9)).toBe('0214_boq_work_grants_after_0213');
     expect(tags.at(-10)).toBe('0213_boq_nodes_acl_restore_after_0205');
     expect(tags).not.toContain('0221_takeoff_library_unique_cutover');
+    expect(tags).not.toContain('0224_panel_designer');
     expect(tags.indexOf('0181_owner_bms_installment_payment_backfill')).toBeLessThan(
       tags.indexOf('0182_expense_installment_payments_grants'),
     );

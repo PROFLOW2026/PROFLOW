@@ -1,0 +1,136 @@
+/** Panel document. Views are projections of this model. */
+
+export const PANEL_SCHEMA_VERSION = 1 as const;
+
+export type SourceKind = 'grid' | 'generator' | 'solar' | 'other';
+export type BoardKind =
+  | 'apartment'
+  | 'floor'
+  | 'main'
+  | 'public'
+  | 'parking'
+  | 'pumps'
+  | 'lighting'
+  | 'custom';
+export type CircuitKind = 'power' | 'control' | 'motor';
+export type LinkRole = 'power' | 'control';
+export type WidthSource = 'estimated' | 'verified';
+export type SymbolStatus = 'extracted' | 'approved' | 'not_a_symbol';
+
+export interface PanelSource {
+  readonly id: string;
+  readonly kind: SourceKind;
+  readonly name: string;
+}
+
+export interface PanelSection {
+  readonly id: string;
+  readonly name: string;
+  readonly order: number;
+}
+
+export interface PanelRail {
+  readonly id: string;
+  readonly sectionId: string;
+  readonly order: number;
+  readonly modules: number;
+}
+
+export interface PanelBusbar {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface DeviceRating {
+  readonly amps: number | null;
+  readonly curve: string | null;
+  readonly residualMa: number | null;
+  readonly kiloAmps: number | null;
+  readonly description: string;
+}
+
+export interface PanelDevice {
+  readonly id: string;
+  readonly libraryItemId: string;
+  readonly tag: string;
+  readonly sectionId: string;
+  readonly railId: string;
+  readonly moduleIndex: number;
+  readonly widthModules: number;
+  readonly widthSource: WidthSource;
+  readonly poles: number;
+  readonly rating: DeviceRating;
+  readonly circuitId: string | null;
+}
+
+export interface PanelCircuit {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: CircuitKind;
+  readonly description: string;
+}
+
+export interface FeedLink {
+  readonly id: string;
+  readonly fromId: string;
+  readonly fromKind: 'source' | 'device';
+  readonly toDeviceId: string;
+  readonly role: LinkRole;
+}
+
+export interface PanelBoard {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: BoardKind;
+  readonly sections: readonly PanelSection[];
+  readonly rails: readonly PanelRail[];
+  readonly busbars: readonly PanelBusbar[];
+  readonly devices: readonly PanelDevice[];
+  readonly circuits: readonly PanelCircuit[];
+  readonly links: readonly FeedLink[];
+}
+
+export interface PanelDocument {
+  readonly schemaVersion: typeof PANEL_SCHEMA_VERSION;
+  readonly id: string;
+  readonly name: string;
+  readonly sources: readonly PanelSource[];
+  readonly boards: readonly PanelBoard[];
+  /** Owner decisions. A shared geometry hash never writes this map. */
+  readonly approvals: Readonly<Record<string, 'approved' | 'not_a_symbol'>>;
+}
+
+export interface StructuralIssue {
+  readonly code: 'overlap' | 'self-feed' | 'cycle' | 'dangling-link' | 'off-rail';
+  readonly message: string;
+}
+
+export interface BoqLine {
+  readonly key: string;
+  readonly libraryItemId: string;
+  readonly label: string;
+  readonly quantity: number;
+  readonly amps: number | null;
+  readonly poles: number;
+  readonly widthSource: WidthSource;
+  readonly verified: false;
+}
+
+export interface SingleLineNode {
+  readonly id: string;
+  readonly tag: string;
+  readonly label: string;
+  readonly depth: number;
+  readonly kind: 'source' | 'device';
+}
+
+export interface SingleLineEdge {
+  readonly fromId: string;
+  readonly toId: string;
+  readonly role: LinkRole;
+}
+
+export interface SingleLineGraph {
+  readonly nodes: readonly SingleLineNode[];
+  readonly edges: readonly SingleLineEdge[];
+}
