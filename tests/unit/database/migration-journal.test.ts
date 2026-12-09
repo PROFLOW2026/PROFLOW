@@ -79,6 +79,7 @@ describe('migration journal', () => {
       '0220_takeoff_boq_templates',
       '0222_takeoff_approval_library_use',
       '0223_notification_badge_sync',
+      '0224_panel_designer',
     ] as const;
     const tags = (await loadJournal()).entries.map((entry) => entry.tag);
     const tail = tags.slice(tags.indexOf('0182_expense_installment_payments_grants') + 1);
@@ -489,18 +490,17 @@ describe('migration journal', () => {
     expect(tags.indexOf('0171_retention_release_service_grant')).toBeLessThan(
       tags.indexOf('0172_notification_attention_badge_snapshot'),
     );
-    expect(tags.at(-1)).toBe('0223_notification_badge_sync');
-    expect(tags.at(-2)).toBe('0222_takeoff_approval_library_use');
-    expect(tags.at(-3)).toBe('0220_takeoff_boq_templates');
-    expect(tags.at(-4)).toBe('0219_takeoff_library_relations');
-    expect(tags.at(-5)).toBe('0218_takeoff_design_offices');
-    expect(tags.at(-6)).toBe('0217_external_professional_tools');
-    expect(tags.at(-7)).toBe('0216_takeoff_catalog_types_library_write');
-    expect(tags.at(-8)).toBe('0215_demo_session_cleanup');
-    expect(tags.at(-9)).toBe('0214_boq_work_grants_after_0213');
-    expect(tags.at(-10)).toBe('0213_boq_nodes_acl_restore_after_0205');
+    expect(tags.at(-1)).toBe('0224_panel_designer');
+    expect(tags.at(-2)).toBe('0223_notification_badge_sync');
+    expect(tags.at(-3)).toBe('0222_takeoff_approval_library_use');
+    expect(tags.at(-4)).toBe('0220_takeoff_boq_templates');
+    expect(tags.at(-5)).toBe('0219_takeoff_library_relations');
+    expect(tags.at(-6)).toBe('0218_takeoff_design_offices');
+    expect(tags.at(-7)).toBe('0217_external_professional_tools');
+    expect(tags.at(-8)).toBe('0216_takeoff_catalog_types_library_write');
+    expect(tags.at(-9)).toBe('0215_demo_session_cleanup');
+    expect(tags.at(-10)).toBe('0214_boq_work_grants_after_0213');
     expect(tags).not.toContain('0221_takeoff_library_unique_cutover');
-    expect(tags).not.toContain('0224_panel_designer');
     expect(tags.indexOf('0181_owner_bms_installment_payment_backfill')).toBeLessThan(
       tags.indexOf('0182_expense_installment_payments_grants'),
     );

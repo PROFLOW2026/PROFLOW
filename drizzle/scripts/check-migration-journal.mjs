@@ -37,8 +37,6 @@ const allSql = readdirSync(root)
 const PENDING_OFF_JOURNAL = new Set([
   '0221_takeoff_library_unique_cutover',
   '0221_takeoff_library_unique_cutover.reverse',
-  // Prepared for owner review. Not applied and not journaled.
-  '0224_panel_designer',
 ]);
 
 const tags = entries.map((entry) => entry.tag);

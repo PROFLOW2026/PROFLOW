@@ -12,9 +12,9 @@ function contextWith(keys: readonly string[]): OrgContext {
 }
 
 describe('panel designer delivery gates', () => {
-  it('keeps migration 0224 out of the journal until the owner approves it', () => {
+  it('records migration 0224 in the journal after owner approval', () => {
     const journal = readFileSync(join(process.cwd(), 'drizzle/migrations/meta/_journal.json'), 'utf8');
-    expect(journal).not.toContain('0224_panel_designer');
+    expect(journal).toContain('0224_panel_designer');
   });
 
   it('opens the designer for an existing tools permission and saves only with the panel permission', () => {

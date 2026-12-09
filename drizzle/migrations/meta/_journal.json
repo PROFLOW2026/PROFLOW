@@ -1534,6 +1534,13 @@
             "when": 1796198400000,
             "tag": "0223_notification_badge_sync",
             "breakpoints": true
+        },
+        {
+            "idx": 219,
+            "version": "7",
+            "when": 1796284800000,
+            "tag": "0224_panel_designer",
+            "breakpoints": true
         }
     ]
 }

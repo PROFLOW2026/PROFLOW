@@ -129,6 +129,7 @@ Remove-Item .deploy-linux/token.env
 | `EPERM: symlink` | Windows needs Developer Mode for symlinks | Not needed in Linux |
 | Deploy `ENOENT ... .func` | Symlinks in `.vercel/output` had `\` targets | Linux build produces real links; checks reject backslash targets |
 | `Builder returned invalid routes` | About 950 `x-server-action-name` transforms contained Windows absolute paths | Linux build; the transform check in the container script |
+| `Maximum number of routes exceeded` (2048) | `@vercel/next` adds one route per Server Action that only sets `x-server-action-name` | The container script drops those label-only routes before deploy. Pages, rewrites, redirects and headers stay. The action id remains in `next-action` |
 | `File does not exist: ".env.local.aside-for-prebuilt"` | `.vc-config.json` files referenced a renamed local env file | `git archive` of HEAD never contains `.env.local`; the checks reject these references |
 | `set: -: invalid option` / `set -u\r` | CRLF line endings in a bash script | The launcher rewrites the script with LF before mounting it |
 | Output check false positive ("no live route") | A glob `*live*` matched `deliveries`; symlinked `.func` directories were not walked | Required functions are checked by exact path (`-RequiredFunctions`) |

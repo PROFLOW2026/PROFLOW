@@ -1,12 +1,10 @@
 -- 0224_panel_designer.sql
--- PREPARED ONLY. Do not apply to Production or any shared database without
--- a separate explicit Owner approval after this file has been reviewed.
--- Not listed in drizzle/migrations/meta/_journal.json, so db:migrate will not run it.
---
--- SCHEMA MUTATION: panel_designer_boards. RLS forced. Policies require
---   organization membership and tools.panel_designer.
--- DATA MUTATION: one permission catalog row and an owner-role grant.
+-- Owner approved execution on 2026-12-09. Additive only.
+-- SCHEMA MUTATION: panel_designer_boards. RLS forced.
+-- DATA MUTATION: one permission row and an owner-role grant.
 --   No manager, worker, employee, or contractor grant. No existing business rows.
+-- Identity: the creator must be the session user. Organization, id and creator
+--   cannot change later. updated_at is set by the guard trigger.
 
 INSERT INTO public.permissions (key, category, description) VALUES
   ('tools.panel_designer', 'commercial', 'Design electrical panels for this organization')
@@ -36,6 +34,11 @@ CREATE TABLE IF NOT EXISTS public.panel_designer_boards (
 ALTER TABLE public.panel_designer_boards ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.panel_designer_boards FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS panel_designer_boards_select ON public.panel_designer_boards;
+DROP POLICY IF EXISTS panel_designer_boards_insert ON public.panel_designer_boards;
+DROP POLICY IF EXISTS panel_designer_boards_update ON public.panel_designer_boards;
+DROP POLICY IF EXISTS panel_designer_boards_delete ON public.panel_designer_boards;
+
 CREATE POLICY panel_designer_boards_select ON public.panel_designer_boards
   FOR SELECT TO authenticated
   USING (
@@ -48,6 +51,7 @@ CREATE POLICY panel_designer_boards_insert ON public.panel_designer_boards
   WITH CHECK (
     app.is_org_member(organization_id)
     AND coalesce(app.has_org_permission(organization_id, 'tools.panel_designer'), false)
+    AND created_by_user_id = app.current_user_id()
   );
 
 CREATE POLICY panel_designer_boards_update ON public.panel_designer_boards
@@ -67,6 +71,34 @@ CREATE POLICY panel_designer_boards_delete ON public.panel_designer_boards
     app.is_org_member(organization_id)
     AND coalesce(app.has_org_permission(organization_id, 'tools.panel_designer'), false)
   );
+
+CREATE OR REPLACE FUNCTION app.panel_designer_boards_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $fn$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF app.current_user_id() IS NULL OR NEW.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'panel_designer_creator_mismatch';
+    END IF;
+    NEW.updated_at = now();
+    RETURN NEW;
+  END IF;
+  IF NEW.organization_id IS DISTINCT FROM OLD.organization_id
+     OR NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'panel_designer_identity_immutable';
+  END IF;
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$fn$;
+
+DROP TRIGGER IF EXISTS panel_designer_boards_guard ON public.panel_designer_boards;
+CREATE TRIGGER panel_designer_boards_guard
+  BEFORE INSERT OR UPDATE ON public.panel_designer_boards
+  FOR EACH ROW EXECUTE FUNCTION app.panel_designer_boards_guard();
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.panel_designer_boards TO authenticated;
 GRANT ALL ON TABLE public.panel_designer_boards TO service_role;

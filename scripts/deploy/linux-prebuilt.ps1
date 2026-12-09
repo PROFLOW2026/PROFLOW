@@ -10,7 +10,9 @@
 param(
   [string[]]$RequiredFunctions = @(),
   [switch]$Wait,
-  [switch]$LocalBuild
+  [switch]$LocalBuild,
+  # Linux production build of committed HEAD, route census, no deploy.
+  [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'
 
@@ -87,7 +89,7 @@ if ($whoamiExit -ne 0) { throw "vercel whoami failed (exit code $whoamiExit): no
 $tok = (Get-Content (Join-Path $env:APPDATA 'com.vercel.cli/Data/auth.json') -Raw | ConvertFrom-Json).token
 $pj = Get-Content .vercel/project.json -Raw | ConvertFrom-Json
 $tokenEnv = Join-Path $Work 'token.env'
-$stage = if ($LocalBuild) { 'build' } else { 'all' }
+$stage = if ($LocalBuild -or $BuildOnly) { 'build' } else { 'all' }
 $lines = "VERCEL_TOKEN=$tok`nVERCEL_ORG_ID=$($pj.orgId)`nVERCEL_PROJECT_ID=$($pj.projectId)`nREQUIRED_FUNCS=$($RequiredFunctions -join ' ')`nSTAGE=$stage`n"
 [IO.File]::WriteAllText($tokenEnv, $lines, (New-Object Text.UTF8Encoding($false)))
 
