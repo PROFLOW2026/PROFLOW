@@ -1,0 +1,709 @@
+import { familyName, familyOf, type DeviceFamily } from './catalog';
+import { activeBoard, boqLines, singleLine } from './document';
+import { symbolByName } from './library';
+import type { PanelDevice, PanelDocument } from './types';
+
+/** Shared sheet geometry for the editor and the PDF. Text stays in logical order. */
+
+export interface DrawPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+export type DrawMark =
+  | { t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; sw?: number; rx?: number; dash?: boolean }
+  | { t: 'line'; x1: number; y1: number; x2: number; y2: number; sw?: number; dash?: boolean }
+  | { t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number }
+  | { t: 'path'; d: string; sw?: number }
+  | { t: 'symbol'; name: string; x: number; y: number; w: number; h: number }
+  | { t: 'text'; x: number; y: number; text: string; size: number; anchor: 'start' | 'middle' | 'end' }
+  | { t: 'gap'; x: number; y: number; w: number; h: number; text: string };
+
+export interface SheetHit {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+export interface DrawnPage {
+  readonly width: number;
+  readonly height: number;
+  readonly marks: readonly DrawMark[];
+  readonly hits: readonly SheetHit[];
+}
+
+export interface DrawingContext {
+  readonly companyName: string;
+  readonly date: string;
+}
+
+const A3W = 1191;
+const A3H = 842;
+const A4W = 595;
+const A4H = 842;
+const INK = '#111111';
+const PAPER = '#ffffff';
+const BODY = '#f4f4f1';
+const WELL = '#d5d5d0';
+const STATUS = 'לא אומת מקצועית';
+
+export function drawingContext(companyName: string, date = new Date().toLocaleDateString('he-IL')): DrawingContext {
+  return { companyName: companyName.trim() || 'הארגון', date };
+}
+
+/** One extracted block per family. Ratings are drawn as text, never taken from the block name. */
+export function symbolNameFor(family: DeviceFamily, poles: number): string | null {
+  if (family === 'mcb') return poles >= 3 ? '3X16A' : '1X16A';
+  if (family === 'main') return poles >= 4 ? '4PBreaker' : poles === 2 ? '2Pmccb' : '3PBreaker';
+  if (family === 'rcd') return poles <= 2 ? '1PRCD' : '3PRCD';
+  if (family === 'contactor') return 'contctor';
+  if (family === 'relay') return 'stepRelay';
+  if (family === 'timer') return 'timer';
+  if (family === 'selector') return poles >= 3 ? '3Pchangeover' : '1Pchangeover';
+  if (family === 'indicator') return 'phaseLED';
+  if (family === 'spd') return 'surgeArrest';
+  if (family === 'terminal') return 'DOT';
+  return null;
+}
+
+interface SymbolGeom {
+  readonly name: string;
+  readonly viewBox: readonly [number, number, number, number];
+  readonly paths: readonly string[];
+  readonly inner: string;
+  readonly terminals: { readonly top: DrawPoint; readonly bottom: DrawPoint } | null;
+}
+
+export function symbolGeometry(name: string): SymbolGeom | null {
+  const symbol = symbolByName(name);
+  if (!symbol) return null;
+  const view = symbol.svg.match(/viewBox="([^"]+)"/);
+  if (!view?.[1]) return null;
+  const parts = view[1].trim().split(/[\s,]+/).map(Number);
+  if (parts.length !== 4 || parts.some((value) => !Number.isFinite(value))) return null;
+  const [minX, minY, width, height] = parts as [number, number, number, number];
+  if (width < 4 || height < 4 || width > 260 || height > 220) return null;
+  const paths = [...symbol.svg.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((match) => match[1] ?? '').filter(Boolean);
+  if (paths.length === 0) return null;
+  const inner = symbol.svg
+    .replace(/^<svg[^>]*>/, '')
+    .replace(/<\/svg>\s*$/, '')
+    .replace(/stroke-width="[^"]*"/g, 'stroke-width="1.35"')
+    .replace(/currentColor/g, INK);
+  const centers = circleCenters(paths);
+  const box = { x: 0, y: 0, w: 100, h: 100 };
+  const mapped = centers.map((center) => mapPoint(center.x, center.y, [minX, minY, width, height], box));
+  mapped.sort((a, b) => a.y - b.y);
+  const terminals = mapped.length >= 2 ? { top: mapped[0]!, bottom: mapped[mapped.length - 1]! } : null;
+  return { name, viewBox: [minX, minY, width, height], paths, inner, terminals };
+}
+
+function circleCenters(paths: readonly string[]): DrawPoint[] {
+  const centers: DrawPoint[] = [];
+  for (const path of paths) {
+    const tokens = tokenize(path);
+    let index = 0;
+    let command = '';
+    let cx = 0;
+    let cy = 0;
+    while (index < tokens.length) {
+      const token = tokens[index] ?? '';
+      if (/[A-Za-z]/.test(token)) {
+        command = token;
+        index += 1;
+        if (command === 'Z' || command === 'z') continue;
+      }
+      if (command === 'M' || command === 'L') {
+        cx = Number(tokens[index] ?? 0);
+        cy = Number(tokens[index + 1] ?? 0);
+        index += 2;
+        if (command === 'M') command = 'L';
+        continue;
+      }
+      if (command === 'A') {
+        const rx = Number(tokens[index] ?? 0);
+        const endX = Number(tokens[index + 5] ?? 0);
+        const endY = Number(tokens[index + 6] ?? 0);
+        if (rx >= 2) centers.push({ x: (cx + endX) / 2, y: (cy + endY) / 2 });
+        cx = endX;
+        cy = endY;
+        index += 7;
+        continue;
+      }
+      break;
+    }
+  }
+  const unique: DrawPoint[] = [];
+  for (const center of centers) {
+    if (!unique.some((item) => Math.abs(item.x - center.x) < 1 && Math.abs(item.y - center.y) < 1)) unique.push(center);
+  }
+  return unique;
+}
+
+function tokenize(path: string): string[] {
+  return path.replace(/,/g, ' ').match(/[MLAZHVmlazhv]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g) ?? [];
+}
+
+function mapPoint(
+  x: number,
+  y: number,
+  viewBox: readonly [number, number, number, number],
+  box: { x: number; y: number; w: number; h: number },
+): DrawPoint {
+  const [minX, minY, width, height] = viewBox;
+  const flippedY = -y;
+  return {
+    x: box.x + ((x - minX) / width) * box.w,
+    y: box.y + ((flippedY - minY) / height) * box.h,
+  };
+}
+
+/** Path in page coordinates (y down), matching the extracted SVG flip. */
+export function mapSymbolPath(
+  path: string,
+  viewBox: readonly [number, number, number, number],
+  box: { x: number; y: number; w: number; h: number },
+): string {
+  const tokens = tokenize(path);
+  const [minX, minY, width, height] = viewBox;
+  const scaleX = box.w / width;
+  const scaleY = box.h / height;
+  const out: string[] = [];
+  let index = 0;
+  let command = '';
+  const take = () => Number(tokens[index++] ?? 0);
+  const px = (x: number) => (box.x + ((x - minX) / width) * box.w).toFixed(2);
+  const py = (y: number) => (box.y + (((-y) - minY) / height) * box.h).toFixed(2);
+  while (index < tokens.length) {
+    const token = tokens[index] ?? '';
+    if (/[A-Za-z]/.test(token)) {
+      command = token;
+      index += 1;
+      if (command === 'Z' || command === 'z') {
+        out.push('Z');
+        continue;
+      }
+    }
+    if (command === 'M' || command === 'L') {
+      const x = take();
+      const y = take();
+      out.push(`${command} ${px(x)} ${py(y)}`);
+      if (command === 'M') command = 'L';
+      continue;
+    }
+    if (command === 'A') {
+      const rx = take();
+      const ry = take();
+      const rotation = take();
+      const large = take();
+      const sweep = take();
+      const x = take();
+      const y = take();
+      out.push(`A ${(rx * scaleX).toFixed(2)} ${(ry * scaleY).toFixed(2)} ${rotation} ${large} ${sweep === 0 ? 1 : 0} ${px(x)} ${py(y)}`);
+      continue;
+    }
+    break;
+  }
+  return out.join(' ');
+}
+
+export function deviceFace(
+  device: Pick<PanelDevice, 'libraryItemId' | 'poles' | 'rating' | 'tag'>,
+  family: DeviceFamily = familyOf(device),
+): { width: number; height: number; marks: DrawMark[] } {
+  const poles = Math.max(1, Math.min(device.poles, 4));
+  const width = 54 * poles;
+  const height = 136;
+  const marks: DrawMark[] = [
+    { t: 'rect', x: 1, y: 1, w: width - 2, h: height - 2, rx: 3, fill: BODY, stroke: INK, sw: 1.8 },
+    { t: 'rect', x: 6, y: 8, w: width - 12, h: 18, rx: 1, fill: WELL, stroke: INK, sw: 1 },
+    { t: 'rect', x: 6, y: height - 26, w: width - 12, h: 18, rx: 1, fill: WELL, stroke: INK, sw: 1 },
+  ];
+  for (let pole = 0; pole < poles; pole += 1) {
+    const cx = 27 + pole * 54;
+    marks.push({ t: 'circle', cx, cy: 17, r: 4.2, fill: PAPER, stroke: INK, sw: 1.1 });
+    marks.push({ t: 'line', x1: cx - 2.4, y1: 17, x2: cx + 2.4, y2: 17, sw: 1 });
+    marks.push({ t: 'circle', cx, cy: height - 17, r: 4.2, fill: PAPER, stroke: INK, sw: 1.1 });
+    marks.push({ t: 'line', x1: cx - 2.4, y1: height - 17, x2: cx + 2.4, y2: height - 17, sw: 1 });
+    if (pole > 0) marks.push({ t: 'line', x1: pole * 54, y1: 30, x2: pole * 54, y2: height - 30, sw: 0.6 });
+  }
+  const rating = [device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
+  if (family === 'indicator') {
+    marks.push({ t: 'circle', cx: width / 2, cy: 72, r: 16, fill: '#f2e7b0', stroke: INK, sw: 1.4 });
+    marks.push({ t: 'line', x1: width / 2 - 10, y1: 62, x2: width / 2 + 10, y2: 82, sw: 1.2 });
+    marks.push({ t: 'line', x1: width / 2 + 10, y1: 62, x2: width / 2 - 10, y2: 82, sw: 1.2 });
+  } else if (family === 'terminal') {
+    marks.push({ t: 'rect', x: 14, y: 48, w: width - 28, h: 40, fill: WELL, stroke: INK, sw: 1.2 });
+  } else if (family === 'timer') {
+    marks.push({ t: 'circle', cx: width / 2, cy: 74, r: 18, fill: PAPER, stroke: INK, sw: 1.5 });
+    marks.push({ t: 'line', x1: width / 2, y1: 74, x2: width / 2, y2: 60, sw: 1.3 });
+    marks.push({ t: 'line', x1: width / 2, y1: 74, x2: width / 2 + 10, y2: 78, sw: 1.3 });
+  } else if (family === 'selector') {
+    marks.push({ t: 'circle', cx: width / 2, cy: 74, r: 14, fill: '#222', stroke: INK, sw: 1 });
+    marks.push({ t: 'line', x1: width / 2, y1: 74, x2: width / 2 + 16, y2: 58, sw: 2 });
+  } else if (family === 'spd') {
+    marks.push({ t: 'path', d: `M ${width / 2 - 14} 58 L ${width / 2} 78 L ${width / 2 - 4} 78 L ${width / 2 + 14} 100 L ${width / 2} 80 L ${width / 2 + 4} 80 Z`, sw: 1.2 });
+  } else if (family === 'contactor' || family === 'relay') {
+    marks.push({ t: 'rect', x: 16, y: 46, w: width - 32, h: 28, fill: PAPER, stroke: INK, sw: 1.4 });
+    marks.push({ t: 'text', x: width / 2, y: 65, text: family === 'contactor' ? 'מגען' : 'ממסר', size: 11, anchor: 'middle' });
+    marks.push({ t: 'line', x1: 18, y1: 86, x2: width - 18, y2: 98, sw: 1.3 });
+  } else {
+    const leverX = family === 'main' ? 12 : 16;
+    const leverW = family === 'main' ? width - 24 : Math.min(22, width - 28);
+    marks.push({ t: 'rect', x: leverX, y: 44, w: leverW, h: 42, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
+    marks.push({ t: 'rect', x: leverX + 3, y: 48, w: leverW - 6, h: 8, rx: 1, fill: '#f2f2f2' });
+    if (family === 'rcd' || family === 'rcbo') {
+      marks.push({ t: 'circle', cx: width - 16, cy: 62, r: 7, fill: PAPER, stroke: INK, sw: 1.2 });
+      marks.push({ t: 'text', x: width - 16, y: 65, text: 'T', size: 9, anchor: 'middle' });
+    }
+  }
+  if (device.tag) marks.push({ t: 'text', x: width / 2, y: 40, text: device.tag, size: 11, anchor: 'middle' });
+  if (rating) marks.push({ t: 'text', x: width / 2, y: height - 36, text: rating, size: 11, anchor: 'middle' });
+  return { width, height, marks };
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+export function pageToSvg(page: DrawnPage): string {
+  const body = page.marks.map(markToSvg).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${page.width}" height="${page.height}" viewBox="0 0 ${page.width} ${page.height}" font-family="Arial, 'Noto Sans Hebrew', sans-serif">${body}</svg>`;
+}
+
+function markToSvg(mark: DrawMark): string {
+  if (mark.t === 'rect') {
+    const dash = mark.dash ? ' stroke-dasharray="4 3"' : '';
+    return `<rect x="${mark.x}" y="${mark.y}" width="${mark.w}" height="${mark.h}" rx="${mark.rx ?? 0}" fill="${mark.fill ?? 'none'}" stroke="${mark.stroke ?? 'none'}" stroke-width="${mark.sw ?? 1}"${dash}/>`;
+  }
+  if (mark.t === 'line') {
+    const dash = mark.dash ? ' stroke-dasharray="4 3"' : '';
+    return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}" stroke="${INK}" stroke-width="${mark.sw ?? 1.2}"${dash}/>`;
+  }
+  if (mark.t === 'circle') {
+    return `<circle cx="${mark.cx}" cy="${mark.cy}" r="${mark.r}" fill="${mark.fill ?? 'none'}" stroke="${mark.stroke ?? INK}" stroke-width="${mark.sw ?? 1}"/>`;
+  }
+  if (mark.t === 'path') return `<path d="${mark.d}" fill="${INK}" stroke="${INK}" stroke-width="${mark.sw ?? 1.2}"/>`;
+  if (mark.t === 'text') {
+    const anchor = mark.anchor === 'middle' ? 'middle' : mark.anchor === 'end' ? 'start' : 'end';
+    return `<text x="${mark.x}" y="${mark.y}" font-size="${mark.size}" font-weight="700" fill="${INK}" text-anchor="${anchor}" direction="rtl" unicode-bidi="plaintext">${escapeXml(mark.text)}</text>`;
+  }
+  if (mark.t === 'gap') {
+    return `<rect x="${mark.x}" y="${mark.y}" width="${mark.w}" height="${mark.h}" fill="none" stroke="${INK}" stroke-width="1.2" stroke-dasharray="3 2"/><text x="${mark.x + mark.w / 2}" y="${mark.y + mark.h / 2}" font-size="10" font-weight="700" fill="${INK}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext">${escapeXml(mark.text)}</text>`;
+  }
+  const geom = symbolGeometry(mark.name);
+  if (!geom) return '';
+  const [minX, minY, width, height] = geom.viewBox;
+  return `<svg x="${mark.x}" y="${mark.y}" width="${mark.w}" height="${mark.h}" viewBox="${minX} ${minY} ${width} ${height}" preserveAspectRatio="xMidYMid meet">${geom.inner}</svg>`;
+}
+
+function frame(pageWidth: number, pageHeight: number, meta: {
+  companyName: string;
+  projectName: string;
+  boardName: string;
+  drawingTitle: string;
+  drawingNumber: string;
+  revision: string;
+  date: string;
+  sheet: number;
+  sheets: number;
+}): DrawMark[] {
+  const top = pageHeight - 108;
+  const right = pageWidth - 30;
+  return [
+    { t: 'rect', x: 16, y: 16, w: pageWidth - 32, h: pageHeight - 32, fill: PAPER, stroke: INK, sw: 1.6 },
+    { t: 'rect', x: 20, y: 20, w: pageWidth - 40, h: pageHeight - 40, fill: 'none', stroke: INK, sw: 0.6 },
+    { t: 'line', x1: 20, y1: top, x2: pageWidth - 20, y2: top, sw: 1.1 },
+    { t: 'line', x1: pageWidth * 0.46, y1: top, x2: pageWidth * 0.46, y2: pageHeight - 20, sw: 0.8 },
+    { t: 'text', x: right, y: top + 22, text: meta.companyName, size: 15, anchor: 'end' },
+    { t: 'text', x: right, y: top + 40, text: meta.projectName, size: 12, anchor: 'end' },
+    { t: 'text', x: right, y: top + 56, text: meta.boardName, size: 12, anchor: 'end' },
+    { t: 'text', x: right, y: top + 74, text: meta.drawingTitle, size: 12, anchor: 'end' },
+    { t: 'text', x: pageWidth * 0.44, y: top + 22, text: `מספר תוכנית ${meta.drawingNumber}`, size: 11, anchor: 'end' },
+    { t: 'text', x: pageWidth * 0.44, y: top + 38, text: `תאריך ${meta.date}`, size: 11, anchor: 'end' },
+    { t: 'text', x: pageWidth * 0.44, y: top + 54, text: `גרסה ${meta.revision}`, size: 11, anchor: 'end' },
+    { t: 'text', x: pageWidth * 0.44, y: top + 70, text: `גיליון ${meta.sheet} מתוך ${meta.sheets}`, size: 11, anchor: 'end' },
+    { t: 'text', x: pageWidth * 0.44, y: top + 86, text: `אימות ${STATUS}`, size: 11, anchor: 'end' },
+  ];
+}
+
+function metaOf(document: PanelDocument, context: DrawingContext, title: string, sheet: number, sheets: number) {
+  const board = activeBoard(document);
+  return {
+    companyName: context.companyName,
+    projectName: document.projectName?.trim() || 'ללא פרויקט',
+    boardName: board.name,
+    drawingTitle: title,
+    drawingNumber: document.drawingNumber?.trim() || '-',
+    revision: document.revision?.trim() || 'A',
+    date: context.date,
+    sheet,
+    sheets,
+  };
+}
+
+interface PlacedNode {
+  readonly id: string;
+  readonly depth: number;
+  readonly col: number;
+  readonly kind: 'source' | 'device';
+}
+
+export function singleLinePages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
+  const graph = singleLine(document);
+  if (graph.nodes.length === 0) {
+    return [blankPage(document, context, 'סכמה חד־קווית', 'הלוח ריק. אין סכמה עד שמוסיפים אביזר.')];
+  }
+  const children = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    const list = children.get(edge.fromId) ?? [];
+    list.push(edge.toId);
+    children.set(edge.fromId, list);
+  }
+  const col = new Map<string, number>();
+  let cursor = 0;
+  const walk = (id: string) => {
+    const kids = children.get(id) ?? [];
+    if (kids.length === 0) {
+      col.set(id, cursor);
+      cursor += 1;
+      return;
+    }
+    kids.forEach(walk);
+    const values = kids.map((kid) => col.get(kid) ?? 0);
+    col.set(id, values.reduce((sum, value) => sum + value, 0) / values.length);
+  };
+  const roots = graph.nodes.filter((node) => !graph.edges.some((edge) => edge.toId === node.id));
+  (roots.length > 0 ? roots : graph.nodes).forEach((node) => {
+    if (!col.has(node.id)) walk(node.id);
+  });
+  graph.nodes.forEach((node) => {
+    if (!col.has(node.id)) {
+      col.set(node.id, cursor);
+      cursor += 1;
+    }
+  });
+  const placed: PlacedNode[] = graph.nodes.map((node) => ({
+    id: node.id,
+    depth: node.depth,
+    col: col.get(node.id) ?? 0,
+    kind: node.kind,
+  }));
+  const maxCol = Math.max(...placed.map((node) => node.col), 0);
+  const perPage = 12;
+  const pageCount = Math.max(1, Math.ceil((maxCol + 0.01) / perPage));
+  const pages: DrawnPage[] = [];
+  for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+    const start = pageIndex * perPage;
+    const end = start + perPage;
+    const visible = placed.filter((node) => node.col >= start - 0.01 && node.col < end - 0.01);
+    const ids = new Set(visible.map((node) => node.id));
+    pages.push(drawSldPage(document, context, visible, ids, children, start, pageIndex + 1, pageCount));
+  }
+  return pages;
+}
+
+function drawSldPage(
+  document: PanelDocument,
+  context: DrawingContext,
+  nodes: readonly PlacedNode[],
+  ids: ReadonlySet<string>,
+  children: ReadonlyMap<string, readonly string[]>,
+  colStart: number,
+  sheet: number,
+  sheets: number,
+): DrawnPage {
+  const board = activeBoard(document);
+  const graph = singleLine(document);
+  const span = Math.max(...nodes.map((node) => node.col - colStart), 0) + 1;
+  const colW = Math.min(156, (A3W - 72) / Math.max(span, 1));
+  const rowH = 150;
+  const symW = Math.min(52, colW * 0.42);
+  const symH = 70;
+  const marks: DrawMark[] = [...frame(A3W, A3H, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets))];
+  marks.push({
+    t: 'text',
+    x: A3W - 36,
+    y: 40,
+    text: 'הקו מגיע לקצה הסמל שחולץ. מיקום ההדק לא אומת מול יצרן.',
+    size: 11,
+    anchor: 'end',
+  });
+  const hits: SheetHit[] = [];
+  const anchor = new Map<string, { top: DrawPoint; bottom: DrawPoint; verified: boolean }>();
+  for (const node of nodes) {
+    const x = 40 + (node.col - colStart) * colW;
+    const y = 58 + node.depth * rowH;
+    const device = board.devices.find((item) => item.id === node.id);
+    const labelNode = graph.nodes.find((item) => item.id === node.id);
+    if (node.kind === 'source' || !device) {
+      marks.push({ t: 'line', x1: x + 8, y1: y + 28, x2: x + symW, y2: y + 28, sw: 2.2 });
+      marks.push({ t: 'text', x: x + symW + 8, y: y + 24, text: labelNode?.tag ?? '', size: 12, anchor: 'start' });
+      anchor.set(node.id, {
+        top: { x: x + symW / 2, y: y + 28 },
+        bottom: { x: x + symW / 2, y: y + 28 },
+        verified: false,
+      });
+      continue;
+    }
+    const family = familyOf(device);
+    const name = symbolNameFor(family, device.poles);
+    const geom = name ? symbolGeometry(name) : null;
+    const box = { x: x + 4, y, w: symW, h: symH };
+    if (!geom || !name) {
+      marks.push({ t: 'gap', x: box.x, y: box.y, w: box.w, h: box.h, text: 'סמל חסר' });
+      anchor.set(node.id, {
+        top: { x: box.x + box.w / 2, y: box.y },
+        bottom: { x: box.x + box.w / 2, y: box.y + box.h },
+        verified: false,
+      });
+    } else {
+      marks.push({ t: 'symbol', name, x: box.x, y: box.y, w: box.w, h: box.h });
+      if (geom.terminals) {
+        anchor.set(node.id, {
+          top: {
+            x: box.x + (geom.terminals.top.x / 100) * box.w,
+            y: box.y + (geom.terminals.top.y / 100) * box.h,
+          },
+          bottom: {
+            x: box.x + (geom.terminals.bottom.x / 100) * box.w,
+            y: box.y + (geom.terminals.bottom.y / 100) * box.h,
+          },
+          verified: true,
+        });
+      } else {
+        anchor.set(node.id, {
+          top: { x: box.x + box.w / 2, y: box.y },
+          bottom: { x: box.x + box.w / 2, y: box.y + box.h },
+          verified: false,
+        });
+        marks.push({ t: 'text', x: box.x + box.w + 4, y: box.y + 14, text: 'חיבור לא מאומת', size: 10, anchor: 'start' });
+      }
+    }
+    const circuit = board.circuits.find((item) => item.id === device.circuitId);
+    const ratingBits = [device.tag, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean);
+    const lines = [familyName(family), ratingBits.join(' ')];
+    if (circuit?.name) lines.push(circuit.name);
+    if (circuit?.description && circuit.description !== circuit.name) lines.push(circuit.description);
+    if (circuit?.cable?.trim()) lines.push(circuit.cable.trim());
+    const leaf = (children.get(node.id) ?? []).length === 0;
+    lines.forEach((line, index) => {
+      marks.push({
+        t: 'text',
+        x: leaf ? x + colW / 2 : x + symW + 14,
+        y: leaf ? y + symH + 16 + index * 14 : y + 16 + index * 14,
+        text: line,
+        size: 11,
+        anchor: leaf ? 'middle' : 'start',
+      });
+    });
+    hits.push({ id: node.id, x: box.x, y: box.y, w: box.w, h: box.h });
+  }
+  for (const edge of graph.edges) {
+    if (!ids.has(edge.fromId) || !ids.has(edge.toId)) continue;
+    const from = anchor.get(edge.fromId);
+    const to = anchor.get(edge.toId);
+    if (!from || !to) continue;
+    const kids = (children.get(edge.fromId) ?? []).filter((id) => ids.has(id));
+    const bus = kids.length > 1;
+    const yBus = (from.bottom.y + to.top.y) / 2;
+    const sw = bus ? 2.4 : 1.35;
+    marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBus, sw });
+    marks.push({ t: 'line', x1: from.bottom.x, y1: yBus, x2: to.top.x, y2: yBus, sw });
+    const dropEnd = to.verified ? to.top.y : to.top.y - 8;
+    marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: dropEnd, sw: 1.35, dash: !to.verified });
+  }
+  const busParents = [...children.entries()].filter(([, kids]) => kids.filter((id) => ids.has(id)).length > 1);
+  if (busParents.length > 0) {
+    marks.push({ t: 'text', x: 48, y: 56, text: 'פס צבירה', size: 11, anchor: 'start' });
+  }
+  return { width: A3W, height: A3H, marks, hits };
+}
+
+function blankPage(document: PanelDocument, context: DrawingContext, title: string, message: string): DrawnPage {
+  return {
+    width: title === 'כתב כמויות' || title === 'טבלת מעגלים' || title === 'שילוט' ? A4W : A3W,
+    height: A4H,
+    marks: [
+      ...frame(title === 'כתב כמויות' || title === 'טבלת מעגלים' || title === 'שילוט' ? A4W : A3W, A4H, metaOf(document, context, title, 1, 1)),
+      { t: 'text', x: (title.startsWith('כתב') ? A4W : A3W) - 40, y: 80, text: message, size: 14, anchor: 'end' },
+    ],
+    hits: [],
+  };
+}
+
+export function frontPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
+  const board = activeBoard(document);
+  const rails = [...board.rails].sort((a, b) => a.order - b.order);
+  const marks: DrawMark[] = [...frame(A3W, A3H, metaOf(document, context, 'חזית לוח', 1, 1))];
+  if (rails.length === 0) {
+    marks.push({ t: 'text', x: A3W - 40, y: 80, text: 'הלוח ריק.', size: 16, anchor: 'end' });
+    return [{ width: A3W, height: A3H, marks, hits: [] }];
+  }
+  const modules = Math.max(...rails.map((rail) => rail.modules), 1);
+  const contentW = A3W - 100;
+  const contentH = A3H - 170;
+  const moduleW = Math.min(62, contentW / modules);
+  const railH = Math.min(150, (contentH - rails.length * 18) / rails.length);
+  const cabinetW = modules * moduleW + 28;
+  const cabinetH = rails.length * (railH + 16) + 20;
+  const left = (A3W - cabinetW) / 2;
+  const top = 48;
+  marks.push({ t: 'rect', x: left, y: top, w: cabinetW, h: cabinetH, fill: '#ecece8', stroke: INK, sw: 1.8 });
+  marks.push({ t: 'text', x: A3W - 36, y: 40, text: 'מידות המודול משוערות ואינן מידת יצרן.', size: 12, anchor: 'end' });
+  const hits: SheetHit[] = [];
+  rails.forEach((rail, railIndex) => {
+    const railX = left + 14;
+    const railY = top + 12 + railIndex * (railH + 16);
+    marks.push({ t: 'rect', x: railX, y: railY, w: rail.modules * moduleW, h: railH, fill: '#f7f7f4', stroke: INK, sw: 1 });
+    for (const device of board.devices.filter((item) => item.railId === rail.id)) {
+      const face = deviceFace(device);
+      const slotW = device.widthModules * moduleW - 3;
+      const slotH = railH - 8;
+      const slotX = railX + (rail.modules - device.moduleIndex - device.widthModules) * moduleW + 1.5;
+      const slotY = railY + 4;
+      const scale = Math.min(slotW / face.width, slotH / face.height);
+      const drawW = face.width * scale;
+      const drawH = face.height * scale;
+      const ox = slotX + (slotW - drawW) / 2;
+      const oy = slotY + (slotH - drawH) / 2;
+      marks.push(...offsetMarks(face.marks, ox, oy, scale));
+      hits.push({ id: device.id, x: slotX, y: slotY, w: slotW, h: slotH });
+    }
+  });
+  return [{ width: A3W, height: A3H, marks, hits }];
+}
+
+function offsetMarks(marks: readonly DrawMark[], ox: number, oy: number, scale: number): DrawMark[] {
+  return marks.map((mark) => {
+    if (mark.t === 'rect') return { ...mark, x: ox + mark.x * scale, y: oy + mark.y * scale, w: mark.w * scale, h: mark.h * scale, sw: (mark.sw ?? 1) * scale };
+    if (mark.t === 'line') return { ...mark, x1: ox + mark.x1 * scale, y1: oy + mark.y1 * scale, x2: ox + mark.x2 * scale, y2: oy + mark.y2 * scale, sw: (mark.sw ?? 1) * scale };
+    if (mark.t === 'circle') return { ...mark, cx: ox + mark.cx * scale, cy: oy + mark.cy * scale, r: mark.r * scale, sw: (mark.sw ?? 1) * scale };
+    if (mark.t === 'text') return { ...mark, x: ox + mark.x * scale, y: oy + mark.y * scale, size: Math.max(8, mark.size * scale) };
+    if (mark.t === 'path') return { t: 'path', d: scalePath(mark.d, ox, oy, scale), sw: (mark.sw ?? 1) * scale };
+    return mark;
+  });
+}
+
+function scalePath(path: string, ox: number, oy: number, scale: number): string {
+  const tokens = tokenize(path);
+  const out: string[] = [];
+  let index = 0;
+  let command = '';
+  while (index < tokens.length) {
+    const token = tokens[index] ?? '';
+    if (/[A-Za-z]/.test(token)) {
+      command = token;
+      index += 1;
+      if (command === 'Z' || command === 'z') {
+        out.push('Z');
+        continue;
+      }
+    }
+    if (command === 'M' || command === 'L') {
+      const x = Number(tokens[index++] ?? 0);
+      const y = Number(tokens[index++] ?? 0);
+      out.push(`${command} ${(ox + x * scale).toFixed(2)} ${(oy + y * scale).toFixed(2)}`);
+      if (command === 'M') command = 'L';
+      continue;
+    }
+    break;
+  }
+  return out.join(' ');
+}
+
+export function boqPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
+  const lines = boqLines(document);
+  const columns = [
+    { title: 'שורה', width: 34 },
+    { title: 'תיאור ציוד', width: 128 },
+    { title: 'זרם', width: 40 },
+    { title: 'קטבים', width: 42 },
+    { title: 'אופיין', width: 42 },
+    { title: 'ניתוק', width: 42 },
+    { title: 'כמות', width: 38 },
+    { title: 'סימונים', width: 168 },
+  ];
+  const rows = lines.map((line, index) => [
+    String(index + 1),
+    line.label,
+    line.amps != null ? `${line.amps}A` : '-',
+    `${line.poles}P`,
+    line.curve ?? '-',
+    line.kiloAmps != null ? `${line.kiloAmps}kA` : '-',
+    String(line.quantity),
+    line.tags.join(', ') || '-',
+  ]);
+  return tablePages(document, context, 'כתב כמויות', columns, rows, 'אין אביזרים בכתב הכמויות.');
+}
+
+export function circuitPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
+  const board = activeBoard(document);
+  const columns = [
+    { title: 'מעגל', width: 90 },
+    { title: 'תיאור', width: 140 },
+    { title: 'כבל', width: 90 },
+    { title: 'אביזרים', width: 180 },
+  ];
+  const rows = board.circuits.map((circuit) => [
+    circuit.name,
+    circuit.description || '-',
+    circuit.cable?.trim() || '-',
+    board.devices.filter((device) => device.circuitId === circuit.id).map((device) => device.tag).join(', ') || '-',
+  ]);
+  return tablePages(document, context, 'טבלת מעגלים', columns, rows, 'אין מעגלים מוגדרים.');
+}
+
+export function labelPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
+  const board = activeBoard(document);
+  const columns = [
+    { title: 'סימון', width: 70 },
+    { title: 'טקסט', width: 360 },
+  ];
+  const rows = board.devices.map((device) => [device.tag, device.rating.description || '-']);
+  return tablePages(document, context, 'שילוט', columns, rows, 'אין שילוט.');
+}
+
+function tablePages(
+  document: PanelDocument,
+  context: DrawingContext,
+  title: string,
+  columns: readonly { title: string; width: number }[],
+  rows: readonly (readonly string[])[],
+  empty: string,
+): DrawnPage[] {
+  if (rows.length === 0) return [blankPage(document, context, title, empty)];
+  const pages: DrawnPage[] = [];
+  const capacity = 28;
+  const chunks: (readonly string[])[][] = [];
+  for (let index = 0; index < rows.length; index += capacity) chunks.push(rows.slice(index, index + capacity));
+  chunks.forEach((chunk, pageIndex) => {
+    const marks: DrawMark[] = [...frame(A4W, A4H, metaOf(document, context, title, pageIndex + 1, chunks.length))];
+    let y = 48;
+    const right = A4W - 32;
+    let cursor = right;
+    for (const column of columns) {
+      marks.push({ t: 'text', x: cursor, y, text: column.title, size: 12, anchor: 'end' });
+      cursor -= column.width;
+    }
+    y += 6;
+    marks.push({ t: 'line', x1: 28, y1: y, x2: right, y2: y, sw: 1.2 });
+    for (const row of chunk) {
+      y += 20;
+      cursor = right;
+      row.forEach((cell, cellIndex) => {
+        marks.push({ t: 'text', x: cursor, y, text: cell, size: 11, anchor: 'end' });
+        cursor -= columns[cellIndex]?.width ?? 40;
+      });
+      marks.push({ t: 'line', x1: 28, y1: y + 6, x2: right, y2: y + 6, sw: 0.4 });
+    }
+    pages.push({ width: A4W, height: A4H, marks, hits: [] });
+  });
+  return pages;
+}
+
+export function previewPages(document: PanelDocument, context: DrawingContext): { front: DrawnPage[]; sld: DrawnPage[] } {
+  return { front: frontPages(document, context), sld: singleLinePages(document, context) };
+}

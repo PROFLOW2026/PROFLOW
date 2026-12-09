@@ -9,6 +9,7 @@ import { listPanelBoards, loadPanelBoard, savePanelBoard } from './boards';
 import { parsePanelDocument } from '../domain/document';
 import { renderPanelBoqXlsx } from './boq-xlsx';
 import { renderPanelPdf, type PanelPdfKind } from './pdf';
+import { resolveDocumentBrand } from '@/modules/branding/application/resolve-document-brand';
 import { listProjectsForOrg } from '@/modules/projects/application/list-projects';
 import type { PanelBoardSummary } from './boards';
 import type { PanelDocument } from '../domain/types';
@@ -58,7 +59,14 @@ export async function exportPanelPdfAction(raw: unknown, kind: PanelPdfKind = 's
     const value = await withOrgContext(async (context) => {
       if (!canOpenPanelDesigner(context)) throw new AuthorizationError('panel');
       const document = parsePanelDocument(raw);
-      const bytes = await renderPanelPdf(document, kind);
+      let companyName = context.organization.name;
+      try {
+        const brand = await resolveDocumentBrand(context, {});
+        companyName = brand.context.companyDisplayName || companyName;
+      } catch {
+        // Keep the organization name already on the session.
+      }
+      const bytes = await renderPanelPdf(document, kind, { companyName });
       return Buffer.from(bytes).toString('base64');
     });
     return { ok: true, value };

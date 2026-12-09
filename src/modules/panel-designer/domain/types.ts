@@ -68,6 +68,8 @@ export interface PanelCircuit {
   readonly name: string;
   readonly kind: CircuitKind;
   readonly description: string;
+  /** Shown on the single-line only when the user typed it. Never invented. */
+  readonly cable?: string | null;
 }
 
 export interface FeedLink {

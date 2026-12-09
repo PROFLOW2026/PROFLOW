@@ -104,7 +104,7 @@ export function catalogFields(family: DeviceFamily): CatalogFields {
 export function familyOf(device: Pick<PanelDevice, 'libraryItemId' | 'poles' | 'rating'>): DeviceFamily {
   const known = catalogById(device.libraryItemId);
   if (known) return known.family;
-  const id = device.libraryItemId.toLowerCase();
+  const id = (device.libraryItemId ?? '').toLowerCase();
   if (id.includes('rcbo') || (device.rating.residualMa != null && device.rating.curve)) return 'rcbo';
   if (id.includes('rcd') || device.rating.residualMa != null) return 'rcd';
   if (id.includes('spd') || id.includes('surge')) return 'spd';

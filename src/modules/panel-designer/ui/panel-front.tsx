@@ -1,9 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { familyOf } from '../domain/catalog';
 import type { PanelDevice, PanelRail } from '../domain/types';
-import { DeviceFace } from './device-glyph';
+import { DeviceFaceFor } from './device-glyph';
 
 const MODULE_PX = 52;
 
@@ -111,12 +110,7 @@ export function PanelFront({
                       event.dataTransfer.effectAllowed = 'move';
                     }}
                   >
-                    <DeviceFace
-                      family={familyOf(device)}
-                      tag={device.tag}
-                      poles={device.poles}
-                      rating={[device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ')}
-                    />
+                    <DeviceFaceFor device={device} />
                   </button>
                 ))}
             </div>

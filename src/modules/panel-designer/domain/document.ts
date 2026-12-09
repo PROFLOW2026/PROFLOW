@@ -3,6 +3,7 @@ import type {
   BoqLine,
   FeedLink,
   PanelBoard,
+  PanelCircuit,
   PanelDevice,
   PanelDocument,
   SingleLineGraph,
@@ -320,6 +321,18 @@ export function duplicateDevice(document: PanelDocument, deviceId: string): Comm
     if (placed.ok) return placed;
   }
   return placed;
+}
+
+export function updateCircuit(
+  document: PanelDocument,
+  circuitId: string,
+  patch: Partial<Pick<PanelCircuit, 'name' | 'description' | 'cable'>>,
+): CommandResult {
+  const board = activeBoard(document);
+  return commitBoard(document, {
+    ...board,
+    circuits: board.circuits.map((circuit) => (circuit.id === circuitId ? { ...circuit, ...patch } : circuit)),
+  });
 }
 
 export function addCircuit(document: PanelDocument, name: string, description = ''): CommandResult {

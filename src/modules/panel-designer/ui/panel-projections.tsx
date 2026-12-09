@@ -1,113 +1,46 @@
 'use client';
 
 import { useMemo } from 'react';
-import { familyOf } from '../domain/catalog';
-import { activeBoard, boqLines, deviceLabel, singleLine } from '../domain/document';
+import { equipmentLabel } from '../domain/catalog';
+import { activeBoard, boqLines, deviceLabel } from '../domain/document';
+import { drawingContext, pageToSvg, singleLinePages } from '../domain/drawing';
 import type { PanelDocument } from '../domain/types';
-import { SingleLineSymbol } from './device-glyph';
 
 export function PanelSingleLine({
   document,
   selectedId,
+  companyName = 'הארגון',
   onSelect,
 }: {
   document: PanelDocument;
   selectedId: string | null;
+  companyName?: string;
   onSelect: (id: string) => void;
 }) {
-  const graph = singleLine(document);
+  const pages = useMemo(() => singleLinePages(document, drawingContext(companyName)), [document, companyName]);
   const board = activeBoard(document);
-  const layout = useMemo(() => {
-    const children = new Map<string, string[]>();
-    for (const edge of graph.edges) {
-      const list = children.get(edge.fromId) ?? [];
-      list.push(edge.toId);
-      children.set(edge.fromId, list);
-    }
-    const x = new Map<string, number>();
-    let cursor = 0;
-    const walk = (id: string) => {
-      const kids = children.get(id) ?? [];
-      if (kids.length === 0) {
-        x.set(id, cursor);
-        cursor += 1;
-        return;
-      }
-      kids.forEach(walk);
-      const positions = kids.map((kid) => x.get(kid) ?? 0);
-      x.set(id, positions.reduce((sum, value) => sum + value, 0) / positions.length);
-    };
-    const roots = graph.nodes.filter((node) => node.kind === 'source');
-    const starts = roots.length > 0 ? roots : graph.nodes.filter((node) => node.depth <= 1);
-    starts.forEach((node) => walk(node.id));
-    graph.nodes.forEach((node) => {
-      if (!x.has(node.id)) {
-        x.set(node.id, cursor);
-        cursor += 1;
-      }
-    });
-    return { x, children, width: Math.max(cursor, 1) };
-  }, [graph]);
-
-  if (graph.nodes.length === 0) {
-    return (
-      <div className="rounded-lg border border-[var(--pf-border)] p-6 text-sm text-[var(--pf-text-secondary)]" data-testid="panel-sld">
-        הלוח ריק. הוסיפו אביזר והזנה כדי לראות חד־קווי.
-      </div>
-    );
-  }
-
-  const colW = 168;
-  const rowH = 92;
-  const width = layout.width * colW;
-  const height = (Math.max(...graph.nodes.map((node) => node.depth)) + 1) * rowH + 24;
-
   return (
-    <div className="min-w-0 overflow-auto rounded-lg border border-[var(--pf-border-strong)] bg-[var(--pf-surface)] p-3" data-testid="panel-sld">
-      <div className="relative" style={{ width, height }}>
-        <svg className="absolute inset-0 text-[var(--pf-text-primary)]" width={width} height={height}>
-          {graph.edges.map((edge) => {
-            const from = graph.nodes.find((node) => node.id === edge.fromId);
-            const to = graph.nodes.find((node) => node.id === edge.toId);
-            if (!from || !to) return null;
-            const x1 = (layout.x.get(from.id) ?? 0) * colW + colW / 2;
-            const y1 = from.depth * rowH + 70;
-            const x2 = (layout.x.get(to.id) ?? 0) * colW + colW / 2;
-            const y2 = to.depth * rowH + 8;
-            const mid = (y1 + y2) / 2;
+    <div className="min-w-0 overflow-auto rounded-lg border border-[var(--pf-border-strong)] bg-white p-3 text-black" data-testid="panel-sld">
+      {pages.map((page, index) => (
+        <div key={index} className="relative mx-auto mb-4" style={{ width: page.width, height: page.height }}>
+          <div dangerouslySetInnerHTML={{ __html: pageToSvg(page) }} />
+          {page.hits.map((hit) => {
+            const device = board.devices.find((item) => item.id === hit.id);
             return (
-              <path
-                key={`${edge.fromId}-${edge.toId}`}
-                d={`M ${x1} ${y1} V ${mid} H ${x2} V ${y2}`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.25"
-              />
+              <button
+                key={hit.id}
+                type="button"
+                data-testid={`sld-${hit.id}`}
+                className={`absolute bg-transparent ${selectedId === hit.id ? 'outline outline-2 outline-[var(--pf-text-brand)]' : ''}`}
+                style={{ left: hit.x, top: hit.y, width: hit.w, height: hit.h }}
+                onClick={() => onSelect(hit.id)}
+              >
+                <span className="sr-only">{device ? equipmentLabel(device) : ''}</span>
+              </button>
             );
           })}
-        </svg>
-        {graph.nodes.map((node) => {
-          const device = board.devices.find((item) => item.id === node.id);
-          const family = node.kind === 'source' ? 'source' as const : familyOf(device ?? { libraryItemId: '', poles: 1, rating: { amps: null, curve: null, residualMa: null, kiloAmps: null, description: '' } });
-          return (
-            <button
-              key={node.id}
-              type="button"
-              data-testid={`sld-${node.id}`}
-              className={`absolute flex w-36 flex-col items-center gap-1 rounded border bg-[var(--pf-surface)] p-1 text-center text-[11px] text-[var(--pf-text-primary)] ${
-                selectedId === node.id ? 'border-[var(--pf-text-brand)]' : 'border-[var(--pf-border)]'
-              }`}
-              style={{ left: (layout.x.get(node.id) ?? 0) * colW + 12, top: node.depth * rowH + 8 }}
-              onClick={() => onSelect(node.id)}
-            >
-              <SingleLineSymbol family={family} />
-              <span>{node.tag}</span>
-              <span className="text-[var(--pf-text-secondary)]">{node.kind === 'device' ? node.label.replace(node.tag, '').trim() : node.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-2 text-xs text-[var(--pf-text-secondary)]">השרטוט מציג רק קישורים שהוגדרו. קו חסר אינו חיבור מאומת.</p>
+        </div>
+      ))}
     </div>
   );
 }
@@ -132,6 +65,7 @@ export function PanelCircuits({
             <tr className="border-b border-[var(--pf-border)] text-start">
               <th className="p-2 font-medium">מעגל</th>
               <th className="p-2 font-medium">תיאור</th>
+              <th className="p-2 font-medium">כבל</th>
               <th className="p-2 font-medium">אביזרים</th>
             </tr>
           </thead>
@@ -140,6 +74,7 @@ export function PanelCircuits({
               <tr key={circuit.id} className="border-b border-[var(--pf-border)] align-top">
                 <td className="p-2 font-medium">{circuit.name}</td>
                 <td className="p-2">{circuit.description || '—'}</td>
+                <td className="p-2">{circuit.cable?.trim() || '—'}</td>
                 <td className="p-2">
                   <div className="flex flex-wrap gap-1">
                     {board.devices.filter((device) => device.circuitId === circuit.id).map((device) => (

@@ -25,9 +25,11 @@ import {
   setApproval,
   setPowerFeed,
   undoHistory,
+  updateCircuit,
   updateDevice,
   type HistoryState,
 } from '../domain/document';
+import { drawingContext, pageToSvg, previewPages } from '../domain/drawing';
 import { extractedSymbols, geometryGroups, symbolStatus } from '../domain/library';
 import type { PanelDocument } from '../domain/types';
 import { PanelFront } from './panel-front';
@@ -65,6 +67,9 @@ export function PanelDesignerScreen({
   onExportExcel,
   onBack,
   persistedInitially = false,
+  companyName = 'הארגון',
+  initialView = 'front',
+  initialSelectedId = null,
 }: {
   initial: PanelDocument;
   onSave?: (document: PanelDocument) => Promise<string | null>;
@@ -72,10 +77,13 @@ export function PanelDesignerScreen({
   onExportExcel?: (document: PanelDocument) => Promise<string | null>;
   onBack?: () => void;
   persistedInitially?: boolean;
+  companyName?: string;
+  initialView?: View;
+  initialSelectedId?: string | null;
 }) {
   const [history, setHistory] = useState<HistoryState>(() => historyFrom(initial));
-  const [view, setView] = useState<View>('front');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<View>(initialView);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('הכל');
   const [poles, setPoles] = useState('הכל');
@@ -88,6 +96,7 @@ export function PanelDesignerScreen({
   const [armed, setArmed] = useState<CatalogItem | null>(null);
   const [dragWidth, setDragWidth] = useState(1);
   const [dragDeviceId, setDragDeviceId] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => (typeof window === 'undefined' ? [] : readIds(FAVORITE_KEY)));
   const [recent, setRecent] = useState<string[]>(() => (typeof window === 'undefined' ? [] : readIds(RECENT_KEY)));
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -210,6 +219,7 @@ export function PanelDesignerScreen({
               ייבוא JSON
               <input type="file" accept="application/json" className="hidden" onChange={(event) => importJson(event, setHistory, setNotice)} />
             </label>
+            <button type="button" className="text-start text-sm" onClick={() => setPreview(true)}>תצוגה מקדימה</button>
             {onExportPdf ? (
               <>
                 <button type="button" className="text-start text-sm" onClick={() => void onExportPdf(document, 'front').then(setNotice)}>PDF חזית</button>
@@ -326,7 +336,7 @@ export function PanelDesignerScreen({
               />
             </>
           ) : null}
-          {view === 'sld' ? <PanelSingleLine document={document} selectedId={selectedId} onSelect={setSelectedId} /> : null}
+          {view === 'sld' ? <PanelSingleLine document={document} companyName={companyName} selectedId={selectedId} onSelect={setSelectedId} /> : null}
           {view === 'circuits' ? <PanelCircuits document={document} selectedId={selectedId} onSelect={setSelectedId} /> : null}
           {view === 'boq' ? <PanelBoq document={document} onSelect={setSelectedId} /> : null}
           {view === 'labels' ? <PanelLabels document={document} /> : null}
@@ -379,6 +389,15 @@ export function PanelDesignerScreen({
                   {board.devices.filter((device) => device.id !== selected.id).map((device) => <option key={device.id} value={device.id}>{device.tag}</option>)}
                 </select>
               </label>
+              {selected.circuitId ? (
+                <label className="flex flex-col gap-1">כבל
+                  <input
+                    className="rounded border border-[var(--pf-border)] px-2 py-1"
+                    value={board.circuits.find((circuit) => circuit.id === selected.circuitId)?.cable ?? ''}
+                    onChange={(event) => apply(updateCircuit(document, selected.circuitId!, { cable: event.target.value }))}
+                  />
+                </label>
+              ) : null}
               {fields.circuit ? (
                 <label className="flex flex-col gap-1">מעגל
                   <select className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.circuitId ?? ''} onChange={(event) => apply(updateDevice(document, selected.id, { circuitId: event.target.value || null }))}>
@@ -408,6 +427,20 @@ export function PanelDesignerScreen({
           </form>
         </aside>
       </div>
+      {preview ? <SheetPreview document={document} companyName={companyName} onClose={() => setPreview(false)} /> : null}
+    </div>
+  );
+}
+
+function SheetPreview({ document, companyName, onClose }: { document: PanelDocument; companyName: string; onClose: () => void }) {
+  const sheets = previewPages(document, drawingContext(companyName));
+  const pages = [...sheets.front, ...sheets.sld];
+  return (
+    <div className="fixed inset-0 z-[60] overflow-auto bg-white p-4 text-black" data-testid="panel-preview">
+      <Button type="button" variant="secondary" size="sm" onClick={onClose}>סגירה</Button>
+      {pages.map((page, index) => (
+        <div key={index} className="mx-auto my-4 max-w-full overflow-auto border border-black" dangerouslySetInnerHTML={{ __html: pageToSvg(page) }} />
+      ))}
     </div>
   );
 }

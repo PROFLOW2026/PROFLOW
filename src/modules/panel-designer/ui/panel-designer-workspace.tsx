@@ -25,7 +25,7 @@ function openBinaryFile(base64: string, name: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-export function PanelDesignerWorkspace() {
+export function PanelDesignerWorkspace({ companyName = 'הארגון' }: { companyName?: string }) {
   const [boards, setBoards] = useState<PanelBoardSummary[]>([]);
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [document, setDocument] = useState<PanelDocument | null>(null);
@@ -66,6 +66,7 @@ export function PanelDesignerWorkspace() {
         void refresh();
       }}
       persistedInitially={persisted}
+      companyName={companyName}
       onSave={save}
       onExportPdf={async (current, kind) => {
         const result = await exportPanelPdfAction(current, kind);
