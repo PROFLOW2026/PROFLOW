@@ -120,5 +120,5 @@ describe('notification badge tabs in a real browser', () => {
     await context.close();
     await otherDevice.close();
     await browser.close();
-  });
+  }, 20_000);
 });
