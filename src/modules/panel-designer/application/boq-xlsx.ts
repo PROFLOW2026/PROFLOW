@@ -1,7 +1,7 @@
 import 'server-only';
 
 import ExcelJS from 'exceljs';
-import { activeBoard, boqLines, enclosureNotes } from '../domain/document';
+import { boqLines, enclosureNotes } from '../domain/document';
 import type { PanelDocument } from '../domain/types';
 
 const HEADERS = ['שורה', 'תיאור ציוד', 'זרם', 'קטבים', 'אופיין', 'זרם פחת', 'כושר ניתוק', 'כמות', 'סימונים'] as const;
@@ -25,7 +25,7 @@ export async function renderPanelBoqXlsx(document: PanelDocument): Promise<Uint8
   ];
   sheet.mergeCells('A1:I1');
   const title = sheet.getRow(1);
-  title.getCell(1).value = `${activeBoard(document).name} · כתב כמויות`;
+  title.getCell(1).value = `${document.name} - כתב כמויות`;
   title.font = { name: 'Calibri', bold: true, size: 16 };
   title.height = 24;
   const header = sheet.getRow(2);

@@ -39,6 +39,72 @@ export interface PanelRail {
 export interface PanelBusbar {
   readonly id: string;
   readonly name: string;
+  /** Millimetres on the mounting plate. Absent means the bar is a name only. */
+  readonly xMm?: number;
+  readonly yMm?: number;
+  readonly wMm?: number;
+  readonly hMm?: number;
+  readonly depthMm?: number;
+  readonly estimated?: true;
+}
+
+export type QuarterTurn = 0 | 90 | 180 | 270;
+export type PlacementHost = 'din' | 'plate';
+
+/** Free size on the mounting plate. A DIN device can keep its rail and also carry this box. */
+export interface DeviceLayout {
+  readonly host: PlacementHost;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly wMm: number;
+  readonly hMm: number;
+  readonly dMm: number;
+  readonly rotation: QuarterTurn;
+  readonly estimated: true;
+}
+
+export interface WiringDuct {
+  readonly id: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly wMm: number;
+  readonly hMm: number;
+  readonly estimated: true;
+}
+
+export interface IndustrialLayout {
+  /** Null means the pointer is not snapped. */
+  readonly snapMm: number | null;
+  readonly ducts: readonly WiringDuct[];
+}
+
+export type SchematicKind = 'coil' | 'contact' | 'aux' | 'button' | 'lamp' | 'terminal' | 'generic';
+
+export interface SchematicSymbol {
+  readonly id: string;
+  readonly sheetId: string;
+  readonly kind: SchematicKind;
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+  readonly deviceId: string | null;
+  readonly terminal: string;
+  readonly draft: true;
+}
+
+export interface SchematicWire {
+  readonly id: string;
+  readonly sheetId: string;
+  readonly fromSymbolId: string;
+  readonly toSymbolId: string;
+  readonly points: readonly { readonly x: number; readonly y: number }[];
+  readonly note: string;
+  readonly draft: true;
+}
+
+export interface SchematicModel {
+  readonly symbols: readonly SchematicSymbol[];
+  readonly wires: readonly SchematicWire[];
 }
 
 export interface DeviceRating {
@@ -61,6 +127,8 @@ export interface PanelDevice {
   readonly poles: number;
   readonly rating: DeviceRating;
   readonly circuitId: string | null;
+  /** Missing on a modular device. Plate host does not occupy a DIN slot. */
+  readonly layout?: DeviceLayout;
 }
 
 export interface PanelCircuit {
@@ -111,6 +179,21 @@ export interface PanelBoard {
   readonly sheets?: readonly ControlSheetRef[];
   /** Outer cabinet size. Estimated presets are not a manufacturer model. */
   readonly envelope?: BoardEnvelope | null;
+  /** Free plate geometry. Older documents simply have no field. */
+  readonly industrial?: IndustrialLayout;
+  /** Hand-drawn control sheet. It is not a verified diagram. */
+  readonly schematic?: SchematicModel;
+}
+
+export interface DoorDevice {
+  readonly id: string;
+  readonly label: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly wMm: number;
+  readonly hMm: number;
+  readonly rotation?: QuarterTurn;
+  readonly estimated: true;
 }
 
 export interface BoardEnvelope {
@@ -119,6 +202,9 @@ export interface BoardEnvelope {
   readonly heightMm: number;
   readonly depthMm: number;
   readonly estimated: true;
+  readonly plateInsetMm?: number;
+  readonly ductMm?: number;
+  readonly doorDevices?: readonly DoorDevice[];
 }
 
 export interface PanelDocument {

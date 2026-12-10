@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { apartmentBoardDocument } from '@/modules/panel-designer/domain/apartment';
-import { conduitFill, phaseBalance, spdAid, voltageDrop } from '@/modules/panel-designer/domain/calculators';
-import { boqLines, placeDevice } from '@/modules/panel-designer/domain/document';
+import { cableComparison, conduitFill, loadTotal, phaseBalance, spdAid, voltageDrop } from '@/modules/panel-designer/domain/calculators';
+import { activeBoard, boqLines, placeDevice } from '@/modules/panel-designer/domain/document';
 import { drawingGaps, symbolGeometry } from '@/modules/panel-designer/domain/drawing';
-import { assemblyPage, envelopeById, railFits, rectanglesOverlap } from '@/modules/panel-designer/domain/industrial';
+import { addDoorDevice, assemblyPage, customEnvelope, doorPage, envelopeById, moveDoorDevice, railFits, rectanglesOverlap } from '@/modules/panel-designer/domain/industrial';
 import { updateActiveBoard } from '@/modules/panel-designer/domain/multi-board';
 import { renderPanelDxf } from '@/modules/panel-designer/domain/dxf';
 import { composeCatalogItem } from '@/modules/panel-designer/domain/catalog';
-import { pricingHandoff } from '@/modules/panel-designer/domain/pricing';
+import { pricingHandoff, quoteLineDrafts } from '@/modules/panel-designer/domain/pricing';
+import { applyControlTemplate, updateDraftNote } from '@/modules/panel-designer/domain/control-templates';
 import { emptyPanelDocument } from '@/modules/panel-designer/domain/cabinet';
 
 describe('panel aids stay unverified and off the board', () => {
@@ -33,6 +34,11 @@ describe('panel aids stay unverified and off the board', () => {
     expect(conduitFill({ conduitAreaMm2: 100, conductorAreasMm2: [10, 10] }).value).toBe('20.0 אחוז מהשטח שהוקלד');
     expect(phaseBalance([10, 10, 10]).value).toBe('סטייה של 0.0 אחוז מהממוצע');
     expect(spdAid().value).toBe('לא נבחר מגן ברק');
+    const compared = cableComparison({ system: 'single', currentA: 16, lengthM: 20, voltageV: 230, powerFactor: 1, reactanceOhmPerKm: 0, temperatureC: 70 });
+    expect(compared.verified).toBe(false);
+    expect(compared.rows).toHaveLength(8);
+    expect(compared.assumptions.join('\n')).toContain('אין שורה נבחרת');
+    expect(loadTotal([{ name: 'שקע', amps: 10, phase: 'a' }]).value).toContain('10.0');
   });
 
   it('draws an unverified RCBO candidate and checks an estimated cabinet', () => {
@@ -63,7 +69,12 @@ describe('panel aids stay unverified and off the board', () => {
     const withEnvelope = updateActiveBoard(placed.document, { envelope });
     const sheet = assemblyPage(withEnvelope);
     expect(sheet?.marks.some((mark) => mark.t === 'text' && mark.text.includes('מידות משוערות'))).toBe(true);
-    expect(sheet?.marks.some((mark) => mark.t === 'text' && mark.text.includes('אין אביזרי דלת'))).toBe(true);
+    expect(sheet?.marks.some((mark) => mark.t === 'text' && mark.text.includes('פלטת הרכבה'))).toBe(true);
+    const custom = customEnvelope({ widthMm: 1000, heightMm: 2200, depthMm: 600, ductMm: 60, plateInsetMm: 25 });
+    expect(custom?.estimated).toBe(true);
+    const withDoor = updateActiveBoard(placed.document, { envelope: moveDoorDevice(addDoorDevice(custom!, 'לחצן'), 'door-1', 80, 90) });
+    expect(doorPage(withDoor)?.marks.some((mark) => mark.t === 'text' && mark.text.includes('משוער'))).toBe(true);
+    expect(emptyPanelDocument({ name: 'גבוה', kind: 'custom', rows: 20, modules: 12, fields: 2 }).boards[0]?.rails).toHaveLength(40);
     expect(renderPanelDxf(withEnvelope, 'set', { companyName: 'חברה לדוגמה', date: '10.12.2026' })).toContain('מידות משוערות');
   });
 
@@ -78,5 +89,17 @@ describe('panel aids stay unverified and off the board', () => {
     expect(priced.total).toBe(lines.reduce((sum, line) => sum + line.quantity * 10, 0));
     expect(priced.verified).toBe(false);
     expect(priced.text).not.toContain('אומת מקצועית');
+    const drafts = quoteLineDrafts(priced);
+    expect(drafts.length).toBe(lines.length);
+    expect(drafts[0]?.notes).toContain('אין חיוב');
+    expect(quoteLineDrafts(empty)).toHaveLength(0);
+    const placed = applyControlTemplate(emptyPanelDocument({ name: 'פיקוד', kind: 'lighting', rows: 2, modules: 12, fields: 1 }), 'shabbat-lighting');
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    const link = activeBoard(placed.document).links.find((item) => item.draft);
+    const noted = updateDraftNote(placed.document, link!.id, 'סימון שהוקלד, לא אומת');
+    const saved = activeBoard(noted).links.find((item) => item.id === link!.id);
+    expect(saved?.draft).toBe(true);
+    expect(saved?.note).toContain('לא אומת');
   });
 });

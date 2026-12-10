@@ -99,13 +99,13 @@ export function PanelHome({
               </select>
             </label>
             <label className="flex flex-col gap-1 text-sm">שורות
-              <input type="number" min={1} max={8} className="rounded border border-[var(--pf-border)] px-2 py-1" value={rows} onChange={(event) => setRows(Number(event.target.value))} />
+              <input type="number" min={1} max={24} className="rounded border border-[var(--pf-border)] px-2 py-1" value={rows} onChange={(event) => setRows(Number(event.target.value))} />
             </label>
             <label className="flex flex-col gap-1 text-sm">מודולים בשורה
               <input type="number" min={4} max={36} className="rounded border border-[var(--pf-border)] px-2 py-1" value={modules} onChange={(event) => setModules(Number(event.target.value))} />
             </label>
             <label className="flex flex-col gap-1 text-sm">שדות
-              <input type="number" min={1} max={4} className="rounded border border-[var(--pf-border)] px-2 py-1" value={fields} onChange={(event) => setFields(Number(event.target.value))} />
+              <input type="number" min={1} max={8} className="rounded border border-[var(--pf-border)] px-2 py-1" value={fields} onChange={(event) => setFields(Number(event.target.value))} />
             </label>
             <label className="flex flex-col gap-1 text-sm">מקור הזנה
               <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={sourceName} placeholder="אופציונלי" onChange={(event) => setSourceName(event.target.value)} />
@@ -149,7 +149,7 @@ export function PanelHome({
 }
 
 function CabinetPreview({ rows, modules }: { rows: number; modules: number }) {
-  const safeRows = Math.max(1, Math.min(8, rows || 1));
+  const safeRows = Math.max(1, Math.min(24, rows || 1));
   const safeModules = Math.max(4, Math.min(36, modules || 4));
   return (
     <div className="rounded border border-[var(--pf-border-strong)] bg-[var(--pf-surface-muted)] p-2" data-testid="cabinet-preview">

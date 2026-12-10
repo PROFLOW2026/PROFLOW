@@ -31,8 +31,8 @@ import {
 } from '../domain/catalog';
 import { boardKindLabel, boardKinds, cabinetSize, resizeCabinet } from '../domain/cabinet';
 import { renderPanelDxf } from '../domain/dxf';
-import { applyComposition, applyControlTemplate, controlSheetViews, controlTemplates, type TemplatePart } from '../domain/control-templates';
-import { envelopeById } from '../domain/industrial';
+import { applyComposition, applyControlTemplate, controlSheetViews, controlTemplates, updateDraftNote, type TemplatePart } from '../domain/control-templates';
+import type { FrontFit } from './front-fit';
 import { addEmptyBoard, deleteBoard, duplicateBoard, duplicateTypical, feedTree, renameActiveBoard, selectBoard, setBoardFeed, updateActiveBoard } from '../domain/multi-board';
 import { PanelAids } from './panel-aids';
 import {
@@ -63,13 +63,16 @@ import {
   type HistoryState,
 } from '../domain/document';
 import { drawingContext, drawingGaps, pageToSvg, previewPages } from '../domain/drawing';
+import { candidateSymbols } from '../domain/candidate-symbols';
 import { extractedSymbols, geometryGroups, symbolStatus } from '../domain/library';
 import type { PanelDocument } from '../domain/types';
 import { PanelFront } from './panel-front';
+import { PanelPlate } from './panel-plate';
 import { FitSheet, PanelBoq, PanelCircuits, PanelLabels, PanelSingleLine } from './panel-projections';
+import { PanelSchematic } from './panel-schematic';
 import { DeviceFace } from './device-glyph';
 
-type View = 'front' | 'sld' | 'split' | 'circuits' | 'boq' | 'labels' | 'library';
+type View = 'front' | 'sld' | 'split' | 'circuits' | 'boq' | 'labels' | 'library' | 'plate' | 'control';
 export type PanelExportKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set';
 
 const VIEWS: readonly { id: View; label: string }[] = [
@@ -80,6 +83,13 @@ const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'boq', label: 'כמויות' },
   { id: 'labels', label: 'שילוט' },
   { id: 'library', label: 'ניהול ספרייה' },
+  { id: 'plate', label: 'פלטת הרכבה' },
+  { id: 'control', label: 'עורך פיקוד' },
+];
+
+const VIEW_GROUPS: readonly { label: string; ids: readonly View[] }[] = [
+  { label: 'תכנון הלוח', ids: ['front', 'sld', 'split', 'circuits', 'boq', 'labels'] },
+  { label: 'פלטה ופיקוד', ids: ['plate', 'control', 'library'] },
 ];
 
 const RECENT_KEY = 'exlfy.panel-designer.recent';
@@ -154,6 +164,8 @@ export function PanelDesignerScreen({
   const [poles, setPoles] = useState('הכל');
   const [frontZoom, setFrontZoom] = useState(1);
   const [sldZoom, setSldZoom] = useState(1);
+  const [frontFit, setFrontFit] = useState<FrontFit>('natural');
+  const [sldFit, setSldFit] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [persisted, setPersisted] = useState(persistedInitially);
@@ -206,6 +218,7 @@ export function PanelDesignerScreen({
     const bind = (node: HTMLElement | null, setZoom: (value: number | ((current: number) => number)) => void) => {
       if (!node) return () => undefined;
       const onWheel = (event: WheelEvent) => {
+        if (!event.ctrlKey && !event.metaKey) return;
         event.preventDefault();
         setZoom((current) => Math.max(0.6, Math.min(2.4, current + (event.deltaY < 0 ? 0.08 : -0.08))));
       };
@@ -370,14 +383,6 @@ export function PanelDesignerScreen({
     }))));
   }
 
-  function fitFront() {
-    setFrontZoom(1);
-  }
-
-  function fitSld() {
-    setSldZoom(1);
-  }
-
   async function save() {
     if (!onSave) return;
     setSaving(true);
@@ -413,6 +418,7 @@ export function PanelDesignerScreen({
       selectedId={selectedId}
       selectedIds={selectedIds}
       zoom={frontZoom}
+      fit={frontFit}
       armedId={armed?.id ?? null}
       dragWidth={dragWidth}
       dragDeviceId={dragDeviceId}
@@ -435,24 +441,33 @@ export function PanelDesignerScreen({
       selectedId={selectedId}
       selectedIds={selectedIds}
       zoom={sldZoom}
+      fitHeight={sldFit}
       onSelect={choose}
     />
   );
 
   const frontTools = (
     <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החזית" onClick={fitFront}>התאמה למסך</Button>
-      <span>{frontZoom === 1 ? 'כל המודולים במסך' : `זום ${Math.round(frontZoom * 100)}%`}</span>
+      <Button type="button" variant="secondary" size="sm" onClick={() => { setFrontFit('natural'); setFrontZoom(1); }}>גודל עבודה</Button>
+      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החזית לרוחב" onClick={() => { setFrontFit('width'); setFrontZoom(1); }}>התאמה לרוחב</Button>
+      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החזית לחלון" onClick={() => { setFrontFit('window'); setFrontZoom(1); }}>התאמה לחלון</Button>
+      <Button type="button" variant="secondary" size="sm" onClick={() => setFrontZoom((value) => Math.min(2.4, value + 0.15))}>הגדלה</Button>
+      <Button type="button" variant="secondary" size="sm" onClick={() => setFrontZoom((value) => Math.max(0.6, value - 0.15))}>הקטנה</Button>
+      <span>{frontFit === 'natural' && frontZoom === 1 ? 'גודל עבודה' : `זום ${Math.round(frontZoom * 100)}%`}</span>
       <label className="flex items-center gap-1">שורות
         <input aria-label="שורות" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.rows} id="cabinet-rows" />
       </label>
       <label className="flex items-center gap-1">מודולים
         <input aria-label="מודולים" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.modules} id="cabinet-modules" />
       </label>
+      <label className="flex items-center gap-1">שדות
+        <input aria-label="שדות" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.fields} id="cabinet-fields" />
+      </label>
       <Button type="button" variant="secondary" size="sm" onClick={() => {
         const rows = Number((window.document.getElementById('cabinet-rows') as HTMLInputElement | null)?.value);
         const modules = Number((window.document.getElementById('cabinet-modules') as HTMLInputElement | null)?.value);
-        apply(resizeCabinet(document, rows, modules, size.fields));
+        const fields = Number((window.document.getElementById('cabinet-fields') as HTMLInputElement | null)?.value);
+        apply(resizeCabinet(document, rows, modules, fields));
       }}>עדכון ארון</Button>
       <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס אפס') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס אפס'))}>פס אפס</Button>
       <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס הארקה'))}>פס הארקה</Button>
@@ -461,15 +476,18 @@ export function PanelDesignerScreen({
 
   const sldTools = (
     <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החד־קווי" onClick={fitSld}>התאמה למסך</Button>
-      <span>{sldZoom === 1 ? 'השרטוט במסך' : `זום ${Math.round(sldZoom * 100)}%`}</span>
+      <Button type="button" variant="secondary" size="sm" onClick={() => { setSldFit(false); setSldZoom(1); }}>גודל עמוד</Button>
+      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החד־קווי לחלון" onClick={() => { setSldFit(true); setSldZoom(1); }}>התאמה לחלון</Button>
+      <Button type="button" variant="secondary" size="sm" onClick={() => setSldZoom((value) => Math.min(2.4, value + 0.15))}>הגדלה</Button>
+      <Button type="button" variant="secondary" size="sm" onClick={() => setSldZoom((value) => Math.max(0.6, value - 0.15))}>הקטנה</Button>
+      <span>{sldZoom === 1 && !sldFit ? 'גובה העמוד נשמר' : `זום ${Math.round(sldZoom * 100)}%`}</span>
       {view === 'split' ? <Button type="button" variant="secondary" size="sm" onClick={() => setView('sld')}>הרחבת חד־קווי</Button> : null}
     </div>
   );
 
   const shell = (
     <div
-      className={`${expanded ? 'fixed inset-0 overflow-hidden bg-[var(--pf-surface)] p-3' : 'h-auto overflow-x-hidden lg:h-[calc(100dvh-var(--pf-topbar-height)-8.5rem)] lg:overflow-hidden'} flex min-h-0 min-w-0 flex-col gap-2`}
+      className={`${expanded ? 'fixed inset-0 z-[70] overflow-hidden bg-[var(--pf-surface)] p-3' : 'overflow-x-hidden'} flex min-w-0 flex-col gap-2`}
       style={expanded ? { zIndex: 70 } : undefined}
       dir="rtl"
       data-testid="panel-designer"
@@ -524,7 +542,7 @@ export function PanelDesignerScreen({
       <p className="text-sm" data-testid="work-status">{workStatus}</p>
       <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="data-status">{dataStatus}</p>
       <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="verify-status">{verifyStatus}</p>
-      <PanelAids document={document} onEnvelope={(presetId) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { envelope: envelopeById(presetId) })))} />
+      <PanelAids document={document} onEnvelope={(envelope) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { envelope })))} />
       <div className="flex min-w-0 flex-wrap items-center gap-1" data-testid="board-bar">
         {document.boards.map((item) => (
           <Button key={item.id} type="button" size="sm" variant={item.id === board.id ? 'primary' : 'secondary'} onClick={() => apply(selectBoard(document, item.id))}>{item.name}</Button>
@@ -563,8 +581,18 @@ export function PanelDesignerScreen({
             <section key={sheet.title} className="mb-1">
               <p className="font-medium">{sheet.title} · טיוטה לא מאומתת</p>
               <p>{sheet.sourceNote}</p>
-              <p>קווים מקווקווים בגיליון הם טיוטה, בלי מספר הדק.</p>
-              {board.links.filter((link) => link.draft && link.note).map((link) => <p key={link.id}>{link.note}</p>)}
+              <p>קווים מקווקווים בגיליון הם טיוטה. אפשר להקליד סימון הדק, והוא נשאר לא מאומת.</p>
+              {board.links.filter((link) => link.draft).map((link) => (
+                <label key={link.id} className="mt-1 flex flex-col gap-1">
+                  סימון הדק
+                  <input
+                    aria-label="סימון הדק"
+                    className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1"
+                    value={link.note ?? ''}
+                    onChange={(event) => setHistory((state) => commitHistory(state, updateDraftNote(state.present, link.id, event.target.value)))}
+                  />
+                </label>
+              ))}
               <p>{sheet.devices.map((device) => `${device.tag} ${device.label}`).join(' · ')}</p>
             </section>
           ))}
@@ -599,18 +627,23 @@ export function PanelDesignerScreen({
         {proposal ? <span className="text-xs text-[var(--pf-text-secondary)]">{proposal.summary}</span> : null}
       </div>
       {notice ? <p className="text-sm text-[var(--pf-text-secondary)]" role="status">{notice}</p> : null}
-      <div className="flex min-w-0 flex-wrap gap-1">
-        {VIEWS.map((item) => (
-          <Button key={item.id} type="button" size="sm" variant={view === item.id ? 'primary' : 'secondary'} onClick={() => setView(item.id)}>
-            {item.label}
-          </Button>
+      <div className="flex min-w-0 flex-col gap-2">
+        {VIEW_GROUPS.map((group) => (
+          <div key={group.label} className="flex min-w-0 flex-wrap items-center gap-1">
+            <span className="text-xs text-[var(--pf-text-secondary)]">{group.label}</span>
+            {VIEWS.filter((item) => group.ids.includes(item.id)).map((item) => (
+              <Button key={item.id} type="button" size="sm" variant={view === item.id ? 'primary' : 'secondary'} onClick={() => setView(item.id)}>
+                {item.label}
+              </Button>
+            ))}
+          </div>
         ))}
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden lg:flex-row">
+      <div className="flex min-w-0 flex-col items-stretch gap-3 overflow-x-hidden lg:flex-row lg:items-start">
         {catalogOpen ? (
         <>
         <button type="button" aria-label="סגירת הקטלוג" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setCatalogOpen(false)} />
-        <aside aria-label="קטלוג" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-hidden rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 text-[var(--pf-text-primary)] shadow-lg lg:static lg:z-auto lg:h-full lg:max-h-none lg:w-[var(--catalog-w)] lg:rounded-lg lg:shadow-none" style={{ ['--catalog-w' as string]: `${catalogWidth}px` }}>
+        <aside aria-label="קטלוג" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-auto rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 text-[var(--pf-text-primary)] shadow-lg lg:sticky lg:top-2 lg:z-auto lg:max-h-[calc(100dvh-1rem)] lg:w-[var(--catalog-w)] lg:rounded-lg lg:shadow-none" style={{ ['--catalog-w' as string]: `${catalogWidth}px` }}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium">קטלוג</span>
             <Button type="button" variant="secondary" size="sm" onClick={() => setCatalogOpen(false)}>סגירה</Button>
@@ -675,7 +708,7 @@ export function PanelDesignerScreen({
               <option value="4">4P</option>
             </select>
           </div>
-          <div className="flex min-h-48 flex-1 flex-col gap-1 overflow-auto">
+          <div className="flex flex-col gap-1">
             {recent.length > 0 ? <p className="text-xs text-[var(--pf-text-secondary)]">בשימוש לאחרונה</p> : null}
             {[...catalog].sort((a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id))).map((item) => (
               <button
@@ -737,7 +770,7 @@ export function PanelDesignerScreen({
           onPointerDown={(event) => startResize(event, catalogWidth, setCatalogWidth)}
         />
         ) : null}
-        <div className="order-first flex min-h-72 min-w-0 w-full flex-1 flex-col overflow-hidden lg:order-none" onDragStartCapture={(event) => {
+        <div className="order-first flex min-h-72 min-w-0 w-full flex-col overflow-x-hidden lg:order-none lg:flex-1" onDragStartCapture={(event) => {
           const id = (event.target as HTMLElement).closest('[data-testid^="device-"]')?.getAttribute('data-testid')?.replace('device-', '');
           if (id) {
             const device = board.devices.find((item) => item.id === id);
@@ -746,10 +779,10 @@ export function PanelDesignerScreen({
           }
         }}>
           {view === 'split' ? (
-            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:flex-row" data-testid="split-view">
-              <div ref={frontRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex-none lg:basis-[var(--split)]" style={{ ['--split' as string]: `${splitRatio}%` }}>
+            <div className="flex min-w-0 flex-col gap-2 overflow-x-hidden lg:flex-row lg:items-start" data-testid="split-view">
+              <div ref={frontRef} className="flex min-w-0 flex-col overflow-x-hidden lg:flex-none lg:basis-[var(--split)]" style={{ ['--split' as string]: `${splitRatio}%` }}>
                 {frontTools}
-                <div className="min-h-0 flex-1">{frontPane}</div>
+                <div>{frontPane}</div>
               </div>
               <div
                 role="separator"
@@ -758,18 +791,20 @@ export function PanelDesignerScreen({
                 className="hidden w-1.5 shrink-0 cursor-col-resize bg-[var(--pf-border)] lg:block"
                 onPointerDown={(event) => startSplit(event, setSplitRatio)}
               />
-              <div ref={sldRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <div ref={sldRef} className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
                 {sldTools}
-                <div className="min-h-0 flex-1 overflow-hidden">{sldPane}</div>
+                <div>{sldPane}</div>
               </div>
             </div>
           ) : null}
-          {view === 'front' ? <div ref={frontRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">{frontTools}<div className="min-h-0 flex-1">{frontPane}</div></div> : null}
-          {view === 'sld' ? <div ref={sldRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">{sldTools}<div className="min-h-0 flex-1 overflow-hidden">{sldPane}</div></div> : null}
+          {view === 'front' ? <div ref={frontRef} className="flex flex-col overflow-x-hidden">{frontTools}<div>{frontPane}</div></div> : null}
+          {view === 'sld' ? <div ref={sldRef} className="flex flex-col overflow-x-hidden">{sldTools}<div>{sldPane}</div></div> : null}
           {view === 'circuits' ? <PanelCircuits document={document} selectedId={selectedId} onSelect={setSelectedId} /> : null}
           {view === 'boq' ? <PanelBoq document={document} onSelect={setSelectedId} /> : null}
           {view === 'labels' ? <PanelLabels document={document} /> : null}
           {view === 'library' ? <LibraryAdmin document={document} onChange={(next) => setHistory((state) => commitHistory(state, next))} /> : null}
+          {view === 'plate' ? <PanelPlate document={document} onApply={apply} /> : null}
+          {view === 'control' ? <PanelSchematic document={document} onApply={apply} /> : null}
         </div>
         {propertiesOpen ? (
         <div
@@ -783,7 +818,7 @@ export function PanelDesignerScreen({
         {propertiesOpen ? (
         <>
         <button type="button" aria-label="סגירת המאפיינים" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setPropertiesOpen(false)} />
-        <aside aria-label="מאפיינים" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-auto rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-3 text-sm shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-[var(--properties-w)] lg:rounded-lg lg:shadow-none" style={{ ['--properties-w' as string]: `${propertiesWidth}px` }}>
+        <aside aria-label="מאפיינים" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-auto rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-3 text-sm shadow-lg lg:sticky lg:top-2 lg:z-auto lg:max-h-[calc(100dvh-1rem)] lg:w-[var(--properties-w)] lg:rounded-lg lg:shadow-none" style={{ ['--properties-w' as string]: `${propertiesWidth}px` }}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium">מאפיינים</span>
             <Button type="button" variant="secondary" size="sm" onClick={() => setPropertiesOpen(false)}>סגירה</Button>
@@ -1213,6 +1248,7 @@ function LibraryAdmin({ document, onChange }: { document: PanelDocument; onChang
   return (
     <div className="flex flex-col gap-3" data-testid="panel-library">
       <p className="text-sm text-[var(--pf-text-secondary)]">בלוקים שחולצו מ־{symbols.length ? '3031-SW' : ''}. הם אינם הקטלוג. אישור הוא ידני, וטביעה זהה אינה איחוד.</p>
+      <p className="text-sm text-[var(--pf-text-secondary)]">מועמדים שצוירו ולא אומתו: {candidateSymbols().map((symbol) => symbol.hint).join(' · ')}</p>
       {groups.map((group) => (
         <p key={group.hash} className="text-xs">טביעה משותפת, נשמרים בנפרד: {group.names.join(', ')}</p>
       ))}

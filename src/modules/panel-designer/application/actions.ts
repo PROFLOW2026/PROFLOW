@@ -13,6 +13,10 @@ import { resolveDocumentBrand } from '@/modules/branding/application/resolve-doc
 import { listProjectsForOrg } from '@/modules/projects/application/list-projects';
 import type { PanelBoardSummary } from './boards';
 import type { PanelDocument } from '../domain/types';
+import { createQuote, getQuoteById, updateQuote } from '@/modules/quotes';
+import { createRfq } from '@/modules/procurement/application/rfqs';
+import { listMaterialsForOrg } from '@/modules/procurement/application/materials';
+import { HANDOFF_MESSAGES, planPanelHandoff, type HandoffRequest } from '../domain/pricing';
 
 export type PanelActionResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -85,6 +89,104 @@ export async function exportPanelExcelAction(raw: unknown): Promise<PanelActionR
     return { ok: true, value };
   } catch (error) {
     return failed(error);
+  }
+}
+
+export async function listPanelPriceHintsAction(): Promise<PanelActionResult<{ id: string; name: string; unitPrice: string | null }[]>> {
+  try {
+    const value = await withOrgContext(async (context) => {
+      if (!hasPermission(context, PERMISSIONS.MATERIALS_READ)) return [];
+      const rows = await listMaterialsForOrg(context);
+      return rows.filter((row) => !row.archivedAt).slice(0, 80).map((row) => ({
+        id: row.id,
+        name: row.name,
+        unitPrice: row.defaultUnitPrice ?? null,
+      }));
+    });
+    return { ok: true, value };
+  } catch {
+    return { ok: true, value: [] };
+  }
+}
+
+export async function handoffPanelQuoteAction(input: HandoffRequest): Promise<PanelActionResult<{ quoteId: string }>> {
+  const plan = planPanelHandoff({
+    mode: input.mode === 'append' ? 'append' : 'new',
+    quoteId: input.quoteId,
+    title: input.title,
+    lines: input.lines,
+    supplierNote: input.supplierNote,
+    projectId: input.projectId,
+    previousFingerprint: input.previousFingerprint,
+  });
+  if (!plan.ok) return plan;
+  if (plan.writes !== 'draft-quote') return { ok: false, message: HANDOFF_MESSAGES.quoteFailed };
+  try {
+    const quoteId = await withOrgContext(async (context) => {
+      const lines = plan.lines.map((line) => ({
+        description: line.description,
+        quantity: line.quantity,
+        unit: line.unit,
+        unitPriceAmount: line.unitPriceAmount,
+        notes: line.notes,
+      }));
+      if (plan.mode === 'append' && plan.quoteId) {
+        const existing = await getQuoteById(context, plan.quoteId);
+        const kept = existing.lines.map((line) => ({
+          description: line.description,
+          quantity: line.quantity,
+          unit: line.unit,
+          unitPriceAmount: line.unitPriceAmount,
+          estimatedUnitCostAmount: line.estimatedUnitCostAmount,
+          notes: line.notes,
+        }));
+        const notes = [existing.notes, plan.notes].filter(Boolean).join('\n').slice(0, 5000);
+        const updated = await updateQuote(context, { quoteId: existing.id, notes, lines: [...kept, ...lines] });
+        return updated.id;
+      }
+      const created = await createQuote(context, {
+        title: plan.title,
+        taxMode: plan.taxMode,
+        notes: plan.notes,
+        lines,
+      });
+      return created.id;
+    });
+    return { ok: true, value: { quoteId } };
+  } catch (error) {
+    if (error instanceof AuthorizationError) return { ok: false, message: HANDOFF_MESSAGES.quoteDenied };
+    return { ok: false, message: HANDOFF_MESSAGES.quoteFailed };
+  }
+}
+
+export async function handoffPanelRfqAction(input: HandoffRequest): Promise<PanelActionResult<{ rfqId: string }>> {
+  const plan = planPanelHandoff({
+    mode: 'rfq',
+    title: input.title,
+    lines: input.lines,
+    supplierNote: input.supplierNote,
+    projectId: input.projectId,
+    previousFingerprint: input.previousFingerprint,
+  });
+  if (!plan.ok) return plan;
+  try {
+    const rfqId = await withOrgContext(async (context) => {
+      const created = await createRfq(context, {
+        title: plan.title,
+        projectId: plan.projectId,
+        notes: plan.notes,
+        lines: plan.lines.map((line) => ({
+          description: line.description,
+          quantity: line.quantity,
+          unit: line.unit,
+        })),
+      });
+      return created.id;
+    });
+    return { ok: true, value: { rfqId } };
+  } catch (error) {
+    if (error instanceof AuthorizationError) return { ok: false, message: HANDOFF_MESSAGES.rfqDenied };
+    return { ok: false, message: HANDOFF_MESSAGES.rfqFailed };
   }
 }
 

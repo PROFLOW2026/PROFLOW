@@ -12,7 +12,9 @@ import {
   type DrawnPage,
 } from './drawing';
 import { controlPages } from './control-templates';
-import { assemblyPage } from './industrial';
+import { assemblyPages, doorPage, platePage } from './industrial';
+import { schematicPages } from './schematic';
+import { boardsInOrder } from './document';
 import type { PanelDocument } from './types';
 
 export type PanelDxfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set';
@@ -250,9 +252,20 @@ export function renderPanelDxf(
   options?: { companyName?: string; date?: string },
 ): string {
   const context = drawingContext(options?.companyName ?? 'הארגון', options?.date);
-  const kinds: Exclude<PanelDxfKind, 'set'>[] = kind === 'set' ? ['front', 'sld', 'circuits', 'boq', 'labels'] : [kind];
-  const assembly = assemblyPage(document);
-  const pages = [...kinds.flatMap((item) => pagesFor(document, item, context)), ...controlPages(document), ...(assembly ? [assembly] : [])];
+  const pages: DrawnPage[] = [];
+  if (kind === 'set') {
+    for (const view of boardsInOrder(document)) {
+      for (const item of ['front', 'sld', 'circuits', 'labels'] as const) pages.push(...pagesFor(view, item, context));
+      pages.push(...controlPages(view), ...schematicPages(view), ...assemblyPages(view));
+      const plate = platePage(view);
+      const door = doorPage(view);
+      if (plate) pages.push(plate);
+      if (door) pages.push(door);
+    }
+    pages.push(...pagesFor(document, 'boq', context));
+  } else {
+    pages.push(...pagesFor(document, kind, context));
+  }
   const blocks = new Map<string, BlockDef>();
   const sheets = pages.map((page) => collect(page, blocks));
   const layers = ['0', 'FRAME', 'DEVICE', 'WIRE', 'TEXT', 'SYMBOL', 'GAP'];

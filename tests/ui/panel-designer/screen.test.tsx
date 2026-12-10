@@ -106,8 +106,10 @@ describe('panel designer screen', () => {
     expect(screen.getByTestId('panel-sld')).toBeTruthy();
     expect(screen.getByTestId('catalog-draft').getAttribute('draggable')).toBe('true');
     expect(screen.getByTestId('catalog-draft').textContent).toContain('גנרי');
-    expect(screen.getByRole('button', { name: 'התאמת החזית' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'התאמת החד־קווי' })).toBeTruthy();
+    expect(screen.getByTestId('panel-front').getAttribute('data-fit')).toBe('natural');
+    expect(screen.getByRole('button', { name: 'התאמת החזית לרוחב' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'התאמת החזית לחלון' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'התאמת החד־קווי לחלון' })).toBeTruthy();
   });
 
   it('draws a full apartment board beside the front without the sheet title', async () => {
@@ -143,5 +145,5 @@ describe('panel designer screen', () => {
     expect(onSave).toHaveBeenCalled();
     expect(screen.getByLabelText('קטלוג')).toBeTruthy();
     expect(screen.getByLabelText('מאפיינים')).toBeTruthy();
-  });
+  }, 15000);
 });

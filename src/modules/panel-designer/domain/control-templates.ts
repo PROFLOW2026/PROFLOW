@@ -1,6 +1,6 @@
 import { composeCatalogItem, type DeviceFamily } from './catalog';
 import { activeBoard, newId, placeDevice, structuralIssues, type CommandResult } from './document';
-import type { DrawMark, DrawnPage } from './drawing';
+import { sheetNoteLines, type DrawMark, type DrawnPage } from './drawing';
 import type { CircuitKind, PanelDocument } from './types';
 
 export interface TemplatePart {
@@ -184,6 +184,17 @@ export function applyComposition(
   return { ok: true, document: next };
 }
 
+/** A typed terminal mark stays a draft. It never becomes a verified connection. */
+export function updateDraftNote(document: PanelDocument, linkId: string, note: string): PanelDocument {
+  const board = activeBoard(document);
+  return {
+    ...document,
+    boards: document.boards.map((item) => item.id === board.id
+      ? { ...item, links: item.links.map((link) => (link.id === linkId && link.draft ? { ...link, draft: true, note } : link)) }
+      : item),
+  };
+}
+
 export function applyControlTemplate(document: PanelDocument, templateId: string): CommandResult {
   const template = TEMPLATES.find((item) => item.id === templateId);
   if (!template) return { ok: false, document, message: 'התבנית לא נמצאה' };
@@ -206,21 +217,22 @@ export function controlPages(document: PanelDocument): DrawnPage[] {
     const devices = board.devices.filter((device) => device.circuitId === sheet.circuitId);
     const marks: DrawMark[] = [
       { t: 'rect', x: 16, y: 16, w: width - 32, h: height - 32, stroke: '#111111', sw: 1.2, chrome: true },
-      { t: 'text', x: width - 36, y: 40, text: `${sheet.title} · טיוטה לא מאומתת`, size: 16, anchor: 'end', chrome: true },
-      { t: 'text', x: width - 36, y: 62, text: sheet.sourceNote.slice(0, 220), size: 10, anchor: 'end', chrome: true },
-      { t: 'text', x: width - 36, y: 82, text: 'הקווים המקווקווים הם טיוטה. אין מספר הדק מאומת.', size: 11, anchor: 'end', chrome: true },
+      { t: 'text', x: width - 36, y: 40, text: `${sheet.title} - טיוטה לא מאומתת`, size: 16, anchor: 'end', chrome: true },
+      ...sheetNoteLines(sheet.sourceNote).map((line, index) => ({ t: 'text' as const, x: width - 36, y: 62 + index * 14, text: line, size: 10, anchor: 'end' as const, chrome: true as const })),
+      { t: 'text', x: width - 36, y: 108, text: 'הקווים המקווקווים הם טיוטה. אין מספר הדק מאומת.', size: 11, anchor: 'end', chrome: true },
     ];
     const positions = new Map<string, { x: number; y: number }>();
     devices.forEach((device, index) => {
       const x = 70 + (index % 6) * 180;
       const y = 140 + Math.floor(index / 6) * 110;
-      positions.set(device.id, { x: x + 60, y: y + 28 });
+      positions.set(device.id, { x: x + 65, y: y + 44 });
       marks.push({ t: 'rect', x, y, w: 130, h: 56, stroke: '#111111', sw: 1.2 });
-      marks.push({ t: 'text', x: x + 120, y: y + 22, text: `${device.tag} ${device.rating.description}`, size: 11, anchor: 'end' });
+      marks.push({ t: 'text', x: x + 124, y: y + 18, text: `${device.tag} ${device.rating.description}`, size: 11, anchor: 'end' });
     });
     let noteY = 420;
+    const onSheet = new Set(devices.map((device) => device.id));
     for (const link of board.links) {
-      if (!link.draft) continue;
+      if (!link.draft || (!onSheet.has(link.toDeviceId) && !onSheet.has(link.fromId))) continue;
       const from = positions.get(link.fromId);
       const to = positions.get(link.toDeviceId);
       if (from && to) marks.push({ t: 'line', x1: from.x, y1: from.y, x2: to.x, y2: to.y, dash: true, sw: 1.1 });

@@ -39,8 +39,8 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export function emptyBoard(input: { name: string; kind: BoardKind; rows: number; modules: number; fields: number }): PanelBoard {
-  const fields = clamp(input.fields, 1, 4);
-  const rows = clamp(input.rows, 1, 8);
+  const fields = clamp(input.fields, 1, 8);
+  const rows = clamp(input.rows, 1, 24);
   const modules = clamp(input.modules, 4, 36);
   const sections = Array.from({ length: fields }, (_, index) => ({
     id: newId('section'),
@@ -116,8 +116,8 @@ export function resizeCabinet(
 ): { ok: true; document: PanelDocument } | { ok: false; document: PanelDocument; message: string } {
   const board = activeBoard(document);
   if (!board) return { ok: false, document, message: 'אין לוח' };
-  const nextFields = clamp(fields, 1, 4);
-  const nextRows = clamp(rows, 1, 8);
+  const nextFields = clamp(fields, 1, 8);
+  const nextRows = clamp(rows, 1, 24);
   const nextModules = clamp(modules, 4, 36);
   const sections = Array.from({ length: nextFields }, (_, index) => board.sections[index] ?? {
     id: newId('section'),

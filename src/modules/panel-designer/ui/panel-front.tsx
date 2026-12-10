@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PanelDevice, PanelRail } from '../domain/types';
 import { DeviceFaceFor } from './device-glyph';
-import { fittedFrontMetrics } from './front-fit';
+import { fittedFrontMetrics, type FrontFit } from './front-fit';
 
 export function PanelFront({
   devices,
@@ -11,6 +11,7 @@ export function PanelFront({
   selectedId,
   selectedIds,
   zoom,
+  fit = 'natural',
   armedId,
   dragWidth,
   dragDeviceId,
@@ -25,6 +26,7 @@ export function PanelFront({
   selectedId: string | null;
   selectedIds?: readonly string[];
   zoom: number;
+  fit?: FrontFit;
   armedId: string | null;
   dragWidth: number;
   dragDeviceId: string | null;
@@ -34,13 +36,14 @@ export function PanelFront({
   onMoveDevice: (deviceId: string, railId: string, moduleIndex: number) => void;
   onArmSlot: (railId: string, moduleIndex: number) => void;
 }) {
+  const railDevices = devices.filter((device) => device.layout?.host !== 'plate');
   const hostRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const chosen = new Set(selectedIds ?? (selectedId ? [selectedId] : []));
   const [ghost, setGhost] = useState<{ railId: string; index: number; width: number; ok: boolean } | null>(null);
   const [band, setBand] = useState<{ railId: string; left: number; width: number } | null>(null);
   const widest = Math.max(...rails.map((rail) => rail.modules), 1);
-  const metrics = fittedFrontMetrics(box, widest, Math.max(1, rails.length), zoom);
+  const metrics = fittedFrontMetrics(box, widest, Math.max(1, rails.length), zoom, fit);
   const modulePx = metrics.modulePx;
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function PanelFront({
   function slotOf(rail: PanelRail, clientX: number, rect: DOMRect, width: number) {
     const fromRight = rect.right - clientX;
     const index = Math.max(0, Math.min(rail.modules - width, Math.floor(fromRight / modulePx)));
-    const free = !devices.some((device) => {
+    const free = !railDevices.some((device) => {
       if (device.id === dragDeviceId || device.railId !== rail.id) return false;
       return index < device.moduleIndex + device.widthModules && device.moduleIndex < index + width;
     });
@@ -64,7 +67,7 @@ export function PanelFront({
   }
 
   function selectAcross(rail: PanelRail, rect: DOMRect, left: number, right: number, extend: boolean) {
-    const ids = devices.filter((device) => device.railId === rail.id).filter((device) => {
+    const ids = railDevices.filter((device) => device.railId === rail.id).filter((device) => {
       const deviceRight = rect.right - device.moduleIndex * modulePx;
       const deviceLeft = deviceRight - device.widthModules * modulePx;
       return deviceLeft < right && deviceRight > left;
@@ -75,16 +78,17 @@ export function PanelFront({
   return (
     <div
       ref={hostRef}
-      className={`h-full min-h-0 w-full rounded-lg border border-[var(--pf-border-strong)] bg-[var(--pf-surface-muted)] p-2 ${zoom > 1 ? 'overflow-auto' : 'overflow-x-hidden overflow-y-auto'}`}
+      className={`w-full rounded-lg border border-[var(--pf-border-strong)] bg-[var(--pf-surface-muted)] p-2 ${fit === 'window' || zoom > 1 ? 'h-[70vh] min-h-96 overflow-auto' : 'h-auto overflow-x-hidden'}`}
       data-testid="panel-front"
       data-zoom={zoom}
+      data-fit={fit}
     >
       <div className="mx-auto flex w-max max-w-full flex-col gap-2">
         {rails.map((rail) => (
           <div key={rail.id} className="flex flex-col gap-1">
             <div className="flex justify-between text-xs text-[var(--pf-text-secondary)]">
               <span>מסילה {rail.order + 1}</span>
-              <span>{Math.max(0, rail.modules - devices.filter((device) => device.railId === rail.id).reduce((sum, device) => sum + device.widthModules, 0))} פנויים מתוך {rail.modules}</span>
+              <span>{Math.max(0, rail.modules - railDevices.filter((device) => device.railId === rail.id).reduce((sum, device) => sum + device.widthModules, 0))} פנויים מתוך {rail.modules}</span>
             </div>
             <div
               className="relative rounded border border-[var(--pf-border)] bg-[var(--pf-surface-muted)]"
@@ -139,7 +143,7 @@ export function PanelFront({
             >
               <span className="pointer-events-none absolute inset-x-1 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--pf-border-strong)]" />
               {Array.from({ length: rail.modules }, (_, slot) => {
-                const taken = devices.some((device) => device.railId === rail.id && slot >= device.moduleIndex && slot < device.moduleIndex + device.widthModules);
+                const taken = railDevices.some((device) => device.railId === rail.id && slot >= device.moduleIndex && slot < device.moduleIndex + device.widthModules);
                 return (
                   <span
                     key={slot}
@@ -163,7 +167,7 @@ export function PanelFront({
                   style={{ left: band.left, width: band.width }}
                 />
               ) : null}
-              {devices
+              {railDevices
                 .filter((device) => device.railId === rail.id)
                 .map((device) => (
                   <button

@@ -53,6 +53,26 @@ const SHEET_POINTS = {
   A2: [1191, 1684],
 } as const;
 
+/** Breaks a long sheet note so a single PDF line does not cross the frame. */
+export function sheetNoteLines(text: string, maxChars = 92): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const lines: string[] = [];
+  let rest = clean;
+  while (rest.length > 0 && lines.length < 3) {
+    if (rest.length <= maxChars) {
+      lines.push(rest);
+      break;
+    }
+    const window = rest.slice(0, maxChars);
+    const space = window.lastIndexOf(' ');
+    const cut = space > 30 ? space : maxChars;
+    lines.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  return lines;
+}
+
 function countDevices(count: number, many: string, one: string): string {
   return count === 1 ? one : `${count} ${many}`;
 }
@@ -795,8 +815,8 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
   const board = activeBoard(document);
   const box = sheetBox(document);
   const rails = [...board.rails].sort((a, b) => a.order - b.order);
-  const marks: DrawMark[] = [...frame(box.width, box.height, metaOf(document, context, 'חזית לוח', 1, 1))];
   if (rails.length === 0) {
+    const marks: DrawMark[] = [...frame(box.width, box.height, metaOf(document, context, 'חזית לוח', 1, 1))];
     marks.push({ t: 'text', x: box.width - 40, y: 80, text: 'הלוח ריק.', size: 16, anchor: 'end' });
     return [{ width: box.width, height: box.height, marks, hits: [] }];
   }
@@ -804,26 +824,34 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
   const contentW = box.width - 100;
   const contentH = box.height - 210;
   const moduleW = Math.min(62, contentW / modules);
-  const railH = Math.min(150, (contentH - rails.length * 18) / rails.length);
+  const gap = 16;
+  const naturalRailH = (contentH - rails.length * gap - 24) / rails.length;
+  const paginate = naturalRailH < 72;
+  const railH = paginate ? 72 : Math.min(150, naturalRailH);
+  const rowsPerPage = paginate ? Math.max(1, Math.floor((contentH - 24) / (railH + gap))) : rails.length;
+  const chunks: typeof rails[] = [];
+  for (let index = 0; index < rails.length; index += rowsPerPage) chunks.push(rails.slice(index, index + rowsPerPage));
   const cabinetW = modules * moduleW + 28;
-  const cabinetH = rails.length * (railH + 18) + 24;
   const left = (box.width - cabinetW) / 2;
   const top = 64;
-  const used = board.devices.reduce((sum, device) => sum + device.widthModules, 0);
+  const used = board.devices.filter((device) => device.layout?.host !== 'plate').reduce((sum, device) => sum + device.widthModules, 0);
   const capacity = rails.reduce((sum, rail) => sum + rail.modules, 0);
+  return chunks.map((slice, pageIndex) => {
+  const marks: DrawMark[] = [...frame(box.width, box.height, metaOf(document, context, 'חזית לוח', pageIndex + 1, chunks.length))];
+  const cabinetH = slice.length * (railH + gap) + 24;
   marks.push({ t: 'rect', x: left, y: top, w: cabinetW, h: cabinetH, fill: '#ecece8', stroke: INK, sw: 1.8 });
-  marks.push({ t: 'text', x: box.width - 36, y: 36, text: `${rails.length} מסילות · ${modules} מודולים בשורה · ${used} בשימוש · ${Math.max(0, capacity - used)} פנויים`, size: 11, anchor: 'end' });
+  marks.push({ t: 'text', x: box.width - 36, y: 36, text: `${rails.length} מסילות · ${modules} מודולים בשורה · ${used} בשימוש · ${Math.max(0, capacity - used)} פנויים · גיליון ${pageIndex + 1} מתוך ${chunks.length}`, size: 11, anchor: 'end' });
   marks.push({ t: 'text', x: box.width - 36, y: 52, text: 'מידות המודול משוערות ואינן מידת יצרן.', size: 11, anchor: 'end' });
   const hits: SheetHit[] = [];
-  rails.forEach((rail, railIndex) => {
+  slice.forEach((rail, railIndex) => {
     const railX = left + 14;
-    const railY = top + 14 + railIndex * (railH + 18);
+    const railY = top + 14 + railIndex * (railH + gap);
     marks.push({ t: 'rect', x: railX, y: railY, w: rail.modules * moduleW, h: railH, fill: '#f7f7f4', stroke: INK, sw: 1 });
     marks.push({ t: 'line', x1: railX + 6, y1: railY + railH / 2 - 2, x2: railX + rail.modules * moduleW - 6, y2: railY + railH / 2 - 2, sw: 1.4 });
     marks.push({ t: 'line', x1: railX + 6, y1: railY + railH / 2 + 2, x2: railX + rail.modules * moduleW - 6, y2: railY + railH / 2 + 2, sw: 1.4 });
-    marks.push({ t: 'text', x: railX + rail.modules * moduleW - 4, y: railY + 11, text: `מסילה ${railIndex + 1}`, size: 9, anchor: 'end' });
+    marks.push({ t: 'text', x: railX + rail.modules * moduleW - 4, y: railY + 11, text: `מסילה ${pageIndex * rowsPerPage + railIndex + 1}`, size: 9, anchor: 'end' });
     const occupied = new Set<number>();
-    for (const device of board.devices.filter((item) => item.railId === rail.id)) {
+    for (const device of board.devices.filter((item) => item.railId === rail.id && item.layout?.host !== 'plate')) {
       for (let slot = 0; slot < device.widthModules; slot += 1) occupied.add(device.moduleIndex + slot);
     }
     for (let index = 0; index < rail.modules; index += 1) {
@@ -835,7 +863,7 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
         marks.push({ t: 'text', x: x + moduleW / 2, y: railY + railH - 3, text: String(index + 1), size: 7, anchor: 'middle' });
       }
     }
-    for (const device of board.devices.filter((item) => item.railId === rail.id)) {
+    for (const device of board.devices.filter((item) => item.railId === rail.id && item.layout?.host !== 'plate')) {
       const face = deviceFace(device);
       const circuit = board.circuits.find((item) => item.id === device.circuitId);
       const circuitName = document.showCircuitLabels !== false && circuit?.name ? circuit.name : null;
@@ -855,14 +883,17 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
       hits.push({ id: device.id, x: slotX, y: slotY, w: slotW, h: slotH });
     }
   });
-  let barY = top + cabinetH + 18;
-  for (const bar of board.busbars) {
-    if (barY > box.height - 120) break;
-    marks.push({ t: 'line', x1: left + 14, y1: barY, x2: left + cabinetW - 14, y2: barY, sw: 2.4 });
-    marks.push({ t: 'text', x: left + cabinetW - 14, y: barY - 4, text: bar.name, size: 11, anchor: 'end' });
-    barY += 16;
+  if (pageIndex === chunks.length - 1) {
+    let barY = top + cabinetH + 18;
+    for (const bar of board.busbars) {
+      if (barY > box.height - 120) break;
+      marks.push({ t: 'line', x1: left + 14, y1: barY, x2: left + cabinetW - 14, y2: barY, sw: 2.4 });
+      marks.push({ t: 'text', x: left + cabinetW - 14, y: barY - 4, text: bar.name, size: 11, anchor: 'end' });
+      barY += 16;
+    }
   }
-  return [{ width: box.width, height: box.height, marks, hits }];
+  return { width: box.width, height: box.height, marks, hits };
+  });
 }
 
 function offsetMarks(marks: readonly DrawMark[], ox: number, oy: number, scale: number): DrawMark[] {
@@ -958,6 +989,27 @@ export function labelPages(document: PanelDocument, context: DrawingContext): Dr
   return tablePages(document, context, 'שילוט', columns, rows, 'אין שילוט.');
 }
 
+function wrapCell(text: string, width: number, size: number): string[] {
+  const limit = Math.max(8, Math.floor(width / (size * 0.72)));
+  const source = text.trim() || '-';
+  if ([...source].length <= limit) return [source];
+  const lines: string[] = [];
+  let rest = source;
+  while (rest.length > 0) {
+    if ([...rest].length <= limit) {
+      lines.push(rest);
+      break;
+    }
+    const window = [...rest].slice(0, limit).join('');
+    const comma = window.lastIndexOf(', ');
+    const space = window.lastIndexOf(' ');
+    const cut = comma >= 6 ? comma : space >= 4 ? space : window.length;
+    lines.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).replace(/^,\s*/, '').trim();
+  }
+  return lines;
+}
+
 function tablePages(
   document: PanelDocument,
   context: DrawingContext,
@@ -967,11 +1019,28 @@ function tablePages(
   empty: string,
 ): DrawnPage[] {
   if (rows.length === 0) return [blankPage(document, context, title, empty)];
-  const pages: DrawnPage[] = [];
-  const capacity = 28;
-  const chunks: (readonly string[])[][] = [];
-  for (let index = 0; index < rows.length; index += capacity) chunks.push(rows.slice(index, index + capacity));
-  chunks.forEach((chunk, pageIndex) => {
+  const size = 11;
+  const lineH = 14;
+  const bottom = A4H - 124;
+  const prepared = rows.map((row) => {
+    const cells = row.map((cell, index) => wrapCell(cell, columns[index]?.width ?? 40, size));
+    return { cells, lines: Math.max(1, ...cells.map((cell) => cell.length)) };
+  });
+  const chunks: typeof prepared[] = [];
+  let current: typeof prepared = [];
+  let y = 70;
+  for (const row of prepared) {
+    const height = row.lines * lineH + 8;
+    if (current.length > 0 && y + height > bottom) {
+      chunks.push(current);
+      current = [];
+      y = 70;
+    }
+    current.push(row);
+    y += height;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks.map((chunk, pageIndex) => {
     const marks: DrawMark[] = [...frame(A4W, A4H, metaOf(document, context, title, pageIndex + 1, chunks.length))];
     let y = 48;
     const right = A4W - 32;
@@ -983,17 +1052,21 @@ function tablePages(
     y += 6;
     marks.push({ t: 'line', x1: 28, y1: y, x2: right, y2: y, sw: 1.2 });
     for (const row of chunk) {
-      y += 20;
-      cursor = right;
-      row.forEach((cell, cellIndex) => {
-        marks.push({ t: 'text', x: cursor, y, text: cell, size: 11, anchor: 'end' });
-        cursor -= columns[cellIndex]?.width ?? 40;
-      });
+      y += lineH;
+      for (let line = 0; line < row.lines; line += 1) {
+        cursor = right;
+        row.cells.forEach((cell, cellIndex) => {
+          const text = cell[line];
+          if (text) marks.push({ t: 'text', x: cursor, y, text, size, anchor: 'end' });
+          cursor -= columns[cellIndex]?.width ?? 40;
+        });
+        y += line === row.lines - 1 ? 0 : lineH;
+      }
       marks.push({ t: 'line', x1: 28, y1: y + 6, x2: right, y2: y + 6, sw: 0.4 });
+      y += 8;
     }
-    pages.push({ width: A4W, height: A4H, marks, hits: [] });
+    return { width: A4W, height: A4H, marks, hits: [] };
   });
-  return pages;
 }
 
 export function previewPages(document: PanelDocument, context: DrawingContext): { front: DrawnPage[]; sld: DrawnPage[] } {

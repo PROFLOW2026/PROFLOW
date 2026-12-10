@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TakeoffHelpButton } from '@/modules/electrical-takeoff/ui/takeoff-help';
+import { PanelCalculatorArena } from '@/modules/panel-designer/ui/panel-calculator-arena';
 import { pressableClassName } from '@/components/ui/pressable';
 import { cn } from '@/shared/ui/cn';
 import {
@@ -689,7 +690,7 @@ export function ExternalToolsHome({
           >
             <span className="text-base font-semibold">תכנון לוחות</span>
             <span className="text-sm font-normal text-[var(--pf-text-secondary)]">
-              חזית, חד־קווי וכמויות מאותו לוח. הסמלים שחולצו אינם מאומתים עד אישור.
+              חזית, חד־קווי, פלטה, פיקוד וכמויות מאותו לוח. הסמלים שחולצו אינם מאומתים עד אישור.
             </span>
           </Link>
         ) : null}
@@ -853,6 +854,7 @@ export function ExternalToolsHome({
           </section>
         ) : null}
       </div>
+      {canDesignPanels && !workspaceLive ? <PanelCalculatorArena /> : null}
       {hostId
         ? reports.map((row) => {
             const options = candidatesFor(row.savedPath, row.blockName);

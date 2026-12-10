@@ -356,6 +356,7 @@ export function familyOf(device: Pick<PanelDevice, 'libraryItemId' | 'poles' | '
 
 /** Equipment description from the live rating, never from a raw block name or a circuit title. */
 export function equipmentLabel(device: Pick<PanelDevice, 'libraryItemId' | 'poles' | 'rating'>): string {
+  if (device.libraryItemId.startsWith('plate-generic')) return device.rating.description.trim() || 'אביזר גנרי';
   const family = familyOf(device);
   const parts = [FAMILY_NAME[family], `${device.poles}P`];
   if (device.rating.curve) parts.push(device.rating.curve);

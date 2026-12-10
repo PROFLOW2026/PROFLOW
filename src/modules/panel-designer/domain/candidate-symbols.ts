@@ -26,6 +26,24 @@ const CANDIDATES: readonly ExtractedSymbol[] = [
     hint: 'מועמד למפסק קוטבי שאין לו בלוק שחולץ. פער גלוי במתג, בלי מספר הדק.',
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 96"><path d="M20 2 L20 30 M12 30 L30 52 M20 58 L20 94" fill="none" stroke="currentColor"/></svg>',
   },
+  {
+    name: 'candidate-pushbutton',
+    geometryHash: 'candidate-pushbutton',
+    pathCount: 1,
+    attributeTags: [],
+    texts: [],
+    hint: 'מועמד ללחצן דלת. עיגול לפי סימון לחצן בשרטוט פיקוד. לא בלוק 3031-SW.',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M20 20 A 8 8 0 1 1 19.8 20" fill="none" stroke="currentColor"/></svg>',
+  },
+  {
+    name: 'candidate-indicator',
+    geometryHash: 'candidate-indicator',
+    pathCount: 1,
+    attributeTags: [],
+    texts: [],
+    hint: 'מועמד לנורת דלת. לא מחליף את phaseLED שחולץ, ולא אומת.',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M8 20 L32 20 M20 8 L20 32 M20 20 A 6 6 0 1 1 19.8 20" fill="none" stroke="currentColor"/></svg>',
+  },
 ];
 
 export function candidateSymbol(name: string): ExtractedSymbol | undefined {

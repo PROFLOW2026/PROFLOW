@@ -44,6 +44,8 @@ function cloneBoard(board: PanelBoard, name: string): PanelBoard {
   const railMap = new Map(board.rails.map((rail) => [rail.id, newId('rail')]));
   const deviceMap = new Map(board.devices.map((device) => [device.id, newId('dev')]));
   const circuitMap = new Map(board.circuits.map((circuit) => [circuit.id, newId('cir')]));
+  const sheetMap = new Map((board.sheets ?? []).map((sheet) => [sheet.id, newId('sheet')]));
+  const symbolMap = new Map((board.schematic?.symbols ?? []).map((symbol) => [symbol.id, newId('sym')]));
   return {
     ...board,
     id: newId('panel'),
@@ -51,6 +53,7 @@ function cloneBoard(board: PanelBoard, name: string): PanelBoard {
     fedFromBoardId: null,
     sections: board.sections.map((section) => ({ ...section, id: sectionMap.get(section.id)! })),
     rails: board.rails.map((rail) => ({ ...rail, id: railMap.get(rail.id)!, sectionId: sectionMap.get(rail.sectionId) ?? rail.sectionId })),
+    busbars: board.busbars.map((bar) => ({ ...bar, id: newId('bus') })),
     devices: board.devices.map((device) => ({
       ...device,
       id: deviceMap.get(device.id)!,
@@ -67,9 +70,32 @@ function cloneBoard(board: PanelBoard, name: string): PanelBoard {
     })),
     sheets: (board.sheets ?? []).map((sheet) => ({
       ...sheet,
-      id: newId('sheet'),
+      id: sheetMap.get(sheet.id)!,
       circuitId: circuitMap.get(sheet.circuitId) ?? sheet.circuitId,
     })),
+    envelope: board.envelope ? {
+      ...board.envelope,
+      doorDevices: (board.envelope.doorDevices ?? []).map((device) => ({ ...device, id: newId('door') })),
+    } : board.envelope,
+    industrial: board.industrial ? {
+      ...board.industrial,
+      ducts: board.industrial.ducts.map((duct) => ({ ...duct, id: newId('duct') })),
+    } : board.industrial,
+    schematic: board.schematic ? {
+      symbols: board.schematic.symbols.map((symbol) => ({
+        ...symbol,
+        id: symbolMap.get(symbol.id)!,
+        sheetId: sheetMap.get(symbol.sheetId) ?? symbol.sheetId,
+        deviceId: symbol.deviceId ? deviceMap.get(symbol.deviceId) ?? null : null,
+      })),
+      wires: board.schematic.wires.map((wire) => ({
+        ...wire,
+        id: newId('wire'),
+        sheetId: sheetMap.get(wire.sheetId) ?? wire.sheetId,
+        fromSymbolId: symbolMap.get(wire.fromSymbolId) ?? wire.fromSymbolId,
+        toSymbolId: symbolMap.get(wire.toSymbolId) ?? wire.toSymbolId,
+      })),
+    } : board.schematic,
   };
 }
 

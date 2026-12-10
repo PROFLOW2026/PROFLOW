@@ -20,6 +20,10 @@ import {
   type DrawMark,
   type DrawnPage,
 } from '../domain/drawing';
+import { boardsInOrder } from '../domain/document';
+import { assemblyPages, doorPage, platePage } from '../domain/industrial';
+import { controlPages } from '../domain/control-templates';
+import { schematicPages } from '../domain/schematic';
 import type { PanelDocument } from '../domain/types';
 
 export type PanelPdfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set';
@@ -56,9 +60,14 @@ interface Paint {
   readonly height: number;
 }
 
+/** The shipped Hebrew face has no middle dot or em dash. Those become a hyphen the face can draw. */
+function pdfText(text: string): string {
+  return text.replace(/[·•]/g, ' - ').replace(/[—–]/g, '-').replace(/×/g, 'x').replace(/\s+/g, ' ').trim();
+}
+
 /** Logical Hebrew, black, with Latin runs in a Latin font. Characters are not reversed. */
 function drawText(paint: Paint, text: string, right: number, baseline: number, size: number) {
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const clean = pdfText(text);
   if (!clean) return;
   const runs = splitPdfTextRuns(clean);
   let cursor = right;
@@ -71,7 +80,7 @@ function drawText(paint: Paint, text: string, right: number, baseline: number, s
 }
 
 function textWidth(paint: Paint, text: string, size: number): number {
-  return splitPdfTextRuns(text.replace(/\s+/g, ' ').trim()).reduce((sum, run) => {
+  return splitPdfTextRuns(pdfText(text)).reduce((sum, run) => {
     const font = run.kind === 'latin' ? paint.latin : paint.hebrew;
     return sum + font.widthOfTextAtSize(run.text, size);
   }, 0);
@@ -155,12 +164,23 @@ export async function renderPanelPdf(
   const hebrew = await pdf.embedFont(await fontBytes(), { subset: true });
   const latin = await pdf.embedFont(StandardFonts.HelveticaBold);
   const context = drawingContext(options?.companyName ?? 'הארגון', options?.date);
-  const kinds: Exclude<PanelPdfKind, 'set'>[] = kind === 'set' ? ['front', 'sld', 'circuits', 'boq', 'labels'] : [kind];
-  for (const item of kinds) {
-    for (const drawn of pagesFor(document, item, context)) {
-      const page = pdf.addPage([drawn.width, drawn.height]);
-      paintPage({ page, hebrew, latin, height: drawn.height }, drawn.marks);
+  const drawnPages: DrawnPage[] = [];
+  if (kind === 'set') {
+    for (const view of boardsInOrder(document)) {
+      for (const item of ['front', 'sld', 'circuits', 'labels'] as const) drawnPages.push(...pagesFor(view, item, context));
+      drawnPages.push(...controlPages(view), ...schematicPages(view), ...assemblyPages(view));
+      const plate = platePage(view);
+      const door = doorPage(view);
+      if (plate) drawnPages.push(plate);
+      if (door) drawnPages.push(door);
     }
+    drawnPages.push(...pagesFor(document, 'boq', context));
+  } else {
+    drawnPages.push(...pagesFor(document, kind, context));
+  }
+  for (const drawn of drawnPages) {
+    const page = pdf.addPage([drawn.width, drawn.height]);
+    paintPage({ page, hebrew, latin, height: drawn.height }, drawn.marks);
   }
   return pdf.save();
 }

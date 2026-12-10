@@ -30,6 +30,12 @@ export function activeBoard(document: PanelDocument): PanelBoard {
   return board;
 }
 
+/** A set export walks every board. A single sheet stays on the board that is open. */
+export function boardsInOrder(document: PanelDocument): PanelDocument[] {
+  if (document.boards.length < 2) return [document];
+  return document.boards.map((board) => ({ ...document, activeBoardId: board.id }));
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -55,6 +61,7 @@ export function structuralIssues(document: PanelDocument): StructuralIssue[] {
     const devices = new Map(board.devices.map((device) => [device.id, device]));
     const sources = new Set(document.sources.map((source) => source.id));
     for (const device of board.devices) {
+      if (device.layout?.host === 'plate') continue;
       const rail = rails.get(device.railId);
       if (!rail || device.moduleIndex < 0 || device.moduleIndex + device.widthModules > rail.modules) {
         issues.push({ code: 'off-rail', message: `${device.tag} יוצא ממסילת ה־DIN` });
@@ -64,6 +71,7 @@ export function structuralIssues(document: PanelDocument): StructuralIssue[] {
       for (let j = i + 1; j < board.devices.length; j += 1) {
         const a = board.devices[i]!;
         const b = board.devices[j]!;
+        if (a.layout?.host === 'plate' || b.layout?.host === 'plate') continue;
         if (a.railId === b.railId && rangesOverlap(a.moduleIndex, a.widthModules, b.moduleIndex, b.widthModules)) {
           issues.push({ code: 'overlap', message: `${a.tag} ו־${b.tag} חופפים על המסילה` });
         }
@@ -133,6 +141,7 @@ export function boqLines(document: PanelDocument, boardId?: string): BoqLine[] {
   const boards = boardId ? document.boards.filter((board) => board.id === boardId) : document.boards;
   for (const board of boards) {
     for (const device of board.devices) {
+      const tag = boards.length > 1 ? `${board.name} - ${device.tag}` : device.tag;
       const key = [
         equipmentLabel(device),
         device.poles,
@@ -143,7 +152,7 @@ export function boqLines(document: PanelDocument, boardId?: string): BoqLine[] {
       ].join('|');
       const existing = grouped.get(key);
       if (existing) {
-        grouped.set(key, { ...existing, quantity: existing.quantity + 1, tags: [...existing.tags, device.tag] });
+        grouped.set(key, { ...existing, quantity: existing.quantity + 1, tags: [...existing.tags, tag] });
         continue;
       }
       grouped.set(key, {
@@ -156,7 +165,7 @@ export function boqLines(document: PanelDocument, boardId?: string): BoqLine[] {
         curve: device.rating.curve,
         residualMa: device.rating.residualMa,
         kiloAmps: device.rating.kiloAmps,
-        tags: [device.tag],
+        tags: [tag],
         widthSource: device.widthSource,
         verified: false,
       });
@@ -241,6 +250,10 @@ export function deleteDevice(document: PanelDocument, deviceId: string): Command
     ...board,
     devices: board.devices.filter((device) => device.id !== deviceId),
     links: board.links.filter((link) => link.toDeviceId !== deviceId && link.fromId !== deviceId),
+    schematic: board.schematic ? {
+      ...board.schematic,
+      symbols: board.schematic.symbols.map((symbol) => symbol.deviceId === deviceId ? { ...symbol, deviceId: null } : symbol),
+    } : board.schematic,
   });
 }
 
@@ -252,7 +265,7 @@ function nextTag(board: PanelBoard): string {
 function firstFreeSlot(board: PanelBoard, railId: string, width: number): number | null {
   const rail = board.rails.find((item) => item.id === railId);
   if (!rail) return null;
-  const taken = board.devices.filter((device) => device.railId === railId);
+  const taken = board.devices.filter((device) => device.railId === railId && device.layout?.host !== 'plate');
   for (let index = 0; index <= rail.modules - width; index += 1) {
     const hit = taken.some((device) => rangesOverlap(index, width, device.moduleIndex, device.widthModules));
     if (!hit) return index;
@@ -482,7 +495,7 @@ export function suggestPowerFeeds(document: PanelDocument): { summary: string; s
   const fed = new Set(board.links.filter((link) => link.role === 'power').map((link) => link.toDeviceId));
   const mains = board.devices.filter((device) => familyOf(device) === 'main');
   const protectors = board.devices.filter((device) => familyOf(device) === 'rcd' || familyOf(device) === 'rcbo');
-  const branches = board.devices.filter((device) => familyOf(device) === 'mcb');
+  const branches = board.devices.filter((device) => familyOf(device) === 'mcb' && !device.libraryItemId.startsWith('plate-generic'));
   const source = document.sources.length === 1 ? document.sources[0] : null;
   const main = mains.length === 1 ? mains[0] : null;
   const protector = protectors.length === 1 ? protectors[0] : null;
@@ -533,18 +546,25 @@ export function toggleBusbar(document: PanelDocument, name: string): CommandResu
 }
 
 export function enclosureNotes(document: PanelDocument): { label: string; quantity: number }[] {
-  const board = activeBoard(document);
-  const notes: { label: string; quantity: number }[] = [];
-  if (board.rails.length > 0) {
-    const modules = board.rails[0]?.modules ?? 0;
-    const uniform = board.rails.every((rail) => rail.modules === modules);
-    notes.push({
-      label: uniform ? `ארון ${board.rails.length} שורות × ${modules} מודולים` : `ארון ${board.rails.length} מסילות`,
-      quantity: 1,
-    });
+  const many = document.boards.length > 1;
+  const grouped = new Map<string, number>();
+  const push = (label: string) => grouped.set(label, (grouped.get(label) ?? 0) + 1);
+  for (const board of document.boards) {
+    const prefix = many ? `${board.name} - ` : '';
+    if (board.rails.length > 0) {
+      const modules = board.rails[0]?.modules ?? 0;
+      const uniform = board.rails.every((rail) => rail.modules === modules);
+      push(prefix + (uniform ? `ארון ${board.rails.length} שורות × ${modules} מודולים` : `ארון ${board.rails.length} מסילות`));
+    }
+    for (const bar of board.busbars) {
+      const sized = bar.wMm != null && bar.hMm != null ? ` ${bar.wMm}×${bar.hMm} מ״מ, מידה משוערת` : '';
+      push(`${prefix}${bar.name}${sized}`);
+    }
+    for (const duct of board.industrial?.ducts ?? []) {
+      push(`${prefix}תעלת חיווט ${duct.wMm}×${duct.hMm} מ״מ, מידה משוערת`);
+    }
   }
-  for (const bar of board.busbars) notes.push({ label: bar.name, quantity: 1 });
-  return notes;
+  return [...grouped].map(([label, quantity]) => ({ label, quantity }));
 }
 
 export function moveDevices(

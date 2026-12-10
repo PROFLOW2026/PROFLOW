@@ -5,6 +5,45 @@
 
 export const AID_STATUS = 'כלי עזר לא מאומת. אינו בוחר ציוד, כבל או חתך בלוח.';
 
+export const CALCULATOR_NOTES = {
+  voltage: {
+    units: 'זרם באמפר, אורך במטר, חתך בממ״ר, מתח בוולט, מפל בוולט ובאחוז',
+    formula: 'ΔU = k · I · L · (R·cosφ + X·sinφ). k הוא 2 בחד־פאזי ושורש 3 בתלת־פאזי.',
+    source: 'נוסחת מפל התנגדותי־היגבי. התנגדות הנחושת היא ערך חישוב, לא שורה שהועתקה מתקן.',
+    limit: 'אין טבלת זרם מתמיד. IEC 60364-5-52 ו־ת״י 60364 לא נרכשו, ולכן אין בחירת כבל.',
+  },
+  sections: {
+    units: 'חתך בממ״ר, מפל בוולט, צפיפות באמפר לממ״ר',
+    formula: 'אותה נוסחת מפל, לכל חתך ברשימה הקבועה.',
+    source: 'הרשימה היא חתכים נפוצים להשוואה. היא אינה טבלת תקן.',
+    limit: 'אין שורה נבחרת ואין כתיבה ללוח.',
+  },
+  loads: {
+    units: 'עומס באמפר, סכום באמפר, פאזה באמפר',
+    formula: 'סכום העומסים שהוקלדו. עומס תלת־פאזי מתחלק שווה בין הפאזות.',
+    source: 'חשבון סכום. אין מקדם ביקוש מהתקן.',
+    limit: 'הסכום לא בוחר מפסק ולא כבל.',
+  },
+  phases: {
+    units: 'עומס פאזה באמפר, סטייה באחוז מהממוצע',
+    formula: 'הסטייה המרבית מהממוצע חלקי הממוצע.',
+    source: 'חשבון איזון. אין גבול אחוזים מאושר.',
+    limit: 'אין העברת עומס אוטומטית בין פאזות.',
+  },
+  conduit: {
+    units: 'שטח בממ״ר, יחס מילוי כמספר',
+    formula: 'סכום שטחי המוליכים חלקי שטח הצינור.',
+    source: 'יחס שטחים. אין אחוז מילוי מאושר.',
+    limit: 'היחס אינו אישור שהצינור מתאים.',
+  },
+  spd: {
+    units: 'אין יחידת בחירה. הפלט הוא הצהרה שלא נבחר מגן.',
+    formula: 'אין נוסחת בחירה בקוד.',
+    source: 'IEC 61643 לא נרכש, ולכן אין סוג, Up או In.',
+    limit: 'המחשבון לא בוחר מגן מתח יתר ולא רוכש אותו.',
+  },
+} as const;
+
 export const STANDARD_GAPS = [
   {
     id: 'iec-60364-5-52',
@@ -103,6 +142,61 @@ export function phaseBalance(loadsA: readonly [number, number, number]): AidResu
     verified: false,
     status: AID_STATUS,
     value: `סטייה של ${deviation.toFixed(1)} אחוז מהממוצע`,
+    assumptions,
+  };
+}
+
+export const COMPARE_SECTIONS_MM2 = [1.5, 2.5, 4, 6, 10, 16, 25, 35] as const;
+
+export interface CableRow {
+  readonly sectionMm2: number;
+  readonly drop: string | null;
+  readonly ampsPerMm2: string;
+}
+
+/** A comparison table. No row is selected and nothing is written back to the board. */
+export function cableComparison(input: {
+  system: 'single' | 'three';
+  currentA: number;
+  lengthM: number;
+  voltageV: number;
+  powerFactor: number;
+  reactanceOhmPerKm: number;
+  temperatureC: number;
+}): { readonly verified: false; readonly status: typeof AID_STATUS; readonly rows: readonly CableRow[]; readonly assumptions: readonly string[] } {
+  const assumptions = [
+    AID_STATUS,
+    'הטבלה משווה חתכים קבועים לזרם ולאורך שהוקלדו. אין שורה נבחרת, ואין כתיבה ללוח.',
+    'צפיפות הזרם היא חשבון בלבד. אין גבול מאושר מהתקן.',
+  ];
+  const rows = COMPARE_SECTIONS_MM2.map((sectionMm2) => {
+    const drop = voltageDrop({ ...input, sectionMm2 });
+    const density = input.currentA > 0 && sectionMm2 > 0 ? input.currentA / sectionMm2 : 0;
+    return {
+      sectionMm2,
+      drop: drop.value,
+      ampsPerMm2: density.toFixed(2),
+    };
+  });
+  return { verified: false, status: AID_STATUS, rows, assumptions };
+}
+
+export function loadTotal(loads: readonly { name: string; amps: number; phase: 'a' | 'b' | 'c' | 'three' }[]): AidResult {
+  const assumptions = [AID_STATUS, 'הסכום הוא של העומסים שהוקלדו. הוא לא בוחר מפסק ולא כבל.'];
+  if (loads.some((load) => !finite(load.amps) || load.amps < 0)) return fail(assumptions);
+  const sum = loads.reduce((total, load) => total + load.amps, 0);
+  const phases: Record<'a' | 'b' | 'c', number> = { a: 0, b: 0, c: 0 };
+  for (const load of loads) {
+    if (load.phase === 'three') {
+      phases.a += load.amps / 3;
+      phases.b += load.amps / 3;
+      phases.c += load.amps / 3;
+    } else phases[load.phase] += load.amps;
+  }
+  return {
+    verified: false,
+    status: AID_STATUS,
+    value: `סכום ${sum.toFixed(1)} אמפר. פאזות ${phases.a.toFixed(1)} / ${phases.b.toFixed(1)} / ${phases.c.toFixed(1)}`,
     assumptions,
   };
 }

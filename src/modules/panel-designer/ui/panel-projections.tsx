@@ -12,6 +12,7 @@ export function PanelSingleLine({
   selectedIds,
   companyName = 'הארגון',
   zoom = 1,
+  fitHeight = false,
   onSelect,
 }: {
   document: PanelDocument;
@@ -19,6 +20,8 @@ export function PanelSingleLine({
   selectedIds?: readonly string[];
   companyName?: string;
   zoom?: number;
+  /** When set, the sheet also shrinks to the pane height. Otherwise it keeps its page height. */
+  fitHeight?: boolean;
   onSelect: (id: string, extend: boolean) => void;
 }) {
   const pages = useMemo(
@@ -28,9 +31,9 @@ export function PanelSingleLine({
   const board = activeBoard(document);
   const chosen = new Set(selectedIds ?? (selectedId ? [selectedId] : []));
   return (
-    <div className={`h-full min-h-0 min-w-0 rounded-lg border border-[var(--pf-border-strong)] bg-white p-2 text-black ${zoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`} data-testid="panel-sld" data-zoom={zoom}>
+    <div className={`min-w-0 rounded-lg border border-[var(--pf-border-strong)] bg-white p-2 text-black ${fitHeight || zoom > 1 ? 'h-[70vh] min-h-96 overflow-auto' : 'h-auto overflow-x-hidden'}`} data-testid="panel-sld" data-zoom={zoom}>
       {pages.map((page, index) => (
-        <FitSheet key={index} width={page.width} height={page.height} zoom={zoom} fill>
+        <FitSheet key={index} width={page.width} height={page.height} zoom={zoom} fill={fitHeight}>
           <div dangerouslySetInnerHTML={{ __html: pageToSvg(page) }} />
           {page.hits.map((hit) => {
             const device = board.devices.find((item) => item.id === hit.id);

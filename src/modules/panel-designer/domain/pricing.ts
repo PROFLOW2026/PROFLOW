@@ -20,6 +20,102 @@ export interface PricingHandoff {
  * A clipboard payload for an existing quote. It does not create a quote, a charge, or an order.
  * A missing price keeps the total empty so a partial sum is not shown as a price.
  */
+export interface QuoteLineDraft {
+  readonly description: string;
+  readonly quantity: string;
+  readonly unit: string;
+  readonly unitPriceAmount: string;
+  readonly notes: string;
+}
+
+export const HANDOFF_MESSAGES = {
+  empty: 'אין שורות עם מחיר שהוקלד',
+  duplicate: 'ההעברה הזו כבר נשלחה. שנו את השורות או את היעד לפני לחיצה נוספת.',
+  quoteMissing: 'ההצעה לא נמצאה',
+  quoteId: 'חסר מזהה של הצעה קיימת',
+  quoteDenied: 'אין הרשאה להצעות',
+  rfqDenied: 'אין הרשאה לרכש',
+  quoteFailed: 'ההעברה להצעה לא הושלמה. לא נוצר חיוב.',
+  rfqFailed: 'בקשת הספק לא נוצרה. לא נוצרה הזמנה.',
+} as const;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export interface HandoffRequest {
+  readonly mode: 'new' | 'append' | 'rfq';
+  readonly quoteId?: string;
+  readonly title: string;
+  readonly lines: readonly QuoteLineDraft[];
+  readonly supplierNote?: string;
+  readonly projectId?: string | null;
+  readonly previousFingerprint?: string | null;
+}
+
+export interface HandoffPlan {
+  readonly ok: true;
+  readonly fingerprint: string;
+  readonly mode: 'new' | 'append' | 'rfq';
+  readonly title: string;
+  readonly notes: string;
+  readonly lines: readonly QuoteLineDraft[];
+  readonly quoteId?: string;
+  readonly projectId?: string;
+  readonly taxMode: 'none';
+  readonly writes: 'draft-quote' | 'draft-rfq';
+}
+
+/** A pure plan. It does not open a quote, an RFQ, an order, or a charge. */
+export function planPanelHandoff(input: HandoffRequest): { ok: false; message: string } | HandoffPlan {
+  if (input.lines.length === 0) return { ok: false, message: HANDOFF_MESSAGES.empty };
+  const quoteId = input.quoteId?.trim() ?? '';
+  if (input.mode === 'append' && !UUID.test(quoteId)) return { ok: false, message: HANDOFF_MESSAGES.quoteId };
+  const projectId = input.projectId && UUID.test(input.projectId) ? input.projectId : undefined;
+  const lines = input.lines.map((line) => ({
+    ...line,
+    description: line.description.slice(0, input.mode === 'rfq' ? 500 : 2000),
+  }));
+  const fingerprint = [
+    input.mode,
+    input.mode === 'append' ? quoteId : '',
+    ...lines.map((line) => `${line.description}|${line.quantity}|${line.unitPriceAmount}`),
+  ].join('\n');
+  if (input.previousFingerprint && input.previousFingerprint === fingerprint) {
+    return { ok: false, message: HANDOFF_MESSAGES.duplicate };
+  }
+  const note = [
+    input.mode === 'rfq'
+      ? 'טיוטת בקשה ממתכנן הלוחות. לא נוצרה הזמנה ולא נוצר חיוב.'
+      : 'טיוטה ממתכנן הלוחות. המחירים הוקלדו ולא אומתו. אין חיוב ואין הזמנה.',
+    input.supplierNote?.trim() ? `ספק שהוקלד: ${input.supplierNote.trim()}` : '',
+  ].filter(Boolean).join(' ');
+  return {
+    ok: true,
+    fingerprint,
+    mode: input.mode,
+    title: (input.title.trim() || (input.mode === 'rfq' ? 'בקשת הצעת ספק ללוח' : 'כתב כמויות לוח')).slice(0, 200),
+    notes: note.slice(0, 5000),
+    lines,
+    quoteId: input.mode === 'append' ? quoteId : undefined,
+    projectId,
+    taxMode: 'none',
+    writes: input.mode === 'rfq' ? 'draft-rfq' : 'draft-quote',
+  };
+}
+
+/** Lines ready for an explicit quote or RFQ. Rows without a typed price are left out. */
+export function quoteLineDrafts(handoff: PricingHandoff): readonly QuoteLineDraft[] {
+  return handoff.rows.flatMap((row) => {
+    if (row.unitPrice == null || row.quantity <= 0) return [];
+    return [{
+      description: row.label,
+      quantity: String(row.quantity),
+      unit: 'יח',
+      unitPriceAmount: String(row.unitPrice),
+      notes: 'מחיר שהוקלד במתכנן הלוחות. לא אומת, ואין חיוב.',
+    }];
+  });
+}
+
 export function pricingHandoff(lines: readonly BoqLine[], prices: Readonly<Record<string, number>>): PricingHandoff {
   const rows = lines.map((line) => {
     const typed = prices[line.key];
