@@ -32,7 +32,7 @@ import {
 } from '../domain/catalog';
 import { boardKindLabel, boardKinds, cabinetSize, resizeCabinet } from '../domain/cabinet';
 import { renderPanelDxf } from '../domain/dxf';
-import { applyComposition, applyControlTemplate, controlSheetViews, controlTemplates, templateModuleCount, updateDraftNote, type TemplatePart } from '../domain/control-templates';
+import { controlSheetViews, updateDraftNote, type TemplatePart } from '../domain/control-templates';
 import type { FrontFit } from './front-fit';
 import { addEmptyBoard, deleteBoard, duplicateBoard, duplicateTypical, feedTree, renameActiveBoard, selectBoard, setBoardFeed, updateActiveBoard } from '../domain/multi-board';
 import { PanelAids } from './panel-aids';
@@ -68,13 +68,14 @@ import { drawingContext, drawingGaps, pageToSvg, previewPages } from '../domain/
 import { candidateSymbols } from '../domain/candidate-symbols';
 import { extractedSymbols, geometryGroups, symbolStatus } from '../domain/library';
 import type { PanelDocument } from '../domain/types';
+import { ReadyCircuits } from './panel-ready-circuits';
 import { PanelFront } from './panel-front';
 import { PanelPlate } from './panel-plate';
 import { FitSheet, PanelBoq, PanelCircuits, PanelLabels, PanelSingleLine } from './panel-projections';
 import { PanelSchematic } from './panel-schematic';
 import { DeviceFace } from './device-glyph';
 
-type View = 'front' | 'sld' | 'split' | 'circuits' | 'boq' | 'labels' | 'library' | 'plate' | 'control';
+type View = 'front' | 'sld' | 'split' | 'circuits' | 'boq' | 'labels' | 'library' | 'plate' | 'control' | 'ready';
 export type PanelExportKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set';
 
 const VIEWS: readonly { id: View; label: string }[] = [
@@ -83,6 +84,7 @@ const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'split', label: 'משולב' },
   { id: 'plate', label: 'פלטת הרכבה' },
   { id: 'control', label: 'פיקוד' },
+  { id: 'ready', label: 'מעגלים מוכנים' },
   { id: 'circuits', label: 'מעגלים' },
   { id: 'boq', label: 'כמויות' },
   { id: 'labels', label: 'שילוט' },
@@ -709,67 +711,6 @@ export function PanelDesignerScreen({
             <Button type="button" variant="ghost" size="sm" onClick={() => setCatalogOpen(false)}>סגירה</Button>
           </div>
           <FamilyPicker onChoose={setArmed} onDragItem={(item) => { setDragWidth(item.widthModules); setDragDeviceId(null); }} />
-          <details className="max-h-[38%] min-h-0 shrink overflow-auto rounded border border-[var(--pf-border)]">
-            <summary className="sticky top-0 cursor-pointer bg-[var(--pf-surface)] px-2 py-1 text-xs font-medium">מעגלי פיקוד מוכנים</summary>
-            <div className="flex flex-col gap-2 p-1">
-              {controlTemplates().map((template) => (
-                <article key={template.id} className="rounded border border-[var(--pf-border)] p-1 text-xs">
-                  <p className="font-medium">{template.title}</p>
-                  <p className="text-[var(--pf-text-secondary)]">{template.purpose}</p>
-                  <p>{template.parts.map((part) => part.roleLabel).join(' · ')}</p>
-                  <p>{templateModuleCount(template.parts)} מודולים · טיוטה</p>
-                  <div className="flex flex-wrap gap-1 py-1">
-                    {template.parts.map((part, index) => (
-                      <span key={`${part.roleLabel}-${index}`} className="h-10 w-7" title={part.roleLabel}>
-                        <DeviceFace family={part.family} tag="" poles={part.poles} rating={[part.curve ?? '', part.amps != null ? `${part.amps}A` : '', part.residualMa != null ? `${part.residualMa}mA` : ''].join(' ')} />
-                      </span>
-                    ))}
-                  </div>
-                  {template.wires.length > 0 ? <p className="text-[var(--pf-text-secondary)]">{template.wires.map((wire) => `${wire.from} אל ${wire.to}`).join(' · ')}</p> : null}
-                  <Button type="button" size="sm" onClick={() => apply(applyControlTemplate(document, template.id))}>הוספה ללוח</Button>
-                </article>
-              ))}
-              {personalTemplates.map((template) => (
-                <article key={template.id} className="rounded border border-[var(--pf-border)] p-1 text-xs">
-                  <p className="font-medium">{template.title}</p>
-                  <p className="text-[var(--pf-text-secondary)]">תבנית אישית. אין סכמת חיבור מאומתת.</p>
-                  <p>{template.parts.map((part) => part.roleLabel).join(' · ')}</p>
-                  <p>{templateModuleCount(template.parts)} מודולים</p>
-                  <Button type="button" size="sm" onClick={() => apply(applyComposition(document, {
-                    id: template.id,
-                    title: template.title,
-                    kind: 'control',
-                    sourceNote: 'תבנית אישית שנשמרה בדפדפן. אין סכמת חיבור.',
-                    disclaimer: 'טיוטה אישית. לא הוגדרו תפקידי הדקים.',
-                    parts: template.parts,
-                  }))}>הוספה ללוח</Button>
-                </article>
-              ))}
-              <Button type="button" variant="secondary" size="sm" onClick={() => {
-                const chosen = board.devices.filter((device) => selectedIds.includes(device.id));
-                if (chosen.length === 0) {
-                  setNotice('סמנו אביזרים לשמירת תבנית');
-                  return;
-                }
-                const next = [...personalTemplates, {
-                  id: `personal-${personalTemplates.length + 1}`,
-                  title: `ההרכב שלי ${personalTemplates.length + 1}`,
-                  parts: chosen.map((device) => ({
-                    family: familyOf(device),
-                    poles: device.poles,
-                    amps: device.rating.amps,
-                    curve: device.rating.curve,
-                    residualMa: device.rating.residualMa,
-                    kiloAmps: device.rating.kiloAmps,
-                    roleLabel: device.tag,
-                  })),
-                }];
-                setPersonalTemplates(next);
-                window.localStorage.setItem(PERSONAL_KEY, JSON.stringify(next));
-                setNotice('התבנית נשמרה בדפדפן. היא טיוטה אישית ולא סכמה מאומתת.');
-              }}>שמירה כתבנית אישית</Button>
-            </div>
-          </details>
           <div className="flex shrink-0 flex-col gap-1">
           <input aria-label="חיפוש אביזר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-2 py-1 text-sm" value={query} placeholder="חיפוש" onChange={(event) => setQuery(event.target.value)} />
           <div className="flex flex-wrap gap-1">
@@ -879,6 +820,19 @@ export function PanelDesignerScreen({
           ) : null}
           {view === 'front' ? <div ref={frontRef} className="flex flex-col overflow-x-hidden">{frontTools}<div>{frontPane}</div></div> : null}
           {view === 'sld' ? <div ref={sldRef} className="flex flex-col overflow-x-hidden">{sldTools}<div>{sldPane}</div></div> : null}
+          {view === 'ready' ? (
+            <ReadyCircuits
+              document={document}
+              personalTemplates={personalTemplates}
+              selectedIds={selectedIds}
+              onApply={apply}
+              onPersonal={(next) => {
+                setPersonalTemplates(next);
+                window.localStorage.setItem(PERSONAL_KEY, JSON.stringify(next));
+                setNotice('התבנית נשמרה בדפדפן. היא טיוטה אישית ולא סכמה מאומתת.');
+              }}
+            />
+          ) : null}
           {view === 'circuits' ? <PanelCircuits document={document} selectedId={selectedId} onSelect={setSelectedId} /> : null}
           {view === 'boq' ? <PanelBoq document={document} onSelect={setSelectedId} /> : null}
           {view === 'labels' ? <PanelLabels document={document} /> : null}

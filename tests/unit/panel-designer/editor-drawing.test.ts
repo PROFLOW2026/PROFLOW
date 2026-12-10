@@ -51,7 +51,15 @@ describe('editor drawing', () => {
       const working = printed.map(focusDrawing);
       const workSvg = working.map(pageToSvg).join('\n');
       expect(workSvg).not.toContain('מספר תוכנית');
-      expect(workSvg).not.toContain('גיליון');
+      expect(workSvg).not.toContain('תאריך');
+      if (count <= 14) expect(workSvg).not.toContain('גיליון');
+      else {
+        expect(workSvg).toContain('המשך');
+        const second = pageToSvg(printed[1]!);
+        expect(second).toContain('המשך');
+        expect(second).not.toContain('>Q0<');
+        expect(second).not.toContain('>QF<');
+      }
       expect(workSvg).toContain('מעגל 1');
       expect(workSvg).toContain(`מעגל ${count}`);
       expect(workSvg).toContain('3G1.5');

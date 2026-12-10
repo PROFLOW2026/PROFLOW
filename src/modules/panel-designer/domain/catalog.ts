@@ -17,6 +17,20 @@ export type DeviceFamily =
   | 'timer'
   | 'selector'
   | 'indicator'
+  | 'pushbutton'
+  | 'estop'
+  | 'float'
+  | 'photocell'
+  | 'presence'
+  | 'delay'
+  | 'overload'
+  | 'softstarter'
+  | 'vfd'
+  | 'meter'
+  | 'ct'
+  | 'phasemonitor'
+  | 'ats'
+  | 'buzzer'
   | 'spd'
   | 'terminal';
 
@@ -45,7 +59,9 @@ export interface CatalogFields {
 }
 
 const FAMILIES: readonly DeviceFamily[] = [
-  'mcb', 'main', 'isolator', 'mccb', 'rcd', 'rcbo', 'contactor', 'relay', 'step', 'timer', 'selector', 'indicator', 'spd', 'terminal',
+  'mcb', 'main', 'isolator', 'mccb', 'rcd', 'rcbo', 'contactor', 'relay', 'step', 'timer', 'selector', 'indicator',
+  'pushbutton', 'estop', 'float', 'photocell', 'presence', 'delay', 'overload', 'softstarter', 'vfd', 'meter', 'ct', 'phasemonitor', 'ats', 'buzzer',
+  'spd', 'terminal',
 ];
 
 const FIELDS: Record<DeviceFamily, CatalogFields> = {
@@ -61,6 +77,20 @@ const FIELDS: Record<DeviceFamily, CatalogFields> = {
   timer: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: true },
   selector: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: false },
   indicator: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: false },
+  pushbutton: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
+  estop: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
+  float: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
+  photocell: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
+  presence: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
+  delay: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
+  overload: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  softstarter: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  vfd: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  meter: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: false },
+  ct: { amps: true, poles: false, curve: false, breaking: false, residual: false, circuit: false },
+  phasemonitor: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  ats: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: false },
+  buzzer: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
   spd: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: false },
   terminal: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: false },
 };
@@ -78,6 +108,20 @@ const FAMILY_NAME: Record<DeviceFamily, string> = {
   timer: 'שעון',
   selector: 'בורר',
   indicator: 'נורת חיווי',
+  pushbutton: 'לחצן',
+  estop: 'לחצן חירום',
+  float: 'מצוף',
+  photocell: 'חיישן אור',
+  presence: 'גלאי נוכחות',
+  delay: 'ממסר השהיה',
+  overload: 'ממסר עומס יתר',
+  softstarter: 'מתנע רך',
+  vfd: 'וסת תדר',
+  meter: 'מונה',
+  ct: 'שנאי זרם',
+  phasemonitor: 'ממסר פאזה',
+  ats: 'החלפת מקורות',
+  buzzer: 'זמזם',
   spd: 'מגן מתח יתר',
   terminal: 'מהדק',
 };
@@ -95,6 +139,20 @@ const CATEGORY: Record<DeviceFamily, string> = {
   timer: 'שעונים',
   selector: 'בוררים',
   indicator: 'אביזרי פיקוד והגנה',
+  pushbutton: 'אביזרי פיקוד והגנה',
+  estop: 'אביזרי פיקוד והגנה',
+  float: 'אביזרי פיקוד והגנה',
+  photocell: 'אביזרי פיקוד והגנה',
+  presence: 'אביזרי פיקוד והגנה',
+  delay: 'ממסרים',
+  overload: 'ממסרים',
+  softstarter: 'מנועים',
+  vfd: 'מנועים',
+  meter: 'מדידה',
+  ct: 'מדידה',
+  phasemonitor: 'ממסרים',
+  ats: 'הזנות',
+  buzzer: 'אביזרי פיקוד והגנה',
   spd: 'אביזרי פיקוד והגנה',
   terminal: 'מהדקים ופסי צבירה',
 };
@@ -113,6 +171,20 @@ export const CATALOG_AMPS: Record<DeviceFamily, readonly number[]> = {
   timer: [],
   selector: [],
   indicator: [],
+  pushbutton: [],
+  estop: [],
+  float: [],
+  photocell: [],
+  presence: [],
+  delay: [],
+  overload: [0.4, 1, 2.5, 4, 6, 10, 16, 25, 32],
+  softstarter: [12, 25, 32, 45, 75],
+  vfd: [4, 7, 12, 18, 25, 32],
+  meter: [],
+  ct: [50, 100, 150, 200, 400],
+  phasemonitor: [],
+  ats: [40, 63, 100, 160, 250],
+  buzzer: [],
   spd: [],
   terminal: [32, 63, 125],
 };
@@ -130,6 +202,20 @@ export const CATALOG_POLES: Record<DeviceFamily, readonly number[]> = {
   timer: [1, 2],
   selector: [1, 3],
   indicator: [1],
+  pushbutton: [1],
+  estop: [1],
+  float: [1],
+  photocell: [1],
+  presence: [1],
+  delay: [1],
+  overload: [3],
+  softstarter: [3],
+  vfd: [3],
+  meter: [1, 3],
+  ct: [1],
+  phasemonitor: [3],
+  ats: [3, 4],
+  buzzer: [1],
   spd: [1, 2, 3, 4],
   terminal: [1],
 };
@@ -147,6 +233,20 @@ export const CATALOG_CURVES: Record<DeviceFamily, readonly string[]> = {
   timer: [],
   selector: [],
   indicator: [],
+  pushbutton: [],
+  estop: [],
+  float: [],
+  photocell: [],
+  presence: [],
+  delay: [],
+  overload: [],
+  softstarter: [],
+  vfd: [],
+  meter: [],
+  ct: [],
+  phasemonitor: [],
+  ats: [],
+  buzzer: [],
   spd: [],
   terminal: [],
 };
@@ -164,6 +264,20 @@ export const CATALOG_RESIDUAL: Record<DeviceFamily, readonly number[]> = {
   timer: [],
   selector: [],
   indicator: [],
+  pushbutton: [],
+  estop: [],
+  float: [],
+  photocell: [],
+  presence: [],
+  delay: [],
+  overload: [],
+  softstarter: [],
+  vfd: [],
+  meter: [],
+  ct: [],
+  phasemonitor: [],
+  ats: [],
+  buzzer: [],
   spd: [],
   terminal: [],
 };
@@ -181,6 +295,20 @@ export const CATALOG_KA: Record<DeviceFamily, readonly number[]> = {
   timer: [],
   selector: [],
   indicator: [],
+  pushbutton: [],
+  estop: [],
+  float: [],
+  photocell: [],
+  presence: [],
+  delay: [],
+  overload: [],
+  softstarter: [],
+  vfd: [],
+  meter: [],
+  ct: [],
+  phasemonitor: [],
+  ats: [],
+  buzzer: [],
   spd: [],
   terminal: [],
 };
@@ -201,8 +329,12 @@ export function catalogFamilies(): readonly { family: DeviceFamily; category: st
   return FAMILIES.map((family) => ({ family, category: CATEGORY[family] }));
 }
 
+const SINGLE_MODULE = new Set<DeviceFamily>([
+  'indicator', 'pushbutton', 'estop', 'float', 'photocell', 'presence', 'buzzer', 'delay', 'ct', 'meter', 'phasemonitor',
+]);
+
 function widthFor(family: DeviceFamily, poles: number): number {
-  return Math.max(1, family === 'indicator' ? 1 : poles);
+  return Math.max(1, SINGLE_MODULE.has(family) ? 1 : poles);
 }
 
 export function composeCatalogItem(input: {
@@ -326,6 +458,20 @@ export const CATALOG: readonly CatalogItem[] = [
   preset('selector', 1),
   preset('selector', 3),
   preset('indicator', 1),
+  preset('pushbutton', 1),
+  preset('estop', 1),
+  preset('float', 1),
+  preset('photocell', 1),
+  preset('presence', 1),
+  preset('delay', 1),
+  preset('overload', 3, 10),
+  preset('softstarter', 3, 25),
+  preset('vfd', 3, 12),
+  preset('meter', 3),
+  preset('ct', 1, 100),
+  preset('phasemonitor', 3),
+  preset('ats', 4, 100),
+  preset('buzzer', 1),
   preset('spd', 4),
   preset('terminal', 1, 63),
 ];
@@ -344,6 +490,20 @@ export function familyOf(device: Pick<PanelDevice, 'libraryItemId' | 'poles' | '
   if (id.includes('isolat') || id.includes('2psw')) return 'isolator';
   if (id.includes('spd') || id.includes('surge')) return 'spd';
   if (id.includes('contactor') || id.includes('contctor')) return 'contactor';
+  if (id.includes('pushbutton') || id.includes('startstop')) return 'pushbutton';
+  if (id.includes('estop') || id.includes('emergency')) return 'estop';
+  if (id.includes('float')) return 'float';
+  if (id.includes('photocell') || id.includes('lightsensor')) return 'photocell';
+  if (id.includes('presence')) return 'presence';
+  if (id.includes('overload')) return 'overload';
+  if (id.includes('softstarter') || id.includes('softstart')) return 'softstarter';
+  if (id.includes('vfd') || id.includes('inverter')) return 'vfd';
+  if (id.includes('phasemonitor') || id.includes('phasefail')) return 'phasemonitor';
+  if (id.includes('buzzer')) return 'buzzer';
+  if (id.startsWith('ats') || id.includes('-ats')) return 'ats';
+  if (id.startsWith('ct') || id.includes('currenttransformer')) return 'ct';
+  if (id.includes('meter') && !id.includes('parameter')) return 'meter';
+  if (id.includes('delay')) return 'delay';
   if (id.startsWith('step') || id.includes('steprelay')) return 'step';
   if (id.includes('relay')) return 'relay';
   if (id.includes('timer') || id.includes('clock')) return 'timer';

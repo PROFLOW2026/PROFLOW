@@ -141,7 +141,8 @@ export function boqLines(document: PanelDocument, boardId?: string): BoqLine[] {
   const boards = boardId ? document.boards.filter((board) => board.id === boardId) : document.boards;
   for (const board of boards) {
     for (const device of board.devices) {
-      const tag = boards.length > 1 ? `${board.name} - ${device.tag}` : device.tag;
+      const section = board.sections.length > 1 ? board.sections.find((item) => item.id === device.sectionId)?.name : null;
+      const tag = [boards.length > 1 ? board.name : null, section, device.tag].filter(Boolean).join(' - ');
       const key = [
         equipmentLabel(device),
         device.poles,
@@ -217,7 +218,7 @@ export function singleLine(document: PanelDocument): SingleLineGraph {
 export function updateDevice(
   document: PanelDocument,
   deviceId: string,
-  patch: Partial<Pick<PanelDevice, 'tag' | 'rating' | 'circuitId' | 'widthModules' | 'widthSource' | 'poles'>>,
+  patch: Partial<Pick<PanelDevice, 'tag' | 'rating' | 'circuitId' | 'widthModules' | 'widthSource' | 'poles' | 'libraryItemId' | 'sectionId'>>,
 ): CommandResult {
   const board = activeBoard(document);
   const devices = board.devices.map((device) => {
@@ -399,16 +400,56 @@ export function duplicateCircuit(document: PanelDocument, circuitId: string): Co
     ...board,
     circuits: [...board.circuits, { ...circuit, id: copyId, name: `${circuit.name} עותק` }],
   });
-  for (const device of board.devices.filter((item) => item.circuitId === circuitId)) {
+  const originals = board.devices.filter((item) => item.circuitId === circuitId);
+  const idMap = new Map<string, string>();
+  for (const device of originals) {
     const placed = duplicateDevice(next, device.id);
     if (!placed.ok) return placed;
     const copied = activeBoard(placed.document).devices.at(-1);
     if (!copied) return placed;
-    const updated = updateDevice(placed.document, copied.id, { circuitId: copyId });
+    idMap.set(device.id, copied.id);
+    const updated = updateDevice(placed.document, copied.id, { circuitId: copyId, sectionId: device.sectionId });
     if (!updated.ok) return updated;
     next = updated.document;
   }
-  return { ok: true, document: next };
+  const copiedBoard = activeBoard(next);
+  const links = board.links.flatMap((link) => {
+    const toDeviceId = idMap.get(link.toDeviceId);
+    if (!toDeviceId) return [];
+    const fromId = idMap.get(link.fromId) ?? link.fromId;
+    return [{ ...link, id: newId('link'), fromId, toDeviceId }];
+  });
+  const sheets = (board.sheets ?? []).filter((sheet) => sheet.circuitId === circuitId).map((sheet) => ({
+    ...sheet,
+    id: newId('sheet'),
+    circuitId: copyId,
+  }));
+  return {
+    ok: true,
+    document: replaceBoard(next, {
+      ...copiedBoard,
+      links: [...copiedBoard.links, ...links],
+      sheets: [...(copiedBoard.sheets ?? []), ...sheets],
+    }),
+  };
+}
+
+export function deleteCircuit(document: PanelDocument, circuitId: string): CommandResult {
+  const board = activeBoard(document);
+  const circuit = board.circuits.find((item) => item.id === circuitId);
+  if (!circuit) return { ok: false, document, message: 'המעגל לא נמצא' };
+  const deviceIds = new Set(board.devices.filter((device) => device.circuitId === circuitId).map((device) => device.id));
+  return commitBoard(document, {
+    ...board,
+    circuits: board.circuits.filter((item) => item.id !== circuitId),
+    devices: board.devices.filter((device) => device.circuitId !== circuitId),
+    links: board.links.filter((link) => !deviceIds.has(link.toDeviceId) && !deviceIds.has(link.fromId)),
+    sheets: (board.sheets ?? []).filter((sheet) => sheet.circuitId !== circuitId),
+    schematic: board.schematic ? {
+      ...board.schematic,
+      symbols: board.schematic.symbols.map((symbol) => (symbol.deviceId && deviceIds.has(symbol.deviceId) ? { ...symbol, deviceId: null } : symbol)),
+    } : board.schematic,
+  });
 }
 
 export function addFeedLink(document: PanelDocument, link: Omit<FeedLink, 'id'>): CommandResult {

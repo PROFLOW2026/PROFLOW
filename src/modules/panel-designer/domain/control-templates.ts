@@ -164,8 +164,8 @@ const TEMPLATES: readonly ControlTemplate[] = [
     ],
     parts: [
       { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
-      { family: 'selector', poles: 1, roleLabel: 'הפסקה' },
-      { family: 'selector', poles: 1, roleLabel: 'הפעלה' },
+      { family: 'pushbutton', poles: 1, roleLabel: 'הפסקה' },
+      { family: 'pushbutton', poles: 1, roleLabel: 'הפעלה' },
       { family: 'contactor', poles: 3, amps: 18, roleLabel: 'מגען' },
     ],
   },
@@ -224,7 +224,7 @@ const TEMPLATES: readonly ControlTemplate[] = [
       { family: 'mcb', poles: 3, amps: 16, curve: 'C', kiloAmps: 6, roleLabel: 'מפסק' },
       { family: 'contactor', poles: 3, amps: 18, roleLabel: 'מגען' },
       { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
-      { family: 'selector', poles: 1, roleLabel: 'מצוף' },
+      { family: 'float', poles: 1, roleLabel: 'מצוף' },
     ],
   },
   {
@@ -245,7 +245,7 @@ const TEMPLATES: readonly ControlTemplate[] = [
     parts: [
       { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
       { family: 'timer', poles: 1, roleLabel: 'שעון' },
-      { family: 'selector', poles: 1, roleLabel: 'חיישן אור' },
+      { family: 'photocell', poles: 1, roleLabel: 'חיישן אור' },
       { family: 'contactor', poles: 2, amps: 25, roleLabel: 'מגען' },
       { family: 'mcb', poles: 1, amps: 10, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז כוח' },
     ],
@@ -262,24 +262,36 @@ export function templateModuleCount(parts: readonly TemplatePart[]): number {
 
 export function applyComposition(
   document: PanelDocument,
-  input: { id: string; title: string; kind: CircuitKind; sourceNote: string; disclaimer: string; parts: readonly TemplatePart[]; wires?: readonly DraftWire[] },
+  input: {
+    id: string;
+    title: string;
+    kind: CircuitKind;
+    sourceNote: string;
+    disclaimer: string;
+    parts: readonly TemplatePart[];
+    wires?: readonly DraftWire[];
+    controlSheet?: boolean;
+    cable?: string | null;
+    railId?: string;
+  },
 ): CommandResult {
   const circuitId = newId('cir');
   const board = activeBoard(document);
+  const sheet = input.controlSheet === false ? [] : [{
+    id: newId('sheet'),
+    templateId: input.id,
+    title: input.title,
+    circuitId,
+    draft: true as const,
+    sourceNote: input.sourceNote,
+  }];
   let current: PanelDocument = {
     ...document,
     boards: document.boards.map((item) => item.id === board.id
       ? {
         ...item,
-        circuits: [...item.circuits, { id: circuitId, name: input.title, kind: input.kind, description: input.disclaimer, cable: null }],
-        sheets: [...(item.sheets ?? []), {
-          id: newId('sheet'),
-          templateId: input.id,
-          title: input.title,
-          circuitId,
-          draft: true as const,
-          sourceNote: input.sourceNote,
-        }],
+        circuits: [...item.circuits, { id: circuitId, name: input.title, kind: input.kind, description: input.disclaimer, cable: input.cable ?? null }],
+        sheets: [...(item.sheets ?? []), ...sheet],
       }
       : item),
   };
@@ -295,6 +307,7 @@ export function applyComposition(
       kiloAmps: item.kiloAmps,
       circuitId,
       description: part.roleLabel,
+      railId: input.railId,
     });
     if (!placed.ok) return { ok: false, document, message: placed.message };
     current = placed.document;
@@ -358,11 +371,13 @@ export function controlPages(document: PanelDocument, context?: DrawingContext):
       const y = 70 + Math.floor(index / 6) * 120;
       positions.set(device.id, { x: x + 60, y: y + 28 });
       marks.push({ t: 'rect', x, y, w: 120, h: 48, stroke: '#111111', sw: 1.2 });
-      marks.push({ t: 'text', x: x + 112, y: y + 20, text: `${device.tag} ${device.rating.description}`, size: 11, anchor: 'end' });
+      marks.push({ t: 'text', x: x + 112, y: y + 18, text: `${device.tag} ${device.rating.description}`, size: 11, anchor: 'end' });
+      const onPower = board.links.some((link) => link.role === 'power' && (link.toDeviceId === device.id || link.fromId === device.id));
+      if (onPower) marks.push({ t: 'text', x: x + 112, y: y + 36, text: 'חד־קווי', size: 9, anchor: 'end' });
     });
     const onSheet = new Set(devices.map((device) => device.id));
     for (const link of board.links) {
-      if (!link.draft || (!onSheet.has(link.toDeviceId) && !onSheet.has(link.fromId))) continue;
+      if (link.role !== 'control' || !link.draft || (!onSheet.has(link.toDeviceId) && !onSheet.has(link.fromId))) continue;
       const from = positions.get(link.fromId);
       const to = positions.get(link.toDeviceId);
       if (from && to) marks.push({ t: 'line', x1: from.x, y1: from.y, x2: to.x, y2: to.y, dash: true, sw: 1.1 });
