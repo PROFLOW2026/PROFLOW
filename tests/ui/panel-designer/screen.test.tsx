@@ -104,5 +104,44 @@ describe('panel designer screen', () => {
     expect(screen.getByTestId('split-view')).toBeTruthy();
     expect(screen.getByTestId('panel-front')).toBeTruthy();
     expect(screen.getByTestId('panel-sld')).toBeTruthy();
+    expect(screen.getByTestId('catalog-draft').getAttribute('draggable')).toBe('true');
+    expect(screen.getByTestId('catalog-draft').textContent).toContain('גנרי');
+    expect(screen.getByRole('button', { name: 'התאמת החזית' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'התאמת החד־קווי' })).toBeTruthy();
+  });
+
+  it('draws a full apartment board beside the front without the sheet title', async () => {
+    const user = userEvent.setup();
+    renderUi(<PanelDesignerScreen initial={apartmentBoardDocument()} initialView="split" />);
+    expect(screen.getByTestId('split-view')).toBeTruthy();
+    expect(screen.getAllByTestId('panel-rail')).toHaveLength(2);
+    const sld = screen.getByTestId('panel-sld');
+    expect(sld.textContent).toContain('תאורה כללית');
+    expect(sld.textContent).toContain('מעגל כללי');
+    expect(sld.innerHTML).not.toContain('מספר תוכנית');
+    expect(sld.innerHTML).not.toContain('גיליון');
+    expect(sld.getAttribute('data-zoom')).toBe('1');
+    expect(screen.getByTestId('panel-front').getAttribute('data-zoom')).toBe('1');
+    await user.click(screen.getByTestId('documents-menu'));
+    await user.click(screen.getByRole('menuitem', { name: 'תצוגה מקדימה' }));
+    expect(screen.getByTestId('panel-preview').innerHTML).toContain('מספר תוכנית');
+  });
+
+  it('saves, duplicates, and restores a rating with undo', async () => {
+    const onSave = vi.fn().mockResolvedValue('הלוח נשמר');
+    renderUi(<PanelDesignerScreen initial={apartmentBoardDocument()} onSave={onSave} />);
+    fireEvent.click(screen.getByTestId('device-dev-q12'));
+    fireEvent.change(screen.getByTestId('device-amps'), { target: { value: '25' } });
+    expect((screen.getByTestId('device-amps') as HTMLInputElement).value).toBe('25');
+    fireEvent.click(screen.getByRole('button', { name: 'בטל' }));
+    expect((screen.getByTestId('device-amps') as HTMLInputElement).value).toBe('10');
+    fireEvent.click(screen.getByRole('button', { name: 'חזור' }));
+    expect((screen.getByTestId('device-amps') as HTMLInputElement).value).toBe('25');
+    fireEvent.click(screen.getByRole('button', { name: /^שכפול$/ }));
+    expect(screen.getAllByRole('button').filter((button) => button.getAttribute('data-testid')?.startsWith('device-')).length).toBeGreaterThan(14);
+    fireEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+    expect(onSave).toHaveBeenCalled();
+    expect(screen.getByLabelText('קטלוג')).toBeTruthy();
+    expect(screen.getByLabelText('מאפיינים')).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-import { newId } from './document';
+import { activeBoard, newId } from './document';
 import type { BoardKind, PanelBoard, PanelDocument, PanelRail } from './types';
 import { PANEL_SCHEMA_VERSION } from './types';
 
@@ -38,8 +38,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(value)));
 }
 
-/** A new board has an empty cabinet. No sample devices or circuits. */
-export function emptyPanelDocument(input: CabinetInput): PanelDocument {
+export function emptyBoard(input: { name: string; kind: BoardKind; rows: number; modules: number; fields: number }): PanelBoard {
   const fields = clamp(input.fields, 1, 4);
   const rows = clamp(input.rows, 1, 8);
   const modules = clamp(input.modules, 4, 36);
@@ -56,7 +55,7 @@ export function emptyPanelDocument(input: CabinetInput): PanelDocument {
       modules,
     })),
   );
-  const board: PanelBoard = {
+  return {
     id: newId('panel'),
     name: input.name.trim() || 'לוח חדש',
     kind: input.kind,
@@ -66,7 +65,17 @@ export function emptyPanelDocument(input: CabinetInput): PanelDocument {
     devices: [],
     circuits: [],
     links: [],
+    location: null,
+    drawingNumber: null,
+    revision: null,
+    fedFromBoardId: null,
+    sheets: [],
   };
+}
+
+/** A new board has an empty cabinet. No sample devices or circuits. */
+export function emptyPanelDocument(input: CabinetInput): PanelDocument {
+  const board = emptyBoard(input);
   const sourceName = input.sourceName?.trim();
   return {
     schemaVersion: PANEL_SCHEMA_VERSION,
@@ -83,7 +92,7 @@ export function emptyPanelDocument(input: CabinetInput): PanelDocument {
 }
 
 export function cabinetSize(document: PanelDocument): { rows: number; modules: number; fields: number } {
-  const board = document.boards[0];
+  const board = activeBoard(document);
   if (!board) return { rows: 1, modules: 12, fields: 1 };
   const fields = board.sections.length || 1;
   const first = board.sections[0];
@@ -105,7 +114,7 @@ export function resizeCabinet(
   modules: number,
   fields: number,
 ): { ok: true; document: PanelDocument } | { ok: false; document: PanelDocument; message: string } {
-  const board = document.boards[0];
+  const board = activeBoard(document);
   if (!board) return { ok: false, document, message: 'אין לוח' };
   const nextFields = clamp(fields, 1, 4);
   const nextRows = clamp(rows, 1, 8);
@@ -130,7 +139,7 @@ export function resizeCabinet(
     return { ok: false, document, message: `${lost.tag} לא נכנס בארון החדש. הזיזו אותו לפני הקטנה.` };
   }
   const nextBoard: PanelBoard = { ...board, sections, rails };
-  return { ok: true, document: { ...document, boards: [nextBoard] } };
+  return { ok: true, document: { ...document, boards: document.boards.map((item) => (item.id === board.id ? nextBoard : item)) } };
 }
 
 /** A saved copy with fresh ids so it does not overwrite the source board. */
@@ -139,6 +148,7 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
   const deviceMap = new Map<string, string>();
   const sourceMap = new Map<string, string>();
   const circuitMap = new Map<string, string>();
+  const boardMap = new Map(raw.boards.map((board) => [board.id, newId('panel')]));
   raw.sources.forEach((source) => sourceMap.set(source.id, newId('src')));
   const boards = raw.boards.map((board) => {
     const sectionMap = new Map(board.sections.map((section) => [section.id, newId('section')]));
@@ -147,7 +157,8 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
     board.circuits.forEach((circuit) => circuitMap.set(circuit.id, newId('cir')));
     return {
       ...board,
-      id: newId('panel'),
+      id: boardMap.get(board.id)!,
+      fedFromBoardId: board.fedFromBoardId ? boardMap.get(board.fedFromBoardId) ?? null : board.fedFromBoardId,
       sections: board.sections.map((section) => ({ ...section, id: sectionMap.get(section.id)! })),
       rails: board.rails.map((rail) => ({ ...rail, id: railMap.get(rail.id)!, sectionId: sectionMap.get(rail.sectionId) ?? rail.sectionId })),
       devices: board.devices.map((device) => ({
@@ -171,6 +182,7 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
     ...raw,
     id: newId('board'),
     name: title,
+    activeBoardId: raw.activeBoardId ? boardMap.get(raw.activeBoardId) ?? null : raw.activeBoardId,
     boards: boards.map((board) => ({ ...board, name: title })),
   };
 }

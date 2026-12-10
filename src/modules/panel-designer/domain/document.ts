@@ -22,7 +22,10 @@ export function cloneDocument(document: PanelDocument): PanelDocument {
 }
 
 export function activeBoard(document: PanelDocument): PanelBoard {
-  const board = document.boards[0];
+  const selected = document.activeBoardId
+    ? document.boards.find((board) => board.id === document.activeBoardId)
+    : undefined;
+  const board = selected ?? document.boards[0];
   if (!board) throw new Error('panel_document_has_no_board');
   return board;
 }
@@ -125,9 +128,10 @@ export function deviceLabel(device: PanelDevice): string {
   return `${device.tag} ${device.poles}P ${curve}${amps}${residual}${description}`.replace(/\s+/g, ' ').trim();
 }
 
-export function boqLines(document: PanelDocument): BoqLine[] {
+export function boqLines(document: PanelDocument, boardId?: string): BoqLine[] {
   const grouped = new Map<string, BoqLine>();
-  for (const board of document.boards) {
+  const boards = boardId ? document.boards.filter((board) => board.id === boardId) : document.boards;
+  for (const board of boards) {
     for (const device of board.devices) {
       const key = [
         equipmentLabel(device),

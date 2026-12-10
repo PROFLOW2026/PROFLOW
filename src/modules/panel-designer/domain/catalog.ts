@@ -1,13 +1,19 @@
 import type { PanelDevice } from './types';
 
-/** Generic families for the working catalog. Not manufacturer models. */
+/**
+ * Generic families. A composed item is not a verified commercial model.
+ * Manufacturer catalogs can be added later beside these ranges.
+ */
 export type DeviceFamily =
   | 'mcb'
   | 'main'
+  | 'isolator'
+  | 'mccb'
   | 'rcd'
   | 'rcbo'
   | 'contactor'
   | 'relay'
+  | 'step'
   | 'timer'
   | 'selector'
   | 'indicator'
@@ -24,6 +30,9 @@ export interface CatalogItem {
   readonly amps: number | null;
   readonly curve: string | null;
   readonly residualMa: number | null;
+  readonly kiloAmps: number | null;
+  /** Always generic until a manufacturer record is verified. */
+  readonly verifiedModel: false;
 }
 
 export interface CatalogFields {
@@ -35,70 +44,294 @@ export interface CatalogFields {
   readonly circuit: boolean;
 }
 
+const FAMILIES: readonly DeviceFamily[] = [
+  'mcb', 'main', 'isolator', 'mccb', 'rcd', 'rcbo', 'contactor', 'relay', 'step', 'timer', 'selector', 'indicator', 'spd', 'terminal',
+];
+
 const FIELDS: Record<DeviceFamily, CatalogFields> = {
   mcb: { amps: true, poles: true, curve: true, breaking: true, residual: false, circuit: true },
-  main: { amps: true, poles: true, curve: true, breaking: true, residual: false, circuit: false },
+  main: { amps: true, poles: true, curve: false, breaking: true, residual: false, circuit: false },
+  isolator: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: false },
+  mccb: { amps: true, poles: true, curve: false, breaking: true, residual: false, circuit: true },
   rcd: { amps: true, poles: true, curve: false, breaking: false, residual: true, circuit: false },
   rcbo: { amps: true, poles: true, curve: true, breaking: true, residual: true, circuit: true },
   contactor: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
   relay: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  step: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: true },
   timer: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: true },
-  selector: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: false },
+  selector: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: false },
   indicator: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: false },
   spd: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: false },
   terminal: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: false },
 };
 
-export const CATALOG: readonly CatalogItem[] = [
-  item('mcb-1-c10', 'mcb', 'מא״זים', 'מא״ז חד־קוטבי C10', 1, 10, 'C', null),
-  item('mcb-1-c16', 'mcb', 'מא״זים', 'מא״ז חד־קוטבי C16', 1, 16, 'C', null),
-  item('mcb-1-c20', 'mcb', 'מא״זים', 'מא״ז חד־קוטבי C20', 1, 20, 'C', null),
-  item('mcb-1-c25', 'mcb', 'מא״זים', 'מא״ז חד־קוטבי C25', 1, 25, 'C', null),
-  item('mcb-1-c32', 'mcb', 'מא״זים', 'מא״ז חד־קוטבי C32', 1, 32, 'C', null),
-  item('mcb-3-c16', 'mcb', 'מא״זים', 'מא״ז תלת־קוטבי C16', 3, 16, 'C', null),
-  item('mcb-3-c25', 'mcb', 'מא״זים', 'מא״ז תלת־קוטבי C25', 3, 25, 'C', null),
-  item('mcb-3-c32', 'mcb', 'מא״זים', 'מא״ז תלת־קוטבי C32', 3, 32, 'C', null),
-  item('main-3-40', 'main', 'מפסקים ראשיים', 'מפסק ראשי 3P 40A', 3, 40, null, null),
-  item('main-3-63', 'main', 'מפסקים ראשיים', 'מפסק ראשי 3P 63A', 3, 63, null, null),
-  item('rcd-2-40-30', 'rcd', 'מפסקי מגן', 'מפסק מגן 2P 40A 30mA', 2, 40, null, 30),
-  item('rcd-4-40-30', 'rcd', 'מפסקי מגן', 'מפסק מגן 4P 40A 30mA', 4, 40, null, 30),
-  item('rcd-4-63-30', 'rcd', 'מפסקי מגן', 'מפסק מגן 4P 63A 30mA', 4, 63, null, 30),
-  item('rcd-4-40-300', 'rcd', 'מפסקי מגן', 'מפסק מגן 4P 40A 300mA', 4, 40, null, 300),
-  item('rcbo-1-c16-30', 'rcbo', 'מפסקים משולבים', 'מפסק משולב C16 30mA', 1, 16, 'C', 30),
-  item('rcbo-1-c20-30', 'rcbo', 'מפסקים משולבים', 'מפסק משולב C20 30mA', 1, 20, 'C', 30),
-  item('contactor-2-25', 'contactor', 'מגען וממסר', 'מגען 2P 25A', 2, 25, null, null),
-  item('contactor-4-40', 'contactor', 'מגען וממסר', 'מגען 4P 40A', 4, 40, null, null),
-  item('relay-1', 'relay', 'מגען וממסר', 'ממסר', 1, null, null, null),
-  item('timer-1', 'timer', 'בקרה', 'שעון', 1, null, null, null),
-  item('selector-1', 'selector', 'בקרה', 'בורר', 1, null, null, null),
-  item('indicator-1', 'indicator', 'חיווי', 'נורת חיווי', 1, null, null, null),
-  item('spd-4', 'spd', 'הגנות', 'מגן מתח יתר', 4, null, null, null),
-  item('terminal-1', 'terminal', 'מהדקים', 'מהדק', 1, null, null, null),
-];
+const FAMILY_NAME: Record<DeviceFamily, string> = {
+  mcb: 'מא״ז',
+  main: 'מפסק ראשי',
+  isolator: 'מנתק',
+  mccb: 'מפסק יצוק',
+  rcd: 'מפסק מגן',
+  rcbo: 'מפסק משולב',
+  contactor: 'מגען',
+  relay: 'ממסר',
+  step: 'ממסר צעד',
+  timer: 'שעון',
+  selector: 'בורר',
+  indicator: 'נורת חיווי',
+  spd: 'מגן מתח יתר',
+  terminal: 'מהדק',
+};
 
-function item(
-  id: string,
-  family: DeviceFamily,
-  category: string,
-  name: string,
-  poles: number,
-  amps: number | null,
-  curve: string | null,
-  residualMa: number | null,
-): CatalogItem {
-  return { id, family, category, name, poles, widthModules: Math.max(1, poles), amps, curve, residualMa };
-}
+const CATEGORY: Record<DeviceFamily, string> = {
+  mcb: 'מא״זים',
+  main: 'מפסקים ראשיים',
+  isolator: 'מנתקים',
+  mccb: 'מפסקים יצוקים',
+  rcd: 'מפסקי מגן',
+  rcbo: 'מפסקים משולבים',
+  contactor: 'מגענים',
+  relay: 'ממסרים',
+  step: 'ממסרים',
+  timer: 'שעונים',
+  selector: 'בוררים',
+  indicator: 'אביזרי פיקוד והגנה',
+  spd: 'אביזרי פיקוד והגנה',
+  terminal: 'מהדקים ופסי צבירה',
+};
 
-export function catalogById(id: string): CatalogItem | undefined {
-  return CATALOG.find((entry) => entry.id === id);
-}
+/** Common modular ratings. Not a manufacturer range and not a certified selection table. */
+export const CATALOG_AMPS: Record<DeviceFamily, readonly number[]> = {
+  mcb: [2, 4, 6, 10, 16, 20, 25, 32, 40, 50, 63],
+  main: [25, 32, 40, 50, 63, 80, 100, 125],
+  isolator: [20, 32, 40, 63, 80, 100, 125],
+  mccb: [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 400, 630],
+  rcd: [25, 40, 63, 80, 100],
+  rcbo: [6, 10, 16, 20, 25, 32, 40, 50, 63],
+  contactor: [9, 12, 18, 25, 32, 40, 63, 80],
+  relay: [],
+  step: [],
+  timer: [],
+  selector: [],
+  indicator: [],
+  spd: [],
+  terminal: [32, 63, 125],
+};
 
-export function catalogCategories(): readonly string[] {
-  return [...new Set(CATALOG.map((entry) => entry.category))];
-}
+export const CATALOG_POLES: Record<DeviceFamily, readonly number[]> = {
+  mcb: [1, 2, 3, 4],
+  main: [1, 2, 3, 4],
+  isolator: [1, 2, 3, 4],
+  mccb: [3, 4],
+  rcd: [2, 4],
+  rcbo: [1, 2, 3, 4],
+  contactor: [2, 3, 4],
+  relay: [1, 2, 4],
+  step: [1],
+  timer: [1, 2],
+  selector: [1, 3],
+  indicator: [1],
+  spd: [1, 2, 3, 4],
+  terminal: [1],
+};
+
+export const CATALOG_CURVES: Record<DeviceFamily, readonly string[]> = {
+  mcb: ['B', 'C', 'D', 'K'],
+  main: [],
+  isolator: [],
+  mccb: [],
+  rcd: [],
+  rcbo: ['B', 'C', 'D'],
+  contactor: [],
+  relay: [],
+  step: [],
+  timer: [],
+  selector: [],
+  indicator: [],
+  spd: [],
+  terminal: [],
+};
+
+export const CATALOG_RESIDUAL: Record<DeviceFamily, readonly number[]> = {
+  mcb: [],
+  main: [],
+  isolator: [],
+  mccb: [],
+  rcd: [10, 30, 100, 300, 500],
+  rcbo: [10, 30, 100, 300],
+  contactor: [],
+  relay: [],
+  step: [],
+  timer: [],
+  selector: [],
+  indicator: [],
+  spd: [],
+  terminal: [],
+};
+
+export const CATALOG_KA: Record<DeviceFamily, readonly number[]> = {
+  mcb: [6, 10],
+  main: [6, 10, 15],
+  isolator: [],
+  mccb: [25, 36, 50],
+  rcd: [],
+  rcbo: [6, 10],
+  contactor: [],
+  relay: [],
+  step: [],
+  timer: [],
+  selector: [],
+  indicator: [],
+  spd: [],
+  terminal: [],
+};
 
 export function catalogFields(family: DeviceFamily): CatalogFields {
   return FIELDS[family];
+}
+
+export function familyName(family: DeviceFamily): string {
+  return FAMILY_NAME[family];
+}
+
+export function catalogCategories(): readonly string[] {
+  return [...new Set(FAMILIES.map((family) => CATEGORY[family]))];
+}
+
+export function catalogFamilies(): readonly { family: DeviceFamily; category: string }[] {
+  return FAMILIES.map((family) => ({ family, category: CATEGORY[family] }));
+}
+
+function widthFor(family: DeviceFamily, poles: number): number {
+  return Math.max(1, family === 'indicator' ? 1 : poles);
+}
+
+export function composeCatalogItem(input: {
+  family: DeviceFamily;
+  poles?: number;
+  amps?: number | null;
+  curve?: string | null;
+  residualMa?: number | null;
+  kiloAmps?: number | null;
+}): CatalogItem {
+  const fields = FIELDS[input.family];
+  const poles = CATALOG_POLES[input.family].includes(input.poles ?? 0)
+    ? input.poles!
+    : CATALOG_POLES[input.family][0] ?? 1;
+  const amps = fields.amps ? input.amps ?? CATALOG_AMPS[input.family][0] ?? null : null;
+  const curve = fields.curve ? (input.curve ?? CATALOG_CURVES[input.family][0] ?? null) : null;
+  const residualMa = fields.residual ? input.residualMa ?? CATALOG_RESIDUAL[input.family][0] ?? null : null;
+  const kiloAmps = fields.breaking ? input.kiloAmps ?? CATALOG_KA[input.family][0] ?? null : null;
+  const id = catalogId({ family: input.family, poles, curve, amps, residualMa });
+  const bits = [FAMILY_NAME[input.family], `${poles}P`];
+  if (curve) bits.push(curve);
+  if (amps != null) bits.push(`${amps}A`);
+  if (residualMa != null) bits.push(`${residualMa}mA`);
+  if (kiloAmps != null) bits.push(`${kiloAmps}kA`);
+  return {
+    id,
+    family: input.family,
+    category: CATEGORY[input.family],
+    name: `${bits.join(' ')} · גנרי`,
+    poles,
+    widthModules: widthFor(input.family, poles),
+    amps,
+    curve,
+    residualMa,
+    kiloAmps,
+    verifiedModel: false,
+  };
+}
+
+/** Stable id. Legacy boards keep ids such as `mcb-1-c10` and `rcd-4-40-30`. */
+export function catalogId(input: {
+  family: DeviceFamily;
+  poles: number;
+  curve?: string | null;
+  amps?: number | null;
+  residualMa?: number | null;
+}): string {
+  if (input.curve && input.amps != null) {
+    const base = `${input.family}-${input.poles}-${input.curve.toLowerCase()}${input.amps}`;
+    return input.residualMa != null ? `${base}-${input.residualMa}` : base;
+  }
+  if (input.amps != null) {
+    return input.residualMa != null
+      ? `${input.family}-${input.poles}-${input.amps}-${input.residualMa}`
+      : `${input.family}-${input.poles}-${input.amps}`;
+  }
+  return `${input.family}-${input.poles}`;
+}
+
+function parseCatalogId(id: string): CatalogItem | undefined {
+  const parts = id.split('-');
+  const family = parts[0] as DeviceFamily;
+  if (!FAMILIES.includes(family)) return undefined;
+  const poles = Number(parts[1]);
+  if (!Number.isFinite(poles) || poles < 1) return undefined;
+  let curve: string | null = null;
+  let amps: number | null = null;
+  let residualMa: number | null = null;
+  const rated = parts[2];
+  if (rated && /^[bcdk]\d+$/i.test(rated)) {
+    curve = rated[0]!.toUpperCase();
+    amps = Number(rated.slice(1));
+    if (parts[3] && /^\d+$/.test(parts[3])) residualMa = Number(parts[3]);
+  } else if (rated && /^\d+$/.test(rated)) {
+    amps = Number(rated);
+    if (parts[3] && /^\d+$/.test(parts[3])) residualMa = Number(parts[3]);
+  }
+  return composeCatalogItem({ family, poles, amps, curve, residualMa });
+}
+
+function preset(family: DeviceFamily, poles: number, amps: number | null = null, curve: string | null = null, residualMa: number | null = null): CatalogItem {
+  return composeCatalogItem({ family, poles, amps, curve, residualMa });
+}
+
+/** Shortcuts shown as cards. Any other rating is composed by the picker, not missing from the library. */
+export const CATALOG: readonly CatalogItem[] = [
+  preset('mcb', 1, 6, 'C'),
+  preset('mcb', 1, 10, 'C'),
+  preset('mcb', 1, 16, 'C'),
+  preset('mcb', 1, 16, 'B'),
+  preset('mcb', 1, 20, 'C'),
+  preset('mcb', 1, 25, 'C'),
+  preset('mcb', 1, 32, 'C'),
+  preset('mcb', 1, 40, 'C'),
+  preset('mcb', 1, 63, 'C'),
+  preset('mcb', 3, 16, 'C'),
+  preset('mcb', 3, 25, 'C'),
+  preset('mcb', 3, 32, 'C'),
+  preset('mcb', 3, 40, 'C'),
+  preset('mcb', 3, 63, 'C'),
+  preset('main', 3, 40),
+  preset('main', 3, 63),
+  preset('main', 3, 100),
+  preset('main', 4, 63),
+  preset('isolator', 3, 63),
+  preset('isolator', 4, 125),
+  preset('mccb', 3, 100),
+  preset('mccb', 3, 250),
+  preset('rcd', 2, 40, null, 30),
+  preset('rcd', 4, 40, null, 30),
+  preset('rcd', 4, 63, null, 30),
+  preset('rcd', 4, 40, null, 300),
+  preset('rcbo', 1, 16, 'C', 30),
+  preset('rcbo', 1, 20, 'C', 30),
+  preset('rcbo', 3, 32, 'C', 30),
+  preset('contactor', 2, 25),
+  preset('contactor', 4, 40),
+  preset('relay', 1),
+  preset('step', 1),
+  preset('timer', 1),
+  preset('selector', 1),
+  preset('selector', 3),
+  preset('indicator', 1),
+  preset('spd', 4),
+  preset('terminal', 1, 63),
+];
+
+export function catalogById(id: string): CatalogItem | undefined {
+  return CATALOG.find((entry) => entry.id === id) ?? parseCatalogId(id);
 }
 
 export function familyOf(device: Pick<PanelDevice, 'libraryItemId' | 'poles' | 'rating'>): DeviceFamily {
@@ -107,33 +340,18 @@ export function familyOf(device: Pick<PanelDevice, 'libraryItemId' | 'poles' | '
   const id = (device.libraryItemId ?? '').toLowerCase();
   if (id.includes('rcbo') || (device.rating.residualMa != null && device.rating.curve)) return 'rcbo';
   if (id.includes('rcd') || device.rating.residualMa != null) return 'rcd';
+  if (id.includes('mccb') || id.includes('mould') || id.includes('mold')) return 'mccb';
+  if (id.includes('isolat') || id.includes('2psw')) return 'isolator';
   if (id.includes('spd') || id.includes('surge')) return 'spd';
   if (id.includes('contactor') || id.includes('contctor')) return 'contactor';
+  if (id.startsWith('step') || id.includes('steprelay')) return 'step';
   if (id.includes('relay')) return 'relay';
   if (id.includes('timer') || id.includes('clock')) return 'timer';
-  if (id.includes('terminal')) return 'terminal';
-  if (id.includes('indicator') || id.includes('lamp')) return 'indicator';
-  if (id.includes('selector')) return 'selector';
+  if (id.includes('terminal') || id === 'dot') return 'terminal';
+  if (id.includes('indicator') || id.includes('lamp') || id.includes('phaseled')) return 'indicator';
+  if (id.includes('selector') || id.includes('changeover')) return 'selector';
   if (id.includes('breaker') || device.rating.description.includes('ראשי')) return 'main';
   return 'mcb';
-}
-
-const FAMILY_NAME: Record<DeviceFamily, string> = {
-  mcb: 'מא״ז',
-  main: 'מפסק ראשי',
-  rcd: 'מפסק מגן',
-  rcbo: 'מפסק משולב',
-  contactor: 'מגען',
-  relay: 'ממסר',
-  timer: 'שעון',
-  selector: 'בורר',
-  indicator: 'נורת חיווי',
-  spd: 'מגן מתח יתר',
-  terminal: 'מהדק',
-};
-
-export function familyName(family: DeviceFamily): string {
-  return FAMILY_NAME[family];
 }
 
 /** Equipment description from the live rating, never from a raw block name or a circuit title. */

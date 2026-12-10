@@ -19,15 +19,12 @@ export function fittedFrontMetrics(
     return { modulePx: FRONT_MODULE_PX * factor, railPx: FRONT_RAIL_PX * factor };
   }
   const innerW = Math.max(1, box.width - FRONT_PAD);
-  const widthFit = innerW / safeModules;
-  let modulePx = Math.min(FRONT_MODULE_PX, widthFit) * factor;
-  if (factor <= 1) modulePx = Math.min(modulePx, widthFit);
-  let railPx = FRONT_RAIL_PX * factor;
+  const widthScale = innerW / (safeModules * FRONT_MODULE_PX);
+  let fitScale = Math.min(1, widthScale);
   if (box.height >= 80) {
-    const heightFit = (Math.max(1, box.height - FRONT_PAD) - safeRails * FRONT_RAIL_CHROME) / safeRails;
-    const fittedRail = Math.max(40, heightFit);
-    railPx = Math.min(FRONT_RAIL_PX, fittedRail) * factor;
-    if (factor <= 1) railPx = Math.min(railPx, fittedRail);
+    const innerH = Math.max(1, box.height - FRONT_PAD - safeRails * FRONT_RAIL_CHROME);
+    fitScale = Math.min(fitScale, innerH / (safeRails * FRONT_RAIL_PX));
   }
-  return { modulePx, railPx };
+  const scale = Math.max(0.05, fitScale) * factor;
+  return { modulePx: FRONT_MODULE_PX * scale, railPx: FRONT_RAIL_PX * scale };
 }

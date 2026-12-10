@@ -10,7 +10,7 @@ export interface DrawPoint {
   readonly y: number;
 }
 
-export type DrawMark =
+type DrawShape =
   | { t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; sw?: number; rx?: number; dash?: boolean }
   | { t: 'line'; x1: number; y1: number; x2: number; y2: number; sw?: number; dash?: boolean }
   | { t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number }
@@ -18,6 +18,9 @@ export type DrawMark =
   | { t: 'symbol'; name: string; x: number; y: number; w: number; h: number }
   | { t: 'text'; x: number; y: number; text: string; size: number; anchor: 'start' | 'middle' | 'end' }
   | { t: 'gap'; x: number; y: number; w: number; h: number; text: string };
+
+/** Sheet frame and title block stay on the printed page. The editor drops `chrome` marks. */
+export type DrawMark = DrawShape & { readonly chrome?: boolean };
 
 export interface SheetHit {
   readonly id: string;
@@ -79,7 +82,12 @@ export function drawingGaps(document: PanelDocument): string[] {
   });
   if (missingRating.length > 0) gaps.push(countDevices(missingRating.length, 'אביזרים בלי דירוג', 'אביזר אחד בלי דירוג'));
   const missingSymbol = board.devices.filter((device) => symbolNameFor(familyOf(device), device.poles) == null);
-  if (missingSymbol.length > 0) gaps.push(countDevices(missingSymbol.length, 'אביזרים בלי סמל', 'אביזר אחד בלי סמל'));
+  if (missingSymbol.length > 0) {
+    const rcboOnly = missingSymbol.every((device) => familyOf(device) === 'rcbo');
+    gaps.push(rcboOnly
+      ? 'אין בלוק RCBO בקובץ 3031-SW. לא הורכב סמל חלופי.'
+      : countDevices(missingSymbol.length, 'אביזרים בלי סמל', 'אביזר אחד בלי סמל'));
+  }
   const unverified = board.devices.filter((device) => {
     const name = symbolNameFor(familyOf(device), device.poles);
     return name != null && !symbolGeometry(name)?.terminals;
@@ -97,13 +105,18 @@ export function drawingContext(companyName: string, date = new Date().toLocaleDa
   return { companyName: companyName.trim() || 'הארגון', date };
 }
 
-/** One extracted block per family. Ratings are drawn as text, never taken from the block name. */
+/**
+ * One extracted block per family. Ratings are drawn as text, never taken from the block name.
+ * 3031-SW has no RCBO block (`mafsekMemuna` is a single path, not a device). Do not substitute an RCD or an MCB.
+ */
 export function symbolNameFor(family: DeviceFamily, poles: number): string | null {
+  if (family === 'rcbo') return null;
   if (family === 'mcb') return poles >= 3 ? '3X16A' : '1X16A';
-  if (family === 'main') return poles >= 4 ? '4PBreaker' : poles === 2 ? '2Pmccb' : '3PBreaker';
+  if (family === 'main' || family === 'mccb') return poles >= 4 ? '4PBreaker' : poles === 2 ? '2Pmccb' : '3PBreaker';
+  if (family === 'isolator') return poles === 2 ? '2PSW' : null;
   if (family === 'rcd') return poles <= 2 ? '1PRCD' : '3PRCD';
   if (family === 'contactor') return 'contctor';
-  if (family === 'relay') return 'stepRelay';
+  if (family === 'relay' || family === 'step') return 'stepRelay';
   if (family === 'timer') return 'timer';
   if (family === 'selector') return poles >= 3 ? '3Pchangeover' : '1Pchangeover';
   if (family === 'indicator') return 'phaseLED';
@@ -317,6 +330,55 @@ export function pageToSvg(page: DrawnPage): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${page.width}" height="${page.height}" viewBox="0 0 ${page.width} ${page.height}" font-family="Arial, 'Noto Sans Hebrew', sans-serif">${body}</svg>`;
 }
 
+/** Editor view of a sheet: the drawing only, cropped to its ink, without the frame or title block. */
+export function focusDrawing(page: DrawnPage): DrawnPage {
+  const marks = page.marks.filter((mark) => !mark.chrome);
+  if (marks.length === 0) return { ...page, marks, hits: page.hits };
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  const include = (x: number, y: number, w = 0, h = 0) => {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + w);
+    maxY = Math.max(maxY, y + h);
+  };
+  for (const mark of marks) {
+    if (mark.t === 'rect' || mark.t === 'symbol' || mark.t === 'gap') include(mark.x, mark.y, mark.w, mark.h);
+    else if (mark.t === 'line') {
+      include(Math.min(mark.x1, mark.x2), Math.min(mark.y1, mark.y2));
+      include(Math.max(mark.x1, mark.x2), Math.max(mark.y1, mark.y2));
+    } else if (mark.t === 'circle') include(mark.cx - mark.r, mark.cy - mark.r, mark.r * 2, mark.r * 2);
+    else if (mark.t === 'text') {
+      const w = Math.max(8, mark.text.length * mark.size * 0.62);
+      const x = mark.anchor === 'middle' ? mark.x - w / 2 : mark.anchor === 'start' ? mark.x : mark.x - w;
+      include(x, mark.y - mark.size, w, mark.size + 2);
+    }
+  }
+  const pad = 16;
+  const originX = minX - pad;
+  const originY = minY - pad;
+  const width = Math.max(40, maxX - minX + pad * 2);
+  const height = Math.max(40, maxY - minY + pad * 2);
+  const shift = (value: number, origin: number) => value - origin;
+  const moved = marks.map((mark): DrawMark => {
+    if (mark.t === 'rect' || mark.t === 'symbol' || mark.t === 'gap') return { ...mark, x: shift(mark.x, originX), y: shift(mark.y, originY) };
+    if (mark.t === 'line') {
+      return { ...mark, x1: shift(mark.x1, originX), y1: shift(mark.y1, originY), x2: shift(mark.x2, originX), y2: shift(mark.y2, originY) };
+    }
+    if (mark.t === 'circle') return { ...mark, cx: shift(mark.cx, originX), cy: shift(mark.cy, originY) };
+    if (mark.t === 'text') return { ...mark, x: shift(mark.x, originX), y: shift(mark.y, originY) };
+    return mark;
+  });
+  return {
+    width,
+    height,
+    marks: moved,
+    hits: page.hits.map((hit) => ({ ...hit, x: shift(hit.x, originX), y: shift(hit.y, originY) })),
+  };
+}
+
 function markToSvg(mark: DrawMark): string {
   if (mark.t === 'rect') {
     const dash = mark.dash ? ' stroke-dasharray="4 3"' : '';
@@ -356,7 +418,7 @@ function frame(pageWidth: number, pageHeight: number, meta: {
 }): DrawMark[] {
   const top = pageHeight - 108;
   const right = pageWidth - 30;
-  return [
+  const marks: DrawMark[] = [
     { t: 'rect', x: 16, y: 16, w: pageWidth - 32, h: pageHeight - 32, fill: PAPER, stroke: INK, sw: 1.6 },
     { t: 'rect', x: 20, y: 20, w: pageWidth - 40, h: pageHeight - 40, fill: 'none', stroke: INK, sw: 0.6 },
     { t: 'line', x1: 20, y1: top, x2: pageWidth - 20, y2: top, sw: 1.1 },
@@ -371,6 +433,7 @@ function frame(pageWidth: number, pageHeight: number, meta: {
     { t: 'text', x: pageWidth * 0.44, y: top + 70, text: `גיליון ${meta.sheet} מתוך ${meta.sheets}`, size: 11, anchor: 'end' },
     { t: 'text', x: pageWidth * 0.44, y: top + 86, text: `אימות ${STATUS}`, size: 11, anchor: 'end' },
   ];
+  return marks.map((mark) => ({ ...mark, chrome: true }));
 }
 
 function metaOf(document: PanelDocument, context: DrawingContext, title: string, sheet: number, sheets: number) {
@@ -548,6 +611,7 @@ function drawSldPage(
     text: 'הקו מגיע לקצה הסמל שחולץ. מיקום ההדק לא אומת מול יצרן.',
     size: 11,
     anchor: 'end',
+    chrome: true,
   });
   const hits: SheetHit[] = [];
   const anchor = new Map<string, { top: DrawPoint; bottom: DrawPoint; verified: boolean }>();
@@ -572,7 +636,7 @@ function drawSldPage(
     const geom = name ? symbolGeometry(name) : null;
     const box = { x: x + 4, y, w: symW, h: symH };
     if (!geom || !name) {
-      marks.push({ t: 'gap', x: box.x, y: box.y, w: box.w, h: box.h, text: 'סמל חסר' });
+      marks.push({ t: 'gap', x: box.x, y: box.y, w: box.w, h: box.h, text: family === 'rcbo' ? 'סמל RCBO חסר' : 'סמל חסר' });
       anchor.set(node.id, {
         top: { x: box.x + box.w / 2, y: box.y },
         bottom: { x: box.x + box.w / 2, y: box.y + box.h },
@@ -642,7 +706,7 @@ function drawSldPage(
   }
   const busParents = [...children.entries()].filter(([, kids]) => kids.filter((id) => ids.has(id)).length > 1);
   if (busParents.length > 0) {
-    marks.push({ t: 'text', x: pageWidth - 36, y: 72, text: 'פס צבירה', size: 11, anchor: 'end' });
+    marks.push({ t: 'text', x: pageWidth - 36, y: 72, text: 'פס צבירה', size: 11, anchor: 'end', chrome: true });
   }
   if (document.showCircuitLabels !== false && sheet === sheets) {
     const circuits = board.circuits.filter((circuit) => circuit.name || circuit.description || circuit.cable?.trim());
@@ -652,11 +716,11 @@ function drawSldPage(
     const tableTop = titleTop - 16 - circuits.length * 12;
     if (circuits.length > 0 && circuits.length <= 10 && tableTop > lowest + 16) {
       let y = tableTop;
-      marks.push({ t: 'text', x: pageWidth - 36, y, text: 'מעגלים', size: 11, anchor: 'end' });
+      marks.push({ t: 'text', x: pageWidth - 36, y, text: 'מעגלים', size: 11, anchor: 'end', chrome: true });
       for (const circuit of circuits) {
         y += 12;
         const bits = [circuit.name, circuit.description, circuit.cable?.trim()].filter(Boolean).join(' · ');
-        marks.push({ t: 'text', x: pageWidth - 36, y, text: bits, size: 10, anchor: 'end' });
+        marks.push({ t: 'text', x: pageWidth - 36, y, text: bits, size: 10, anchor: 'end', chrome: true });
       }
     }
   }
@@ -693,7 +757,7 @@ function unfedGrid(
     const name = symbolNameFor(family, device.poles);
     const geom = name ? symbolGeometry(name) : null;
     const sym = { x, y, w: Math.min(48, colW * 0.5), h: 64 };
-    if (!geom || !name) marks.push({ t: 'gap', x: sym.x, y: sym.y, w: sym.w, h: sym.h, text: 'סמל חסר' });
+    if (!geom || !name) marks.push({ t: 'gap', x: sym.x, y: sym.y, w: sym.w, h: sym.h, text: family === 'rcbo' ? 'סמל RCBO חסר' : 'סמל חסר' });
     else marks.push({ t: 'symbol', name, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
     const circuit = board.circuits.find((item) => item.id === device.circuitId);
     const rating = [device.tag, `${device.poles}P`, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');

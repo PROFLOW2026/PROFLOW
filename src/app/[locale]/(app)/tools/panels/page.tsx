@@ -23,7 +23,7 @@ export default async function PanelDesignerPage() {
   });
   if (!gate) notFound();
   return (
-    <main className="min-w-0 overflow-x-hidden p-4">
+    <main className="min-w-0 overflow-x-hidden">
       <PanelDesignerWorkspace companyName={gate.companyName} />
     </main>
   );

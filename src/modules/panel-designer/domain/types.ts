@@ -78,6 +78,17 @@ export interface FeedLink {
   readonly fromKind: 'source' | 'device';
   readonly toDeviceId: string;
   readonly role: LinkRole;
+  /** A template proposal. It is not a verified terminal connection. */
+  readonly draft?: boolean;
+}
+
+export interface ControlSheetRef {
+  readonly id: string;
+  readonly templateId: string;
+  readonly title: string;
+  readonly circuitId: string;
+  readonly draft: true;
+  readonly sourceNote: string;
 }
 
 export interface PanelBoard {
@@ -90,6 +101,12 @@ export interface PanelBoard {
   readonly devices: readonly PanelDevice[];
   readonly circuits: readonly PanelCircuit[];
   readonly links: readonly FeedLink[];
+  readonly location?: string | null;
+  readonly drawingNumber?: string | null;
+  readonly revision?: string | null;
+  /** Explicit supply from another board in this document. Position never sets this. */
+  readonly fedFromBoardId?: string | null;
+  readonly sheets?: readonly ControlSheetRef[];
 }
 
 export interface PanelDocument {
@@ -109,6 +126,8 @@ export interface PanelDocument {
   readonly sheetSize?: 'A4' | 'A3' | 'A2' | null;
   readonly sheetOrientation?: 'landscape' | 'portrait' | null;
   readonly showCircuitLabels?: boolean | null;
+  /** Missing on older documents. Those keep editing the first board. */
+  readonly activeBoardId?: string | null;
 }
 
 export interface StructuralIssue {

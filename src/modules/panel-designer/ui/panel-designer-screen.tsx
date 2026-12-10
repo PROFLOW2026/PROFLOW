@@ -14,13 +14,24 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   CATALOG,
+  catalogById,
   catalogCategories,
+  catalogFamilies,
   catalogFields,
+  CATALOG_AMPS,
+  CATALOG_CURVES,
+  CATALOG_KA,
+  CATALOG_POLES,
+  CATALOG_RESIDUAL,
+  composeCatalogItem,
   equipmentLabel,
   familyOf,
   type CatalogItem,
+  type DeviceFamily,
 } from '../domain/catalog';
-import { cabinetSize, resizeCabinet } from '../domain/cabinet';
+import { boardKindLabel, boardKinds, cabinetSize, resizeCabinet } from '../domain/cabinet';
+import { applyComposition, applyControlTemplate, controlSheetViews, controlTemplates, type TemplatePart } from '../domain/control-templates';
+import { addEmptyBoard, deleteBoard, duplicateBoard, duplicateTypical, feedTree, renameActiveBoard, selectBoard, setBoardFeed, updateActiveBoard } from '../domain/multi-board';
 import {
   activeBoard,
   addCircuit,
@@ -70,6 +81,7 @@ const VIEWS: readonly { id: View; label: string }[] = [
 
 const RECENT_KEY = 'exlfy.panel-designer.recent';
 const FAVORITE_KEY = 'exlfy.panel-designer.favorites';
+const PERSONAL_KEY = 'exlfy.panel-designer.templates';
 const VIEW_KEY = 'exlfy.panel-designer.view';
 
 function readPrefs(): { catalogOpen: boolean; propertiesOpen: boolean; splitRatio: number; catalogWidth: number; propertiesWidth: number; view: View | null } {
@@ -137,7 +149,8 @@ export function PanelDesignerScreen({
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('הכל');
   const [poles, setPoles] = useState('הכל');
-  const [zoom, setZoom] = useState(1);
+  const [frontZoom, setFrontZoom] = useState(1);
+  const [sldZoom, setSldZoom] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [persisted, setPersisted] = useState(persistedInitially);
@@ -148,8 +161,18 @@ export function PanelDesignerScreen({
   const [dragDeviceId, setDragDeviceId] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => (typeof window === 'undefined' ? [] : readIds(FAVORITE_KEY)));
+  const [personalTemplates, setPersonalTemplates] = useState<{ id: string; title: string; parts: TemplatePart[] }[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem(PERSONAL_KEY) ?? '[]') as { id: string; title: string; parts: TemplatePart[] }[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [recent, setRecent] = useState<string[]>(() => (typeof window === 'undefined' ? [] : readIds(RECENT_KEY)));
   const frontRef = useRef<HTMLDivElement>(null);
+  const sldRef = useRef<HTMLDivElement>(null);
   const document = history.present;
   const board = activeBoard(document);
   const selected = board.devices.find((device) => device.id === selectedId) ?? null;
@@ -177,14 +200,21 @@ export function PanelDesignerScreen({
   }, [catalogOpen, propertiesOpen, splitRatio, catalogWidth, propertiesWidth, view]);
 
   useEffect(() => {
-    const node = frontRef.current;
-    if (!node) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      setZoom((current) => Math.max(0.6, Math.min(2.4, current + (event.deltaY < 0 ? 0.08 : -0.08))));
+    const bind = (node: HTMLElement | null, setZoom: (value: number | ((current: number) => number)) => void) => {
+      if (!node) return () => undefined;
+      const onWheel = (event: WheelEvent) => {
+        event.preventDefault();
+        setZoom((current) => Math.max(0.6, Math.min(2.4, current + (event.deltaY < 0 ? 0.08 : -0.08))));
+      };
+      node.addEventListener('wheel', onWheel, { passive: false });
+      return () => node.removeEventListener('wheel', onWheel);
     };
-    node.addEventListener('wheel', onWheel, { passive: false });
-    return () => node.removeEventListener('wheel', onWheel);
+    const stopFront = bind(frontRef.current, setFrontZoom);
+    const stopSld = bind(sldRef.current, setSldZoom);
+    return () => {
+      stopFront();
+      stopSld();
+    };
   }, [view, expanded]);
 
   useEffect(() => {
@@ -271,6 +301,7 @@ export function PanelDesignerScreen({
       amps: item.amps,
       curve: item.curve,
       residualMa: item.residualMa,
+      kiloAmps: item.kiloAmps,
       description: '',
     }, count);
     apply(result);
@@ -280,7 +311,6 @@ export function PanelDesignerScreen({
         setSelectedId(added.id);
         setSelectedIds([added.id]);
       }
-      setArmed(null);
     }
   }
 
@@ -337,8 +367,12 @@ export function PanelDesignerScreen({
     }))));
   }
 
-  function fit() {
-    setZoom(1);
+  function fitFront() {
+    setFrontZoom(1);
+  }
+
+  function fitSld() {
+    setSldZoom(1);
   }
 
   async function save() {
@@ -375,14 +409,14 @@ export function PanelDesignerScreen({
       rails={[...board.rails].sort((a, b) => a.order - b.order)}
       selectedId={selectedId}
       selectedIds={selectedIds}
-      zoom={zoom}
+      zoom={frontZoom}
       armedId={armed?.id ?? null}
       dragWidth={dragWidth}
       dragDeviceId={dragDeviceId}
       onSelect={choose}
       onSelectMany={chooseMany}
       onDropItem={(railId, moduleIndex, libraryItemId) => {
-        const item = CATALOG.find((entry) => entry.id === libraryItemId);
+        const item = catalogById(libraryItemId);
         if (item) place(item, railId, moduleIndex, 1);
       }}
       onMoveDevice={moveSelection}
@@ -397,24 +431,53 @@ export function PanelDesignerScreen({
       companyName={companyName}
       selectedId={selectedId}
       selectedIds={selectedIds}
+      zoom={sldZoom}
       onSelect={choose}
     />
   );
 
+  const frontTools = (
+    <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
+      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החזית" onClick={fitFront}>התאמה למסך</Button>
+      <span>{frontZoom === 1 ? 'כל המודולים במסך' : `זום ${Math.round(frontZoom * 100)}%`}</span>
+      <label className="flex items-center gap-1">שורות
+        <input aria-label="שורות" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.rows} id="cabinet-rows" />
+      </label>
+      <label className="flex items-center gap-1">מודולים
+        <input aria-label="מודולים" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.modules} id="cabinet-modules" />
+      </label>
+      <Button type="button" variant="secondary" size="sm" onClick={() => {
+        const rows = Number((window.document.getElementById('cabinet-rows') as HTMLInputElement | null)?.value);
+        const modules = Number((window.document.getElementById('cabinet-modules') as HTMLInputElement | null)?.value);
+        apply(resizeCabinet(document, rows, modules, size.fields));
+      }}>עדכון ארון</Button>
+      <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס אפס') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס אפס'))}>פס אפס</Button>
+      <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס הארקה'))}>פס הארקה</Button>
+    </div>
+  );
+
+  const sldTools = (
+    <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
+      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החד־קווי" onClick={fitSld}>התאמה למסך</Button>
+      <span>{sldZoom === 1 ? 'השרטוט במסך' : `זום ${Math.round(sldZoom * 100)}%`}</span>
+      {view === 'split' ? <Button type="button" variant="secondary" size="sm" onClick={() => setView('sld')}>הרחבת חד־קווי</Button> : null}
+    </div>
+  );
+
   const shell = (
     <div
-      className={`${expanded ? 'fixed inset-0 overflow-hidden bg-[var(--pf-surface)] p-3' : 'h-[calc(100dvh-6.5rem)] overflow-x-hidden overflow-y-auto lg:overflow-hidden'} flex min-h-0 min-w-0 flex-col gap-2`}
+      className={`${expanded ? 'fixed inset-0 overflow-hidden bg-[var(--pf-surface)] p-3' : 'h-auto overflow-x-hidden lg:h-[calc(100dvh-var(--pf-topbar-height)-8.5rem)] lg:overflow-hidden'} flex min-h-0 min-w-0 flex-col gap-2`}
       style={expanded ? { zIndex: 70 } : undefined}
       dir="rtl"
       data-testid="panel-designer"
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-2">
+      <header className="sticky top-0 z-20 flex min-w-0 flex-wrap items-center gap-2 bg-[var(--pf-surface)] py-1">
         {onBack ? <Button type="button" variant="secondary" size="sm" onClick={onBack}>הלוחות</Button> : null}
         <input
           aria-label="שם הלוח"
           className="min-w-0 flex-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-2 py-1 text-lg font-semibold"
-          value={document.name}
-          onChange={(event) => setHistory((state) => commitHistory(state, { ...state.present, name: event.target.value, boards: state.present.boards.map((item, index) => index === 0 ? { ...item, name: event.target.value } : item) }))}
+          value={board.name}
+          onChange={(event) => setHistory((state) => commitHistory(state, renameActiveBoard(state.present, event.target.value)))}
         />
         <span className="text-xs text-[var(--pf-text-secondary)]" data-testid="module-count">{used} בשימוש · {Math.max(0, capacity - used)} פנויים</span>
         <Button type="button" variant="secondary" size="sm" onClick={() => setHistory((state) => undoHistory(state))} disabled={history.past.length === 0}>בטל</Button>
@@ -458,6 +521,50 @@ export function PanelDesignerScreen({
       <p className="text-sm" data-testid="work-status">{workStatus}</p>
       <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="data-status">{dataStatus}</p>
       <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="verify-status">{verifyStatus}</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-1" data-testid="board-bar">
+        {document.boards.map((item) => (
+          <Button key={item.id} type="button" size="sm" variant={item.id === board.id ? 'primary' : 'secondary'} onClick={() => apply(selectBoard(document, item.id))}>{item.name}</Button>
+        ))}
+        <Button type="button" variant="secondary" size="sm" onClick={() => apply(addEmptyBoard(document))}>לוח נוסף</Button>
+        <Button type="button" variant="secondary" size="sm" onClick={() => apply(duplicateBoard(document))}>שכפול לוח</Button>
+        <Button type="button" variant="secondary" size="sm" onClick={() => {
+          const count = Number((window.document.getElementById('typical-count') as HTMLInputElement | null)?.value);
+          const total = Math.max(1, Math.min(40, Math.floor(count) || 1));
+          apply(duplicateTypical(document, Array.from({ length: total }, (_, index) => `${board.name} ${index + 1}`)));
+        }}>שכפול טיפוסי</Button>
+        <input id="typical-count" aria-label="מספר עותקים טיפוסיים" className="w-12 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" type="number" min={1} max={40} defaultValue={2} />
+        <Button type="button" variant="secondary" size="sm" onClick={() => apply(deleteBoard(document, board.id))} disabled={document.boards.length < 2}>מחיקת לוח</Button>
+        <select aria-label="סוג לוח" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={board.kind} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { kind: event.target.value as typeof board.kind })))}>
+          {boardKinds().map((kind) => <option key={kind} value={kind}>{boardKindLabel(kind)}</option>)}
+        </select>
+        <input aria-label="מיקום לוח" className="w-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="מיקום" value={board.location ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { location: event.target.value })))} />
+        <input aria-label="מספר תוכנית ללוח" className="w-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="מספר תוכנית" value={board.drawingNumber ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { drawingNumber: event.target.value })))} />
+        <input aria-label="גרסת לוח" className="w-14 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="גרסה" value={board.revision ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { revision: event.target.value })))} />
+        <select aria-label="הזנה מלוח אחר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={board.fedFromBoardId ?? ''} onChange={(event) => apply(setBoardFeed(document, board.id, event.target.value || null))}>
+          <option value="">בלי הזנה מלוח</option>
+          {document.boards.filter((item) => item.id !== board.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </div>
+      {document.boards.length > 1 ? (
+        <ul className="flex flex-wrap gap-2 text-xs text-[var(--pf-text-secondary)]" data-testid="feed-tree">
+          {feedTree(document).map((node) => {
+            const parent = document.boards.find((item) => item.id === node.fedFromBoardId);
+            return <li key={node.id}>{parent ? `${node.name} מוזן מ${parent.name}` : `${node.name} עצמאי`}</li>;
+          })}
+        </ul>
+      ) : null}
+      {controlSheetViews(document).length > 0 ? (
+        <div data-testid="control-sheet" className="rounded border border-[var(--pf-border)] p-2 text-xs">
+          {controlSheetViews(document).map((sheet) => (
+            <section key={sheet.title} className="mb-1">
+              <p className="font-medium">{sheet.title} · טיוטה לא מאומתת</p>
+              <p>{sheet.sourceNote}</p>
+              <p>חיבורים: לא הוגדרו.</p>
+              <p>{sheet.devices.map((device) => `${device.tag} ${device.label}`).join(' · ')}</p>
+            </section>
+          ))}
+        </div>
+      ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-[var(--pf-border)] p-2 text-sm" data-testid="feed-bar">
         <label className="flex items-center gap-1">מקור
           <input
@@ -496,12 +603,59 @@ export function PanelDesignerScreen({
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden lg:flex-row">
         {catalogOpen ? (
-        <aside className="flex max-h-64 min-h-0 w-full min-w-0 shrink-0 flex-col gap-2 overflow-auto rounded-lg border border-[var(--pf-border)] p-2 lg:max-h-none lg:w-[var(--catalog-w)]" style={{ ['--catalog-w' as string]: `${catalogWidth}px` }}>
+        <>
+        <button type="button" aria-label="סגירת הקטלוג" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setCatalogOpen(false)} />
+        <aside aria-label="קטלוג" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-hidden rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 text-[var(--pf-text-primary)] shadow-lg lg:static lg:z-auto lg:h-full lg:max-h-none lg:w-[var(--catalog-w)] lg:rounded-lg lg:shadow-none" style={{ ['--catalog-w' as string]: `${catalogWidth}px` }}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium">קטלוג</span>
             <Button type="button" variant="secondary" size="sm" onClick={() => setCatalogOpen(false)}>סגירה</Button>
           </div>
-          <FamilyPicker onChoose={setArmed} />
+          <FamilyPicker onChoose={setArmed} onDragItem={(item) => { setDragWidth(item.widthModules); setDragDeviceId(null); }} />
+          <select aria-label="תבנית פיקוד" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value="" onChange={(event) => {
+            const value = event.target.value;
+            if (!value) return;
+            if (value.startsWith('personal:')) {
+              const found = personalTemplates.find((template) => template.id === value.slice('personal:'.length));
+              if (!found) return;
+              apply(applyComposition(document, {
+                id: found.id,
+                title: found.title,
+                kind: 'control',
+                sourceNote: 'תבנית אישית שנשמרה בדפדפן. אין סכמת חיבור.',
+                disclaimer: 'טיוטה אישית. לא הוגדרו תפקידי הדקים.',
+                parts: found.parts,
+              }));
+              return;
+            }
+            apply(applyControlTemplate(document, value));
+          }}>
+            <option value="">תבנית פיקוד — טיוטה</option>
+            {controlTemplates().map((template) => <option key={template.id} value={template.id}>{template.title}</option>)}
+            {personalTemplates.map((template) => <option key={template.id} value={`personal:${template.id}`}>{template.title}</option>)}
+          </select>
+          <Button type="button" variant="secondary" size="sm" onClick={() => {
+            const chosen = board.devices.filter((device) => selectedIds.includes(device.id));
+            if (chosen.length === 0) {
+              setNotice('סמנו אביזרים לשמירת תבנית');
+              return;
+            }
+            const next = [...personalTemplates, {
+              id: `personal-${personalTemplates.length + 1}`,
+              title: `ההרכב שלי ${personalTemplates.length + 1}`,
+              parts: chosen.map((device) => ({
+                family: familyOf(device),
+                poles: device.poles,
+                amps: device.rating.amps,
+                curve: device.rating.curve,
+                residualMa: device.rating.residualMa,
+                kiloAmps: device.rating.kiloAmps,
+                roleLabel: device.tag,
+              })),
+            }];
+            setPersonalTemplates(next);
+            window.localStorage.setItem(PERSONAL_KEY, JSON.stringify(next));
+            setNotice('התבנית נשמרה בדפדפן. היא טיוטה אישית ולא סכמה מאומתת.');
+          }}>שמירת הרכב אישי</Button>
           <input aria-label="חיפוש אביזר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-2 py-1 text-sm" value={query} placeholder="חיפוש" onChange={(event) => setQuery(event.target.value)} />
           <div className="flex flex-wrap gap-1">
             <select aria-label="קטגוריה" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={category} onChange={(event) => setCategory(event.target.value)}>
@@ -516,7 +670,7 @@ export function PanelDesignerScreen({
               <option value="4">4P</option>
             </select>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto">
+          <div className="flex min-h-48 flex-1 flex-col gap-1 overflow-auto">
             {recent.length > 0 ? <p className="text-xs text-[var(--pf-text-secondary)]">בשימוש לאחרונה</p> : null}
             {[...catalog].sort((a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id))).map((item) => (
               <button
@@ -524,7 +678,7 @@ export function PanelDesignerScreen({
                 type="button"
                 draggable
                 data-testid={`catalog-${item.id}`}
-                className={`flex items-center gap-2 rounded border p-1 text-start text-xs ${armed?.id === item.id ? 'border-[var(--pf-text-brand)]' : 'border-[var(--pf-border)]'}`}
+                className={`flex min-h-14 shrink-0 cursor-grab items-center gap-2 rounded border bg-[var(--pf-surface)] p-1 text-start text-xs text-[var(--pf-text-primary)] ${armed?.id === item.id ? 'border-[var(--pf-text-brand)]' : 'border-[var(--pf-border)]'}`}
                 onClick={() => setArmed(item)}
                 onDragStart={(event) => {
                   setDragWidth(item.widthModules);
@@ -565,6 +719,7 @@ export function PanelDesignerScreen({
             window.localStorage.setItem(FAVORITE_KEY, JSON.stringify(next));
           }}>מועדף</Button>
         </aside>
+        </>
         ) : (
           <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={() => setCatalogOpen(true)}>קטלוג</Button>
         )}
@@ -585,29 +740,11 @@ export function PanelDesignerScreen({
             setDragWidth(device?.widthModules ?? 1);
           }
         }}>
-          {view === 'front' || view === 'split' ? (
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-              <Button type="button" variant="secondary" size="sm" onClick={fit}>התאמה למסך</Button>
-              <span>{zoom === 1 ? 'כל המודולים במסך' : `זום ${Math.round(zoom * 100)}%`}</span>
-              <label className="flex items-center gap-1">שורות
-                <input aria-label="שורות" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.rows} id="cabinet-rows" />
-              </label>
-              <label className="flex items-center gap-1">מודולים
-                <input aria-label="מודולים" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.modules} id="cabinet-modules" />
-              </label>
-              <Button type="button" variant="secondary" size="sm" onClick={() => {
-                const rows = Number((window.document.getElementById('cabinet-rows') as HTMLInputElement | null)?.value);
-                const modules = Number((window.document.getElementById('cabinet-modules') as HTMLInputElement | null)?.value);
-                apply(resizeCabinet(document, rows, modules, size.fields));
-              }}>עדכון ארון</Button>
-              <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס אפס') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס אפס'))}>פס אפס</Button>
-              <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס הארקה'))}>פס הארקה</Button>
-            </div>
-          ) : null}
           {view === 'split' ? (
             <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:flex-row" data-testid="split-view">
-              <div ref={frontRef} className="min-h-0 min-w-0 flex-1 overflow-hidden lg:flex-none lg:basis-[var(--split)]" style={{ ['--split' as string]: `${splitRatio}%` }}>
-                <div className="h-full min-h-0">{frontPane}</div>
+              <div ref={frontRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex-none lg:basis-[var(--split)]" style={{ ['--split' as string]: `${splitRatio}%` }}>
+                {frontTools}
+                <div className="min-h-0 flex-1">{frontPane}</div>
               </div>
               <div
                 role="separator"
@@ -616,18 +753,14 @@ export function PanelDesignerScreen({
                 className="hidden w-1.5 shrink-0 cursor-col-resize bg-[var(--pf-border)] lg:block"
                 onPointerDown={(event) => startSplit(event, setSplitRatio)}
               />
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                <div className="mb-1 flex justify-end">
-                  <Button type="button" variant="secondary" size="sm" onClick={() => setView('sld')}>הרחבת חד־קווי</Button>
-                </div>
-                <div className="min-h-0 flex-1 overflow-auto">
-                  {sldPane}
-                </div>
+              <div ref={sldRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                {sldTools}
+                <div className="min-h-0 flex-1 overflow-hidden">{sldPane}</div>
               </div>
             </div>
           ) : null}
-          {view === 'front' ? <div ref={frontRef} className="min-h-0 flex-1 overflow-hidden">{frontPane}</div> : null}
-          {view === 'sld' ? <div className="min-h-0 flex-1 overflow-auto">{sldPane}</div> : null}
+          {view === 'front' ? <div ref={frontRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">{frontTools}<div className="min-h-0 flex-1">{frontPane}</div></div> : null}
+          {view === 'sld' ? <div ref={sldRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">{sldTools}<div className="min-h-0 flex-1 overflow-hidden">{sldPane}</div></div> : null}
           {view === 'circuits' ? <PanelCircuits document={document} selectedId={selectedId} onSelect={setSelectedId} /> : null}
           {view === 'boq' ? <PanelBoq document={document} onSelect={setSelectedId} /> : null}
           {view === 'labels' ? <PanelLabels document={document} /> : null}
@@ -643,7 +776,9 @@ export function PanelDesignerScreen({
         />
         ) : null}
         {propertiesOpen ? (
-        <aside className="flex max-h-72 min-h-0 w-full min-w-0 shrink-0 flex-col gap-2 overflow-auto rounded-lg border border-[var(--pf-border)] p-3 text-sm lg:max-h-none lg:w-[var(--properties-w)]" style={{ ['--properties-w' as string]: `${propertiesWidth}px` }}>
+        <>
+        <button type="button" aria-label="סגירת המאפיינים" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setPropertiesOpen(false)} />
+        <aside aria-label="מאפיינים" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-auto rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-3 text-sm shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-[var(--properties-w)] lg:rounded-lg lg:shadow-none" style={{ ['--properties-w' as string]: `${propertiesWidth}px` }}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium">מאפיינים</span>
             <Button type="button" variant="secondary" size="sm" onClick={() => setPropertiesOpen(false)}>סגירה</Button>
@@ -752,6 +887,7 @@ export function PanelDesignerScreen({
             <Button type="submit" variant="secondary" size="sm">הוספת מעגל</Button>
           </form>
         </aside>
+        </>
         ) : (
           <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={() => setPropertiesOpen(true)}>מאפיינים</Button>
         )}
@@ -855,88 +991,105 @@ function importJson(
   });
 }
 
-function FamilyPicker({ onChoose }: { onChoose: (item: CatalogItem) => void }) {
-  const families = [...new Map(CATALOG.map((item) => [item.family, item.category])).entries()];
-  const [family, setFamily] = useState(families[0]?.[0] ?? 'mcb');
-  const inFamily = CATALOG.filter((item) => item.family === family);
-  const poleOptions = [...new Set(inFamily.map((item) => item.poles))];
-  const [pole, setPole] = useState(poleOptions[0] ?? 1);
-  const byPole = inFamily.filter((item) => item.poles === pole);
-  const ampOptions = [...new Set(byPole.map((item) => item.amps))];
-  const [amps, setAmps] = useState<number | null>(ampOptions[0] ?? null);
-  const byAmp = byPole.filter((item) => item.amps === amps);
-  const curveOptions = [...new Set(byAmp.map((item) => item.curve))];
-  const [curve, setCurve] = useState<string | null>(curveOptions[0] ?? null);
-  const byCurve = byAmp.filter((item) => item.curve === curve);
-  const residualOptions = [...new Set(byCurve.map((item) => item.residualMa))];
-  const [residual, setResidual] = useState<number | null>(residualOptions[0] ?? null);
-  const match = byCurve.find((item) => item.residualMa === residual) ?? byCurve[0] ?? byPole[0] ?? inFamily[0];
+function FamilyPicker({ onChoose, onDragItem }: { onChoose: (item: CatalogItem) => void; onDragItem: (item: CatalogItem) => void }) {
+  const families = catalogFamilies();
+  const [family, setFamily] = useState<DeviceFamily>('mcb');
+  const [pole, setPole] = useState(CATALOG_POLES.mcb[0] ?? 1);
+  const [amps, setAmps] = useState<number | null>(16);
+  const [curve, setCurve] = useState<string | null>(CATALOG_CURVES.mcb[0] ?? null);
+  const [residual, setResidual] = useState<number | null>(null);
+  const [kiloAmps, setKiloAmps] = useState<number | null>(CATALOG_KA.mcb[0] ?? null);
   const fields = catalogFields(family);
+  const item = composeCatalogItem({ family, poles: pole, amps, curve, residualMa: residual, kiloAmps });
 
-  function pickFamily(next: typeof family) {
-    const items = CATALOG.filter((item) => item.family === next);
-    const nextPole = items[0]?.poles ?? 1;
-    const poleItems = items.filter((item) => item.poles === nextPole);
+  function chooseFamily(next: DeviceFamily) {
+    const nextFields = catalogFields(next);
+    const nextPole = CATALOG_POLES[next][0] ?? 1;
+    const nextAmps = nextFields.amps ? CATALOG_AMPS[next][0] ?? null : null;
+    const nextCurve = nextFields.curve ? CATALOG_CURVES[next][0] ?? null : null;
+    const nextResidual = nextFields.residual ? CATALOG_RESIDUAL[next][0] ?? null : null;
+    const nextKa = nextFields.breaking ? CATALOG_KA[next][0] ?? null : null;
     setFamily(next);
     setPole(nextPole);
-    setAmps(poleItems[0]?.amps ?? null);
-    setCurve(poleItems[0]?.curve ?? null);
-    setResidual(poleItems[0]?.residualMa ?? null);
-    const chosen = poleItems[0] ?? items[0];
-    if (chosen) onChoose(chosen);
+    setAmps(nextAmps);
+    setCurve(nextCurve);
+    setResidual(nextResidual);
+    setKiloAmps(nextKa);
+    onChoose(composeCatalogItem({ family: next, poles: nextPole, amps: nextAmps, curve: nextCurve, residualMa: nextResidual, kiloAmps: nextKa }));
+  }
+
+  function publish(patch: Partial<{ poles: number; amps: number | null; curve: string | null; residualMa: number | null; kiloAmps: number | null }>) {
+    const next = composeCatalogItem({
+      family,
+      poles: patch.poles ?? pole,
+      amps: patch.amps === undefined ? amps : patch.amps,
+      curve: patch.curve === undefined ? curve : patch.curve,
+      residualMa: patch.residualMa === undefined ? residual : patch.residualMa,
+      kiloAmps: patch.kiloAmps === undefined ? kiloAmps : patch.kiloAmps,
+    });
+    if (patch.poles != null) setPole(patch.poles);
+    if (patch.amps !== undefined) setAmps(patch.amps);
+    if (patch.curve !== undefined) setCurve(patch.curve);
+    if (patch.residualMa !== undefined) setResidual(patch.residualMa);
+    if (patch.kiloAmps !== undefined) setKiloAmps(patch.kiloAmps);
+    onChoose(next);
   }
 
   return (
-    <div className="flex flex-col gap-1 rounded border border-[var(--pf-border)] p-2">
+    <div className="flex shrink-0 flex-col gap-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 text-[var(--pf-text-primary)]">
       <p className="text-xs font-medium">משפחה ודירוג</p>
-      <select aria-label="משפחת אביזר" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={family} onChange={(event) => pickFamily(event.target.value as typeof family)}>
-        {families.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      <select aria-label="משפחת אביזר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={family} onChange={(event) => chooseFamily(event.target.value as DeviceFamily)}>
+        {families.map((entry) => <option key={entry.family} value={entry.family}>{entry.family === 'step' ? 'ממסר צעד' : entry.family === 'relay' ? 'ממסר' : entry.category}</option>)}
       </select>
       <div className="flex flex-wrap gap-1">
-        <select aria-label="מספר קטבים" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={String(pole)} onChange={(event) => {
-          const nextPole = Number(event.target.value);
-          const poleItems = inFamily.filter((item) => item.poles === nextPole);
-          setPole(nextPole);
-          setAmps(poleItems[0]?.amps ?? null);
-          setCurve(poleItems[0]?.curve ?? null);
-          setResidual(poleItems[0]?.residualMa ?? null);
-          if (poleItems[0]) onChoose(poleItems[0]);
-        }}>
-          {poleOptions.map((value) => <option key={value} value={value}>{value}P</option>)}
-        </select>
-        {fields.amps && ampOptions.some((value) => value != null) ? (
-          <select aria-label="זרם אביזר" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={amps == null ? '' : String(amps)} onChange={(event) => {
-            const next = Number(event.target.value);
-            const items = byPole.filter((item) => item.amps === next);
-            setAmps(next);
-            setCurve(items[0]?.curve ?? null);
-            setResidual(items[0]?.residualMa ?? null);
-            if (items[0]) onChoose(items[0]);
-          }}>
-            {ampOptions.filter((value) => value != null).map((value) => <option key={value} value={value ?? ''}>{value}A</option>)}
+        {CATALOG_POLES[family].length > 1 ? (
+          <select aria-label="מספר קטבים" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={String(pole)} onChange={(event) => publish({ poles: Number(event.target.value) })}>
+            {CATALOG_POLES[family].map((value) => <option key={value} value={value}>{value}P</option>)}
           </select>
         ) : null}
-        {fields.curve && curveOptions.some((value) => value) ? (
-          <select aria-label="אופיין" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={curve ?? ''} onChange={(event) => {
-            setCurve(event.target.value);
-            const chosen = byAmp.find((item) => item.curve === event.target.value);
-            if (chosen) onChoose(chosen);
-          }}>
-            {curveOptions.filter((value) => value).map((value) => <option key={value} value={value ?? ''}>{value}</option>)}
+        {fields.amps ? (
+          <select aria-label="זרם אביזר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={amps == null ? '' : String(amps)} onChange={(event) => publish({ amps: Number(event.target.value) })}>
+            {CATALOG_AMPS[family].map((value) => <option key={value} value={value}>{value}A</option>)}
           </select>
         ) : null}
-        {fields.residual && residualOptions.some((value) => value != null) ? (
-          <select aria-label="זרם פחת" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={residual == null ? '' : String(residual)} onChange={(event) => {
-            const next = Number(event.target.value);
-            setResidual(next);
-            const chosen = byCurve.find((item) => item.residualMa === next);
-            if (chosen) onChoose(chosen);
-          }}>
-            {residualOptions.filter((value) => value != null).map((value) => <option key={value} value={value ?? ''}>{value}mA</option>)}
+        {fields.curve ? (
+          <select aria-label="אופיין" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={curve ?? ''} onChange={(event) => publish({ curve: event.target.value })}>
+            {CATALOG_CURVES[family].map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+        ) : null}
+        {fields.residual ? (
+          <select aria-label="זרם פחת" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={residual == null ? '' : String(residual)} onChange={(event) => publish({ residualMa: Number(event.target.value) })}>
+            {CATALOG_RESIDUAL[family].map((value) => <option key={value} value={value}>{value}mA</option>)}
+          </select>
+        ) : null}
+        {fields.breaking ? (
+          <select aria-label="כושר ניתוק" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={kiloAmps == null ? '' : String(kiloAmps)} onChange={(event) => publish({ kiloAmps: Number(event.target.value) })}>
+            {CATALOG_KA[family].map((value) => <option key={value} value={value}>{value}kA</option>)}
           </select>
         ) : null}
       </div>
-      {match ? <p className="text-xs text-[var(--pf-text-secondary)]">{match.name}</p> : null}
+      <button
+        type="button"
+        draggable
+        data-testid="catalog-draft"
+        className="flex cursor-grab items-center gap-2 rounded border border-[var(--pf-text-brand)] bg-[var(--pf-surface)] p-1 text-start text-xs text-[var(--pf-text-primary)]"
+        onClick={() => onChoose(item)}
+        onDragStart={(event) => {
+          onDragItem(item);
+          onChoose(item);
+          event.dataTransfer.setData('text/panel-symbol', item.id);
+          event.dataTransfer.setData('text/panel-width', String(item.widthModules));
+          event.dataTransfer.effectAllowed = 'copy';
+        }}
+      >
+        <span className="h-14 w-10 shrink-0">
+          <DeviceFace family={item.family} tag="" poles={item.poles} rating={[item.curve ?? '', item.amps != null ? `${item.amps}A` : '', item.residualMa != null ? `${item.residualMa}mA` : ''].join(' ')} />
+        </span>
+        <span>
+          <span className="block font-medium">{item.name}</span>
+          <span className="text-[var(--pf-text-secondary)]">גרור אל המסילה · לא דגם מאומת</span>
+        </span>
+      </button>
     </div>
   );
 }

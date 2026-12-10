@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { equipmentLabel } from '../domain/catalog';
 import { activeBoard, boqLines, deviceLabel } from '../domain/document';
-import { drawingContext, pageToSvg, singleLinePages } from '../domain/drawing';
+import { drawingContext, focusDrawing, pageToSvg, singleLinePages } from '../domain/drawing';
 import type { PanelDocument } from '../domain/types';
 
 export function PanelSingleLine({
@@ -11,21 +11,26 @@ export function PanelSingleLine({
   selectedId,
   selectedIds,
   companyName = 'הארגון',
+  zoom = 1,
   onSelect,
 }: {
   document: PanelDocument;
   selectedId: string | null;
   selectedIds?: readonly string[];
   companyName?: string;
+  zoom?: number;
   onSelect: (id: string, extend: boolean) => void;
 }) {
-  const pages = useMemo(() => singleLinePages(document, drawingContext(companyName)), [document, companyName]);
+  const pages = useMemo(
+    () => singleLinePages(document, drawingContext(companyName)).map(focusDrawing),
+    [document, companyName],
+  );
   const board = activeBoard(document);
   const chosen = new Set(selectedIds ?? (selectedId ? [selectedId] : []));
   return (
-    <div className="min-w-0 overflow-auto rounded-lg border border-[var(--pf-border-strong)] bg-white p-3 text-black" data-testid="panel-sld">
+    <div className={`h-full min-h-0 min-w-0 rounded-lg border border-[var(--pf-border-strong)] bg-white p-2 text-black ${zoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`} data-testid="panel-sld" data-zoom={zoom}>
       {pages.map((page, index) => (
-        <FitSheet key={index} width={page.width} height={page.height}>
+        <FitSheet key={index} width={page.width} height={page.height} zoom={zoom} fill>
           <div dangerouslySetInnerHTML={{ __html: pageToSvg(page) }} />
           {page.hits.map((hit) => {
             const device = board.devices.find((item) => item.id === hit.id);
@@ -48,20 +53,25 @@ export function PanelSingleLine({
   );
 }
 
-export function FitSheet({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+export function FitSheet({ width, height, zoom = 1, fill = false, children }: { width: number; height: number; zoom?: number; fill?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [fit, setFit] = useState(1);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const measure = () => setScale(Math.min(1, node.clientWidth / width));
+    const measure = () => {
+      const widthFit = node.clientWidth > 8 ? node.clientWidth / width : 1;
+      const heightFit = fill && node.clientHeight > 40 ? node.clientHeight / height : widthFit;
+      setFit(Math.min(widthFit, heightFit));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [width]);
+  }, [width, height, fill]);
+  const scale = fit * zoom;
   return (
-    <div ref={ref} className="mb-4 w-full">
+    <div ref={ref} className={fill ? 'h-full min-h-0 w-full' : 'mb-4 w-full'}>
       <div className="relative" style={{ width: width * scale, height: height * scale }}>
         <div className="absolute top-0 right-0" style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top right' }}>
           {children}
@@ -168,7 +178,7 @@ export function PanelBoq({ document, onSelect }: { document: PanelDocument; onSe
           ))}
         </tbody>
       </table>
-      <p className="p-2 text-xs text-[var(--pf-text-secondary)]">אין מחירי ספק. רוחב מודול משוער ואינו מידת יצרן.</p>
+      <p className="p-2 text-xs text-[var(--pf-text-secondary)]">{document.boards.length > 1 ? 'כתב כמויות לכל הלוחות במסמך. ' : ''}אין מחירי ספק. רוחב מודול משוער ואינו מידת יצרן.</p>
     </div>
   );
 }
