@@ -1,6 +1,6 @@
 import { composeCatalogItem, type DeviceFamily } from './catalog';
 import { activeBoard, newId, placeDevice, structuralIssues, type CommandResult } from './document';
-import { sheetNoteLines, type DrawMark, type DrawnPage } from './drawing';
+import { titledSheet, type DrawingContext, type DrawMark, type DrawnPage } from './drawing';
 import type { CircuitKind, PanelDocument } from './types';
 
 export interface TemplatePart {
@@ -22,6 +22,7 @@ export interface DraftWire {
 export interface ControlTemplate {
   readonly id: string;
   readonly title: string;
+  readonly purpose: string;
   readonly kind: CircuitKind;
   readonly sourceNote: string;
   readonly disclaimer: string;
@@ -39,7 +40,8 @@ const DRAFT = 'טיוטה. לא הוגדרו תפקידי הדקים ולא או
 const TEMPLATES: readonly ControlTemplate[] = [
   {
     id: 'shabbat-lighting',
-    title: 'תאורת שעון שבת',
+    title: 'תאורה באמצעות שעון ובורר ידני/אוטומטי',
+    purpose: 'שעון שבת ומגע ידני במקביל מפעילים סליל מגען לתאורה.',
     kind: 'control',
     verified: false,
     sourceNote: 'הרכב אביזרים שמופיע כמעגל מוכן בהדגמת ElectroPanel (epbuilder.app/#demo, 10.12.2026). קווי הפיקוד הם שרשרת תפקודית: פיקוד אל שעון ובורר, מגעיהם אל סליל המגען, והכוח אל קטבי המגען. אין מספרי הדקים.',
@@ -61,7 +63,8 @@ const TEMPLATES: readonly ControlTemplate[] = [
   },
   {
     id: 'timer-selector',
-    title: 'שעון ובורר ידני אוטומטי',
+    title: 'שעון ובורר',
+    purpose: 'מגע השעון אל הבורר, בלי מגען.',
     kind: 'control',
     verified: false,
     sourceNote: 'צמצום של הרכב תאורת השעון: מגע השעון אל הבורר. בלי מגען ובלי מספר הדק.',
@@ -76,22 +79,26 @@ const TEMPLATES: readonly ControlTemplate[] = [
   },
   {
     id: 'contactor-control',
-    title: 'פיקוד במגען',
+    title: 'הפעלת תאורה באמצעות מגען',
+    purpose: 'מא״ז הפיקוד מזין את סליל המגען, ומא״ז הכוח מזין את הקטבים.',
     kind: 'control',
     verified: false,
     sourceNote: 'מא״ז הפיקוד מזין את סליל המגען. אין מגע עזר ואין מספר הדק.',
     disclaimer: DRAFT,
     wires: [
       { from: 'מא״ז פיקוד', to: 'מגען', note: 'הזנת הפיקוד אל סליל המגען. טיוטה, בלי A1/A2.' },
+      { from: 'מא״ז כוח', to: 'מגען', note: 'הזנת הכוח אל קטבי המגען, לא אל הסליל.' },
     ],
     parts: [
       { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
       { family: 'contactor', poles: 3, amps: 25, roleLabel: 'מגען' },
+      { family: 'mcb', poles: 1, amps: 10, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז כוח' },
     ],
   },
   {
     id: 'step-relay',
-    title: 'ממסר צעד',
+    title: 'פיקוד באמצעות ממסר צעד',
+    purpose: 'מא״ז מזין ממסר צעד למעגל תאורה.',
     kind: 'control',
     verified: false,
     sourceNote: 'מא״ז מזין ממסר צעד. ממסר צעד הוא אביזר תאורה מוכר. אין מספור הדקים.',
@@ -106,7 +113,8 @@ const TEMPLATES: readonly ControlTemplate[] = [
   },
   {
     id: 'dol-draft',
-    title: 'התנעה ישירה — טיוטה',
+    title: 'התנעה ישירה של מנוע',
+    purpose: 'שרשרת כוח של מתנע ישיר: מגן, מגען, וממסר בטור.',
     kind: 'motor',
     verified: false,
     sourceNote: 'שרשרת הכוח של מתנע ישיר כפי שהיא מתוארת ב־IEC 60947-4-1: מגן, אחר כך מגען, אחר כך התקן בטור. הממסר כאן אינו מאומת כממסר עומס יתר, ואין מספרי הדקים.',
@@ -121,10 +129,135 @@ const TEMPLATES: readonly ControlTemplate[] = [
       { family: 'relay', poles: 1, roleLabel: 'ממסר' },
     ],
   },
+  {
+    id: 'shabbat-clock',
+    title: 'תאורה באמצעות שעון שבת',
+    purpose: 'מגע השעון מפעיל את סליל המגען של מעגל התאורה.',
+    kind: 'control',
+    verified: false,
+    sourceNote: 'שרשרת תאורה עם שעון: פיקוד אל השעון, מגע השעון אל סליל המגען, והכוח אל קטבי המגען. אין מספרי הדקים. הרכב קרוב למעגל התאורה בהדגמת ElectroPanel.',
+    disclaimer: DRAFT,
+    wires: [
+      { from: 'מא״ז פיקוד', to: 'שעון', note: 'הזנת הפיקוד אל השעון. אין מספר הדק.' },
+      { from: 'שעון', to: 'מגען', note: 'מגע השעון אל סליל המגען. טיוטה.' },
+      { from: 'מא״ז כוח', to: 'מגען', note: 'הזנת הכוח אל קטבי המגען, לא אל הסליל.' },
+    ],
+    parts: [
+      { family: 'mcb', poles: 1, amps: 10, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
+      { family: 'timer', poles: 1, roleLabel: 'שעון' },
+      { family: 'contactor', poles: 2, amps: 25, roleLabel: 'מגען' },
+      { family: 'mcb', poles: 1, amps: 10, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז כוח' },
+    ],
+  },
+  {
+    id: 'start-stop',
+    title: 'פיקוד באמצעות לחצני הפעלה והפסקה',
+    purpose: 'הפסקה והפעלה בטור אל סליל המגען. בלי מגע אחזקה ממוספר.',
+    kind: 'control',
+    verified: false,
+    sourceNote: 'סידור הפעלה והפסקה של סליל, כמקובל במתנע לפי IEC 60947-4-1. אין מספרי הדקים ואין מגע אחזקה מאומת.',
+    disclaimer: DRAFT,
+    wires: [
+      { from: 'מא״ז פיקוד', to: 'הפסקה', note: 'הזנת הפיקוד אל לחצן ההפסקה. טיוטה.' },
+      { from: 'הפסקה', to: 'הפעלה', note: 'המשך הפיקוד אל לחצן ההפעלה. טיוטה.' },
+      { from: 'הפעלה', to: 'מגען', note: 'המשך אל סליל המגען. טיוטה, בלי מגע אחזקה.' },
+    ],
+    parts: [
+      { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
+      { family: 'selector', poles: 1, roleLabel: 'הפסקה' },
+      { family: 'selector', poles: 1, roleLabel: 'הפעלה' },
+      { family: 'contactor', poles: 3, amps: 18, roleLabel: 'מגען' },
+    ],
+  },
+  {
+    id: 'manual-auto',
+    title: 'פיקוד ידני/אוטומטי',
+    purpose: 'בורר ידני/אוטומטי בפיקוד הסליל.',
+    kind: 'control',
+    verified: false,
+    sourceNote: 'בורר מצב בין הפעלה ידנית להפעלה אוטומטית. אין מספרי הדקים.',
+    disclaimer: DRAFT,
+    wires: [
+      { from: 'מא״ז פיקוד', to: 'בורר', note: 'הזנת הפיקוד אל הבורר. טיוטה.' },
+      { from: 'בורר', to: 'מגען', note: 'מגע הבורר אל סליל המגען. טיוטה.' },
+    ],
+    parts: [
+      { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
+      { family: 'selector', poles: 1, roleLabel: 'בורר' },
+      { family: 'contactor', poles: 3, amps: 25, roleLabel: 'מגען' },
+    ],
+  },
+  {
+    id: 'pump',
+    title: 'פיקוד משאבה',
+    purpose: 'מגן, מגען ובורר ידני/אוטומטי למשאבה.',
+    kind: 'motor',
+    verified: false,
+    sourceNote: 'הרכב משאבה: מגן כוח, מגען, ובורר מצב. אין מספרי הדקים ואין מצוף בשרשרת הזו.',
+    disclaimer: DRAFT,
+    wires: [
+      { from: 'מפסק', to: 'מגען', note: 'הזנת הכוח אל קטבי המגען. טיוטה.' },
+      { from: 'מא״ז פיקוד', to: 'בורר', note: 'הזנת הפיקוד אל הבורר. טיוטה.' },
+      { from: 'בורר', to: 'מגען', note: 'מגע הבורר אל סליל המגען. טיוטה.' },
+    ],
+    parts: [
+      { family: 'mcb', poles: 3, amps: 16, curve: 'C', kiloAmps: 6, roleLabel: 'מפסק' },
+      { family: 'contactor', poles: 3, amps: 18, roleLabel: 'מגען' },
+      { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
+      { family: 'selector', poles: 1, roleLabel: 'בורר' },
+    ],
+  },
+  {
+    id: 'float',
+    title: 'פיקוד מצוף',
+    purpose: 'מגע מצוף בפיקוד סליל המגען של המשאבה.',
+    kind: 'motor',
+    verified: false,
+    sourceNote: 'מגע מפלס בטור אל סליל המגען. המגע אינו דגם מצוף מאומת, ואין מספרי הדקים.',
+    disclaimer: DRAFT,
+    wires: [
+      { from: 'מא״ז פיקוד', to: 'מצוף', note: 'הזנת הפיקוד אל מגע המצוף. טיוטה.' },
+      { from: 'מצוף', to: 'מגען', note: 'מגע המצוף אל סליל המגען. טיוטה.' },
+      { from: 'מפסק', to: 'מגען', note: 'הזנת הכוח אל קטבי המגען. טיוטה.' },
+    ],
+    parts: [
+      { family: 'mcb', poles: 3, amps: 16, curve: 'C', kiloAmps: 6, roleLabel: 'מפסק' },
+      { family: 'contactor', poles: 3, amps: 18, roleLabel: 'מגען' },
+      { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
+      { family: 'selector', poles: 1, roleLabel: 'מצוף' },
+    ],
+  },
+  {
+    id: 'outdoor-light',
+    title: 'פיקוד תאורת חוץ באמצעות שעון או חיישן אור',
+    purpose: 'שעון וחיישן אור במקביל מפעילים את סליל המגען.',
+    kind: 'control',
+    verified: false,
+    sourceNote: 'שעון וחיישן אור כשני מגעים במקביל אל סליל תאורת חוץ. החיישן אינו דגם תא פוטו מאומת, ואין מספרי הדקים.',
+    disclaimer: DRAFT,
+    wires: [
+      { from: 'מא״ז פיקוד', to: 'שעון', note: 'הזנת הפיקוד אל השעון. טיוטה.' },
+      { from: 'מא״ז פיקוד', to: 'חיישן אור', note: 'הזנת הפיקוד אל חיישן האור. טיוטה.' },
+      { from: 'שעון', to: 'מגען', note: 'מגע השעון אל סליל המגען. טיוטה.' },
+      { from: 'חיישן אור', to: 'מגען', note: 'מגע החיישן אל סליל המגען, במקביל לשעון. טיוטה.' },
+      { from: 'מא״ז כוח', to: 'מגען', note: 'הזנת הכוח אל קטבי המגען. טיוטה.' },
+    ],
+    parts: [
+      { family: 'mcb', poles: 1, amps: 6, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז פיקוד' },
+      { family: 'timer', poles: 1, roleLabel: 'שעון' },
+      { family: 'selector', poles: 1, roleLabel: 'חיישן אור' },
+      { family: 'contactor', poles: 2, amps: 25, roleLabel: 'מגען' },
+      { family: 'mcb', poles: 1, amps: 10, curve: 'C', kiloAmps: 6, roleLabel: 'מא״ז כוח' },
+    ],
+  },
 ];
 
 export function controlTemplates(): readonly ControlTemplate[] {
   return TEMPLATES;
+}
+
+export function templateModuleCount(parts: readonly TemplatePart[]): number {
+  return parts.reduce((sum, part) => sum + composeCatalogItem(part).widthModules, 0);
 }
 
 export function applyComposition(
@@ -209,37 +342,30 @@ export interface ControlSheetView {
 }
 
 /** One draft sheet per saved template. Dashed lines are the stored draft links, not a verified diagram. */
-export function controlPages(document: PanelDocument): DrawnPage[] {
+export function controlPages(document: PanelDocument, context?: DrawingContext): DrawnPage[] {
   const board = activeBoard(document);
   const width = 1191;
   const height = 842;
-  return (board.sheets ?? []).map((sheet) => {
+  const sheets = board.sheets ?? [];
+  return sheets.map((sheet, sheetIndex) => {
     const devices = board.devices.filter((device) => device.circuitId === sheet.circuitId);
     const marks: DrawMark[] = [
-      { t: 'rect', x: 16, y: 16, w: width - 32, h: height - 32, stroke: '#111111', sw: 1.2, chrome: true },
-      { t: 'text', x: width - 36, y: 40, text: `${sheet.title} - טיוטה לא מאומתת`, size: 16, anchor: 'end', chrome: true },
-      ...sheetNoteLines(sheet.sourceNote).map((line, index) => ({ t: 'text' as const, x: width - 36, y: 62 + index * 14, text: line, size: 10, anchor: 'end' as const, chrome: true as const })),
-      { t: 'text', x: width - 36, y: 108, text: 'הקווים המקווקווים הם טיוטה. אין מספר הדק מאומת.', size: 11, anchor: 'end', chrome: true },
+      ...titledSheet(document, context, sheet.title, sheetIndex + 1, Math.max(sheets.length, 1), sheet.draft ? 'טיוטה' : null, width, height),
     ];
     const positions = new Map<string, { x: number; y: number }>();
     devices.forEach((device, index) => {
-      const x = 70 + (index % 6) * 180;
-      const y = 140 + Math.floor(index / 6) * 110;
-      positions.set(device.id, { x: x + 65, y: y + 44 });
-      marks.push({ t: 'rect', x, y, w: 130, h: 56, stroke: '#111111', sw: 1.2 });
-      marks.push({ t: 'text', x: x + 124, y: y + 18, text: `${device.tag} ${device.rating.description}`, size: 11, anchor: 'end' });
+      const x = 80 + (index % 6) * 180;
+      const y = 70 + Math.floor(index / 6) * 120;
+      positions.set(device.id, { x: x + 60, y: y + 28 });
+      marks.push({ t: 'rect', x, y, w: 120, h: 48, stroke: '#111111', sw: 1.2 });
+      marks.push({ t: 'text', x: x + 112, y: y + 20, text: `${device.tag} ${device.rating.description}`, size: 11, anchor: 'end' });
     });
-    let noteY = 420;
     const onSheet = new Set(devices.map((device) => device.id));
     for (const link of board.links) {
       if (!link.draft || (!onSheet.has(link.toDeviceId) && !onSheet.has(link.fromId))) continue;
       const from = positions.get(link.fromId);
       const to = positions.get(link.toDeviceId);
       if (from && to) marks.push({ t: 'line', x1: from.x, y1: from.y, x2: to.x, y2: to.y, dash: true, sw: 1.1 });
-      if (link.note && noteY < height - 40) {
-        marks.push({ t: 'text', x: width - 36, y: noteY, text: link.note, size: 10, anchor: 'end' });
-        noteY += 16;
-      }
     }
     return { width, height, marks, hits: [] };
   });

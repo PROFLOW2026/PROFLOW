@@ -57,7 +57,7 @@ describe('several boards in one document', () => {
     expect(sheet?.sourceNote).toContain('ElectroPanel');
     const page = controlPages(placed.document)[0];
     expect(page?.marks.some((mark) => mark.t === 'line' && mark.dash)).toBe(true);
-    expect(page?.marks.some((mark) => mark.t === 'text' && mark.text.includes('לא מאומתת'))).toBe(true);
+    expect(page?.marks.some((mark) => mark.t === 'text' && mark.text.includes('טיוטה'))).toBe(true);
     expect(boqLines(placed.document, board.id)).toHaveLength(4);
     expect(boqLines(placed.document).reduce((sum, line) => sum + line.quantity, 0)).toBe(5);
   });

@@ -32,7 +32,7 @@ import {
 } from '../domain/catalog';
 import { boardKindLabel, boardKinds, cabinetSize, resizeCabinet } from '../domain/cabinet';
 import { renderPanelDxf } from '../domain/dxf';
-import { applyComposition, applyControlTemplate, controlSheetViews, controlTemplates, updateDraftNote, type TemplatePart } from '../domain/control-templates';
+import { applyComposition, applyControlTemplate, controlSheetViews, controlTemplates, templateModuleCount, updateDraftNote, type TemplatePart } from '../domain/control-templates';
 import type { FrontFit } from './front-fit';
 import { addEmptyBoard, deleteBoard, duplicateBoard, duplicateTypical, feedTree, renameActiveBoard, selectBoard, setBoardFeed, updateActiveBoard } from '../domain/multi-board';
 import { PanelAids } from './panel-aids';
@@ -702,58 +702,75 @@ export function PanelDesignerScreen({
         {catalogOpen ? (
         <>
         <button type="button" aria-label="סגירת הקטלוג" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setCatalogOpen(false)} />
-        <aside aria-label="קטלוג" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-auto rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 text-[var(--pf-text-primary)] shadow-lg lg:sticky lg:top-2 lg:z-auto lg:max-h-[calc(100dvh-1rem)] lg:w-[var(--catalog-w)] lg:rounded-lg lg:shadow-none" style={{ ['--catalog-w' as string]: `${catalogWidth}px` }}>
-          <div className="flex items-center justify-between gap-1">
+        <aside aria-label="קטלוג" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-hidden rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 text-[var(--pf-text-primary)] shadow-lg lg:sticky lg:top-2 lg:z-auto lg:max-h-[calc(100dvh-1rem)] lg:w-[var(--catalog-w)] lg:rounded-lg lg:shadow-none" style={{ ['--catalog-w' as string]: `${catalogWidth}px` }}>
+          <div className="flex shrink-0 items-center justify-between gap-1">
             <span className="text-xs font-medium">קטלוג</span>
             <Button type="button" variant="ghost" size="sm" onClick={() => setView('library')}>ניהול ספרייה</Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => setCatalogOpen(false)}>סגירה</Button>
           </div>
           <FamilyPicker onChoose={setArmed} onDragItem={(item) => { setDragWidth(item.widthModules); setDragDeviceId(null); }} />
-          <select aria-label="תבנית פיקוד" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value="" onChange={(event) => {
-            const value = event.target.value;
-            if (!value) return;
-            if (value.startsWith('personal:')) {
-              const found = personalTemplates.find((template) => template.id === value.slice('personal:'.length));
-              if (!found) return;
-              apply(applyComposition(document, {
-                id: found.id,
-                title: found.title,
-                kind: 'control',
-                sourceNote: 'תבנית אישית שנשמרה בדפדפן. אין סכמת חיבור.',
-                disclaimer: 'טיוטה אישית. לא הוגדרו תפקידי הדקים.',
-                parts: found.parts,
-              }));
-              return;
-            }
-            apply(applyControlTemplate(document, value));
-          }}>
-            <option value="">תבנית פיקוד — טיוטה</option>
-            {controlTemplates().map((template) => <option key={template.id} value={template.id}>{template.title}</option>)}
-            {personalTemplates.map((template) => <option key={template.id} value={`personal:${template.id}`}>{template.title}</option>)}
-          </select>
-          <Button type="button" variant="secondary" size="sm" onClick={() => {
-            const chosen = board.devices.filter((device) => selectedIds.includes(device.id));
-            if (chosen.length === 0) {
-              setNotice('סמנו אביזרים לשמירת תבנית');
-              return;
-            }
-            const next = [...personalTemplates, {
-              id: `personal-${personalTemplates.length + 1}`,
-              title: `ההרכב שלי ${personalTemplates.length + 1}`,
-              parts: chosen.map((device) => ({
-                family: familyOf(device),
-                poles: device.poles,
-                amps: device.rating.amps,
-                curve: device.rating.curve,
-                residualMa: device.rating.residualMa,
-                kiloAmps: device.rating.kiloAmps,
-                roleLabel: device.tag,
-              })),
-            }];
-            setPersonalTemplates(next);
-            window.localStorage.setItem(PERSONAL_KEY, JSON.stringify(next));
-            setNotice('התבנית נשמרה בדפדפן. היא טיוטה אישית ולא סכמה מאומתת.');
-          }}>שמירת הרכב אישי</Button>
+          <details className="max-h-[38%] min-h-0 shrink overflow-auto rounded border border-[var(--pf-border)]">
+            <summary className="sticky top-0 cursor-pointer bg-[var(--pf-surface)] px-2 py-1 text-xs font-medium">מעגלי פיקוד מוכנים</summary>
+            <div className="flex flex-col gap-2 p-1">
+              {controlTemplates().map((template) => (
+                <article key={template.id} className="rounded border border-[var(--pf-border)] p-1 text-xs">
+                  <p className="font-medium">{template.title}</p>
+                  <p className="text-[var(--pf-text-secondary)]">{template.purpose}</p>
+                  <p>{template.parts.map((part) => part.roleLabel).join(' · ')}</p>
+                  <p>{templateModuleCount(template.parts)} מודולים · טיוטה</p>
+                  <div className="flex flex-wrap gap-1 py-1">
+                    {template.parts.map((part, index) => (
+                      <span key={`${part.roleLabel}-${index}`} className="h-10 w-7" title={part.roleLabel}>
+                        <DeviceFace family={part.family} tag="" poles={part.poles} rating={[part.curve ?? '', part.amps != null ? `${part.amps}A` : '', part.residualMa != null ? `${part.residualMa}mA` : ''].join(' ')} />
+                      </span>
+                    ))}
+                  </div>
+                  {template.wires.length > 0 ? <p className="text-[var(--pf-text-secondary)]">{template.wires.map((wire) => `${wire.from} אל ${wire.to}`).join(' · ')}</p> : null}
+                  <Button type="button" size="sm" onClick={() => apply(applyControlTemplate(document, template.id))}>הוספה ללוח</Button>
+                </article>
+              ))}
+              {personalTemplates.map((template) => (
+                <article key={template.id} className="rounded border border-[var(--pf-border)] p-1 text-xs">
+                  <p className="font-medium">{template.title}</p>
+                  <p className="text-[var(--pf-text-secondary)]">תבנית אישית. אין סכמת חיבור מאומתת.</p>
+                  <p>{template.parts.map((part) => part.roleLabel).join(' · ')}</p>
+                  <p>{templateModuleCount(template.parts)} מודולים</p>
+                  <Button type="button" size="sm" onClick={() => apply(applyComposition(document, {
+                    id: template.id,
+                    title: template.title,
+                    kind: 'control',
+                    sourceNote: 'תבנית אישית שנשמרה בדפדפן. אין סכמת חיבור.',
+                    disclaimer: 'טיוטה אישית. לא הוגדרו תפקידי הדקים.',
+                    parts: template.parts,
+                  }))}>הוספה ללוח</Button>
+                </article>
+              ))}
+              <Button type="button" variant="secondary" size="sm" onClick={() => {
+                const chosen = board.devices.filter((device) => selectedIds.includes(device.id));
+                if (chosen.length === 0) {
+                  setNotice('סמנו אביזרים לשמירת תבנית');
+                  return;
+                }
+                const next = [...personalTemplates, {
+                  id: `personal-${personalTemplates.length + 1}`,
+                  title: `ההרכב שלי ${personalTemplates.length + 1}`,
+                  parts: chosen.map((device) => ({
+                    family: familyOf(device),
+                    poles: device.poles,
+                    amps: device.rating.amps,
+                    curve: device.rating.curve,
+                    residualMa: device.rating.residualMa,
+                    kiloAmps: device.rating.kiloAmps,
+                    roleLabel: device.tag,
+                  })),
+                }];
+                setPersonalTemplates(next);
+                window.localStorage.setItem(PERSONAL_KEY, JSON.stringify(next));
+                setNotice('התבנית נשמרה בדפדפן. היא טיוטה אישית ולא סכמה מאומתת.');
+              }}>שמירה כתבנית אישית</Button>
+            </div>
+          </details>
+          <div className="flex shrink-0 flex-col gap-1">
           <input aria-label="חיפוש אביזר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-2 py-1 text-sm" value={query} placeholder="חיפוש" onChange={(event) => setQuery(event.target.value)} />
           <div className="flex flex-wrap gap-1">
             <select aria-label="קטגוריה" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={category} onChange={(event) => setCategory(event.target.value)}>
@@ -768,9 +785,11 @@ export function PanelDesignerScreen({
               <option value="4">4P</option>
             </select>
           </div>
-          <div className="flex flex-col gap-1">
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto">
             {recent.length > 0 ? <p className="text-xs text-[var(--pf-text-secondary)]">בשימוש לאחרונה</p> : null}
-            {[...catalog].sort((a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id))).map((item) => (
+            {favorites.length > 0 ? <p className="text-xs text-[var(--pf-text-secondary)]">מועדפים</p> : null}
+            {[...catalog].sort((a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)) || Number(recent.includes(a.id)) - Number(recent.includes(b.id))).map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -795,27 +814,28 @@ export function PanelDesignerScreen({
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <label className="flex items-center gap-1 text-xs">כמות
-              <input aria-label="כמות" className="w-14 rounded border border-[var(--pf-border)] px-1 py-1" type="number" min={1} max={40} value={copies} onChange={(event) => setCopies(Math.max(1, Math.min(40, Number(event.target.value) || 1)))} />
-            </label>
-            <select aria-label="מסילה להוספה" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={addRail} onChange={(event) => setAddRail(event.target.value)}>
-              <option value="">מקום פנוי</option>
-              {[...board.rails].sort((a, b) => a.order - b.order).map((rail, index) => <option key={rail.id} value={rail.id}>מסילה {index + 1}</option>)}
-            </select>
-          </div>
-          {armed ? (
-            <div className="flex flex-wrap gap-1">
-              <Button type="button" variant="secondary" size="sm" onClick={() => place(armed)}>הצב במקום פנוי</Button>
-              <Button type="button" size="sm" data-testid="catalog-add" onClick={() => place(armed, undefined, undefined, copies)}>הוסף</Button>
+          <div className="flex shrink-0 flex-col gap-1 border-t border-[var(--pf-border)] pt-1">
+            <p className="text-xs">{armed ? armed.name : 'לא נבחר אביזר'}</p>
+            <div className="flex flex-wrap items-center gap-1">
+              <label className="flex items-center gap-1 text-xs">כמות
+                <input aria-label="כמות" className="w-14 rounded border border-[var(--pf-border)] px-1 py-1" type="number" min={1} max={40} value={copies} onChange={(event) => setCopies(Math.max(1, Math.min(40, Number(event.target.value) || 1)))} />
+              </label>
+              <select aria-label="מסילה להוספה" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={addRail} onChange={(event) => setAddRail(event.target.value)}>
+                <option value="">מקום פנוי</option>
+                {[...board.rails].sort((a, b) => a.order - b.order).map((rail, index) => <option key={rail.id} value={rail.id}>מסילה {index + 1}</option>)}
+              </select>
             </div>
-          ) : null}
-          <Button type="button" variant="secondary" size="sm" onClick={() => {
-            if (!armed) return;
-            const next = favorites.includes(armed.id) ? favorites.filter((id) => id !== armed.id) : [...favorites, armed.id];
-            setFavorites(next);
-            window.localStorage.setItem(FAVORITE_KEY, JSON.stringify(next));
-          }}>מועדף</Button>
+            <div className="flex flex-wrap gap-1">
+              <Button type="button" variant="secondary" size="sm" disabled={!armed} onClick={() => { if (armed) place(armed); }}>הצב במקום פנוי</Button>
+              <Button type="button" size="sm" data-testid="catalog-add" disabled={!armed} onClick={() => { if (armed) place(armed, undefined, undefined, copies); }}>הוסף</Button>
+              <Button type="button" variant="secondary" size="sm" disabled={!armed} onClick={() => {
+                if (!armed) return;
+                const next = favorites.includes(armed.id) ? favorites.filter((id) => id !== armed.id) : [...favorites, armed.id];
+                setFavorites(next);
+                window.localStorage.setItem(FAVORITE_KEY, JSON.stringify(next));
+              }}>הוספה למועדפים</Button>
+            </div>
+          </div>
         </aside>
         </>
         ) : (

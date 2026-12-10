@@ -126,7 +126,8 @@ describe('panel designer screen', () => {
     expect(screen.getByTestId('panel-front').getAttribute('data-zoom')).toBe('1');
     await user.click(screen.getByTestId('documents-menu'));
     await user.click(screen.getByRole('menuitem', { name: 'תצוגה מקדימה' }));
-    expect(screen.getByTestId('panel-preview').innerHTML).toContain('מספר תוכנית');
+    expect(screen.getByTestId('panel-preview').innerHTML).toContain('הארגון');
+    expect(screen.getByTestId('panel-preview').innerHTML).toContain('תאריך');
   });
 
   it('saves, duplicates, and restores a rating with undo', async () => {

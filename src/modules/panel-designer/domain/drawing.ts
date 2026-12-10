@@ -120,7 +120,6 @@ const INK = '#111111';
 const PAPER = '#ffffff';
 const BODY = '#f4f4f1';
 const WELL = '#d5d5d0';
-const STATUS = 'לא אומת מקצועית';
 
 export function drawingContext(companyName: string, date = new Date().toLocaleDateString('he-IL')): DrawingContext {
   return { companyName: companyName.trim() || 'הארגון', date };
@@ -444,7 +443,7 @@ function markToSvg(mark: DrawMark): string {
   return `<svg x="${mark.x}" y="${mark.y}" width="${mark.w}" height="${mark.h}" viewBox="${minX} ${minY} ${width} ${height}" preserveAspectRatio="xMidYMid meet">${geom.inner}</svg>`;
 }
 
-function frame(pageWidth: number, pageHeight: number, meta: {
+export interface SheetMeta {
   companyName: string;
   projectName: string;
   boardName: string;
@@ -454,7 +453,16 @@ function frame(pageWidth: number, pageHeight: number, meta: {
   date: string;
   sheet: number;
   sheets: number;
-}): DrawMark[] {
+  status?: string | null;
+}
+
+function filled(value: string | null | undefined): string {
+  const text = value?.trim() ?? '';
+  return text === '-' ? '' : text;
+}
+
+/** Title block shared by the plan sheets. Empty fields are omitted. A draft is one status word. */
+export function sheetFrame(pageWidth: number, pageHeight: number, meta: SheetMeta): DrawMark[] {
   const top = pageHeight - 108;
   const right = pageWidth - 30;
   const marks: DrawMark[] = [
@@ -462,31 +470,64 @@ function frame(pageWidth: number, pageHeight: number, meta: {
     { t: 'rect', x: 20, y: 20, w: pageWidth - 40, h: pageHeight - 40, fill: 'none', stroke: INK, sw: 0.6 },
     { t: 'line', x1: 20, y1: top, x2: pageWidth - 20, y2: top, sw: 1.1 },
     { t: 'line', x1: pageWidth * 0.46, y1: top, x2: pageWidth * 0.46, y2: pageHeight - 20, sw: 0.8 },
-    { t: 'text', x: right, y: top + 22, text: meta.companyName, size: 15, anchor: 'end' },
-    { t: 'text', x: right, y: top + 40, text: meta.projectName, size: 12, anchor: 'end' },
-    { t: 'text', x: right, y: top + 56, text: meta.boardName, size: 12, anchor: 'end' },
-    { t: 'text', x: right, y: top + 74, text: meta.drawingTitle, size: 12, anchor: 'end' },
-    { t: 'text', x: pageWidth * 0.44, y: top + 22, text: `מספר תוכנית ${meta.drawingNumber}`, size: 11, anchor: 'end' },
-    { t: 'text', x: pageWidth * 0.44, y: top + 38, text: `תאריך ${meta.date}`, size: 11, anchor: 'end' },
-    { t: 'text', x: pageWidth * 0.44, y: top + 54, text: `גרסה ${meta.revision}`, size: 11, anchor: 'end' },
-    { t: 'text', x: pageWidth * 0.44, y: top + 70, text: `גיליון ${meta.sheet} מתוך ${meta.sheets}`, size: 11, anchor: 'end' },
-    { t: 'text', x: pageWidth * 0.44, y: top + 86, text: `אימות ${STATUS}`, size: 11, anchor: 'end' },
   ];
+  const project = filled(meta.projectName);
+  const rightLines = [filled(meta.companyName), project === 'ללא פרויקט' ? '' : project, filled(meta.boardName), filled(meta.drawingTitle)].filter(Boolean);
+  rightLines.forEach((text, index) => {
+    marks.push({ t: 'text', x: right, y: top + 22 + index * 16, text, size: index === 0 ? 15 : 12, anchor: 'end' });
+  });
+  const left: string[] = [];
+  const number = filled(meta.drawingNumber);
+  if (number) left.push(`מספר תוכנית ${number}`);
+  if (filled(meta.date)) left.push(`תאריך ${filled(meta.date)}`);
+  if (filled(meta.revision)) left.push(`גרסה ${filled(meta.revision)}`);
+  left.push(`גיליון ${meta.sheet} מתוך ${meta.sheets}`);
+  if (filled(meta.status)) left.push(filled(meta.status));
+  left.forEach((text, index) => {
+    marks.push({ t: 'text', x: pageWidth * 0.44, y: top + 22 + index * 16, text, size: 11, anchor: 'end' });
+  });
   return marks.map((mark) => ({ ...mark, chrome: true }));
 }
 
-function metaOf(document: PanelDocument, context: DrawingContext, title: string, sheet: number, sheets: number) {
+export function titledSheet(
+  document: PanelDocument,
+  context: DrawingContext | undefined,
+  title: string,
+  sheet: number,
+  sheets: number,
+  status: string | null,
+  width: number,
+  height: number,
+): DrawMark[] {
   const board = activeBoard(document);
-  return {
-    companyName: context.companyName,
-    projectName: document.projectName?.trim() || 'ללא פרויקט',
+  return sheetFrame(width, height, {
+    companyName: context?.companyName ?? '',
+    projectName: document.projectName?.trim() ?? '',
     boardName: board.name,
     drawingTitle: title,
-    drawingNumber: (title.includes('חד') ? document.drawingNumberSld : title.includes('חזית') ? document.drawingNumberFront : document.drawingNumber)?.trim() || document.drawingNumber?.trim() || '-',
-    revision: document.revision?.trim() || 'A',
+    drawingNumber: document.drawingNumber?.trim() ?? '',
+    revision: document.revision?.trim() ?? '',
+    date: context?.date ?? '',
+    sheet,
+    sheets,
+    status,
+  });
+}
+
+function metaOf(document: PanelDocument, context: DrawingContext, title: string, sheet: number, sheets: number, status?: string | null): SheetMeta {
+  const board = activeBoard(document);
+  const numbered = title.includes('חד') ? document.drawingNumberSld : title.includes('חזית') ? document.drawingNumberFront : document.drawingNumber;
+  return {
+    companyName: context.companyName,
+    projectName: document.projectName?.trim() ?? '',
+    boardName: board.name,
+    drawingTitle: title,
+    drawingNumber: numbered?.trim() || document.drawingNumber?.trim() || '',
+    revision: document.revision?.trim() || '',
     date: context.date,
     sheet,
     sheets,
+    status,
   };
 }
 
@@ -526,10 +567,10 @@ export function singleLinePages(document: PanelDocument, context: DrawingContext
   const alone = unfed.filter((device) => !linkedIds.has(device.id));
   const chunks: Array<{ ids: Set<string>; banner?: string } | { alone: typeof alone }> = [];
   if (connected.size > 0) chunks.push({ ids: withSources(graph, connected) });
-  if (linkedIds.size > 0) chunks.push({ ids: linkedIds, banner: 'קבוצה ללא מקור. הקווים הם קשרים שהוגדרו, לא חיבור לרשת.' });
+  if (linkedIds.size > 0) chunks.push({ ids: linkedIds });
   if (alone.length > 0) chunks.push({ alone });
   const box = sheetBox(document);
-  const planned = chunks.map((chunk) => ('alone' in chunk ? 1 : treePageCount(graph, chunk.ids, box.width)));
+  const planned = chunks.map((chunk) => ('alone' in chunk ? 1 : treePageCount(document, graph, chunk.ids, box.width)));
   const total = planned.reduce((sum, count) => sum + count, 0);
   const pages: DrawnPage[] = [];
   let sheet = 1;
@@ -556,29 +597,37 @@ function withSources(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<
 }
 
 function columnsPerSheet(width: number): number {
-  return Math.max(4, Math.min(18, Math.floor((width - 80) / 76)));
+  return Math.max(4, Math.min(16, Math.floor((width - 72) / 78)));
 }
 
-function treePageCount(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>, width = 1191): number {
-  const placed = placeTree(graph, allowed);
-  if (placed.length === 0) return 0;
-  const maxCol = Math.max(...placed.map((node) => node.col), 0);
-  return Math.max(1, Math.ceil((maxCol + 0.01) / columnsPerSheet(width)));
+function deviceRank(document: PanelDocument, id: string): number {
+  const board = activeBoard(document);
+  const device = board.devices.find((item) => item.id === id);
+  if (!device) return -1_000_000;
+  const rail = board.rails.find((item) => item.id === device.railId);
+  return (rail?.order ?? 0) * 10_000 + device.moduleIndex;
 }
 
-function placeTree(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): PlacedNode[] {
+function powerChildren(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>, document: PanelDocument): Map<string, string[]> {
   const children = new Map<string, string[]>();
   for (const edge of graph.edges) {
-    if (edge.role !== 'power') continue;
-    if (!allowed.has(edge.fromId) || !allowed.has(edge.toId)) continue;
+    if (edge.role !== 'power' || !allowed.has(edge.fromId) || !allowed.has(edge.toId)) continue;
     const list = children.get(edge.fromId) ?? [];
     list.push(edge.toId);
     children.set(edge.fromId, list);
   }
+  for (const [id, list] of children) {
+    children.set(id, [...list].sort((a, b) => deviceRank(document, a) - deviceRank(document, b) || a.localeCompare(b)));
+  }
+  return children;
+}
+
+function placeTree(document: PanelDocument, graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): PlacedNode[] {
+  const children = powerChildren(graph, allowed, document);
   const col = new Map<string, number>();
   let cursor = 0;
   const walk = (id: string) => {
-    const kids = (children.get(id) ?? []).filter((kid) => allowed.has(kid));
+    const kids = children.get(id) ?? [];
     if (kids.length === 0) {
       col.set(id, cursor);
       cursor += 1;
@@ -586,12 +635,12 @@ function placeTree(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<st
     }
     kids.forEach(walk);
     const values = kids.map((kid) => col.get(kid) ?? 0);
-    col.set(id, values.reduce((sum, value) => sum + value, 0) / values.length);
+    col.set(id, (Math.min(...values) + Math.max(...values)) / 2);
   };
   const roots = graph.nodes.filter((node) => {
-    if (node.kind === 'source') return (children.get(node.id) ?? []).some((id) => allowed.has(id));
+    if (node.kind === 'source') return (children.get(node.id) ?? []).length > 0;
     if (!allowed.has(node.id)) return false;
-    return !graph.edges.some((edge) => edge.toId === node.id && allowed.has(edge.fromId));
+    return !graph.edges.some((edge) => edge.role === 'power' && edge.toId === node.id && allowed.has(edge.fromId));
   });
   roots.forEach((node) => {
     if (!col.has(node.id)) walk(node.id);
@@ -599,6 +648,30 @@ function placeTree(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<st
   return graph.nodes
     .filter((node) => col.has(node.id))
     .map((node) => ({ id: node.id, depth: node.depth, col: col.get(node.id) ?? 0, kind: node.kind }));
+}
+
+function treePageCount(document: PanelDocument, graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>, width = 1191): number {
+  const placed = placeTree(document, graph, allowed);
+  if (placed.length === 0) return 0;
+  const children = powerChildren(graph, allowed, document);
+  const leaves = placed.filter((node) => (children.get(node.id) ?? []).length === 0);
+  return Math.max(1, Math.ceil(Math.max(leaves.length, 1) / columnsPerSheet(width)));
+}
+
+function withAncestors(graph: ReturnType<typeof singleLine>, seed: ReadonlySet<string>, allowed: ReadonlySet<string>): Set<string> {
+  const next = new Set(seed);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const edge of graph.edges) {
+      if (edge.role !== 'power' || !allowed.has(edge.fromId) || !allowed.has(edge.toId)) continue;
+      if (next.has(edge.toId) && !next.has(edge.fromId)) {
+        next.add(edge.fromId);
+        changed = true;
+      }
+    }
+  }
+  return next;
 }
 
 function layoutTree(
@@ -609,32 +682,23 @@ function layoutTree(
   box: { width: number; height: number },
   sheetStart: number,
   sheets: number,
-  banner?: string,
+  _banner?: string,
   draft = false,
 ): DrawnPage[] {
-  const children = new Map<string, string[]>();
-  for (const edge of graph.edges) {
-    if (edge.role !== 'power') continue;
-    const list = children.get(edge.fromId) ?? [];
-    list.push(edge.toId);
-    children.set(edge.fromId, list);
-  }
-  const placed = placeTree(graph, allowed);
+  const children = powerChildren(graph, allowed, document);
+  const placed = placeTree(document, graph, allowed);
   if (placed.length === 0) return [];
-  const maxCol = Math.max(...placed.map((node) => node.col), 0);
+  const leaves = placed.filter((node) => (children.get(node.id) ?? []).length === 0).sort((a, b) => a.col - b.col);
   const perPage = columnsPerSheet(box.width);
-  const pageCount = Math.max(1, Math.ceil((maxCol + 0.01) / perPage));
+  const pageCount = Math.max(1, Math.ceil(leaves.length / perPage));
   const pages: DrawnPage[] = [];
   for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
-    const start = pageIndex * perPage;
-    const end = start + perPage;
-    const visible = placed.filter((node) => node.col >= start - 0.01 && node.col < end - 0.01);
-    const ids = new Set(visible.map((node) => node.id));
-    const page = drawSldPage(document, context, visible, ids, children, start, sheetStart + pageIndex, sheets, box, draft);
-    const notes: DrawMark[] = [];
-    if (draft) notes.push({ t: 'text', x: box.width - 36, y: 28, text: 'טיוטת סכמה. החיבורים לא אושרו.', size: 13, anchor: 'end' });
-    if (banner) notes.push({ t: 'text', x: box.width - 36, y: 56, text: banner, size: 12, anchor: 'end' });
-    pages.push(notes.length > 0 ? { ...page, marks: [...notes, ...page.marks] } : page);
+    const slice = leaves.slice(pageIndex * perPage, (pageIndex + 1) * perPage);
+    const ids = withAncestors(graph, new Set(slice.map((node) => node.id)), allowed);
+    const visible = placeTree(document, graph, ids);
+    if (visible.length === 0) continue;
+    const page = drawSldPage(document, context, visible, ids, children, 0, sheetStart + pageIndex, sheets, box, draft);
+    pages.push(page);
   }
   return pages;
 }
@@ -655,7 +719,7 @@ function drawSldPage(
   nodes: readonly PlacedNode[],
   ids: ReadonlySet<string>,
   children: ReadonlyMap<string, readonly string[]>,
-  colStart: number,
+  _colStart: number,
   sheet: number,
   sheets: number,
   box: { width: number; height: number } = { width: A3W, height: A3H },
@@ -665,107 +729,96 @@ function drawSldPage(
   const graph = singleLine(document);
   const pageWidth = box.width;
   const pageHeight = box.height;
-  const span = Math.max(...nodes.map((node) => node.col - colStart), 0) + 1;
-  const colW = Math.min(130, Math.max(76, (pageWidth - 80) / Math.max(span, 1)));
-  const origin = Math.max(36, (pageWidth - span * colW) / 2);
-  const maxDepth = Math.max(...nodes.map((node) => node.depth), 0);
-  const contentTop = 96;
-  const contentBottom = pageHeight - 132;
-  const rowPitch = maxDepth === 0
-    ? 0
-    : Math.max(74, Math.min(118, (contentBottom - contentTop - 58 - 84) / maxDepth));
-  const symW = Math.min(40, colW * 0.5);
-  const symH = 52;
-  const marks: DrawMark[] = [...frame(pageWidth, pageHeight, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets))];
-  marks.push({
-    t: 'text',
-    x: pageWidth - 36,
-    y: 40,
-    text: 'הקווים הם קשרי הזנה שהוגדרו. מיקום ההדק לא אומת מול יצרן.',
-    size: 11,
-    anchor: 'end',
-    chrome: true,
-  });
+  const symW = 28;
+  const symH = 34;
+  const minCol = Math.min(...nodes.map((node) => node.col));
+  const maxCol = Math.max(...nodes.map((node) => node.col));
+  const axisX = (col: number) => {
+    const span = maxCol - minCol;
+    const t = span < 0.001 ? 0.5 : (maxCol - col) / span;
+    return 44 + t * (pageWidth - 88);
+  };
+  const depths = [...new Set(nodes.map((node) => node.depth))].sort((a, b) => a - b);
+  const topY = new Map<string, number>();
+  let cursor = 34;
+  for (let index = 0; index < depths.length; index += 1) {
+    const depth = depths[index]!;
+    const at = nodes.filter((node) => node.depth === depth);
+    for (const node of at) topY.set(node.id, cursor);
+    const feedsLeaves = at.some((node) => (children.get(node.id) ?? []).some((id) => ids.has(id) && (children.get(id) ?? []).every((kid) => !ids.has(kid))));
+    const sourceOnly = at.every((node) => node.kind === 'source');
+    cursor += (sourceOnly ? 24 : symH) + (feedsLeaves ? 50 : 16);
+  }
+  const marks: DrawMark[] = [...sheetFrame(pageWidth, pageHeight, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets, draft ? 'טיוטה' : null))];
   const hits: SheetHit[] = [];
-  const anchor = new Map<string, { top: DrawPoint; bottom: DrawPoint; verified: boolean }>();
+  const anchor = new Map<string, { top: DrawPoint; bottom: DrawPoint }>();
   for (const node of nodes) {
-    const x = origin + (node.col - colStart) * colW;
-    const y = contentTop + node.depth * rowPitch;
+    const y = topY.get(node.id) ?? 34;
+    const cx = axisX(node.col);
     const device = board.devices.find((item) => item.id === node.id);
     const labelNode = graph.nodes.find((item) => item.id === node.id);
-    const cx = x + colW / 2;
     if (node.kind === 'source' || !device) {
       const source = document.sources.find((item) => item.id === node.id);
-      if (source?.cable?.trim()) marks.push({ t: 'text', x: cx, y: y - 14, text: source.cable.trim(), size: 10, anchor: 'middle' });
-      marks.push({ t: 'text', x: cx, y: y - 2, text: labelNode?.tag ?? source?.name ?? '', size: 11, anchor: 'middle' });
-      marks.push({ t: 'line', x1: cx, y1: y + 6, x2: cx, y2: y + 22, sw: 2 });
-      marks.push({ t: 'line', x1: cx - 16, y1: y + 22, x2: cx + 16, y2: y + 22, sw: 2.2 });
-      hits.push({ id: node.id, x: cx - 18, y, w: 36, h: 28 });
-      anchor.set(node.id, {
-        top: { x: cx, y: y + 6 },
-        bottom: { x: cx, y: y + 22 },
-        verified: false,
-      });
+      const name = labelNode?.tag ?? source?.name ?? '';
+      if (source?.cable?.trim()) marks.push({ t: 'text', x: cx + 8, y: y + 8, text: source.cable.trim(), size: 9, anchor: 'start' });
+      marks.push({ t: 'text', x: cx - 8, y: y + 8, text: name, size: 10, anchor: 'end' });
+      marks.push({ t: 'line', x1: cx, y1: y, x2: cx, y2: y + 16, sw: 1.6, dash: draft });
+      marks.push({ t: 'line', x1: cx - 14, y1: y + 16, x2: cx + 14, y2: y + 16, sw: 2.2 });
+      hits.push({ id: node.id, x: cx - 16, y, w: 32, h: 22 });
+      anchor.set(node.id, { top: { x: cx, y }, bottom: { x: cx, y: y + 16 } });
       continue;
     }
     const family = familyOf(device);
     const name = symbolNameFor(family, device.poles);
     const geom = name ? symbolGeometry(name) : null;
-    const symbolBox = { x: cx - symW / 2, y, w: symW, h: symH };
-    if (!geom || !name) {
-      marks.push({ t: 'gap', x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h, text: family === 'rcbo' ? 'סמל RCBO חסר' : 'סמל חסר' });
-      anchor.set(node.id, {
-        top: { x: cx, y: symbolBox.y },
-        bottom: { x: cx, y: symbolBox.y + symbolBox.h },
-        verified: false,
+    const fracTop = geom?.terminals ? geom.terminals.top.x / 100 : 0.5;
+    const fracBot = geom?.terminals ? geom.terminals.bottom.x / 100 : 0.5;
+    const boxX = cx - ((fracTop + fracBot) / 2) * symW;
+    const symbolBox = { x: boxX, y, w: symW, h: symH };
+    const rawTopX = geom?.terminals ? boxX + fracTop * symW : cx;
+    const rawBotX = geom?.terminals ? boxX + fracBot * symW : cx;
+    const snap = Math.abs(rawTopX - cx) < 4 && Math.abs(rawBotX - cx) < 4;
+    const top = {
+      x: snap ? cx : rawTopX,
+      y: geom?.terminals ? y + (geom.terminals.top.y / 100) * symH : y,
+    };
+    const bottom = {
+      x: snap ? cx : rawBotX,
+      y: geom?.terminals ? y + (geom.terminals.bottom.y / 100) * symH : y + symH,
+    };
+    if (!geom || !name) marks.push({ t: 'gap', x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h, text: family === 'rcbo' ? 'סמל RCBO חסר' : 'סמל חסר' });
+    else marks.push({ t: 'symbol', name, x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h });
+    anchor.set(node.id, { top, bottom });
+    const circuit = board.circuits.find((item) => item.id === device.circuitId);
+    const leaf = (children.get(node.id) ?? []).filter((id) => ids.has(id)).length === 0;
+    const rating = deviceRatingText(device);
+    const head = [`${device.poles}P`, device.tag, rating].filter(Boolean).join(' ');
+    const side = [head];
+    if (document.showBreaking && device.rating.kiloAmps != null) side.push(`${device.rating.kiloAmps}kA`);
+    if (!leaf) {
+      const labelX = symbolBox.x - 6;
+      side.forEach((line, lineIndex) => {
+        marks.push({ t: 'text', x: labelX, y: symbolBox.y + 12 + lineIndex * 11, text: line, size: 8, anchor: 'end' });
       });
     } else {
-      marks.push({ t: 'symbol', name, x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h });
-      if (geom.terminals) {
-        anchor.set(node.id, {
-          top: {
-            x: symbolBox.x + (geom.terminals.top.x / 100) * symbolBox.w,
-            y: symbolBox.y + (geom.terminals.top.y / 100) * symbolBox.h,
-          },
-          bottom: {
-            x: symbolBox.x + (geom.terminals.bottom.x / 100) * symbolBox.w,
-            y: symbolBox.y + (geom.terminals.bottom.y / 100) * symbolBox.h,
-          },
-          verified: true,
-        });
-      } else {
-        anchor.set(node.id, {
-          top: { x: cx, y: symbolBox.y },
-          bottom: { x: cx, y: symbolBox.y + symbolBox.h },
-          verified: false,
-        });
-        marks.push({ t: 'text', x: cx, y: symbolBox.y + symbolBox.h + 10, text: geom.claim === 'candidate' ? 'מועמד, חיבור לא מאומת' : 'חיבור לא מאומת', size: 9, anchor: 'middle' });
+      const endY = bottom.y + 20;
+      marks.push({ t: 'line', x1: bottom.x, y1: bottom.y, x2: bottom.x, y2: endY, sw: 1.15, dash: draft });
+      marks.push({ t: 'line', x1: bottom.x - 5, y1: endY, x2: bottom.x + 5, y2: endY, sw: 1.3 });
+      marks.push({ t: 'circle', cx: bottom.x, cy: endY, r: 1.6, fill: INK, stroke: INK, sw: 0.4 });
+      const lines: string[] = [];
+      if (document.showCircuitIndex !== false && circuit) {
+        const index = board.circuits.findIndex((item) => item.id === circuit.id);
+        if (index >= 0) lines.push(String(index + 1));
       }
-    }
-    const circuit = board.circuits.find((item) => item.id === device.circuitId);
-    const leaf = (children.get(node.id) ?? []).length === 0;
-    const placed = anchor.get(node.id);
-    const lines = [`${device.poles}P`, device.tag, deviceRatingText(device)].filter(Boolean);
-    if (document.showBreaking && device.rating.kiloAmps != null) lines.push(`${device.rating.kiloAmps}kA`);
-    if (leaf && document.showCircuitIndex !== false && circuit) {
-      const index = board.circuits.findIndex((item) => item.id === circuit.id);
-      if (index >= 0) lines.push(String(index + 1));
-    }
-    if (leaf && document.showCircuitLabels !== false && circuit?.name?.trim()) lines.push(circuit.name.trim());
-    if (leaf && document.showCircuitLabels !== false && circuit?.description?.trim() && circuit.description.trim() !== circuit.name?.trim()) lines.push(circuit.description.trim());
-    if (leaf && circuit?.cable?.trim()) lines.push(circuit.cable.trim());
-    if (leaf && document.showPhases && circuit?.phase) lines.push(phaseText(circuit.phase));
-    if (placed) {
-      let textY = placed.bottom.y + 14;
-      if (!leaf) {
-        marks.push({ t: 'text', x: cx, y: symbolBox.y - 11, text: lines.slice(0, 3).join(' '), size: 9, anchor: 'middle' });
-      } else {
-        marks.push({ t: 'line', x1: placed.bottom.x, y1: placed.bottom.y, x2: placed.bottom.x, y2: placed.bottom.y + 10, sw: 1.15 });
-        for (const line of lines) {
-          marks.push({ t: 'text', x: cx, y: textY, text: line, size: 9, anchor: 'middle' });
-          textY += 11;
-        }
-      }
+      lines.push(`${device.poles}P`, device.tag, rating);
+      if (document.showBreaking && device.rating.kiloAmps != null) lines.push(`${device.rating.kiloAmps}kA`);
+      if (document.showCircuitLabels !== false && circuit?.name?.trim()) lines.push(circuit.name.trim());
+      if (document.showCircuitLabels !== false && circuit?.description?.trim() && circuit.description.trim() !== circuit.name?.trim()) lines.push(circuit.description.trim());
+      if (circuit?.cable?.trim()) lines.push(circuit.cable.trim());
+      if (document.showPhases && circuit?.phase) lines.push(phaseText(circuit.phase));
+      lines.filter(Boolean).forEach((line, lineIndex) => {
+        marks.push({ t: 'text', x: cx, y: endY + 12 + lineIndex * 10, text: line, size: 8, anchor: 'middle' });
+      });
     }
     hits.push({ id: node.id, x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h });
   }
@@ -773,42 +826,42 @@ function drawSldPage(
   const sourceNode = nodes.find((node) => node.kind === 'source');
   if (sourceNode && !hasMain) {
     const from = anchor.get(sourceNode.id);
-    if (from) marks.push({ t: 'text', x: from.bottom.x + 22, y: from.bottom.y, text: 'אין מפסק ראשי', size: 10, anchor: 'start' });
+    if (from) marks.push({ t: 'text', x: from.bottom.x + 18, y: from.bottom.y, text: 'אין מפסק ראשי', size: 9, anchor: 'start' });
   }
-  const busY = new Map<string, number>();
+  const busDrawn = new Set<string>();
   for (const edge of graph.edges) {
-    if (edge.role !== 'power') continue;
-    if (!ids.has(edge.fromId) || !ids.has(edge.toId)) continue;
+    if (edge.role !== 'power' || !ids.has(edge.fromId) || !ids.has(edge.toId)) continue;
     const from = anchor.get(edge.fromId);
     const to = anchor.get(edge.toId);
     if (!from || !to) continue;
     const kids = (children.get(edge.fromId) ?? []).filter((id) => ids.has(id) && anchor.has(id));
-    const dropEnd = to.verified ? to.top.y : to.top.y - 6;
-    const proposed = draft || !to.verified;
     if (kids.length > 1) {
-      let yBus = busY.get(edge.fromId);
-      if (yBus == null) {
-        const tops = kids.map((id) => anchor.get(id)?.top.y ?? to.top.y);
-        yBus = from.bottom.y + Math.max(14, (Math.min(...tops) - from.bottom.y) / 2);
-        const xs = kids.map((id) => anchor.get(id)?.top.x).filter((value): value is number => value != null);
-        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBus, sw: 2.2, dash: draft });
-        marks.push({ t: 'line', x1: Math.min(...xs), y1: yBus, x2: Math.max(...xs), y2: yBus, sw: 2.6, dash: draft });
-        busY.set(edge.fromId, yBus);
+      if (!busDrawn.has(edge.fromId)) {
+        const xs = kids.map((id) => anchor.get(id)!.top.x);
+        const yBus = from.bottom.y + 12;
+        const left = Math.min(...xs, from.bottom.x);
+        const right = Math.max(...xs, from.bottom.x);
+        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBus, sw: 1.8, dash: draft });
+        marks.push({ t: 'circle', cx: from.bottom.x, cy: yBus, r: 2.2, fill: INK, stroke: INK, sw: 0.6 });
+        marks.push({ t: 'line', x1: left, y1: yBus, x2: right, y2: yBus, sw: 2.4, dash: draft });
+        const bars = [
+          board.busbars.some((bar) => bar.name === 'פס אפס') ? 'פס אפס' : null,
+          board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'פס הארקה' : null,
+        ].filter(Boolean);
+        marks.push({ t: 'text', x: right, y: yBus - 4, text: bars.length > 0 ? `פס חלוקה · ${bars.join(' · ')}` : 'פס חלוקה', size: 8, anchor: 'end' });
+        busDrawn.add(edge.fromId);
       }
-      marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: dropEnd, sw: 1.25, dash: proposed });
+      const yBus = from.bottom.y + 12;
+      marks.push({ t: 'circle', cx: to.top.x, cy: yBus, r: 2.1, fill: INK, stroke: INK, sw: 0.5 });
+      marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: to.top.y, sw: 1.15, dash: draft });
+    } else if (Math.abs(from.bottom.x - to.top.x) < 1.5) {
+      marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: to.top.x, y2: to.top.y, sw: 1.35, dash: draft });
     } else {
-      const yMid = (from.bottom.y + to.top.y) / 2;
+      const yMid = from.bottom.y + Math.max(6, (to.top.y - from.bottom.y) * 0.45);
       marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yMid, sw: 1.35, dash: draft });
       marks.push({ t: 'line', x1: from.bottom.x, y1: yMid, x2: to.top.x, y2: yMid, sw: 1.35, dash: draft });
-      marks.push({ t: 'line', x1: to.top.x, y1: yMid, x2: to.top.x, y2: dropEnd, sw: 1.35, dash: proposed });
+      marks.push({ t: 'line', x1: to.top.x, y1: yMid, x2: to.top.x, y2: to.top.y, sw: 1.35, dash: draft });
     }
-  }
-  if (busY.size > 0) {
-    const bars = [
-      board.busbars.some((bar) => bar.name === 'פס אפס') ? 'פס אפס' : null,
-      board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'פס הארקה' : null,
-    ].filter(Boolean);
-    marks.push({ t: 'text', x: pageWidth - 36, y: 58, text: bars.length > 0 ? `פס חלוקה · ${bars.join(' · ')}` : 'פס חלוקה', size: 10, anchor: 'end' });
   }
   const fedBoards = document.boards.filter((item) => item.fedFromBoardId === board.id);
   const host = nodes.find((node) => {
@@ -818,18 +871,13 @@ function drawSldPage(
   const hostPoint = host ? anchor.get(host.id) : undefined;
   fedBoards.forEach((child, index) => {
     const text = `הזנה אל ${child.name}`;
-    if (!hostPoint) {
-      marks.push({ t: 'text', x: pageWidth - 36, y: 76 + index * 12, text, size: 10, anchor: 'end' });
-      return;
-    }
-    const y = hostPoint.bottom.y + 16 + index * 16;
-    marks.push({ t: 'line', x1: hostPoint.bottom.x, y1: hostPoint.bottom.y, x2: hostPoint.bottom.x, y2: y, sw: 1.2 });
-    marks.push({ t: 'line', x1: hostPoint.bottom.x, y1: y, x2: hostPoint.bottom.x + 24, y2: y, sw: 1.2 });
-    marks.push({ t: 'text', x: hostPoint.bottom.x + 28, y, text, size: 10, anchor: 'start' });
+    if (!hostPoint) return;
+    const y = hostPoint.bottom.y + 8 + index * 12;
+    marks.push({ t: 'line', x1: hostPoint.bottom.x, y1: hostPoint.bottom.y, x2: hostPoint.bottom.x + 18, y2: y, sw: 1.1, dash: draft });
+    marks.push({ t: 'text', x: hostPoint.bottom.x + 22, y, text, size: 9, anchor: 'start' });
   });
   return { width: pageWidth, height: pageHeight, marks, hits };
 }
-
 function unfedGrid(
   document: PanelDocument,
   context: DrawingContext,
@@ -839,15 +887,7 @@ function unfedGrid(
   sheets: number,
 ): DrawnPage {
   const board = activeBoard(document);
-  const marks: DrawMark[] = [...frame(box.width, box.height, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets))];
-  marks.push({
-    t: 'text',
-    x: box.width - 36,
-    y: 48,
-    text: 'אביזרים ללא הזנה. אין ביניהם קשר חשמלי, והם אינם חלק מהסכמה. זהו אזור אבחון.',
-    size: 13,
-    anchor: 'end',
-  });
+  const marks: DrawMark[] = [...sheetFrame(box.width, box.height, metaOf(document, context, 'אביזרים ללא הזנה', sheet, sheets))];
   const hits: SheetHit[] = [];
   const cols = Math.max(1, Math.min(8, devices.length));
   const colW = Math.min(120, (box.width - 80) / cols);
@@ -861,10 +901,7 @@ function unfedGrid(
     const geom = name ? symbolGeometry(name) : null;
     const sym = { x, y, w: Math.min(48, colW * 0.5), h: 64 };
     if (!geom || !name) marks.push({ t: 'gap', x: sym.x, y: sym.y, w: sym.w, h: sym.h, text: 'סמל חסר' });
-    else {
-      marks.push({ t: 'symbol', name, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
-      if (geom.claim === 'candidate') marks.push({ t: 'text', x: x + colW / 2, y: y + 66, text: 'מועמד לא מאומת', size: 9, anchor: 'middle' });
-    }
+    else marks.push({ t: 'symbol', name, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
     const circuit = board.circuits.find((item) => item.id === device.circuitId);
     const rating = [device.tag, `${device.poles}P`, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
     const lines = [familyName(family), rating];
@@ -883,11 +920,27 @@ function blankPage(document: PanelDocument, context: DrawingContext, title: stri
     width: title === 'כתב כמויות' || title === 'טבלת מעגלים' || title === 'שילוט' ? A4W : A3W,
     height: A4H,
     marks: [
-      ...frame(title === 'כתב כמויות' || title === 'טבלת מעגלים' || title === 'שילוט' ? A4W : A3W, A4H, metaOf(document, context, title, 1, 1)),
+      ...sheetFrame(title === 'כתב כמויות' || title === 'טבלת מעגלים' || title === 'שילוט' ? A4W : A3W, A4H, metaOf(document, context, title, 1, 1)),
       { t: 'text', x: (title.startsWith('כתב') ? A4W : A3W) - 40, y: 80, text: message, size: 14, anchor: 'end' },
     ],
     hits: [],
   };
+}
+
+/** Rail segments that stay visible in the gaps between device bodies. */
+export function openRuns(start: number, end: number, blocked: readonly (readonly [number, number])[]): Array<[number, number]> {
+  const cuts = blocked
+    .map(([a, b]) => [Math.max(start, Math.min(a, b)), Math.min(end, Math.max(a, b))] as [number, number])
+    .filter(([a, b]) => b - a > 0.5)
+    .sort((a, b) => a[0] - b[0]);
+  const runs: Array<[number, number]> = [];
+  let cursor = start;
+  for (const [a, b] of cuts) {
+    if (a > cursor + 1.5) runs.push([cursor, a]);
+    cursor = Math.max(cursor, b);
+  }
+  if (end > cursor + 1.5) runs.push([cursor, end]);
+  return runs;
 }
 
 export function frontPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
@@ -895,7 +948,7 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
   const box = sheetBox(document);
   const rails = [...board.rails].sort((a, b) => a.order - b.order);
   if (rails.length === 0) {
-    const marks: DrawMark[] = [...frame(box.width, box.height, metaOf(document, context, 'חזית לוח', 1, 1))];
+    const marks: DrawMark[] = [...sheetFrame(box.width, box.height, metaOf(document, context, 'חזית לוח', 1, 1))];
     marks.push({ t: 'text', x: box.width - 40, y: 80, text: 'הלוח ריק.', size: 16, anchor: 'end' });
     return [{ width: box.width, height: box.height, marks, hits: [] }];
   }
@@ -913,21 +966,25 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
   const cabinetW = modules * moduleW + 28;
   const left = (box.width - cabinetW) / 2;
   const top = 64;
-  const used = board.devices.filter((device) => device.layout?.host !== 'plate').reduce((sum, device) => sum + device.widthModules, 0);
-  const capacity = rails.reduce((sum, rail) => sum + rail.modules, 0);
   return chunks.map((slice, pageIndex) => {
-  const marks: DrawMark[] = [...frame(box.width, box.height, metaOf(document, context, 'חזית לוח', pageIndex + 1, chunks.length))];
+  const marks: DrawMark[] = [...sheetFrame(box.width, box.height, metaOf(document, context, 'חזית לוח', pageIndex + 1, chunks.length))];
   const cabinetH = slice.length * (railH + gap) + 24;
   marks.push({ t: 'rect', x: left, y: top, w: cabinetW, h: cabinetH, fill: '#ecece8', stroke: INK, sw: 1.8 });
-  marks.push({ t: 'text', x: box.width - 36, y: 36, text: `${rails.length} מסילות · ${modules} מודולים בשורה · ${used} בשימוש · ${Math.max(0, capacity - used)} פנויים · גיליון ${pageIndex + 1} מתוך ${chunks.length}`, size: 11, anchor: 'end' });
-  marks.push({ t: 'text', x: box.width - 36, y: 52, text: 'מידות המודול משוערות ואינן מידת יצרן.', size: 11, anchor: 'end' });
   const hits: SheetHit[] = [];
   slice.forEach((rail, railIndex) => {
     const railX = left + 14;
     const railY = top + 14 + railIndex * (railH + gap);
     marks.push({ t: 'rect', x: railX, y: railY, w: rail.modules * moduleW, h: railH, fill: '#f7f7f4', stroke: INK, sw: 1 });
-    marks.push({ t: 'line', x1: railX + 6, y1: railY + railH / 2 - 2, x2: railX + rail.modules * moduleW - 6, y2: railY + railH / 2 - 2, sw: 1.4 });
-    marks.push({ t: 'line', x1: railX + 6, y1: railY + railH / 2 + 2, x2: railX + rail.modules * moduleW - 6, y2: railY + railH / 2 + 2, sw: 1.4 });
+    const railDevices = board.devices.filter((item) => item.railId === rail.id && item.layout?.host !== 'plate');
+    const blocked = railDevices.map((device) => {
+      const slotW = device.widthModules * moduleW - 3;
+      const slotX = railX + (rail.modules - device.moduleIndex - device.widthModules) * moduleW + 1.5;
+      return [slotX, slotX + slotW] as const;
+    });
+    for (const [from, to] of openRuns(railX + 6, railX + rail.modules * moduleW - 6, blocked)) {
+      marks.push({ t: 'line', x1: from, y1: railY + railH / 2 - 2, x2: to, y2: railY + railH / 2 - 2, sw: 1.4 });
+      marks.push({ t: 'line', x1: from, y1: railY + railH / 2 + 2, x2: to, y2: railY + railH / 2 + 2, sw: 1.4 });
+    }
     marks.push({ t: 'text', x: railX + rail.modules * moduleW - 4, y: railY + 11, text: `מסילה ${pageIndex * rowsPerPage + railIndex + 1}`, size: 9, anchor: 'end' });
     const occupied = new Set<number>();
     for (const device of board.devices.filter((item) => item.railId === rail.id && item.layout?.host !== 'plate')) {
@@ -1120,7 +1177,7 @@ function tablePages(
   }
   if (current.length > 0) chunks.push(current);
   return chunks.map((chunk, pageIndex) => {
-    const marks: DrawMark[] = [...frame(A4W, A4H, metaOf(document, context, title, pageIndex + 1, chunks.length))];
+    const marks: DrawMark[] = [...sheetFrame(A4W, A4H, metaOf(document, context, title, pageIndex + 1, chunks.length))];
     let y = 48;
     const right = A4W - 32;
     let cursor = right;

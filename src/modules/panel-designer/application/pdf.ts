@@ -168,9 +168,9 @@ export async function renderPanelPdf(
   if (kind === 'set') {
     for (const view of boardsInOrder(document)) {
       for (const item of ['front', 'sld', 'circuits', 'labels'] as const) drawnPages.push(...pagesFor(view, item, context));
-      drawnPages.push(...controlPages(view), ...schematicPages(view), ...assemblyPages(view));
-      const plate = platePage(view);
-      const door = doorPage(view);
+      drawnPages.push(...controlPages(view, context), ...schematicPages(view, context), ...assemblyPages(view, context));
+      const plate = platePage(view, context);
+      const door = doorPage(view, context);
       if (plate) drawnPages.push(plate);
       if (door) drawnPages.push(door);
     }

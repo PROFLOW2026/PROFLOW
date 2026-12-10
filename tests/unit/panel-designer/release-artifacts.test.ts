@@ -102,7 +102,7 @@ describe('release drawings', () => {
     expect(written.some((text) => text.includes('חברה לדוגמה'))).toBe(true);
     expect(written.some((text) => text.includes('פלטת הרכבה'))).toBe(true);
     expect(written.some((text) => text.includes('דלת הלוח'))).toBe(true);
-    expect(written.some((text) => text.includes('טיוטה לא מאומתת'))).toBe(true);
+    expect(written.some((text) => text.includes('טיוטה'))).toBe(true);
     const frontOnly = renderPanelDxf(industrial, 'front', { companyName: 'חברה לדוגמה', date: '10.12.2026' });
     expect(texts(frontOnly).some((text) => text.includes('דלת הלוח'))).toBe(false);
     expect(frontOnly.split('0\nLINE').length).toBeGreaterThan(2);

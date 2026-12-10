@@ -45,7 +45,8 @@ describe('editor drawing', () => {
       const document = fedBoard(count);
       const printed = singleLinePages(document, drawingContext('חברה לדוגמה', '10.12.2026'));
       const printSvg = printed.map(pageToSvg).join('\n');
-      expect(printSvg).toContain('מספר תוכנית');
+      expect(printSvg).toContain('חברה לדוגמה');
+      expect(printSvg).toContain('תאריך');
       expect(printSvg).toContain('גיליון');
       const working = printed.map(focusDrawing);
       const workSvg = working.map(pageToSvg).join('\n');

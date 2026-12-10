@@ -1,6 +1,6 @@
 import { activeBoard } from './document';
-import type { DrawMark, DrawnPage } from './drawing';
-import { geometryReport, plateBoxes } from './layout';
+import { openRuns, titledSheet, type DrawingContext, type DrawMark, type DrawnPage } from './drawing';
+import { plateBoxes } from './layout';
 import type { BoardEnvelope, DoorDevice, PanelDocument } from './types';
 
 /** Modular pitch from IEC 60715. Cabinet depth and body depth are not taken from it. */
@@ -135,7 +135,7 @@ export function railFits(envelope: BoardEnvelope, modules: number, ductMmEachSid
 }
 
 /** Estimated assembly sheets. Every rail is drawn; a tall cabinet continues on the next sheet. */
-export function assemblyPages(document: PanelDocument): DrawnPage[] {
+export function assemblyPages(document: PanelDocument, context?: DrawingContext): DrawnPage[] {
   const board = activeBoard(document);
   const envelope = board.envelope;
   if (!envelope) return [];
@@ -156,28 +156,29 @@ export function assemblyPages(document: PanelDocument): DrawnPage[] {
   for (let index = 0; index < Math.max(rails.length, 1); index += perPage) chunks.push(rails.slice(index, index + perPage));
   return chunks.map((slice, pageIndex) => {
     const marks: DrawMark[] = [
-      { t: 'rect', x: 16, y: 16, w: width - 32, h: height - 32, stroke: '#111111', sw: 1.2, chrome: true },
-      { t: 'text', x: width - 36, y: 40, text: `שרטוט הרכבה · גיליון ${pageIndex + 1} מתוך ${chunks.length} · מידות משוערות · לא אומת`, size: 14, anchor: 'end', chrome: true },
-      { t: 'text', x: width - 36, y: 62, text: DIN_PITCH_NOTE, size: 10, anchor: 'end', chrome: true },
-      { t: 'text', x: width - 36, y: 80, text: 'אביזרי הדלת נמצאים בגיליון הדלת, ורק אם הוצבו.', size: 11, anchor: 'end', chrome: true },
+      ...titledSheet(document, context, 'שרטוט הרכבה', pageIndex + 1, chunks.length, null, width, height),
       { t: 'rect', x: originX, y: originY, w: envelope.widthMm * scale, h: bodyH, stroke: '#111111', sw: 1.4 },
       { t: 'rect', x: originX + ductMm * scale, y: originY + ductMm * scale, w: Math.max(8, (envelope.widthMm - ductMm * 2) * scale), h: Math.max(20, bodyH - ductMm * 2 * scale), stroke: '#111111', sw: 0.8, dash: true },
       { t: 'rect', x: originX + plate * scale, y: originY + plate * scale, w: Math.max(8, (envelope.widthMm - plate * 2) * scale), h: Math.max(12, bodyH - plate * 2 * scale), stroke: '#111111', sw: 0.6, dash: true },
-      { t: 'text', x: originX + 8, y: originY + 16, text: 'פלטת הרכבה משוערת', size: 10, anchor: 'start' },
     ];
     if (pageIndex === chunks.length - 1 && board.busbars.length > 0) {
-      marks.push({ t: 'text', x: originX + 8, y: originY + bodyH - 8, text: `פסי צבירה שסומנו: ${board.busbars.map((bar) => bar.name).join(', ')}. אין חתך מאומת.`, size: 10, anchor: 'start' });
+      marks.push({ t: 'text', x: originX + 8, y: originY + bodyH - 8, text: board.busbars.map((bar) => bar.name).join(', '), size: 10, anchor: 'start' });
     }
     slice.forEach((rail, index) => {
       const y = originY + 36 + index * pitch;
       const railX = originX + ductMm * scale;
       const railW = modulePitchMm(rail.modules) * scale;
-      marks.push({ t: 'line', x1: railX, y1: y, x2: railX + railW, y2: y, sw: 2 });
-      for (const device of board.devices.filter((item) => item.railId === rail.id && item.layout?.host !== 'plate')) {
+      const bodies = board.devices.filter((item) => item.railId === rail.id && item.layout?.host !== 'plate').map((device) => {
         const x = railX + modulePitchMm(device.moduleIndex) * scale;
         const w = Math.max(8, modulePitchMm(device.widthModules) * scale);
-        marks.push({ t: 'rect', x, y: y - 8, w, h: 16, stroke: '#111111', sw: 1 });
-        marks.push({ t: 'text', x: x + w - 2, y: y + 3, text: device.tag, size: 8, anchor: 'end' });
+        return { device, x, w };
+      });
+      for (const [from, to] of openRuns(railX, railX + railW, bodies.map((body) => [body.x, body.x + body.w] as const))) {
+        marks.push({ t: 'line', x1: from, y1: y, x2: to, y2: y, sw: 2 });
+      }
+      for (const body of bodies) {
+        marks.push({ t: 'rect', x: body.x, y: y - 8, w: body.w, h: 16, stroke: '#111111', sw: 1 });
+        marks.push({ t: 'text', x: body.x + body.w - 2, y: y - 10, text: body.device.tag, size: 8, anchor: 'end' });
       }
     });
     return { width, height, marks, hits: [] };
@@ -189,7 +190,7 @@ export function assemblyPage(document: PanelDocument): DrawnPage | null {
 }
 
 /** Door sheet. Positions are estimated millimetres typed by the user. */
-export function doorPage(document: PanelDocument): DrawnPage | null {
+export function doorPage(document: PanelDocument, context?: DrawingContext): DrawnPage | null {
   const board = activeBoard(document);
   const envelope = board.envelope;
   if (!envelope) return null;
@@ -199,23 +200,18 @@ export function doorPage(document: PanelDocument): DrawnPage | null {
   const originX = 70;
   const originY = 100;
   const marks: DrawMark[] = [
-    { t: 'rect', x: 16, y: 16, w: width - 32, h: height - 32, stroke: '#111111', sw: 1.2, chrome: true },
-    { t: 'text', x: width - 36, y: 40, text: 'דלת הלוח · מידות משוערות · לא אומת', size: 16, anchor: 'end', chrome: true },
-    { t: 'text', x: width - 36, y: 62, text: doorDevicesOverlap(envelope) ? 'יש חפיפה גיאומטרית בין אביזרי הדלת. זו אינה התאמה לתקן.' : 'אין חפיפה גיאומטרית בין אביזרי הדלת. זו אינה התאמה לתקן.', size: 11, anchor: 'end', chrome: true },
+    ...titledSheet(document, context, 'דלת הלוח', 1, 1, null, width, height),
     { t: 'rect', x: originX, y: originY, w: envelope.widthMm * scale, h: envelope.heightMm * scale, stroke: '#111111', sw: 1.4 },
   ];
   for (const device of envelope.doorDevices ?? []) {
     marks.push({ t: 'rect', x: originX + device.xMm * scale, y: originY + device.yMm * scale, w: device.wMm * scale, h: device.hMm * scale, stroke: '#111111', sw: 1.1 });
-    marks.push({ t: 'text', x: originX + (device.xMm + device.wMm) * scale + 6, y: originY + device.yMm * scale + 14, text: `${device.label} - משוער`, size: 9, anchor: 'start' });
-  }
-  if ((envelope.doorDevices ?? []).length === 0) {
-    marks.push({ t: 'text', x: width - 36, y: 84, text: 'אין אביזרי דלת. לא הומצא מיקום.', size: 11, anchor: 'end', chrome: true });
+    marks.push({ t: 'text', x: originX + (device.xMm + device.wMm) * scale + 6, y: originY + device.yMm * scale + 14, text: device.label, size: 9, anchor: 'start' });
   }
   return { width, height, marks, hits: [] };
 }
 
 /** Mounting plate in millimetres. Overlap text is a geometry check, not a standard. */
-export function platePage(document: PanelDocument): DrawnPage | null {
+export function platePage(document: PanelDocument, context?: DrawingContext): DrawnPage | null {
   const board = activeBoard(document);
   const boxes = plateBoxes(board);
   if (boxes.length === 0 && !board.envelope) return null;
@@ -227,16 +223,13 @@ export function platePage(document: PanelDocument): DrawnPage | null {
   const scale = Math.min((width - 140) / spanW, (height - 180) / spanH);
   const originX = 70;
   const originY = 110;
-  const report = geometryReport(board);
   const marks: DrawMark[] = [
-    { t: 'rect', x: 16, y: 16, w: width - 32, h: height - 32, stroke: '#111111', sw: 1.2, chrome: true },
-    { t: 'text', x: width - 36, y: 40, text: 'פלטת הרכבה · מידות משוערות', size: 16, anchor: 'end', chrome: true },
-    { t: 'text', x: width - 36, y: 62, text: report.summary, size: 11, anchor: 'end', chrome: true },
+    ...titledSheet(document, context, 'פלטת הרכבה', 1, 1, null, width, height),
     { t: 'rect', x: originX, y: originY, w: spanW * scale, h: spanH * scale, stroke: '#111111', sw: 1.2 },
   ];
   for (const box of boxes) {
     marks.push({ t: 'rect', x: originX + box.x * scale, y: originY + box.y * scale, w: Math.max(4, box.w * scale), h: Math.max(4, box.h * scale), stroke: '#111111', sw: 1, dash: true });
-    marks.push({ t: 'text', x: originX + (box.x + box.w) * scale + 6, y: originY + box.y * scale + 12, text: `${box.label} - משוער`, size: 9, anchor: 'start' });
+    marks.push({ t: 'text', x: originX + (box.x + box.w) * scale + 6, y: originY + box.y * scale + 12, text: box.label, size: 9, anchor: 'start' });
   }
   return { width, height, marks, hits: [] };
 }

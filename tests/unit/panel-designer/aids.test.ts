@@ -68,14 +68,15 @@ describe('panel aids stay unverified and off the board', () => {
     expect(assemblyPage(placed.document)).toBeNull();
     const withEnvelope = updateActiveBoard(placed.document, { envelope });
     const sheet = assemblyPage(withEnvelope);
-    expect(sheet?.marks.some((mark) => mark.t === 'text' && mark.text.includes('מידות משוערות'))).toBe(true);
-    expect(sheet?.marks.some((mark) => mark.t === 'text' && mark.text.includes('פלטת הרכבה'))).toBe(true);
+    expect(sheet?.marks.some((mark) => mark.t === 'text' && mark.text.includes('שרטוט הרכבה'))).toBe(true);
+    expect(sheet?.marks.some((mark) => mark.t === 'text' && mark.text.includes('מידות משוערות'))).toBe(false);
     const custom = customEnvelope({ widthMm: 1000, heightMm: 2200, depthMm: 600, ductMm: 60, plateInsetMm: 25 });
     expect(custom?.estimated).toBe(true);
     const withDoor = updateActiveBoard(placed.document, { envelope: moveDoorDevice(addDoorDevice(custom!, 'לחצן'), 'door-1', 80, 90) });
-    expect(doorPage(withDoor)?.marks.some((mark) => mark.t === 'text' && mark.text.includes('משוער'))).toBe(true);
+    expect(doorPage(withDoor)?.marks.some((mark) => mark.t === 'text' && mark.text.includes('לחצן'))).toBe(true);
+    expect(doorPage(withDoor)?.marks.some((mark) => mark.t === 'text' && mark.text.includes('משוער'))).toBe(false);
     expect(emptyPanelDocument({ name: 'גבוה', kind: 'custom', rows: 20, modules: 12, fields: 2 }).boards[0]?.rails).toHaveLength(40);
-    expect(renderPanelDxf(withEnvelope, 'set', { companyName: 'חברה לדוגמה', date: '10.12.2026' })).toContain('מידות משוערות');
+    expect(renderPanelDxf(withEnvelope, 'set', { companyName: 'חברה לדוגמה', date: '10.12.2026' })).toContain('שרטוט הרכבה');
   });
 
   it('copies priced rows without a total until every price is typed', () => {

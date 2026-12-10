@@ -1,5 +1,5 @@
 import { activeBoard, newId, type CommandResult } from './document';
-import { sheetNoteLines, type DrawMark, type DrawnPage } from './drawing';
+import { titledSheet, type DrawingContext, type DrawMark, type DrawnPage } from './drawing';
 import type { PanelDocument, SchematicKind, SchematicSymbol, SchematicWire } from './types';
 
 const DRAFT_BANNER = 'טיוטה לא מאומתת. זו אינה תוכנית מאושרת.';
@@ -319,7 +319,7 @@ export function applySchematicTemplate(document: PanelDocument, template: Schema
   };
 }
 
-export function schematicPages(document: PanelDocument): DrawnPage[] {
+export function schematicPages(document: PanelDocument, context?: DrawingContext): DrawnPage[] {
   const board = activeBoard(document);
   const schematic = board.schematic;
   if (!schematic || schematic.symbols.length === 0) return [];
@@ -330,10 +330,7 @@ export function schematicPages(document: PanelDocument): DrawnPage[] {
   return ids.map((sheetId) => {
     const sheet = sheets.find((item) => item.id === sheetId);
     const marks: DrawMark[] = [
-      { t: 'rect', x: 16, y: 16, w: width - 32, h: height - 32, stroke: '#111111', sw: 1.2, chrome: true },
-      { t: 'text', x: width - 36, y: 40, text: `${sheet?.title ?? 'פיקוד'} - ${DRAFT_BANNER}`, size: 16, anchor: 'end', chrome: true },
-      ...sheetNoteLines(SCHEMATIC_SOURCE).map((line, index) => ({ t: 'text' as const, x: width - 36, y: 62 + index * 14, text: line, size: 10, anchor: 'end' as const, chrome: true as const })),
-      { t: 'text', x: width - 36, y: 108, text: 'ציוד משויך נספר בכתב הכמויות. סימון בלי ציוד אינו שורה.', size: 10, anchor: 'end', chrome: true },
+      ...titledSheet(document, context, sheet?.title ?? 'פיקוד', 1, ids.length, 'טיוטה', width, height),
     ];
     for (const symbol of schematic.symbols.filter((item) => item.sheetId === sheetId)) {
       marks.push({ t: 'rect', x: symbol.x, y: symbol.y, w: 72, h: 36, stroke: '#111111', sw: 1.1, dash: true });

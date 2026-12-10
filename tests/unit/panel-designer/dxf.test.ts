@@ -160,7 +160,7 @@ describe('panel DXF round trip', () => {
     const dxf = renderPanelDxf(placed.document, 'set', { companyName: 'חברה לדוגמה', date: '10.12.2026' });
     const parsed = readDxf(dxf);
     expect(parsed.dashed).toBeGreaterThan(0);
-    expect(parsed.texts.join('\n')).toContain('טיוטה לא מאומתת');
+    expect(parsed.texts.join('\n')).toContain('טיוטה');
     const dir = mkdtempSync(join(tmpdir(), 'panel-dxf-control-'));
     const file = join(dir, 'control.dxf');
     writeFileSync(file, dxf, 'utf8');

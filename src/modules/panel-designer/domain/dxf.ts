@@ -256,9 +256,9 @@ export function renderPanelDxf(
   if (kind === 'set') {
     for (const view of boardsInOrder(document)) {
       for (const item of ['front', 'sld', 'circuits', 'labels'] as const) pages.push(...pagesFor(view, item, context));
-      pages.push(...controlPages(view), ...schematicPages(view), ...assemblyPages(view));
-      const plate = platePage(view);
-      const door = doorPage(view);
+      pages.push(...controlPages(view, context), ...schematicPages(view, context), ...assemblyPages(view, context));
+      const plate = platePage(view, context);
+      const door = doorPage(view, context);
       if (plate) pages.push(plate);
       if (door) pages.push(door);
     }
