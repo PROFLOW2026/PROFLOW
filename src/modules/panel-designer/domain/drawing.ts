@@ -1,5 +1,5 @@
-import { familyName, familyOf, type DeviceFamily } from './catalog';
-import { activeBoard, boqLines, singleLine } from './document';
+import { catalogFields, familyName, familyOf, type DeviceFamily } from './catalog';
+import { activeBoard, boqLines, enclosureNotes, singleLine, supplyReach } from './document';
 import { symbolByName } from './library';
 import type { PanelDevice, PanelDocument } from './types';
 
@@ -43,6 +43,50 @@ const A3W = 1191;
 const A3H = 842;
 const A4W = 595;
 const A4H = 842;
+
+const SHEET_POINTS = {
+  A4: [595, 842],
+  A3: [842, 1191],
+  A2: [1191, 1684],
+} as const;
+
+function countDevices(count: number, many: string, one: string): string {
+  return count === 1 ? one : `${count} ${many}`;
+}
+
+export function sheetBox(document: PanelDocument): { width: number; height: number } {
+  const size = document.sheetSize === 'A4' || document.sheetSize === 'A2' ? document.sheetSize : 'A3';
+  const [short, long] = SHEET_POINTS[size];
+  return document.sheetOrientation === 'portrait'
+    ? { width: short, height: long }
+    : { width: long, height: short };
+}
+
+/** Information gaps only. This is not a standards check. */
+export function drawingGaps(document: PanelDocument): string[] {
+  const board = activeBoard(document);
+  const gaps: string[] = [];
+  if (document.sources.length === 0) gaps.push('לא הוגדר מקור הזנה');
+  const unfed = board.devices.filter((device) => !supplyReach(document).has(device.id));
+  if (unfed.length > 0) gaps.push(countDevices(unfed.length, 'אביזרים אינם מחוברים למקור', 'אביזר אחד אינו מחובר למקור'));
+  const nameless = board.circuits.filter((circuit) => !circuit.name.trim() && !circuit.description.trim());
+  if (nameless.length > 0) gaps.push(`${nameless.length} מעגלים בלי שם או תיאור`);
+  const missingRating = board.devices.filter((device) => {
+    const family = familyOf(device);
+    const fields = catalogFields(family);
+    if (fields.amps && device.rating.amps == null) return true;
+    return (family === 'mcb' || family === 'rcbo') && !device.rating.curve;
+  });
+  if (missingRating.length > 0) gaps.push(countDevices(missingRating.length, 'אביזרים בלי דירוג', 'אביזר אחד בלי דירוג'));
+  const missingSymbol = board.devices.filter((device) => symbolNameFor(familyOf(device), device.poles) == null);
+  if (missingSymbol.length > 0) gaps.push(countDevices(missingSymbol.length, 'אביזרים בלי סמל', 'אביזר אחד בלי סמל'));
+  const unverified = board.devices.filter((device) => {
+    const name = symbolNameFor(familyOf(device), device.poles);
+    return name != null && !symbolGeometry(name)?.terminals;
+  });
+  if (unverified.length > 0) gaps.push(`${unverified.length} נקודות חיבור לא מאומתות מול יצרן`);
+  return gaps;
+}
 const INK = '#111111';
 const PAPER = '#ffffff';
 const BODY = '#f4f4f1';
@@ -336,7 +380,7 @@ function metaOf(document: PanelDocument, context: DrawingContext, title: string,
     projectName: document.projectName?.trim() || 'ללא פרויקט',
     boardName: board.name,
     drawingTitle: title,
-    drawingNumber: document.drawingNumber?.trim() || '-',
+    drawingNumber: (title.includes('חד') ? document.drawingNumberSld : title.includes('חזית') ? document.drawingNumberFront : document.drawingNumber)?.trim() || document.drawingNumber?.trim() || '-',
     revision: document.revision?.trim() || 'A',
     date: context.date,
     sheet,
@@ -353,11 +397,64 @@ interface PlacedNode {
 
 export function singleLinePages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
   const graph = singleLine(document);
-  if (graph.nodes.length === 0) {
+  const board = activeBoard(document);
+  if (board.devices.length === 0) {
     return [blankPage(document, context, 'סכמה חד־קווית', 'הלוח ריק. אין סכמה עד שמוסיפים אביזר.')];
   }
+  const reach = supplyReach(document);
+  const connected = new Set(board.devices.filter((device) => reach.has(device.id)).map((device) => device.id));
+  const unfed = board.devices.filter((device) => !reach.has(device.id));
+  const unfedIds = new Set(unfed.map((device) => device.id));
+  const linkedIds = new Set<string>();
+  for (const edge of graph.edges) {
+    if (unfedIds.has(edge.fromId) && unfedIds.has(edge.toId)) {
+      linkedIds.add(edge.fromId);
+      linkedIds.add(edge.toId);
+    }
+  }
+  const alone = unfed.filter((device) => !linkedIds.has(device.id));
+  const chunks: Array<{ ids: Set<string>; banner?: string } | { alone: typeof alone }> = [];
+  if (connected.size > 0) chunks.push({ ids: withSources(graph, connected) });
+  if (linkedIds.size > 0) chunks.push({ ids: linkedIds, banner: 'קבוצה ללא מקור. הקווים הם קשרים שהוגדרו, לא חיבור לרשת.' });
+  if (alone.length > 0) chunks.push({ alone });
+  const box = sheetBox(document);
+  const planned = chunks.map((chunk) => ('alone' in chunk ? 1 : treePageCount(graph, chunk.ids)));
+  const total = planned.reduce((sum, count) => sum + count, 0);
+  const pages: DrawnPage[] = [];
+  let sheet = 1;
+  chunks.forEach((chunk, index) => {
+    if ('alone' in chunk) {
+      pages.push(unfedGrid(document, context, chunk.alone, box, sheet, total));
+      sheet += 1;
+      return;
+    }
+    const drawn = layoutTree(document, context, graph, chunk.ids, box, sheet, total, chunk.banner);
+    pages.push(...drawn);
+    sheet += planned[index] ?? drawn.length;
+  });
+  return pages.length > 0 ? pages : [blankPage(document, context, 'סכמה חד־קווית', 'אין סכמה מחוברת.')];
+}
+
+function withSources(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): Set<string> {
+  const next = new Set(allowed);
+  for (const edge of graph.edges) {
+    const source = graph.nodes.find((node) => node.id === edge.fromId && node.kind === 'source');
+    if (source && allowed.has(edge.toId)) next.add(source.id);
+  }
+  return next;
+}
+
+function treePageCount(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): number {
+  const placed = placeTree(graph, allowed);
+  if (placed.length === 0) return 0;
+  const maxCol = Math.max(...placed.map((node) => node.col), 0);
+  return Math.max(1, Math.ceil((maxCol + 0.01) / 12));
+}
+
+function placeTree(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): PlacedNode[] {
   const children = new Map<string, string[]>();
   for (const edge of graph.edges) {
+    if (!allowed.has(edge.fromId) || !allowed.has(edge.toId)) continue;
     const list = children.get(edge.fromId) ?? [];
     list.push(edge.toId);
     children.set(edge.fromId, list);
@@ -365,7 +462,7 @@ export function singleLinePages(document: PanelDocument, context: DrawingContext
   const col = new Map<string, number>();
   let cursor = 0;
   const walk = (id: string) => {
-    const kids = children.get(id) ?? [];
+    const kids = (children.get(id) ?? []).filter((kid) => allowed.has(kid));
     if (kids.length === 0) {
       col.set(id, cursor);
       cursor += 1;
@@ -375,22 +472,37 @@ export function singleLinePages(document: PanelDocument, context: DrawingContext
     const values = kids.map((kid) => col.get(kid) ?? 0);
     col.set(id, values.reduce((sum, value) => sum + value, 0) / values.length);
   };
-  const roots = graph.nodes.filter((node) => !graph.edges.some((edge) => edge.toId === node.id));
-  (roots.length > 0 ? roots : graph.nodes).forEach((node) => {
+  const roots = graph.nodes.filter((node) => {
+    if (node.kind === 'source') return (children.get(node.id) ?? []).some((id) => allowed.has(id));
+    if (!allowed.has(node.id)) return false;
+    return !graph.edges.some((edge) => edge.toId === node.id && allowed.has(edge.fromId));
+  });
+  roots.forEach((node) => {
     if (!col.has(node.id)) walk(node.id);
   });
-  graph.nodes.forEach((node) => {
-    if (!col.has(node.id)) {
-      col.set(node.id, cursor);
-      cursor += 1;
-    }
-  });
-  const placed: PlacedNode[] = graph.nodes.map((node) => ({
-    id: node.id,
-    depth: node.depth,
-    col: col.get(node.id) ?? 0,
-    kind: node.kind,
-  }));
+  return graph.nodes
+    .filter((node) => col.has(node.id))
+    .map((node) => ({ id: node.id, depth: node.depth, col: col.get(node.id) ?? 0, kind: node.kind }));
+}
+
+function layoutTree(
+  document: PanelDocument,
+  context: DrawingContext,
+  graph: ReturnType<typeof singleLine>,
+  allowed: ReadonlySet<string>,
+  box: { width: number; height: number },
+  sheetStart: number,
+  sheets: number,
+  banner?: string,
+): DrawnPage[] {
+  const children = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    const list = children.get(edge.fromId) ?? [];
+    list.push(edge.toId);
+    children.set(edge.fromId, list);
+  }
+  const placed = placeTree(graph, allowed);
+  if (placed.length === 0) return [];
   const maxCol = Math.max(...placed.map((node) => node.col), 0);
   const perPage = 12;
   const pageCount = Math.max(1, Math.ceil((maxCol + 0.01) / perPage));
@@ -400,7 +512,10 @@ export function singleLinePages(document: PanelDocument, context: DrawingContext
     const end = start + perPage;
     const visible = placed.filter((node) => node.col >= start - 0.01 && node.col < end - 0.01);
     const ids = new Set(visible.map((node) => node.id));
-    pages.push(drawSldPage(document, context, visible, ids, children, start, pageIndex + 1, pageCount));
+    const page = drawSldPage(document, context, visible, ids, children, start, sheetStart + pageIndex, sheets, box);
+    pages.push(banner
+      ? { ...page, marks: [...page.marks, { t: 'text', x: box.width - 36, y: 56, text: banner, size: 12, anchor: 'end' }] }
+      : page);
   }
   return pages;
 }
@@ -414,18 +529,21 @@ function drawSldPage(
   colStart: number,
   sheet: number,
   sheets: number,
+  box: { width: number; height: number } = { width: A3W, height: A3H },
 ): DrawnPage {
   const board = activeBoard(document);
   const graph = singleLine(document);
+  const pageWidth = box.width;
+  const pageHeight = box.height;
   const span = Math.max(...nodes.map((node) => node.col - colStart), 0) + 1;
-  const colW = Math.min(156, (A3W - 72) / Math.max(span, 1));
+  const colW = Math.min(156, (pageWidth - 72) / Math.max(span, 1));
   const rowH = 150;
   const symW = Math.min(52, colW * 0.42);
   const symH = 70;
-  const marks: DrawMark[] = [...frame(A3W, A3H, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets))];
+  const marks: DrawMark[] = [...frame(pageWidth, pageHeight, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets))];
   marks.push({
     t: 'text',
-    x: A3W - 36,
+    x: pageWidth - 36,
     y: 40,
     text: 'הקו מגיע לקצה הסמל שחולץ. מיקום ההדק לא אומת מול יצרן.',
     size: 11,
@@ -441,6 +559,7 @@ function drawSldPage(
     if (node.kind === 'source' || !device) {
       marks.push({ t: 'line', x1: x + 8, y1: y + 28, x2: x + symW, y2: y + 28, sw: 2.2 });
       marks.push({ t: 'text', x: x + symW + 8, y: y + 24, text: labelNode?.tag ?? '', size: 12, anchor: 'start' });
+      hits.push({ id: node.id, x, y, w: symW, h: 36 });
       anchor.set(node.id, {
         top: { x: x + symW / 2, y: y + 28 },
         bottom: { x: x + symW / 2, y: y + 28 },
@@ -517,9 +636,70 @@ function drawSldPage(
   }
   const busParents = [...children.entries()].filter(([, kids]) => kids.filter((id) => ids.has(id)).length > 1);
   if (busParents.length > 0) {
-    marks.push({ t: 'text', x: 48, y: 56, text: 'פס צבירה', size: 11, anchor: 'start' });
+    marks.push({ t: 'text', x: pageWidth - 36, y: 72, text: 'פס צבירה', size: 11, anchor: 'end' });
   }
-  return { width: A3W, height: A3H, marks, hits };
+  if (document.showCircuitLabels !== false && sheet === sheets) {
+    const circuits = board.circuits.filter((circuit) => circuit.name || circuit.description || circuit.cable?.trim());
+    const titleTop = pageHeight - 108;
+    let lowest = 80;
+    for (const point of anchor.values()) lowest = Math.max(lowest, point.bottom.y + 64);
+    const tableTop = titleTop - 16 - circuits.length * 12;
+    if (circuits.length > 0 && circuits.length <= 10 && tableTop > lowest + 16) {
+      let y = tableTop;
+      marks.push({ t: 'text', x: pageWidth - 36, y, text: 'מעגלים', size: 11, anchor: 'end' });
+      for (const circuit of circuits) {
+        y += 12;
+        const bits = [circuit.name, circuit.description, circuit.cable?.trim()].filter(Boolean).join(' · ');
+        marks.push({ t: 'text', x: pageWidth - 36, y, text: bits, size: 10, anchor: 'end' });
+      }
+    }
+  }
+  return { width: pageWidth, height: pageHeight, marks, hits };
+}
+
+function unfedGrid(
+  document: PanelDocument,
+  context: DrawingContext,
+  devices: readonly PanelDevice[],
+  box: { width: number; height: number },
+  sheet: number,
+  sheets: number,
+): DrawnPage {
+  const board = activeBoard(document);
+  const marks: DrawMark[] = [...frame(box.width, box.height, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets))];
+  marks.push({
+    t: 'text',
+    x: box.width - 36,
+    y: 48,
+    text: 'אביזרים ללא הזנה. אין ביניהם קשר חשמלי, והם אינם חלק מהסכמה.',
+    size: 13,
+    anchor: 'end',
+  });
+  const hits: SheetHit[] = [];
+  const cols = Math.max(1, Math.min(8, devices.length));
+  const colW = Math.min(120, (box.width - 80) / cols);
+  devices.forEach((device, index) => {
+    const column = index % cols;
+    const row = Math.floor(index / cols);
+    const x = box.width - 50 - (column + 1) * colW;
+    const y = 78 + row * 130;
+    const family = familyOf(device);
+    const name = symbolNameFor(family, device.poles);
+    const geom = name ? symbolGeometry(name) : null;
+    const sym = { x, y, w: Math.min(48, colW * 0.5), h: 64 };
+    if (!geom || !name) marks.push({ t: 'gap', x: sym.x, y: sym.y, w: sym.w, h: sym.h, text: 'סמל חסר' });
+    else marks.push({ t: 'symbol', name, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
+    const circuit = board.circuits.find((item) => item.id === device.circuitId);
+    const rating = [device.tag, `${device.poles}P`, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
+    const lines = [familyName(family), rating];
+    if (document.showCircuitLabels !== false && circuit?.name) lines.push(circuit.name);
+    if (circuit?.cable?.trim()) lines.push(circuit.cable.trim());
+    lines.forEach((line, lineIndex) => {
+      marks.push({ t: 'text', x: x + colW / 2, y: y + 78 + lineIndex * 13, text: line, size: 10, anchor: 'middle' });
+    });
+    hits.push({ id: device.id, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
+  });
+  return { width: box.width, height: box.height, marks, hits };
 }
 
 function blankPage(document: PanelDocument, context: DrawingContext, title: string, message: string): DrawnPage {
@@ -536,44 +716,73 @@ function blankPage(document: PanelDocument, context: DrawingContext, title: stri
 
 export function frontPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
   const board = activeBoard(document);
+  const box = sheetBox(document);
   const rails = [...board.rails].sort((a, b) => a.order - b.order);
-  const marks: DrawMark[] = [...frame(A3W, A3H, metaOf(document, context, 'חזית לוח', 1, 1))];
+  const marks: DrawMark[] = [...frame(box.width, box.height, metaOf(document, context, 'חזית לוח', 1, 1))];
   if (rails.length === 0) {
-    marks.push({ t: 'text', x: A3W - 40, y: 80, text: 'הלוח ריק.', size: 16, anchor: 'end' });
-    return [{ width: A3W, height: A3H, marks, hits: [] }];
+    marks.push({ t: 'text', x: box.width - 40, y: 80, text: 'הלוח ריק.', size: 16, anchor: 'end' });
+    return [{ width: box.width, height: box.height, marks, hits: [] }];
   }
   const modules = Math.max(...rails.map((rail) => rail.modules), 1);
-  const contentW = A3W - 100;
-  const contentH = A3H - 170;
+  const contentW = box.width - 100;
+  const contentH = box.height - 210;
   const moduleW = Math.min(62, contentW / modules);
   const railH = Math.min(150, (contentH - rails.length * 18) / rails.length);
   const cabinetW = modules * moduleW + 28;
-  const cabinetH = rails.length * (railH + 16) + 20;
-  const left = (A3W - cabinetW) / 2;
-  const top = 48;
+  const cabinetH = rails.length * (railH + 18) + 24;
+  const left = (box.width - cabinetW) / 2;
+  const top = 64;
+  const used = board.devices.reduce((sum, device) => sum + device.widthModules, 0);
+  const capacity = rails.reduce((sum, rail) => sum + rail.modules, 0);
   marks.push({ t: 'rect', x: left, y: top, w: cabinetW, h: cabinetH, fill: '#ecece8', stroke: INK, sw: 1.8 });
-  marks.push({ t: 'text', x: A3W - 36, y: 40, text: 'מידות המודול משוערות ואינן מידת יצרן.', size: 12, anchor: 'end' });
+  marks.push({ t: 'text', x: box.width - 36, y: 36, text: `${rails.length} מסילות · ${modules} מודולים בשורה · ${used} בשימוש · ${Math.max(0, capacity - used)} פנויים`, size: 11, anchor: 'end' });
+  marks.push({ t: 'text', x: box.width - 36, y: 52, text: 'מידות המודול משוערות ואינן מידת יצרן.', size: 11, anchor: 'end' });
   const hits: SheetHit[] = [];
   rails.forEach((rail, railIndex) => {
     const railX = left + 14;
-    const railY = top + 12 + railIndex * (railH + 16);
+    const railY = top + 14 + railIndex * (railH + 18);
     marks.push({ t: 'rect', x: railX, y: railY, w: rail.modules * moduleW, h: railH, fill: '#f7f7f4', stroke: INK, sw: 1 });
+    marks.push({ t: 'text', x: railX + rail.modules * moduleW - 4, y: railY + 11, text: `מסילה ${railIndex + 1}`, size: 9, anchor: 'end' });
+    const occupied = new Set<number>();
+    for (const device of board.devices.filter((item) => item.railId === rail.id)) {
+      for (let slot = 0; slot < device.widthModules; slot += 1) occupied.add(device.moduleIndex + slot);
+    }
+    for (let index = 0; index < rail.modules; index += 1) {
+      const x = railX + (rail.modules - index - 1) * moduleW;
+      if (!occupied.has(index)) {
+        marks.push({ t: 'rect', x: x + 1.5, y: railY + 16, w: moduleW - 3, h: railH - 22, fill: 'none', stroke: '#b5b5b0', sw: 0.6, dash: true });
+      }
+      if (moduleW >= 14) {
+        marks.push({ t: 'text', x: x + moduleW / 2, y: railY + railH - 3, text: String(index + 1), size: 7, anchor: 'middle' });
+      }
+    }
     for (const device of board.devices.filter((item) => item.railId === rail.id)) {
       const face = deviceFace(device);
       const slotW = device.widthModules * moduleW - 3;
-      const slotH = railH - 8;
+      const slotH = railH - 22;
       const slotX = railX + (rail.modules - device.moduleIndex - device.widthModules) * moduleW + 1.5;
-      const slotY = railY + 4;
+      const slotY = railY + 14;
       const scale = Math.min(slotW / face.width, slotH / face.height);
       const drawW = face.width * scale;
       const drawH = face.height * scale;
       const ox = slotX + (slotW - drawW) / 2;
       const oy = slotY + (slotH - drawH) / 2;
       marks.push(...offsetMarks(face.marks, ox, oy, scale));
+      const circuit = board.circuits.find((item) => item.id === device.circuitId);
+      if (document.showCircuitLabels !== false && circuit?.name) {
+        marks.push({ t: 'text', x: slotX + slotW - 2, y: slotY + 9, text: circuit.name, size: 8, anchor: 'end' });
+      }
       hits.push({ id: device.id, x: slotX, y: slotY, w: slotW, h: slotH });
     }
   });
-  return [{ width: A3W, height: A3H, marks, hits }];
+  let barY = top + cabinetH + 18;
+  for (const bar of board.busbars) {
+    if (barY > box.height - 120) break;
+    marks.push({ t: 'line', x1: left + 14, y1: barY, x2: left + cabinetW - 14, y2: barY, sw: 2.4 });
+    marks.push({ t: 'text', x: left + cabinetW - 14, y: barY - 4, text: bar.name, size: 11, anchor: 'end' });
+    barY += 16;
+  }
+  return [{ width: box.width, height: box.height, marks, hits }];
 }
 
 function offsetMarks(marks: readonly DrawMark[], ox: number, oy: number, scale: number): DrawMark[] {
@@ -636,6 +845,9 @@ export function boqPages(document: PanelDocument, context: DrawingContext): Draw
     String(line.quantity),
     line.tags.join(', ') || '-',
   ]);
+  for (const note of enclosureNotes(document)) {
+    rows.push([String(rows.length + 1), note.label, '-', '-', '-', '-', String(note.quantity), '-']);
+  }
   return tablePages(document, context, 'כתב כמויות', columns, rows, 'אין אביזרים בכתב הכמויות.');
 }
 

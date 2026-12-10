@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { equipmentLabel } from '../domain/catalog';
 import { activeBoard, boqLines, deviceLabel } from '../domain/document';
 import { drawingContext, pageToSvg, singleLinePages } from '../domain/drawing';
@@ -15,14 +15,14 @@ export function PanelSingleLine({
   document: PanelDocument;
   selectedId: string | null;
   companyName?: string;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, extend: boolean) => void;
 }) {
   const pages = useMemo(() => singleLinePages(document, drawingContext(companyName)), [document, companyName]);
   const board = activeBoard(document);
   return (
     <div className="min-w-0 overflow-auto rounded-lg border border-[var(--pf-border-strong)] bg-white p-3 text-black" data-testid="panel-sld">
       {pages.map((page, index) => (
-        <div key={index} className="relative mx-auto mb-4" style={{ width: page.width, height: page.height }}>
+        <FitSheet key={index} width={page.width} height={page.height}>
           <div dangerouslySetInnerHTML={{ __html: pageToSvg(page) }} />
           {page.hits.map((hit) => {
             const device = board.devices.find((item) => item.id === hit.id);
@@ -33,14 +33,37 @@ export function PanelSingleLine({
                 data-testid={`sld-${hit.id}`}
                 className={`absolute bg-transparent ${selectedId === hit.id ? 'outline outline-2 outline-[var(--pf-text-brand)]' : ''}`}
                 style={{ left: hit.x, top: hit.y, width: hit.w, height: hit.h }}
-                onClick={() => onSelect(hit.id)}
+                onClick={(event) => onSelect(hit.id, event.shiftKey || event.metaKey || event.ctrlKey)}
               >
                 <span className="sr-only">{device ? equipmentLabel(device) : ''}</span>
               </button>
             );
           })}
-        </div>
+        </FitSheet>
       ))}
+    </div>
+  );
+}
+
+export function FitSheet({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => setScale(Math.min(1, node.clientWidth / width));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [width]);
+  return (
+    <div ref={ref} className="mb-4 w-full">
+      <div className="relative" style={{ width: width * scale, height: height * scale }}>
+        <div className="absolute top-0 right-0" style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top right' }}>
+          {children}
+        </div>
+      </div>
     </div>
   );
 }

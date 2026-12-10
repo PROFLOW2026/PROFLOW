@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { drawingGaps, pageToSvg, singleLinePages, drawingContext } from '@/modules/panel-designer/domain/drawing';
 import { apartmentBoardDocument } from '@/modules/panel-designer/domain/apartment';
 import { emptyPanelDocument, resizeCabinet } from '@/modules/panel-designer/domain/cabinet';
 import {
@@ -10,10 +11,14 @@ import {
   historyFrom,
   moveDevice,
   parsePanelDocument,
+  placeCopies,
   placeDevice,
   redoHistory,
   setApproval,
   setPowerFeed,
+  setPowerFeeds,
+  setSupplySource,
+  suggestPowerFeeds,
   singleLine,
   structuralIssues,
   undoHistory,
@@ -160,5 +165,52 @@ describe('panel designer document', () => {
     const feed = activeBoard(moved.document).links.find((link) => link.toDeviceId === 'dev-q1' && link.role === 'power');
     expect(feed?.fromId).toBe('dev-rcd');
     expect(activeBoard(moved.document).devices.find((device) => device.id === 'dev-q1')?.railId).toBe('rail-b');
+  });
+
+  it('connects a new board as a group and keeps the feed after a move', () => {
+    let document = setSupplySource(emptyPanelDocument({ name: 'לוח חדש', kind: 'apartment', rows: 3, modules: 18, fields: 1 }), 'רשת').document;
+    const rail = (order: number) => document.boards[0]!.rails.find((item) => item.order === order)!.id;
+    const add = (id: string, order: number, count: number) => {
+      const item = { 'mcb-1-c10': [1, 10, 'C', null], 'mcb-1-c16': [1, 16, 'C', null], 'main-3-40': [3, 40, null, null], 'rcd-4-40-30': [4, 40, null, 30] }[id]!;
+      const placed = placeCopies(document, {
+        libraryItemId: id,
+        poles: item[0] as number,
+        widthModules: item[0] as number,
+        railId: rail(order),
+        amps: item[1] as number,
+        curve: item[2] as string | null,
+        residualMa: item[3] as number | null,
+      }, count);
+      expect(placed.ok).toBe(true);
+      if (placed.ok) document = placed.document;
+    };
+    add('main-3-40', 0, 1);
+    add('rcd-4-40-30', 0, 1);
+    add('mcb-1-c10', 1, 4);
+    add('mcb-1-c16', 2, 4);
+    expect(activeBoard(document).devices).toHaveLength(10);
+    expect(activeBoard(document).links).toHaveLength(0);
+    const before = pageToSvg(singleLinePages(document, drawingContext('חברה', '10.12.2026'))[0]!);
+    expect(before).toContain('אביזרים ללא הזנה');
+    expect(before).not.toContain('פס צבירה');
+    expect(drawingGaps(document).some((gap) => gap.includes('אינם מחוברים'))).toBe(true);
+    const proposal = suggestPowerFeeds(document);
+    expect(proposal?.steps).toHaveLength(10);
+    const fed = setPowerFeeds(document, proposal!.steps);
+    expect(fed.ok).toBe(true);
+    if (!fed.ok) return;
+    document = fed.document;
+    const after = pageToSvg(singleLinePages(document, drawingContext('חברה', '10.12.2026'))[0]!);
+    expect(after).not.toContain('אביזרים ללא הזנה');
+    expect(after).toContain('<line');
+    const graph = singleLine(document);
+    expect(graph.edges.length).toBe(10);
+    const movedId = activeBoard(document).devices.find((device) => device.libraryItemId === 'mcb-1-c10')!.id;
+    const moved = moveDevice(document, movedId, rail(0), 10);
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    const link = activeBoard(moved.document).links.find((item) => item.toDeviceId === movedId);
+    expect(link?.fromKind).toBe('device');
+    expect(activeBoard(moved.document).devices.find((device) => device.id === movedId)?.railId).toBe(rail(0));
   });
 });

@@ -1,7 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   CATALOG,
   catalogCategories,
@@ -20,20 +30,27 @@ import {
   historyFrom,
   parsePanelDocument,
   moveDevice,
-  placeDevice,
+  moveDevices,
+  placeCopies,
   redoHistory,
   setApproval,
   setPowerFeed,
+  setPowerFeeds,
+  setSupplySource,
+  clearPowerFeeds,
+  suggestPowerFeeds,
+  devicesWithoutSupply,
+  toggleBusbar,
   undoHistory,
   updateCircuit,
   updateDevice,
   type HistoryState,
 } from '../domain/document';
-import { drawingContext, pageToSvg, previewPages } from '../domain/drawing';
+import { drawingContext, drawingGaps, pageToSvg, previewPages } from '../domain/drawing';
 import { extractedSymbols, geometryGroups, symbolStatus } from '../domain/library';
 import type { PanelDocument } from '../domain/types';
 import { PanelFront } from './panel-front';
-import { PanelBoq, PanelCircuits, PanelLabels, PanelSingleLine } from './panel-projections';
+import { FitSheet, PanelBoq, PanelCircuits, PanelLabels, PanelSingleLine } from './panel-projections';
 import { DeviceFace } from './device-glyph';
 
 type View = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'library';
@@ -84,6 +101,13 @@ export function PanelDesignerScreen({
   const [history, setHistory] = useState<HistoryState>(() => historyFrom(initial));
   const [view, setView] = useState<View>(initialView);
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => (initialSelectedId ? [initialSelectedId] : []));
+  const [pickFeed, setPickFeed] = useState(false);
+  const [copies, setCopies] = useState(1);
+  const [addRail, setAddRail] = useState('');
+  const [catalogWidth, setCatalogWidth] = useState(280);
+  const [propertiesWidth, setPropertiesWidth] = useState(260);
+  const [exportKind, setExportKind] = useState<PanelExportKind | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('הכל');
   const [poles, setPoles] = useState('הכל');
@@ -130,7 +154,54 @@ export function PanelDesignerScreen({
     };
     node.addEventListener('wheel', onWheel, { passive: false });
     return () => node.removeEventListener('wheel', onWheel);
-  }, [view]);
+  }, [view, expanded]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const previous = window.document.body.style.overflow;
+    window.document.body.style.overflow = 'hidden';
+    return () => {
+      window.document.body.style.overflow = previous;
+    };
+  }, [expanded]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const typing = target != null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !typing) {
+        event.preventDefault();
+        setHistory((state) => (event.shiftKey ? redoHistory(state) : undoHistory(state)));
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y' && !typing) {
+        event.preventDefault();
+        setHistory((state) => redoHistory(state));
+      } else if (!typing && event.key === 'Escape') {
+        setPickFeed(false);
+        setSelectedIds([]);
+        setSelectedId(null);
+      } else if (!typing && (event.key === 'Delete' || event.key === 'Backspace') && selectedIds.length > 0) {
+        event.preventDefault();
+        let next = document;
+        for (const id of selectedIds) {
+          const result = deleteDevice(next, id);
+          if (result.ok) next = result.document;
+        }
+        setHistory((state) => commitHistory(state, next));
+        setSelectedIds([]);
+        setSelectedId(null);
+      } else if (!typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd' && selectedIds.length > 0) {
+        event.preventDefault();
+        let next = document;
+        for (const id of selectedIds) {
+          const result = duplicateDevice(next, id);
+          if (result.ok) next = result.document;
+        }
+        setHistory((state) => commitHistory(state, next));
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [document, selectedIds]);
 
   const catalog = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -157,32 +228,84 @@ export function PanelDesignerScreen({
     window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
   }
 
-  function place(item: CatalogItem, railId?: string, moduleIndex?: number) {
+  function place(item: CatalogItem, railId?: string, moduleIndex?: number, count = 1) {
     remember(item);
-    const result = placeDevice(document, {
+    const result = placeCopies(document, {
       libraryItemId: item.id,
       poles: item.poles,
       widthModules: item.widthModules,
-      railId,
+      railId: railId || addRail || undefined,
       moduleIndex,
       amps: item.amps,
       curve: item.curve,
       residualMa: item.residualMa,
       description: '',
-    });
+    }, count);
     apply(result);
     if (result.ok) {
       const added = activeBoard(result.document).devices.at(-1);
-      if (added) setSelectedId(added.id);
+      if (added) {
+        setSelectedId(added.id);
+        setSelectedIds([added.id]);
+      }
       setArmed(null);
     }
+  }
+
+  function choose(id: string, extend: boolean) {
+    if (pickFeed) {
+      const targets = selectedIds.filter((item) => item !== id);
+      if (targets.length === 0) {
+        setNotice('סמנו קודם את האביזרים שניזונים, ואז לחצו על המזין');
+        setSelectedId(id);
+        setSelectedIds([id]);
+        return;
+      }
+      const fromKind = document.sources.some((source) => source.id === id) ? 'source' as const : 'device' as const;
+      apply(setPowerFeeds(document, targets.map((toDeviceId) => ({ toDeviceId, fromId: id, fromKind }))));
+      setPickFeed(false);
+      return;
+    }
+    if (extend) {
+      setSelectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+    } else {
+      setSelectedIds([id]);
+    }
+    setSelectedId(id);
+  }
+
+  function connectSelection(fromId: string) {
+    if (!fromId || selectedIds.length === 0) return;
+    const targets = selectedIds.filter((id) => id !== fromId);
+    if (targets.length === 0) return;
+    const fromKind = document.sources.some((source) => source.id === fromId) ? 'source' as const : 'device' as const;
+    apply(setPowerFeeds(document, targets.map((toDeviceId) => ({ toDeviceId, fromId, fromKind }))));
+    setPickFeed(false);
+  }
+
+  function moveSelection(deviceId: string, railId: string, moduleIndex: number) {
+    const device = board.devices.find((item) => item.id === deviceId);
+    if (!device) return;
+    const group = selectedIds.includes(deviceId) ? board.devices.filter((item) => selectedIds.includes(item.id)) : [device];
+    if (group.length < 2) {
+      apply(moveDevice(document, deviceId, railId, moduleIndex));
+      return;
+    }
+    const delta = moduleIndex - device.moduleIndex;
+    apply(moveDevices(document, group.map((item) => ({
+      id: item.id,
+      railId: item.railId === device.railId ? railId : item.railId,
+      moduleIndex: item.railId === device.railId ? item.moduleIndex + delta : item.moduleIndex,
+    }))));
   }
 
   function fit() {
     const node = canvasRef.current;
     const widest = Math.max(...board.rails.map((rail) => rail.modules), 1);
     if (!node) return;
-    setScale(Math.max(0.55, Math.min(1.6, (node.clientWidth - 48) / (widest * 52))));
+    const byWidth = (node.clientWidth - 48) / (widest * 52);
+    const byHeight = (node.clientHeight - 72) / Math.max(1, board.rails.length * 132);
+    setScale(Math.max(0.35, Math.min(1.6, Math.min(byWidth, byHeight))));
   }
 
   async function save() {
@@ -195,9 +318,24 @@ export function PanelDesignerScreen({
   }
 
   const fields = selected ? catalogFields(familyOf(selected)) : null;
+  const unfed = devicesWithoutSupply(document);
+  const proposal = suggestPowerFeeds(document);
+  const gaps = drawingGaps(document);
+  const workStatus = board.devices.length === 0
+    ? 'הלוח ריק. הציבו אביזרים, ואז חברו הזנה. מיקום במסילה לא יוצר הזנה.'
+    : document.sources.length === 0
+      ? 'הגדירו מקור הזנה. בלי מקור אין סכמה מחוברת.'
+      : unfed.length > 0
+        ? `${unfed.length} אביזרים בלי הזנה. סמנו אותם וחברו אותם למזין אחד, או אשרו הצעה.`
+        : 'כל האביזרים מחוברים למקור. אפשר לעבור לחד־קווי ולהפיק מסמכים.';
 
-  return (
-    <div className={`${expanded ? 'fixed inset-0 z-50 overflow-auto bg-[var(--pf-surface)] p-3' : ''} flex min-w-0 flex-col gap-3 overflow-x-hidden`} dir="rtl" data-testid="panel-designer">
+  const shell = (
+    <div
+      className={`${expanded ? 'fixed inset-0 overflow-hidden bg-[var(--pf-surface)] p-3' : 'h-[calc(100dvh-6.5rem)]'} flex min-h-0 min-w-0 flex-col gap-2`}
+      style={expanded ? { zIndex: 70 } : undefined}
+      dir="rtl"
+      data-testid="panel-designer"
+    >
       <header className="flex min-w-0 flex-wrap items-center gap-2">
         {onBack ? <Button type="button" variant="secondary" size="sm" onClick={onBack}>הלוחות</Button> : null}
         <input
@@ -211,27 +349,64 @@ export function PanelDesignerScreen({
         <Button type="button" variant="secondary" size="sm" onClick={() => setHistory((state) => redoHistory(state))} disabled={history.future.length === 0}>חזור</Button>
         <Button type="button" variant="secondary" size="sm" onClick={() => setExpanded((value) => !value)}>{expanded ? 'יציאה ממסך מלא' : 'מסך מלא'}</Button>
         {onSave ? <Button type="button" size="sm" onClick={() => void save()} disabled={saving}>{saving ? 'שומר…' : 'שמירה'}</Button> : null}
-        <details className="relative">
-          <summary className="cursor-pointer list-none rounded border border-[var(--pf-border)] px-3 py-2 text-sm">מסמכים</summary>
-          <div className="absolute z-10 mt-1 flex min-w-44 flex-col gap-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 shadow">
-            <button type="button" className="text-start text-sm" onClick={() => downloadJson(document)}>ייצוא JSON</button>
-            <label className="cursor-pointer text-start text-sm">
-              ייבוא JSON
-              <input type="file" accept="application/json" className="hidden" onChange={(event) => importJson(event, setHistory, setNotice)} />
-            </label>
-            <button type="button" className="text-start text-sm" onClick={() => setPreview(true)}>תצוגה מקדימה</button>
-            {onExportPdf ? (
-              <>
-                <button type="button" className="text-start text-sm" onClick={() => void onExportPdf(document, 'front').then(setNotice)}>PDF חזית</button>
-                <button type="button" className="text-start text-sm" onClick={() => void onExportPdf(document, 'sld').then(setNotice)}>PDF חד־קווי</button>
-                <button type="button" className="text-start text-sm" onClick={() => void onExportPdf(document, 'boq').then(setNotice)}>PDF כמויות</button>
-                <button type="button" className="text-start text-sm" onClick={() => void onExportPdf(document, 'set').then(setNotice)}>PDF סט מסמכים</button>
-              </>
-            ) : null}
-            {onExportExcel ? <button type="button" className="text-start text-sm" onClick={() => void onExportExcel(document).then(setNotice)}>אקסל כמויות</button> : null}
-          </div>
-        </details>
+        <DropdownMenu dir="rtl">
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="secondary" size="sm" data-testid="documents-menu">מסמכים</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="z-[80] w-max min-w-64" data-testid="documents-panel">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>תוכניות</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => setExportKind('front')}>חזית הלוח</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('sld')}>סכמה חד־קווית</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('circuits')}>טבלת מעגלים</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('labels')}>שילוט</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('set')}>סט תוכניות</DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>כמויות</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => setExportKind('boq')}>כתב כמויות</DropdownMenuItem>
+              {onExportExcel ? <DropdownMenuItem onSelect={() => void onExportExcel(document).then(setNotice)}>אקסל כמויות</DropdownMenuItem> : null}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>ייבוא וייצוא</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => setPreview(true)}>תצוגה מקדימה</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => downloadJson(document)}>ייצוא JSON</DropdownMenuItem>
+              <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+                <label className="cursor-pointer">
+                  ייבוא JSON
+                  <input type="file" accept="application/json" className="sr-only" onChange={(event) => importJson(event, setHistory, setNotice)} />
+                </label>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
+      <p className="text-sm" data-testid="work-status">{workStatus}</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-[var(--pf-border)] p-2 text-sm" data-testid="feed-bar">
+        <label className="flex items-center gap-1">מקור
+          <input
+            aria-label="מקור הזנה"
+            className="w-28 rounded border border-[var(--pf-border)] px-2 py-1"
+            defaultValue={document.sources[0]?.name ?? ''}
+            key={document.sources[0]?.id ?? 'none'}
+            onBlur={(event) => apply(setSupplySource(document, event.target.value))}
+          />
+        </label>
+        <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedIds(unfed.map((device) => device.id))} disabled={unfed.length === 0}>סמן ללא הזנה</Button>
+        <Button type="button" variant={pickFeed ? 'primary' : 'secondary'} size="sm" onClick={() => setPickFeed((value) => !value)} data-testid="pick-feed">{pickFeed ? 'לחצו על המזין' : 'חבר בלחיצה'}</Button>
+        <label className="flex items-center gap-1">חבר את הסימון אל
+          <select aria-label="מזין לקבוצה" className="rounded border border-[var(--pf-border)] px-1 py-1" value="" onChange={(event) => { connectSelection(event.target.value); event.target.value = ''; }}>
+            <option value="">בחרו מזין</option>
+            {document.sources.map((source) => <option key={source.id} value={source.id}>{source.name}</option>)}
+            {board.devices.map((device) => <option key={device.id} value={device.id}>{device.tag} · {equipmentLabel(device)}</option>)}
+          </select>
+        </label>
+        <Button type="button" variant="secondary" size="sm" onClick={() => apply(clearPowerFeeds(document, selectedIds))} disabled={selectedIds.length === 0}>נתק הזנה</Button>
+        {proposal ? <Button type="button" size="sm" data-testid="approve-feed" onClick={() => apply(setPowerFeeds(document, proposal.steps))}>אשר הצעה</Button> : null}
+        {proposal ? <span className="text-xs text-[var(--pf-text-secondary)]">{proposal.summary}</span> : null}
+      </div>
       {notice ? <p className="text-sm text-[var(--pf-text-secondary)]" role="status">{notice}</p> : null}
       <div className="flex min-w-0 flex-wrap gap-1">
         {VIEWS.map((item) => (
@@ -240,8 +415,9 @@ export function PanelDesignerScreen({
           </Button>
         ))}
       </div>
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[240px_minmax(0,1fr)_260px]">
-        <aside className="flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--pf-border)] p-2">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:flex-row">
+        <aside className="flex min-h-0 w-full min-w-0 shrink-0 flex-col gap-2 overflow-auto rounded-lg border border-[var(--pf-border)] p-2 lg:w-[var(--catalog-w)]" style={{ ['--catalog-w' as string]: `${catalogWidth}px` }}>
+          <FamilyPicker onChoose={setArmed} />
           <input aria-label="חיפוש אביזר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-2 py-1 text-sm" value={query} placeholder="חיפוש" onChange={(event) => setQuery(event.target.value)} />
           <div className="flex flex-wrap gap-1">
             <select aria-label="קטגוריה" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={category} onChange={(event) => setCategory(event.target.value)}>
@@ -283,7 +459,21 @@ export function PanelDesignerScreen({
               </button>
             ))}
           </div>
-          {armed ? <Button type="button" variant="secondary" size="sm" onClick={() => place(armed)}>הצב במקום פנוי</Button> : null}
+          <div className="flex flex-wrap items-center gap-1">
+            <label className="flex items-center gap-1 text-xs">כמות
+              <input aria-label="כמות" className="w-14 rounded border border-[var(--pf-border)] px-1 py-1" type="number" min={1} max={40} value={copies} onChange={(event) => setCopies(Math.max(1, Math.min(40, Number(event.target.value) || 1)))} />
+            </label>
+            <select aria-label="מסילה להוספה" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={addRail} onChange={(event) => setAddRail(event.target.value)}>
+              <option value="">מקום פנוי</option>
+              {[...board.rails].sort((a, b) => a.order - b.order).map((rail, index) => <option key={rail.id} value={rail.id}>מסילה {index + 1}</option>)}
+            </select>
+          </div>
+          {armed ? (
+            <div className="flex flex-wrap gap-1">
+              <Button type="button" variant="secondary" size="sm" onClick={() => place(armed)}>הצב במקום פנוי</Button>
+              <Button type="button" size="sm" data-testid="catalog-add" onClick={() => place(armed, undefined, undefined, copies)}>הוסף</Button>
+            </div>
+          ) : null}
           <Button type="button" variant="secondary" size="sm" onClick={() => {
             if (!armed) return;
             const next = favorites.includes(armed.id) ? favorites.filter((id) => id !== armed.id) : [...favorites, armed.id];
@@ -291,7 +481,14 @@ export function PanelDesignerScreen({
             window.localStorage.setItem(FAVORITE_KEY, JSON.stringify(next));
           }}>מועדף</Button>
         </aside>
-        <div ref={canvasRef} className="min-w-0" onDragStartCapture={(event) => {
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="רוחב הקטלוג"
+          className="hidden w-1.5 shrink-0 cursor-col-resize bg-[var(--pf-border)] lg:block"
+          onPointerDown={(event) => startResize(event, catalogWidth, setCatalogWidth)}
+        />
+        <div ref={canvasRef} className="min-h-0 min-w-0 flex-1 overflow-auto" onDragStartCapture={(event) => {
           const id = (event.target as HTMLElement).closest('[data-testid^="device-"]')?.getAttribute('data-testid')?.replace('device-', '');
           if (id) {
             const device = board.devices.find((item) => item.id === id);
@@ -315,34 +512,44 @@ export function PanelDesignerScreen({
                   const modules = Number((window.document.getElementById('cabinet-modules') as HTMLInputElement | null)?.value);
                   apply(resizeCabinet(document, rows, modules, size.fields));
                 }}>עדכון ארון</Button>
+                <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס אפס') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס אפס'))}>פס אפס</Button>
+                <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס הארקה'))}>פס הארקה</Button>
               </div>
               <PanelFront
                 devices={board.devices}
                 rails={[...board.rails].sort((a, b) => a.order - b.order)}
                 selectedId={selectedId}
+                selectedIds={selectedIds}
                 scale={scale}
                 armedId={armed?.id ?? null}
                 dragWidth={dragWidth}
                 dragDeviceId={dragDeviceId}
-                onSelect={setSelectedId}
+                onSelect={choose}
                 onDropItem={(railId, moduleIndex, libraryItemId) => {
                   const item = CATALOG.find((entry) => entry.id === libraryItemId);
-                  if (item) place(item, railId, moduleIndex);
+                  if (item) place(item, railId, moduleIndex, 1);
                 }}
-                onMoveDevice={(deviceId, railId, moduleIndex) => apply(moveDevice(document, deviceId, railId, moduleIndex))}
+                onMoveDevice={moveSelection}
                 onArmSlot={(railId, moduleIndex) => {
                   if (armed) place(armed, railId, moduleIndex);
                 }}
               />
             </>
           ) : null}
-          {view === 'sld' ? <PanelSingleLine document={document} companyName={companyName} selectedId={selectedId} onSelect={setSelectedId} /> : null}
+          {view === 'sld' ? <PanelSingleLine document={document} companyName={companyName} selectedId={selectedId} onSelect={choose} /> : null}
           {view === 'circuits' ? <PanelCircuits document={document} selectedId={selectedId} onSelect={setSelectedId} /> : null}
           {view === 'boq' ? <PanelBoq document={document} onSelect={setSelectedId} /> : null}
           {view === 'labels' ? <PanelLabels document={document} /> : null}
           {view === 'library' ? <LibraryAdmin document={document} onChange={(next) => setHistory((state) => commitHistory(state, next))} /> : null}
         </div>
-        <aside className="flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--pf-border)] p-3 text-sm">
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="רוחב המאפיינים"
+          className="hidden w-1.5 shrink-0 cursor-col-resize bg-[var(--pf-border)] lg:block"
+          onPointerDown={(event) => startResize(event, propertiesWidth, setPropertiesWidth, true)}
+        />
+        <aside className="flex max-h-80 min-h-0 w-full min-w-0 shrink-0 flex-col gap-2 overflow-auto rounded-lg border border-[var(--pf-border)] p-3 text-sm lg:max-h-none lg:w-[var(--properties-w)]" style={{ ['--properties-w' as string]: `${propertiesWidth}px` }}>
           {selected && fields ? (
             <>
               <h2 className="font-medium">{equipmentLabel(selected)}</h2>
@@ -379,7 +586,10 @@ export function PanelDesignerScreen({
                   value={board.links.find((link) => link.toDeviceId === selected.id && link.role === 'power')?.fromId ?? ''}
                   onChange={(event) => {
                     const fromId = event.target.value;
-                    if (!fromId) return;
+                    if (!fromId) {
+                      apply(clearPowerFeeds(document, [selected.id]));
+                      return;
+                    }
                     const fromKind = document.sources.some((source) => source.id === fromId) ? 'source' as const : 'device' as const;
                     apply(setPowerFeed(document, selected.id, fromId, fromKind));
                   }}
@@ -428,18 +638,55 @@ export function PanelDesignerScreen({
         </aside>
       </div>
       {preview ? <SheetPreview document={document} companyName={companyName} onClose={() => setPreview(false)} /> : null}
+      {exportKind ? (
+        <ExportDialog
+          document={document}
+          kind={exportKind}
+          gaps={gaps}
+          onClose={() => setExportKind(null)}
+          onApply={(next) => setHistory((state) => commitHistory(state, next))}
+          onPreview={() => setPreview(true)}
+          onExport={onExportPdf ? async (next, kind) => setNotice(await onExportPdf(next, kind)) : undefined}
+        />
+      ) : null}
     </div>
   );
+  if (expanded && typeof window !== 'undefined') return createPortal(shell, window.document.body);
+  return shell;
+}
+
+function startResize(
+  event: ReactPointerEvent<HTMLDivElement>,
+  start: number,
+  setWidth: (value: number) => void,
+  invert = false,
+) {
+  event.preventDefault();
+  const origin = event.clientX;
+  const move = (ev: PointerEvent) => {
+    const delta = invert ? ev.clientX - origin : origin - ev.clientX;
+    setWidth(Math.min(480, Math.max(200, start + delta)));
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
 }
 
 function SheetPreview({ document, companyName, onClose }: { document: PanelDocument; companyName: string; onClose: () => void }) {
   const sheets = previewPages(document, drawingContext(companyName));
   const pages = [...sheets.front, ...sheets.sld];
   return (
-    <div className="fixed inset-0 z-[60] overflow-auto bg-white p-4 text-black" data-testid="panel-preview">
+    <div className="fixed inset-0 overflow-auto bg-white p-4 text-black" style={{ zIndex: 100 }} data-testid="panel-preview">
       <Button type="button" variant="secondary" size="sm" onClick={onClose}>סגירה</Button>
       {pages.map((page, index) => (
-        <div key={index} className="mx-auto my-4 max-w-full overflow-auto border border-black" dangerouslySetInnerHTML={{ __html: pageToSvg(page) }} />
+        <div key={index} className="mx-auto my-4 max-w-full border border-black">
+          <FitSheet width={page.width} height={page.height}>
+            <div dangerouslySetInnerHTML={{ __html: pageToSvg(page) }} />
+          </FitSheet>
+        </div>
       ))}
     </div>
   );
@@ -470,6 +717,187 @@ function importJson(
       setNotice('הקובץ אינו מסמך לוח בגרסה 1');
     }
   });
+}
+
+function FamilyPicker({ onChoose }: { onChoose: (item: CatalogItem) => void }) {
+  const families = [...new Map(CATALOG.map((item) => [item.family, item.category])).entries()];
+  const [family, setFamily] = useState(families[0]?.[0] ?? 'mcb');
+  const inFamily = CATALOG.filter((item) => item.family === family);
+  const poleOptions = [...new Set(inFamily.map((item) => item.poles))];
+  const [pole, setPole] = useState(poleOptions[0] ?? 1);
+  const byPole = inFamily.filter((item) => item.poles === pole);
+  const ampOptions = [...new Set(byPole.map((item) => item.amps))];
+  const [amps, setAmps] = useState<number | null>(ampOptions[0] ?? null);
+  const byAmp = byPole.filter((item) => item.amps === amps);
+  const curveOptions = [...new Set(byAmp.map((item) => item.curve))];
+  const [curve, setCurve] = useState<string | null>(curveOptions[0] ?? null);
+  const byCurve = byAmp.filter((item) => item.curve === curve);
+  const residualOptions = [...new Set(byCurve.map((item) => item.residualMa))];
+  const [residual, setResidual] = useState<number | null>(residualOptions[0] ?? null);
+  const match = byCurve.find((item) => item.residualMa === residual) ?? byCurve[0] ?? byPole[0] ?? inFamily[0];
+  const fields = catalogFields(family);
+
+  function pickFamily(next: typeof family) {
+    const items = CATALOG.filter((item) => item.family === next);
+    const nextPole = items[0]?.poles ?? 1;
+    const poleItems = items.filter((item) => item.poles === nextPole);
+    setFamily(next);
+    setPole(nextPole);
+    setAmps(poleItems[0]?.amps ?? null);
+    setCurve(poleItems[0]?.curve ?? null);
+    setResidual(poleItems[0]?.residualMa ?? null);
+    const chosen = poleItems[0] ?? items[0];
+    if (chosen) onChoose(chosen);
+  }
+
+  return (
+    <div className="flex flex-col gap-1 rounded border border-[var(--pf-border)] p-2">
+      <p className="text-xs font-medium">משפחה ודירוג</p>
+      <select aria-label="משפחת אביזר" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={family} onChange={(event) => pickFamily(event.target.value as typeof family)}>
+        {families.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      <div className="flex flex-wrap gap-1">
+        <select aria-label="מספר קטבים" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={String(pole)} onChange={(event) => {
+          const nextPole = Number(event.target.value);
+          const poleItems = inFamily.filter((item) => item.poles === nextPole);
+          setPole(nextPole);
+          setAmps(poleItems[0]?.amps ?? null);
+          setCurve(poleItems[0]?.curve ?? null);
+          setResidual(poleItems[0]?.residualMa ?? null);
+          if (poleItems[0]) onChoose(poleItems[0]);
+        }}>
+          {poleOptions.map((value) => <option key={value} value={value}>{value}P</option>)}
+        </select>
+        {fields.amps && ampOptions.some((value) => value != null) ? (
+          <select aria-label="זרם אביזר" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={amps == null ? '' : String(amps)} onChange={(event) => {
+            const next = Number(event.target.value);
+            const items = byPole.filter((item) => item.amps === next);
+            setAmps(next);
+            setCurve(items[0]?.curve ?? null);
+            setResidual(items[0]?.residualMa ?? null);
+            if (items[0]) onChoose(items[0]);
+          }}>
+            {ampOptions.filter((value) => value != null).map((value) => <option key={value} value={value ?? ''}>{value}A</option>)}
+          </select>
+        ) : null}
+        {fields.curve && curveOptions.some((value) => value) ? (
+          <select aria-label="אופיין" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={curve ?? ''} onChange={(event) => {
+            setCurve(event.target.value);
+            const chosen = byAmp.find((item) => item.curve === event.target.value);
+            if (chosen) onChoose(chosen);
+          }}>
+            {curveOptions.filter((value) => value).map((value) => <option key={value} value={value ?? ''}>{value}</option>)}
+          </select>
+        ) : null}
+        {fields.residual && residualOptions.some((value) => value != null) ? (
+          <select aria-label="זרם פחת" className="rounded border border-[var(--pf-border)] px-1 py-1 text-xs" value={residual == null ? '' : String(residual)} onChange={(event) => {
+            const next = Number(event.target.value);
+            setResidual(next);
+            const chosen = byCurve.find((item) => item.residualMa === next);
+            if (chosen) onChoose(chosen);
+          }}>
+            {residualOptions.filter((value) => value != null).map((value) => <option key={value} value={value ?? ''}>{value}mA</option>)}
+          </select>
+        ) : null}
+      </div>
+      {match ? <p className="text-xs text-[var(--pf-text-secondary)]">{match.name}</p> : null}
+    </div>
+  );
+}
+
+function ExportDialog({
+  document,
+  kind,
+  gaps,
+  onClose,
+  onApply,
+  onPreview,
+  onExport,
+}: {
+  document: PanelDocument;
+  kind: PanelExportKind;
+  gaps: readonly string[];
+  onClose: () => void;
+  onApply: (document: PanelDocument) => void;
+  onPreview: () => void;
+  onExport?: (document: PanelDocument, kind: PanelExportKind) => Promise<void>;
+}) {
+  const board = activeBoard(document);
+  const [draft, setDraft] = useState(document);
+  const drawing = kind === 'sld' || kind === 'set';
+  function patch(next: Partial<PanelDocument>) {
+    setDraft((current) => ({ ...current, ...next }));
+  }
+  const titles: Record<PanelExportKind, string> = {
+    front: 'חזית הלוח',
+    sld: 'סכמה חד־קווית',
+    circuits: 'טבלת מעגלים',
+    boq: 'כתב כמויות',
+    labels: 'שילוט',
+    set: 'סט תוכניות',
+  };
+  return (
+    <div className="fixed inset-0 flex items-start justify-center overflow-auto bg-black/40 p-4" style={{ zIndex: 90 }} data-testid="export-dialog">
+      <form
+        className="mt-6 flex w-full max-w-lg flex-col gap-2 rounded-lg bg-[var(--pf-surface)] p-4 text-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onApply(draft);
+          void onExport?.(draft, kind);
+          onClose();
+        }}
+      >
+        <h2 className="text-base font-semibold">{titles[kind]}</h2>
+        <label className="flex flex-col gap-1">שם פרויקט
+          <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.projectName ?? ''} onChange={(event) => patch({ projectName: event.target.value })} />
+        </label>
+        <label className="flex flex-col gap-1">שם לוח
+          <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.name} onChange={(event) => patch({ name: event.target.value, boards: draft.boards.map((item, index) => index === 0 ? { ...item, name: event.target.value } : item) })} />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <label className="flex flex-col gap-1">גודל גיליון
+            <select className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.sheetSize ?? 'A3'} onChange={(event) => patch({ sheetSize: event.target.value as PanelDocument['sheetSize'] })}>
+              <option value="A4">A4</option>
+              <option value="A3">A3</option>
+              <option value="A2">A2</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">כיוון
+            <select className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.sheetOrientation ?? 'landscape'} onChange={(event) => patch({ sheetOrientation: event.target.value as PanelDocument['sheetOrientation'] })}>
+              <option value="landscape">לרוחב</option>
+              <option value="portrait">לאורך</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">גרסה
+            <input className="w-20 rounded border border-[var(--pf-border)] px-2 py-1" value={draft.revision ?? ''} onChange={(event) => patch({ revision: event.target.value })} />
+          </label>
+        </div>
+        <p className="text-xs text-[var(--pf-text-secondary)]">בלי מידות יצרן השרטוט מותאם לגיליון. קנה מידה הנדסי לא מוצג.</p>
+        <label className="flex flex-col gap-1">מספר תוכנית לחזית
+          <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.drawingNumberFront ?? ''} onChange={(event) => patch({ drawingNumberFront: event.target.value })} />
+        </label>
+        <label className="flex flex-col gap-1">מספר תוכנית לחד־קווי
+          <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.drawingNumberSld ?? ''} onChange={(event) => patch({ drawingNumberSld: event.target.value })} />
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={draft.showCircuitLabels !== false} onChange={(event) => patch({ showCircuitLabels: event.target.checked })} />
+          הצגת תיאורי מעגלים
+        </label>
+        {gaps.length > 0 && kind !== 'boq' ? (
+          <div className="rounded border border-[var(--pf-border)] p-2 text-xs" data-testid="export-gaps">
+            <p className="font-medium">אפשר לייצא טיוטה. חסר מידע, וזו אינה בדיקת תקן:</p>
+            <ul>{gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={() => { onApply(draft); onPreview(); }}>תצוגה מקדימה</Button>
+          <Button type="submit" size="sm">{gaps.length > 0 && drawing ? 'ייצוא טיוטה' : 'הפקה'}</Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>סגירה</Button>
+        </div>
+        <p className="sr-only">{board.name}</p>
+      </form>
+    </div>
+  );
 }
 
 function LibraryAdmin({ document, onChange }: { document: PanelDocument; onChange: (document: PanelDocument) => void }) {

@@ -1,4 +1,4 @@
-import { equipmentLabel } from './catalog';
+import { equipmentLabel, familyOf } from './catalog';
 import type {
   BoqLine,
   FeedLink,
@@ -268,6 +268,7 @@ export interface PlaceInput {
   readonly description?: string;
   readonly circuitId?: string | null;
   readonly tag?: string;
+  readonly kiloAmps?: number | null;
 }
 
 export function placeDevice(document: PanelDocument, input: PlaceInput): CommandResult {
@@ -290,7 +291,7 @@ export function placeDevice(document: PanelDocument, input: PlaceInput): Command
       amps: input.amps ?? null,
       curve: input.curve ?? null,
       residualMa: input.residualMa ?? null,
-      kiloAmps: null,
+      kiloAmps: input.kiloAmps ?? null,
       description: input.description ?? '',
     },
     circuitId: input.circuitId ?? null,
@@ -381,6 +382,179 @@ export function setPowerFeed(
     ...board,
     links: [...links, { id: newId('link'), fromId, fromKind, toDeviceId, role: 'power' }],
   });
+}
+
+export interface FeedStep {
+  readonly toDeviceId: string;
+  readonly fromId: string;
+  readonly fromKind: FeedLink['fromKind'];
+}
+
+/** One history step for a whole group. Physical position is not a feed. */
+export function setPowerFeeds(document: PanelDocument, steps: readonly FeedStep[]): CommandResult {
+  const board = activeBoard(document);
+  let links = [...board.links];
+  for (const step of steps) {
+    if (step.fromKind === 'device' && step.fromId === step.toDeviceId) continue;
+    if (!board.devices.some((device) => device.id === step.toDeviceId)) continue;
+    links = links.filter((link) => !(link.toDeviceId === step.toDeviceId && link.role === 'power'));
+    links.push({ id: newId('link'), fromId: step.fromId, fromKind: step.fromKind, toDeviceId: step.toDeviceId, role: 'power' });
+  }
+  return commitBoard(document, { ...board, links });
+}
+
+export function clearPowerFeeds(document: PanelDocument, deviceIds: readonly string[]): CommandResult {
+  const board = activeBoard(document);
+  const ids = new Set(deviceIds);
+  return commitBoard(document, {
+    ...board,
+    links: board.links.filter((link) => !(link.role === 'power' && ids.has(link.toDeviceId))),
+  });
+}
+
+/** Devices reached by walking power links from a supply source. */
+export function supplyReach(document: PanelDocument): Set<string> {
+  const board = activeBoard(document);
+  const children = new Map<string, string[]>();
+  for (const link of board.links) {
+    if (link.role !== 'power') continue;
+    const list = children.get(link.fromId) ?? [];
+    list.push(link.toDeviceId);
+    children.set(link.fromId, list);
+  }
+  const seen = new Set<string>();
+  const queue = document.sources.map((source) => source.id);
+  while (queue.length > 0) {
+    const id = queue.pop();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    for (const child of children.get(id) ?? []) queue.push(child);
+  }
+  return seen;
+}
+
+export function devicesWithoutSupply(document: PanelDocument): PanelDevice[] {
+  const reach = supplyReach(document);
+  return activeBoard(document).devices.filter((device) => !reach.has(device.id));
+}
+
+/**
+ * A proposal only. Nothing is written until the user confirms.
+ * Several protectors are not guessed: the user assigns those groups.
+ */
+export function suggestPowerFeeds(document: PanelDocument): { summary: string; steps: FeedStep[] } | null {
+  const board = activeBoard(document);
+  const fed = new Set(board.links.filter((link) => link.role === 'power').map((link) => link.toDeviceId));
+  const mains = board.devices.filter((device) => familyOf(device) === 'main');
+  const protectors = board.devices.filter((device) => familyOf(device) === 'rcd' || familyOf(device) === 'rcbo');
+  const branches = board.devices.filter((device) => familyOf(device) === 'mcb');
+  const source = document.sources.length === 1 ? document.sources[0] : null;
+  const main = mains.length === 1 ? mains[0] : null;
+  const protector = protectors.length === 1 ? protectors[0] : null;
+  const steps: FeedStep[] = [];
+  if (main && source && !fed.has(main.id)) steps.push({ toDeviceId: main.id, fromId: source.id, fromKind: 'source' });
+  if (protector && main && !fed.has(protector.id)) steps.push({ toDeviceId: protector.id, fromId: main.id, fromKind: 'device' });
+  if (protector && !main && source && !fed.has(protector.id)) steps.push({ toDeviceId: protector.id, fromId: source.id, fromKind: 'source' });
+  const parent = protector ?? (protectors.length === 0 ? main : null);
+  if (parent) {
+    for (const branch of branches) {
+      if (fed.has(branch.id) || branch.id === parent.id) continue;
+      steps.push({ toDeviceId: branch.id, fromId: parent.id, fromKind: 'device' });
+    }
+  }
+  if (steps.length === 0) return null;
+  const summary = protectors.length > 1
+    ? 'יש כמה מפסקי מגן, לכן ההצעה מחברת רק את המפסק הראשי למקור. שייכו את המא״זים בלחיצה על המגן שלהם.'
+    : protector
+      ? 'הצעה: מקור אל המפסק הראשי, ממנו אל מפסק המגן, וממנו אל המא״זים בלי הזנה.'
+      : 'הצעה: מקור אל המפסק הראשי, וממנו אל המא״זים בלי הזנה.';
+  return { summary, steps };
+}
+
+export function setSupplySource(document: PanelDocument, name: string): CommandResult {
+  const trimmed = name.trim();
+  const board = activeBoard(document);
+  if (!trimmed) {
+    const source = document.sources[0];
+    if (source && board.links.some((link) => link.fromId === source.id)) {
+      return { ok: false, document, message: 'יש אביזרים שמחוברים למקור. נתקו אותם לפני המחיקה.' };
+    }
+    return { ok: true, document: { ...document, sources: document.sources.slice(1) } };
+  }
+  const current = document.sources[0];
+  const source = current
+    ? { ...current, name: trimmed }
+    : { id: newId('src'), kind: 'grid' as const, name: trimmed };
+  return { ok: true, document: { ...document, sources: current ? [source, ...document.sources.slice(1)] : [source] } };
+}
+
+export function toggleBusbar(document: PanelDocument, name: string): CommandResult {
+  const board = activeBoard(document);
+  const exists = board.busbars.some((bar) => bar.name === name);
+  const busbars = exists
+    ? board.busbars.filter((bar) => bar.name !== name)
+    : [...board.busbars, { id: newId('bus'), name }];
+  return commitBoard(document, { ...board, busbars });
+}
+
+export function enclosureNotes(document: PanelDocument): { label: string; quantity: number }[] {
+  const board = activeBoard(document);
+  const notes: { label: string; quantity: number }[] = [];
+  if (board.rails.length > 0) {
+    const modules = board.rails[0]?.modules ?? 0;
+    const uniform = board.rails.every((rail) => rail.modules === modules);
+    notes.push({
+      label: uniform ? `ארון ${board.rails.length} שורות × ${modules} מודולים` : `ארון ${board.rails.length} מסילות`,
+      quantity: 1,
+    });
+  }
+  for (const bar of board.busbars) notes.push({ label: bar.name, quantity: 1 });
+  return notes;
+}
+
+export function moveDevices(
+  document: PanelDocument,
+  placements: readonly { id: string; railId: string; moduleIndex: number }[],
+): CommandResult {
+  const board = activeBoard(document);
+  const map = new Map(placements.map((item) => [item.id, item]));
+  const devices = board.devices.map((device) => {
+    const next = map.get(device.id);
+    return next ? { ...device, railId: next.railId, moduleIndex: next.moduleIndex } : device;
+  });
+  return commitBoard(document, { ...board, devices });
+}
+
+function slotFrom(board: PanelBoard, width: number, preferredRailId?: string): { railId: string; moduleIndex: number } | null {
+  const rails = [...board.rails].sort((a, b) => a.order - b.order);
+  const start = preferredRailId ? Math.max(0, rails.findIndex((rail) => rail.id === preferredRailId)) : 0;
+  const ordered = start > 0 ? [...rails.slice(start), ...rails.slice(0, start)] : rails;
+  for (const rail of ordered) {
+    const moduleIndex = firstFreeSlot(board, rail.id, width);
+    if (moduleIndex != null) return { railId: rail.id, moduleIndex };
+  }
+  return null;
+}
+
+/** Places several copies in one document update. The screen stores that as one undo step. */
+export function placeCopies(document: PanelDocument, input: PlaceInput, count: number): CommandResult {
+  const requested = Math.max(1, Math.min(40, Math.floor(count) || 1));
+  let current = document;
+  for (let index = 0; index < requested; index += 1) {
+    const board = activeBoard(current);
+    const explicit = index === 0 && input.railId != null && input.moduleIndex != null;
+    const slot = explicit
+      ? { railId: input.railId as string, moduleIndex: input.moduleIndex as number }
+      : slotFrom(board, input.widthModules, input.railId);
+    if (!slot) {
+      if (index === 0) return { ok: false, document, message: 'אין מקום פנוי בארון' };
+      return { ok: true, document: current };
+    }
+    const result = placeDevice(current, { ...input, railId: slot.railId, moduleIndex: slot.moduleIndex, tag: undefined });
+    if (!result.ok) return index === 0 ? result : { ok: true, document: current };
+    current = result.document;
+  }
+  return { ok: true, document: current };
 }
 
 export function setApproval(

@@ -1,13 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactElement } from 'react';
 import { apartmentBoardDocument } from '@/modules/panel-designer/domain/apartment';
 import { emptyPanelDocument } from '@/modules/panel-designer/domain/cabinet';
 import { PanelDesignerScreen } from '@/modules/panel-designer/ui/panel-designer-screen';
 import { PanelHome } from '@/modules/panel-designer/ui/panel-home';
 
+function renderUi(ui: ReactElement) {
+  return render(<NextIntlClientProvider locale="he-IL" messages={{}}>{ui}</NextIntlClientProvider>);
+}
+
 describe('panel designer screen', () => {
   it('keeps the apartment board consistent across front, single-line and quantities', () => {
-    render(<PanelDesignerScreen initial={apartmentBoardDocument()} />);
+    renderUi(<PanelDesignerScreen initial={apartmentBoardDocument()} />);
     expect(screen.getByTestId('device-dev-q1')).toBeTruthy();
     expect(screen.getByTestId('device-dev-q12')).toBeTruthy();
 
@@ -46,7 +53,7 @@ describe('panel designer screen', () => {
     expect(document.boards[0].rails).toHaveLength(3);
     expect(document.boards[0].rails[0].modules).toBe(18);
 
-    render(<PanelDesignerScreen initial={emptyPanelDocument({ name: 'ריק', kind: 'apartment', rows: 3, modules: 18, fields: 1 })} />);
+    renderUi(<PanelDesignerScreen initial={emptyPanelDocument({ name: 'ריק', kind: 'apartment', rows: 3, modules: 18, fields: 1 })} />);
     expect(screen.queryByTestId('device-dev-q1')).toBeNull();
     fireEvent.click(screen.getByTestId('catalog-main-3-40'));
     fireEvent.click(screen.getByRole('button', { name: 'הצב במקום פנוי' }));
@@ -55,5 +62,31 @@ describe('panel designer screen', () => {
     expect(screen.getByTestId('panel-sld')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'כמויות' }));
     expect(screen.getByTestId('panel-boq').textContent).toContain('מפסק ראשי');
+  });
+
+  it('builds a board and connects a group from the screen', async () => {
+    renderUi(<PanelDesignerScreen initial={emptyPanelDocument({ name: 'לוח חדש', kind: 'apartment', rows: 3, modules: 18, fields: 1 })} />);
+    fireEvent.change(screen.getByLabelText('מקור הזנה'), { target: { value: 'רשת' } });
+    fireEvent.blur(screen.getByLabelText('מקור הזנה'));
+    fireEvent.click(screen.getByTestId('catalog-main-3-40'));
+    fireEvent.click(screen.getByTestId('catalog-add'));
+    fireEvent.click(screen.getByTestId('catalog-rcd-4-40-30'));
+    fireEvent.click(screen.getByTestId('catalog-add'));
+    fireEvent.change(screen.getByLabelText('כמות'), { target: { value: '4' } });
+    fireEvent.click(screen.getByTestId('catalog-mcb-1-c10'));
+    fireEvent.click(screen.getByTestId('catalog-add'));
+    fireEvent.click(screen.getByTestId('catalog-mcb-1-c16'));
+    fireEvent.click(screen.getByTestId('catalog-add'));
+    expect(screen.getByTestId('work-status').textContent).toContain('בלי הזנה');
+    fireEvent.click(screen.getByTestId('approve-feed'));
+    expect(screen.getByTestId('work-status').textContent).toContain('מחוברים');
+    fireEvent.click(screen.getByRole('button', { name: 'חד־קווי' }));
+    expect(screen.getByTestId('panel-sld').innerHTML).toContain('<line');
+    expect(screen.getByTestId('panel-sld').textContent).not.toContain('אביזרים ללא הזנה');
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('documents-menu'));
+    expect(screen.getByRole('menuitem', { name: 'חזית הלוח' })).toBeTruthy();
+    await user.click(screen.getByRole('menuitem', { name: 'חזית הלוח' }));
+    expect(screen.getByTestId('export-dialog')).toBeTruthy();
   });
 });

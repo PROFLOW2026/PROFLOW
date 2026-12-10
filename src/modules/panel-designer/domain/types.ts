@@ -103,7 +103,12 @@ export interface PanelDocument {
   readonly projectId?: string | null;
   readonly projectName?: string | null;
   readonly drawingNumber?: string | null;
+  readonly drawingNumberFront?: string | null;
+  readonly drawingNumberSld?: string | null;
   readonly revision?: string | null;
+  readonly sheetSize?: 'A4' | 'A3' | 'A2' | null;
+  readonly sheetOrientation?: 'landscape' | 'portrait' | null;
+  readonly showCircuitLabels?: boolean | null;
 }
 
 export interface StructuralIssue {

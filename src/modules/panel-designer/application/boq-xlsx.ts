@@ -1,7 +1,7 @@
 import 'server-only';
 
 import ExcelJS from 'exceljs';
-import { activeBoard, boqLines } from '../domain/document';
+import { activeBoard, boqLines, enclosureNotes } from '../domain/document';
 import type { PanelDocument } from '../domain/types';
 
 const HEADERS = ['שורה', 'תיאור ציוד', 'זרם', 'קטבים', 'אופיין', 'זרם פחת', 'כושר ניתוק', 'כמות', 'סימונים'] as const;
@@ -35,9 +35,8 @@ export async function renderPanelBoqXlsx(document: PanelDocument): Promise<Uint8
     cell.font = { name: 'Calibri', bold: true, size: 12 };
     cell.alignment = { horizontal: 'right' };
   });
-  boqLines(document).forEach((line, index) => {
-    const row = sheet.addRow([
-      index + 1,
+  const rows = [
+    ...boqLines(document).map((line) => [
       line.label,
       line.amps != null ? `${line.amps}A` : '',
       line.poles,
@@ -46,7 +45,11 @@ export async function renderPanelBoqXlsx(document: PanelDocument): Promise<Uint8
       line.kiloAmps != null ? `${line.kiloAmps}kA` : '',
       line.quantity,
       line.tags.join(', '),
-    ]);
+    ]),
+    ...enclosureNotes(document).map((note) => [note.label, '', '', '', '', '', note.quantity, '']),
+  ];
+  rows.forEach((cells, index) => {
+    const row = sheet.addRow([index + 1, ...cells]);
     row.font = { name: 'Calibri', size: 12 };
     row.alignment = { horizontal: 'right' };
   });
