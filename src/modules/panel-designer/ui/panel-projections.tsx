@@ -28,11 +28,22 @@ export function PanelSingleLine({
     () => singleLinePages(document, drawingContext(companyName)).map(focusDrawing),
     [document, companyName],
   );
+  const [sheet, setSheet] = useState(0);
+  useEffect(() => { setSheet(0); }, [pages]);
+  const safeSheet = Math.min(sheet, Math.max(0, pages.length - 1));
   const board = activeBoard(document);
   const chosen = new Set(selectedIds ?? (selectedId ? [selectedId] : []));
   return (
     <div className={`min-w-0 rounded-lg border border-[var(--pf-border-strong)] bg-white p-2 text-black ${fitHeight || zoom > 1 ? 'h-[70vh] min-h-96 overflow-auto' : 'h-auto overflow-x-hidden'}`} data-testid="panel-sld" data-zoom={zoom}>
+      {pages.length > 1 ? (
+        <div className="mb-1 flex items-center gap-2 text-xs text-[var(--pf-text-secondary)]">
+          <button type="button" className="rounded border border-[var(--pf-border)] px-2 py-1" onClick={() => setSheet((value) => Math.max(0, value - 1))}>גיליון קודם</button>
+          <span>גיליון {safeSheet + 1} מתוך {pages.length}</span>
+          <button type="button" className="rounded border border-[var(--pf-border)] px-2 py-1" onClick={() => setSheet((value) => Math.min(pages.length - 1, value + 1))}>גיליון הבא</button>
+        </div>
+      ) : null}
       {pages.map((page, index) => (
+        <div key={index} hidden={index !== safeSheet}>
         <FitSheet key={index} width={page.width} height={page.height} zoom={zoom} fill={fitHeight}>
           <div dangerouslySetInnerHTML={{ __html: pageToSvg(page) }} />
           {page.hits.map((hit) => {
@@ -51,6 +62,7 @@ export function PanelSingleLine({
             );
           })}
         </FitSheet>
+        </div>
       ))}
     </div>
   );

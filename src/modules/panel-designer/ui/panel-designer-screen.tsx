@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { Maximize2, Minimize2, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,6 +54,7 @@ import {
   setPowerFeed,
   setPowerFeeds,
   setSupplySource,
+  setSupplyCable,
   clearPowerFeeds,
   suggestPowerFeeds,
   devicesWithoutSupply,
@@ -79,17 +81,11 @@ const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'front', label: 'חזית' },
   { id: 'sld', label: 'חד־קווי' },
   { id: 'split', label: 'משולב' },
+  { id: 'plate', label: 'פלטת הרכבה' },
+  { id: 'control', label: 'פיקוד' },
   { id: 'circuits', label: 'מעגלים' },
   { id: 'boq', label: 'כמויות' },
   { id: 'labels', label: 'שילוט' },
-  { id: 'library', label: 'ניהול ספרייה' },
-  { id: 'plate', label: 'פלטת הרכבה' },
-  { id: 'control', label: 'עורך פיקוד' },
-];
-
-const VIEW_GROUPS: readonly { label: string; ids: readonly View[] }[] = [
-  { label: 'תכנון הלוח', ids: ['front', 'sld', 'split', 'circuits', 'boq', 'labels'] },
-  { label: 'פלטה ופיקוד', ids: ['plate', 'control', 'library'] },
 ];
 
 const RECENT_KEY = 'exlfy.panel-designer.recent';
@@ -171,6 +167,7 @@ export function PanelDesignerScreen({
   const [persisted, setPersisted] = useState(persistedInitially);
   const saveRef = useRef(onSave);
   const [expanded, setExpanded] = useState(false);
+  const [aidsOpen, setAidsOpen] = useState(false);
   const [armed, setArmed] = useState<CatalogItem | null>(null);
   const [dragWidth, setDragWidth] = useState(1);
   const [dragDeviceId, setDragDeviceId] = useState<string | null>(null);
@@ -358,6 +355,10 @@ export function PanelDesignerScreen({
     setSelectedId(ids[0] ?? null);
   }
 
+  function patchDocument(patch: Partial<PanelDocument>) {
+    setHistory((state) => commitHistory(state, { ...state.present, ...patch }));
+  }
+
   function connectSelection(fromId: string) {
     if (!fromId || selectedIds.length === 0) return;
     const targets = selectedIds.filter((id) => id !== fromId);
@@ -407,8 +408,18 @@ export function PanelDesignerScreen({
     ? 'נתונים: הדירוגים, התיאורים והסמלים שהוזנו שלמים. זו אינה בדיקת תקן.'
     : `נתונים: ${gaps.join(' · ')}`;
   const verifyStatus = 'אימות מקצועי: לא אומת. קווים מוצגים רק לקשרים שהוגדרו.';
+  const feedShort = board.devices.length === 0
+    ? 'לוח ריק'
+    : document.sources.length === 0
+      ? 'בלי מקור'
+      : unfed.length > 0
+        ? `${unfed.length} בלי הזנה`
+        : 'הזנה מחוברת';
+  const dataShort = gaps.length === 0 ? 'נתונים שלמים' : 'נתונים חסרים';
   const selectedDevices = board.devices.filter((device) => selectedIds.includes(device.id));
   const rcdFeed = selectedDevices.find((device) => familyOf(device) === 'rcd' || familyOf(device) === 'rcbo');
+  const mainDevice = board.devices.find((device) => familyOf(device) === 'main');
+  const rcdDevices = board.devices.filter((device) => familyOf(device) === 'rcd' || familyOf(device) === 'rcbo');
   const rcdTargets = rcdFeed ? selectedDevices.filter((device) => device.id !== rcdFeed.id) : [];
 
   const frontPane = (
@@ -446,64 +457,75 @@ export function PanelDesignerScreen({
     />
   );
 
+  const iconButton = 'px-2';
   const frontTools = (
-    <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-      <Button type="button" variant="secondary" size="sm" onClick={() => { setFrontFit('natural'); setFrontZoom(1); }}>גודל עבודה</Button>
-      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החזית לרוחב" onClick={() => { setFrontFit('width'); setFrontZoom(1); }}>התאמה לרוחב</Button>
-      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החזית לחלון" onClick={() => { setFrontFit('window'); setFrontZoom(1); }}>התאמה לחלון</Button>
-      <Button type="button" variant="secondary" size="sm" onClick={() => setFrontZoom((value) => Math.min(2.4, value + 0.15))}>הגדלה</Button>
-      <Button type="button" variant="secondary" size="sm" onClick={() => setFrontZoom((value) => Math.max(0.6, value - 0.15))}>הקטנה</Button>
-      <span>{frontFit === 'natural' && frontZoom === 1 ? 'גודל עבודה' : `זום ${Math.round(frontZoom * 100)}%`}</span>
-      <label className="flex items-center gap-1">שורות
-        <input aria-label="שורות" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.rows} id="cabinet-rows" />
-      </label>
-      <label className="flex items-center gap-1">מודולים
-        <input aria-label="מודולים" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.modules} id="cabinet-modules" />
-      </label>
-      <label className="flex items-center gap-1">שדות
-        <input aria-label="שדות" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.fields} id="cabinet-fields" />
-      </label>
-      <Button type="button" variant="secondary" size="sm" onClick={() => {
-        const rows = Number((window.document.getElementById('cabinet-rows') as HTMLInputElement | null)?.value);
-        const modules = Number((window.document.getElementById('cabinet-modules') as HTMLInputElement | null)?.value);
-        const fields = Number((window.document.getElementById('cabinet-fields') as HTMLInputElement | null)?.value);
-        apply(resizeCabinet(document, rows, modules, fields));
-      }}>עדכון ארון</Button>
-      <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס אפס') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס אפס'))}>פס אפס</Button>
-      <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'primary' : 'secondary'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס הארקה'))}>פס הארקה</Button>
+    <div className="mb-1 flex flex-wrap items-center gap-1 text-xs">
+      <Button type="button" variant="ghost" size="sm" className={iconButton} title="הקטנה" aria-label="הקטנה" onClick={() => setFrontZoom((value) => Math.max(0.6, value - 0.15))}><Minus /></Button>
+      <span className="min-w-10 text-center tabular-nums" title="אחוז זום">{frontFit === 'natural' && frontZoom === 1 ? 'עבודה' : `${Math.round(frontZoom * 100)}%`}</span>
+      <Button type="button" variant="ghost" size="sm" className={iconButton} title="הגדלה" aria-label="הגדלה" onClick={() => setFrontZoom((value) => Math.min(2.4, value + 0.15))}><Plus /></Button>
+      <Button type="button" variant="ghost" size="sm" title="גודל עבודה" onClick={() => { setFrontFit('natural'); setFrontZoom(1); }}>גודל עבודה</Button>
+      <Button type="button" variant="ghost" size="sm" aria-label="התאמת החזית לרוחב" title="התאמה לרוחב" onClick={() => { setFrontFit('width'); setFrontZoom(1); }}>רוחב</Button>
+      <Button type="button" variant="ghost" size="sm" aria-label="התאמת החזית לחלון" title="התאמה לחלון" onClick={() => { setFrontFit('window'); setFrontZoom(1); }}>חלון</Button>
+      <Button type="button" variant="ghost" size="sm" title="אחרי הגדלה או התאמה לחלון גוללים את שטח העבודה" onClick={() => { setFrontFit('window'); setFrontZoom(1); }}>ניווט</Button>
     </div>
   );
 
   const sldTools = (
-    <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-      <Button type="button" variant="secondary" size="sm" onClick={() => { setSldFit(false); setSldZoom(1); }}>גודל עמוד</Button>
-      <Button type="button" variant="secondary" size="sm" aria-label="התאמת החד־קווי לחלון" onClick={() => { setSldFit(true); setSldZoom(1); }}>התאמה לחלון</Button>
-      <Button type="button" variant="secondary" size="sm" onClick={() => setSldZoom((value) => Math.min(2.4, value + 0.15))}>הגדלה</Button>
-      <Button type="button" variant="secondary" size="sm" onClick={() => setSldZoom((value) => Math.max(0.6, value - 0.15))}>הקטנה</Button>
-      <span>{sldZoom === 1 && !sldFit ? 'גובה העמוד נשמר' : `זום ${Math.round(sldZoom * 100)}%`}</span>
-      {view === 'split' ? <Button type="button" variant="secondary" size="sm" onClick={() => setView('sld')}>הרחבת חד־קווי</Button> : null}
+    <div className="mb-1 flex flex-wrap items-center gap-1 text-xs">
+      <Button type="button" variant="ghost" size="sm" className={iconButton} title="הקטנה" aria-label="הקטנת החד־קווי" onClick={() => setSldZoom((value) => Math.max(0.6, value - 0.15))}><Minus /></Button>
+      <span className="min-w-10 text-center tabular-nums">{sldZoom === 1 && !sldFit ? 'עמוד' : `${Math.round(sldZoom * 100)}%`}</span>
+      <Button type="button" variant="ghost" size="sm" className={iconButton} title="הגדלה" aria-label="הגדלת החד־קווי" onClick={() => setSldZoom((value) => Math.min(2.4, value + 0.15))}><Plus /></Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => { setSldFit(false); setSldZoom(1); }}>גודל עמוד</Button>
+      <Button type="button" variant="ghost" size="sm" aria-label="התאמת החד־קווי לרוחב" title="התאמה לרוחב" onClick={() => { setSldFit(false); setSldZoom(1); }}>רוחב</Button>
+      <Button type="button" variant="ghost" size="sm" aria-label="התאמת החד־קווי לחלון" title="התאמה לחלון" onClick={() => { setSldFit(true); setSldZoom(1); }}>חלון</Button>
+      <Button type="button" variant="ghost" size="sm" title="גלילה בתוך שטח החד־קווי" onClick={() => { setSldFit(true); setSldZoom(1); }}>ניווט</Button>
+      <details className="text-xs">
+        <summary className="cursor-pointer list-none rounded px-2 py-1 [&::-webkit-details-marker]:hidden">תצוגה</summary>
+        <div className="mt-1 flex flex-col gap-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2">
+          <label className="flex items-center gap-1"><input type="checkbox" checked={document.showPhases === true} onChange={(event) => patchDocument({ showPhases: event.target.checked })} /> סימון פאזות</label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={document.showBreaking === true} onChange={(event) => patchDocument({ showBreaking: event.target.checked })} /> כושר ניתוק</label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={document.showCircuitIndex !== false} onChange={(event) => patchDocument({ showCircuitIndex: event.target.checked })} /> מספור מעגלים</label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={document.showCircuitLabels !== false} onChange={(event) => patchDocument({ showCircuitLabels: event.target.checked })} /> תיאורי מעגלים</label>
+          <label className="flex items-center gap-1">גיליון
+            <select aria-label="גודל גיליון" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1" value={document.sheetSize ?? 'A3'} onChange={(event) => patchDocument({ sheetSize: event.target.value as PanelDocument['sheetSize'] })}>
+              <option value="A4">A4</option>
+              <option value="A3">A3</option>
+              <option value="A2">A2</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      {view === 'split' ? <Button type="button" variant="ghost" size="sm" onClick={() => setView('sld')}>הרחבת חד־קווי</Button> : null}
     </div>
   );
 
   const shell = (
     <div
-      className={`${expanded ? 'fixed inset-0 z-[70] overflow-hidden bg-[var(--pf-surface)] p-3' : 'overflow-x-hidden'} flex min-w-0 flex-col gap-2`}
+      className={`${expanded ? 'fixed inset-0 z-[70] overflow-hidden bg-[var(--pf-surface)] p-3' : 'overflow-x-hidden'} flex min-w-0 flex-col gap-1`}
       style={expanded ? { zIndex: 70 } : undefined}
       dir="rtl"
       data-testid="panel-designer"
     >
-      <header className="sticky top-0 z-20 flex min-w-0 flex-wrap items-center gap-2 bg-[var(--pf-surface)] py-1">
-        {onBack ? <Button type="button" variant="secondary" size="sm" onClick={onBack}>הלוחות</Button> : null}
+      <header className="sticky top-0 z-20 flex min-w-0 flex-wrap items-center gap-1 bg-[var(--pf-surface)] py-1">
+        {onBack ? <Button type="button" variant="ghost" size="sm" onClick={onBack}>הלוחות</Button> : null}
         <input
           aria-label="שם הלוח"
-          className="min-w-0 flex-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-2 py-1 text-lg font-semibold"
+          className="min-w-0 flex-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-2 py-1 text-base font-semibold"
           value={board.name}
           onChange={(event) => setHistory((state) => commitHistory(state, renameActiveBoard(state.present, event.target.value)))}
         />
-        <span className="text-xs text-[var(--pf-text-secondary)]" data-testid="module-count">{used} בשימוש · {Math.max(0, capacity - used)} פנויים</span>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setHistory((state) => undoHistory(state))} disabled={history.past.length === 0}>בטל</Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setHistory((state) => redoHistory(state))} disabled={history.future.length === 0}>חזור</Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setExpanded((value) => !value)}>{expanded ? 'יציאה ממסך מלא' : 'מסך מלא'}</Button>
+        <span className="text-xs text-[var(--pf-text-secondary)]" data-testid="module-count" title={workStatus}>{used} בשימוש · {Math.max(0, capacity - used)} פנויים</span>
+        <details className="relative text-xs text-[var(--pf-text-secondary)]">
+          <summary className="cursor-pointer list-none rounded px-1 py-1 [&::-webkit-details-marker]:hidden">{feedShort} · {dataShort} · לא אומת</summary>
+          <div className="absolute z-30 mt-1 flex w-72 max-w-[80vw] flex-col gap-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 text-[var(--pf-text-primary)] shadow">
+            <span data-testid="work-status">{workStatus}</span>
+            <span data-testid="data-status">{dataStatus}</span>
+            <span data-testid="verify-status">{verifyStatus}</span>
+          </div>
+        </details>
+        <Button type="button" variant="ghost" size="sm" className={iconButton} title="בטל" aria-label="בטל" onClick={() => setHistory((state) => undoHistory(state))} disabled={history.past.length === 0}><Undo2 /></Button>
+        <Button type="button" variant="ghost" size="sm" className={iconButton} title="חזור" aria-label="חזור" onClick={() => setHistory((state) => redoHistory(state))} disabled={history.future.length === 0}><Redo2 /></Button>
+        <Button type="button" variant="ghost" size="sm" className={iconButton} title={expanded ? 'יציאה ממסך מלא' : 'מסך מלא'} aria-label={expanded ? 'יציאה ממסך מלא' : 'מסך מלא'} onClick={() => setExpanded((value) => !value)}>{expanded ? <Minimize2 /> : <Maximize2 />}</Button>
         {onSave ? <Button type="button" size="sm" onClick={() => void save()} disabled={saving}>{saving ? 'שומר…' : 'שמירה'}</Button> : null}
         <DropdownMenu dir="rtl">
           <DropdownMenuTrigger asChild>
@@ -539,66 +561,46 @@ export function PanelDesignerScreen({
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
-      <p className="text-sm" data-testid="work-status">{workStatus}</p>
-      <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="data-status">{dataStatus}</p>
-      <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="verify-status">{verifyStatus}</p>
-      <PanelAids document={document} onEnvelope={(envelope) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { envelope })))} />
       <div className="flex min-w-0 flex-wrap items-center gap-1" data-testid="board-bar">
-        {document.boards.map((item) => (
-          <Button key={item.id} type="button" size="sm" variant={item.id === board.id ? 'primary' : 'secondary'} onClick={() => apply(selectBoard(document, item.id))}>{item.name}</Button>
-        ))}
-        <Button type="button" variant="secondary" size="sm" onClick={() => apply(addEmptyBoard(document))}>לוח נוסף</Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => apply(duplicateBoard(document))}>שכפול לוח</Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => {
-          const count = Number((window.document.getElementById('typical-count') as HTMLInputElement | null)?.value);
-          const total = Math.max(1, Math.min(40, Math.floor(count) || 1));
-          apply(duplicateTypical(document, Array.from({ length: total }, (_, index) => `${board.name} ${index + 1}`)));
-        }}>שכפול טיפוסי</Button>
-        <input id="typical-count" aria-label="מספר עותקים טיפוסיים" className="w-12 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" type="number" min={1} max={40} defaultValue={2} />
-        <Button type="button" variant="secondary" size="sm" onClick={() => apply(deleteBoard(document, board.id))} disabled={document.boards.length < 2}>מחיקת לוח</Button>
-        <select aria-label="סוג לוח" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={board.kind} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { kind: event.target.value as typeof board.kind })))}>
-          {boardKinds().map((kind) => <option key={kind} value={kind}>{boardKindLabel(kind)}</option>)}
-        </select>
-        <input aria-label="מיקום לוח" className="w-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="מיקום" value={board.location ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { location: event.target.value })))} />
-        <input aria-label="מספר תוכנית ללוח" className="w-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="מספר תוכנית" value={board.drawingNumber ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { drawingNumber: event.target.value })))} />
-        <input aria-label="גרסת לוח" className="w-14 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="גרסה" value={board.revision ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { revision: event.target.value })))} />
-        <select aria-label="הזנה מלוח אחר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={board.fedFromBoardId ?? ''} onChange={(event) => apply(setBoardFeed(document, board.id, event.target.value || null))}>
-          <option value="">בלי הזנה מלוח</option>
-          {document.boards.filter((item) => item.id !== board.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
+        <details className="text-xs">
+          <summary className="cursor-pointer list-none rounded border border-[var(--pf-border)] px-2 py-1 [&::-webkit-details-marker]:hidden">ניהול לוחות{document.boards.length > 1 ? ` · ${document.boards.length}` : ''}</summary>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2">
+            {document.boards.map((item) => (
+              <Button key={item.id} type="button" size="sm" variant={item.id === board.id ? 'primary' : 'ghost'} onClick={() => apply(selectBoard(document, item.id))}>{item.name}</Button>
+            ))}
+            <Button type="button" variant="secondary" size="sm" onClick={() => apply(addEmptyBoard(document))}>לוח נוסף</Button>
+            <Button type="button" variant="secondary" size="sm" aria-label="שכפול לוח" title="שכפול לוח" onClick={() => apply(duplicateBoard(document))}>שכפול</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => {
+              const count = Number((window.document.getElementById('typical-count') as HTMLInputElement | null)?.value);
+              const total = Math.max(1, Math.min(40, Math.floor(count) || 1));
+              apply(duplicateTypical(document, Array.from({ length: total }, (_, index) => `${board.name} ${index + 1}`)));
+            }}>שכפול טיפוסי</Button>
+            <input id="typical-count" aria-label="מספר עותקים טיפוסיים" className="w-12 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" type="number" min={1} max={40} defaultValue={2} />
+            <Button type="button" variant="secondary" size="sm" onClick={() => apply(deleteBoard(document, board.id))} disabled={document.boards.length < 2}>מחיקת לוח</Button>
+            <select aria-label="סוג לוח" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={board.kind} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { kind: event.target.value as typeof board.kind })))}>
+              {boardKinds().map((kind) => <option key={kind} value={kind}>{boardKindLabel(kind)}</option>)}
+            </select>
+            <input aria-label="מיקום לוח" className="w-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="מיקום" value={board.location ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { location: event.target.value })))} />
+            <input aria-label="מספר תוכנית ללוח" className="w-24 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="מספר תוכנית" value={board.drawingNumber ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { drawingNumber: event.target.value })))} />
+            <input aria-label="גרסת לוח" className="w-14 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" placeholder="גרסה" value={board.revision ?? ''} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { revision: event.target.value })))} />
+            <select aria-label="הזנה מלוח אחר" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={board.fedFromBoardId ?? ''} onChange={(event) => apply(setBoardFeed(document, board.id, event.target.value || null))}>
+              <option value="">בלי הזנה מלוח</option>
+              {document.boards.filter((item) => item.id !== board.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            {document.boards.length > 1 ? (
+              <ul className="flex w-full flex-wrap gap-2 text-[var(--pf-text-secondary)]" data-testid="feed-tree">
+                {feedTree(document).map((node) => {
+                  const parent = document.boards.find((item) => item.id === node.fedFromBoardId);
+                  return <li key={node.id}>{parent ? `${node.name} מוזן מ${parent.name}` : `${node.name} עצמאי`}</li>;
+                })}
+              </ul>
+            ) : null}
+          </div>
+        </details>
       </div>
-      {document.boards.length > 1 ? (
-        <ul className="flex flex-wrap gap-2 text-xs text-[var(--pf-text-secondary)]" data-testid="feed-tree">
-          {feedTree(document).map((node) => {
-            const parent = document.boards.find((item) => item.id === node.fedFromBoardId);
-            return <li key={node.id}>{parent ? `${node.name} מוזן מ${parent.name}` : `${node.name} עצמאי`}</li>;
-          })}
-        </ul>
-      ) : null}
-      {controlSheetViews(document).length > 0 ? (
-        <div data-testid="control-sheet" className="rounded border border-[var(--pf-border)] p-2 text-xs">
-          {controlSheetViews(document).map((sheet) => (
-            <section key={sheet.title} className="mb-1">
-              <p className="font-medium">{sheet.title} · טיוטה לא מאומתת</p>
-              <p>{sheet.sourceNote}</p>
-              <p>קווים מקווקווים בגיליון הם טיוטה. אפשר להקליד סימון הדק, והוא נשאר לא מאומת.</p>
-              {board.links.filter((link) => link.draft).map((link) => (
-                <label key={link.id} className="mt-1 flex flex-col gap-1">
-                  סימון הדק
-                  <input
-                    aria-label="סימון הדק"
-                    className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1"
-                    value={link.note ?? ''}
-                    onChange={(event) => setHistory((state) => commitHistory(state, updateDraftNote(state.present, link.id, event.target.value)))}
-                  />
-                </label>
-              ))}
-              <p>{sheet.devices.map((device) => `${device.tag} ${device.label}`).join(' · ')}</p>
-            </section>
-          ))}
-        </div>
-      ) : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-[var(--pf-border)] p-2 text-sm" data-testid="feed-bar">
+      <details className="text-sm" data-testid="feed-bar">
+        <summary className="cursor-pointer list-none text-xs text-[var(--pf-text-secondary)] [&::-webkit-details-marker]:hidden">הזנות · {feedShort}</summary>
+      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 rounded border border-[var(--pf-border)] p-2">
         <label className="flex items-center gap-1">מקור
           <input
             aria-label="מקור הזנה"
@@ -606,6 +608,16 @@ export function PanelDesignerScreen({
             defaultValue={document.sources[0]?.name ?? ''}
             key={document.sources[0]?.id ?? 'none'}
             onBlur={(event) => apply(setSupplySource(document, event.target.value))}
+          />
+        </label>
+        <label className="flex items-center gap-1">כבל
+          <input
+            aria-label="כבל הזנה"
+            className="w-28 rounded border border-[var(--pf-border)] px-2 py-1"
+            placeholder="סוג וחתך"
+            defaultValue={document.sources[0]?.cable ?? ''}
+            key={`${document.sources[0]?.id ?? 'none'}-${document.sources[0]?.cable ?? ''}`}
+            onBlur={(event) => apply(setSupplyCable(document, event.target.value))}
           />
         </label>
         <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedIds(unfed.map((device) => device.id))} disabled={unfed.length === 0}>סמן ללא הזנה</Button>
@@ -618,6 +630,15 @@ export function PanelDesignerScreen({
           </select>
         </label>
         <Button type="button" variant="secondary" size="sm" onClick={() => apply(clearPowerFeeds(document, selectedIds))} disabled={selectedIds.length === 0}>נתק הזנה</Button>
+        {mainDevice ? <Button type="button" variant="secondary" size="sm" disabled={selectedIds.length === 0} onClick={() => connectSelection(mainDevice.id)}>שייך לפס אחרי הראשי</Button> : null}
+        {rcdDevices.length > 0 ? (
+          <label className="flex items-center gap-1">שייך לפחת
+            <select aria-label="פחת לקבוצה" className="rounded border border-[var(--pf-border)] px-1 py-1" value="" onChange={(event) => { connectSelection(event.target.value); event.target.value = ''; }}>
+              <option value="">בחרו פחת</option>
+              {rcdDevices.map((device) => <option key={device.id} value={device.id}>{device.tag} · {equipmentLabel(device)}</option>)}
+            </select>
+          </label>
+        ) : null}
         {proposal ? <Button type="button" size="sm" data-testid="approve-feed" onClick={() => apply(setPowerFeeds(document, proposal.steps))}>אשר הצעה</Button> : null}
         {rcdFeed && rcdTargets.length > 0 ? (
           <Button type="button" size="sm" onClick={() => apply(setPowerFeeds(document, rcdTargets.map((device) => ({ toDeviceId: device.id, fromId: rcdFeed.id, fromKind: 'device' as const }))))}>
@@ -626,27 +647,53 @@ export function PanelDesignerScreen({
         ) : null}
         {proposal ? <span className="text-xs text-[var(--pf-text-secondary)]">{proposal.summary}</span> : null}
       </div>
+      </details>
       {notice ? <p className="text-sm text-[var(--pf-text-secondary)]" role="status">{notice}</p> : null}
-      <div className="flex min-w-0 flex-col gap-2">
-        {VIEW_GROUPS.map((group) => (
-          <div key={group.label} className="flex min-w-0 flex-wrap items-center gap-1">
-            <span className="text-xs text-[var(--pf-text-secondary)]">{group.label}</span>
-            {VIEWS.filter((item) => group.ids.includes(item.id)).map((item) => (
-              <Button key={item.id} type="button" size="sm" variant={view === item.id ? 'primary' : 'secondary'} onClick={() => setView(item.id)}>
-                {item.label}
-              </Button>
-            ))}
-          </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {VIEWS.map((item) => (
+          <Button key={item.id} type="button" size="sm" variant={view === item.id ? 'primary' : 'ghost'} onClick={() => setView(item.id)}>
+            {item.label}
+          </Button>
         ))}
+        <details className="text-xs">
+          <summary className="cursor-pointer list-none rounded px-2 py-1 text-[var(--pf-text-secondary)] [&::-webkit-details-marker]:hidden">הגדרות ארון</summary>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2">
+            <label className="flex items-center gap-1">מסילות
+              <input aria-label="שורות" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.rows} id="cabinet-rows" />
+            </label>
+            <label className="flex items-center gap-1">מודולים
+              <input aria-label="מודולים" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.modules} id="cabinet-modules" />
+            </label>
+            <label className="flex items-center gap-1">שדות
+              <input aria-label="שדות" className="w-14 rounded border border-[var(--pf-border)] px-1" defaultValue={size.fields} id="cabinet-fields" />
+            </label>
+            <Button type="button" variant="secondary" size="sm" onClick={() => {
+              const rows = Number((window.document.getElementById('cabinet-rows') as HTMLInputElement | null)?.value);
+              const modules = Number((window.document.getElementById('cabinet-modules') as HTMLInputElement | null)?.value);
+              const fields = Number((window.document.getElementById('cabinet-fields') as HTMLInputElement | null)?.value);
+              apply(resizeCabinet(document, rows, modules, fields));
+            }}>עדכון ארון</Button>
+            <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס אפס') ? 'primary' : 'ghost'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס אפס'))}>פס אפס</Button>
+            <Button type="button" variant={board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'primary' : 'ghost'} size="sm" onClick={() => apply(toggleBusbar(document, 'פס הארקה'))}>פס הארקה</Button>
+            <PanelAids document={document} mode="envelope" onEnvelope={(envelope) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { envelope })))} />
+          </div>
+        </details>
+        <Button type="button" variant={aidsOpen ? 'secondary' : 'ghost'} size="sm" onClick={() => setAidsOpen((value) => !value)}>מחשבונים ותמחור</Button>
       </div>
+      {aidsOpen ? (
+        <div className="max-h-[50vh] overflow-auto rounded border border-[var(--pf-border)] p-2">
+          <PanelAids document={document} mode="calculators" onEnvelope={(envelope) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { envelope })))} />
+        </div>
+      ) : null}
       <div className="flex min-w-0 flex-col items-stretch gap-3 overflow-x-hidden lg:flex-row lg:items-start">
         {catalogOpen ? (
         <>
         <button type="button" aria-label="סגירת הקטלוג" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setCatalogOpen(false)} />
         <aside aria-label="קטלוג" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70vh] w-full min-w-0 flex-col gap-2 overflow-auto rounded-t-lg border border-[var(--pf-border)] bg-[var(--pf-surface)] p-2 text-[var(--pf-text-primary)] shadow-lg lg:sticky lg:top-2 lg:z-auto lg:max-h-[calc(100dvh-1rem)] lg:w-[var(--catalog-w)] lg:rounded-lg lg:shadow-none" style={{ ['--catalog-w' as string]: `${catalogWidth}px` }}>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-1">
             <span className="text-xs font-medium">קטלוג</span>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setCatalogOpen(false)}>סגירה</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setView('library')}>ניהול ספרייה</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setCatalogOpen(false)}>סגירה</Button>
           </div>
           <FamilyPicker onChoose={setArmed} onDragItem={(item) => { setDragWidth(item.widthModules); setDragDeviceId(null); }} />
           <select aria-label="תבנית פיקוד" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value="" onChange={(event) => {
@@ -804,7 +851,34 @@ export function PanelDesignerScreen({
           {view === 'labels' ? <PanelLabels document={document} /> : null}
           {view === 'library' ? <LibraryAdmin document={document} onChange={(next) => setHistory((state) => commitHistory(state, next))} /> : null}
           {view === 'plate' ? <PanelPlate document={document} onApply={apply} /> : null}
-          {view === 'control' ? <PanelSchematic document={document} onApply={apply} /> : null}
+          {view === 'control' ? (
+            <div className="flex flex-col gap-2">
+              {controlSheetViews(document).length > 0 ? (
+                <div data-testid="control-sheet" className="rounded border border-[var(--pf-border)] p-2 text-xs">
+                  {controlSheetViews(document).map((sheet) => (
+                    <section key={sheet.title} className="mb-1">
+                      <p className="font-medium">{sheet.title} · טיוטה לא מאומתת</p>
+                      <p>{sheet.sourceNote}</p>
+                      <p>קווים מקווקווים בגיליון הם טיוטה. אפשר להקליד סימון הדק, והוא נשאר לא מאומת.</p>
+                      {board.links.filter((link) => link.draft).map((link) => (
+                        <label key={link.id} className="mt-1 flex flex-col gap-1">
+                          סימון הדק
+                          <input
+                            aria-label="סימון הדק"
+                            className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1"
+                            value={link.note ?? ''}
+                            onChange={(event) => setHistory((state) => commitHistory(state, updateDraftNote(state.present, link.id, event.target.value)))}
+                          />
+                        </label>
+                      ))}
+                      <p>{sheet.devices.map((device) => `${device.tag} ${device.label}`).join(' · ')}</p>
+                    </section>
+                  ))}
+                </div>
+              ) : null}
+              <PanelSchematic document={document} onApply={apply} />
+            </div>
+          ) : null}
         </div>
         {propertiesOpen ? (
         <div
@@ -891,13 +965,29 @@ export function PanelDesignerScreen({
                 </select>
               </label>
               {selected.circuitId ? (
-                <label className="flex flex-col gap-1">כבל
-                  <input
-                    className="rounded border border-[var(--pf-border)] px-2 py-1"
-                    value={board.circuits.find((circuit) => circuit.id === selected.circuitId)?.cable ?? ''}
-                    onChange={(event) => apply(updateCircuit(document, selected.circuitId!, { cable: event.target.value }))}
-                  />
-                </label>
+                <>
+                  <label className="flex flex-col gap-1">כבל
+                    <input
+                      className="rounded border border-[var(--pf-border)] px-2 py-1"
+                      value={board.circuits.find((circuit) => circuit.id === selected.circuitId)?.cable ?? ''}
+                      onChange={(event) => apply(updateCircuit(document, selected.circuitId!, { cable: event.target.value }))}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">פאזה
+                    <select
+                      aria-label="פאזת מעגל"
+                      className="rounded border border-[var(--pf-border)] px-2 py-1"
+                      value={board.circuits.find((circuit) => circuit.id === selected.circuitId)?.phase ?? ''}
+                      onChange={(event) => apply(updateCircuit(document, selected.circuitId!, { phase: event.target.value === 'L1' || event.target.value === 'L2' || event.target.value === 'L3' || event.target.value === 'L1L2L3' ? event.target.value : null }))}
+                    >
+                      <option value="">בלי סימון</option>
+                      <option value="L1">L1</option>
+                      <option value="L2">L2</option>
+                      <option value="L3">L3</option>
+                      <option value="L1L2L3">L1 L2 L3</option>
+                    </select>
+                  </label>
+                </>
               ) : null}
               {fields.circuit ? (
                 <label className="flex flex-col gap-1">מעגל
@@ -1214,6 +1304,18 @@ function ExportDialog({
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={draft.showCircuitLabels !== false} onChange={(event) => patch({ showCircuitLabels: event.target.checked })} />
           הצגת תיאורי מעגלים
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={draft.showCircuitIndex !== false} onChange={(event) => patch({ showCircuitIndex: event.target.checked })} />
+          מספור מעגלים
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={draft.showPhases === true} onChange={(event) => patch({ showPhases: event.target.checked })} />
+          סימון פאזות
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={draft.showBreaking === true} onChange={(event) => patch({ showBreaking: event.target.checked })} />
+          כושר ניתוק
         </label>
         {gaps.length > 0 && kind !== 'boq' ? (
           <div className="rounded border border-[var(--pf-border)] p-2 text-xs" data-testid="export-gaps">

@@ -308,7 +308,7 @@ export function deviceFace(
     marks.push({ t: 'line', x1: cx - 2.4, y1: 17, x2: cx + 2.4, y2: 17, sw: 1 });
     marks.push({ t: 'circle', cx, cy: height - 17, r: 4.2, fill: PAPER, stroke: INK, sw: 1.1 });
     marks.push({ t: 'line', x1: cx - 2.4, y1: height - 17, x2: cx + 2.4, y2: height - 17, sw: 1 });
-    if (pole > 0) marks.push({ t: 'line', x1: pole * 54, y1: 30, x2: pole * 54, y2: height - 30, sw: 0.6 });
+    if (pole > 0) marks.push({ t: 'line', x1: pole * 54, y1: 28, x2: pole * 54, y2: height - 28, sw: 1.1 });
   }
   const rating = [device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
   if (family === 'indicator') {
@@ -330,15 +330,43 @@ export function deviceFace(
     marks.push({ t: 'rect', x: 16, y: 46, w: width - 32, h: 28, fill: PAPER, stroke: INK, sw: 1.4 });
     marks.push({ t: 'text', x: width / 2, y: 65, text: family === 'contactor' ? 'מגען' : 'ממסר', size: 11, anchor: 'middle' });
     marks.push({ t: 'line', x1: 18, y1: 86, x2: width - 18, y2: 98, sw: 1.3 });
-  } else {
-    const leverX = family === 'main' ? 12 : 16;
-    const leverW = family === 'main' ? width - 24 : Math.min(22, width - 28);
-    marks.push({ t: 'rect', x: leverX, y: 44, w: leverW, h: 42, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
-    marks.push({ t: 'rect', x: leverX + 3, y: 48, w: leverW - 6, h: 8, rx: 1, fill: '#f2f2f2' });
-    if (family === 'rcd' || family === 'rcbo') {
-      marks.push({ t: 'circle', cx: width - 16, cy: 62, r: 7, fill: PAPER, stroke: INK, sw: 1.2 });
-      marks.push({ t: 'text', x: width - 16, y: 65, text: 'T', size: 9, anchor: 'middle' });
+  } else if (family === 'mcb' || family === 'rcbo') {
+    for (let pole = 0; pole < poles; pole += 1) {
+      const left = pole * 54;
+      const lastPole = pole === poles - 1;
+      const reserveTest = family === 'rcbo' && lastPole;
+      const windowX = left + (reserveTest ? 5 : 8);
+      const windowW = reserveTest ? 28 : 38;
+      const cx = windowX + windowW / 2;
+      marks.push({ t: 'rect', x: windowX, y: 44, w: windowW, h: 46, rx: 2, fill: '#ecece8', stroke: INK, sw: 0.9 });
+      marks.push({ t: 'rect', x: cx - 6, y: 50, w: 12, h: 32, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
+      marks.push({ t: 'rect', x: cx - 4, y: 53, w: 8, h: 7, rx: 1, fill: '#f7f7f7' });
+      if (reserveTest) {
+        marks.push({ t: 'circle', cx: left + 42, cy: 78, r: 7, fill: PAPER, stroke: INK, sw: 1.2 });
+        marks.push({ t: 'text', x: left + 42, y: 81, text: 'T', size: 9, anchor: 'middle' });
+      }
     }
+    if (poles > 1) {
+      const first = 8 + 19;
+      const lastLeft = (poles - 1) * 54 + (family === 'rcbo' ? 5 + 14 : 8 + 19);
+      marks.push({ t: 'rect', x: first - 7, y: 63, w: lastLeft - (first - 7), h: 5, rx: 1, fill: '#1b1b1b', stroke: INK, sw: 0.6 });
+    }
+  } else if (family === 'rcd') {
+    const leverW = 16;
+    const leverX = width / 2 - leverW / 2;
+    marks.push({ t: 'rect', x: leverX - 4, y: 44, w: leverW + 8, h: 48, rx: 2, fill: '#ecece8', stroke: INK, sw: 0.9 });
+    marks.push({ t: 'rect', x: leverX, y: 50, w: leverW, h: 34, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
+    marks.push({ t: 'rect', x: leverX + 3, y: 53, w: leverW - 6, h: 7, rx: 1, fill: '#f2f2f2' });
+    marks.push({ t: 'circle', cx: Math.min(width - 14, leverX + leverW + 22), cy: 66, r: 8, fill: PAPER, stroke: INK, sw: 1.3 });
+    marks.push({ t: 'text', x: Math.min(width - 14, leverX + leverW + 22), y: 69, text: 'T', size: 9, anchor: 'middle' });
+  } else if (family === 'main' || family === 'mccb') {
+    marks.push({ t: 'rect', x: 8, y: 42, w: width - 16, h: 52, rx: 4, fill: '#e6e6e1', stroke: INK, sw: 1.4 });
+    marks.push({ t: 'rect', x: 16, y: 52, w: width - 32, h: 26, rx: 3, fill: '#1b1b1b', stroke: INK, sw: 1 });
+    marks.push({ t: 'rect', x: 22, y: 56, w: width - 44, h: 8, rx: 1, fill: '#f2f2f2' });
+  } else {
+    const leverW = Math.min(22, width - 28);
+    marks.push({ t: 'rect', x: 16, y: 44, w: leverW, h: 42, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
+    marks.push({ t: 'rect', x: 19, y: 48, w: Math.max(6, leverW - 6), h: 8, rx: 1, fill: '#f2f2f2' });
   }
   if (device.tag) marks.push({ t: 'text', x: width / 2, y: 40, text: device.tag, size: 11, anchor: 'middle' });
   if (rating) marks.push({ t: 'text', x: width / 2, y: height - 36, text: rating, size: 11, anchor: 'middle' });
@@ -494,6 +522,7 @@ export function singleLinePages(document: PanelDocument, context: DrawingContext
   const unfedIds = new Set(unfed.map((device) => device.id));
   const linkedIds = new Set<string>();
   for (const edge of graph.edges) {
+    if (edge.role !== 'power') continue;
     if (unfedIds.has(edge.fromId) && unfedIds.has(edge.toId)) {
       linkedIds.add(edge.fromId);
       linkedIds.add(edge.toId);
@@ -505,7 +534,7 @@ export function singleLinePages(document: PanelDocument, context: DrawingContext
   if (linkedIds.size > 0) chunks.push({ ids: linkedIds, banner: 'קבוצה ללא מקור. הקווים הם קשרים שהוגדרו, לא חיבור לרשת.' });
   if (alone.length > 0) chunks.push({ alone });
   const box = sheetBox(document);
-  const planned = chunks.map((chunk) => ('alone' in chunk ? 1 : treePageCount(graph, chunk.ids)));
+  const planned = chunks.map((chunk) => ('alone' in chunk ? 1 : treePageCount(graph, chunk.ids, box.width)));
   const total = planned.reduce((sum, count) => sum + count, 0);
   const pages: DrawnPage[] = [];
   let sheet = 1;
@@ -531,16 +560,21 @@ function withSources(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<
   return next;
 }
 
-function treePageCount(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): number {
+function columnsPerSheet(width: number): number {
+  return Math.max(4, Math.min(18, Math.floor((width - 80) / 76)));
+}
+
+function treePageCount(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>, width = 1191): number {
   const placed = placeTree(graph, allowed);
   if (placed.length === 0) return 0;
   const maxCol = Math.max(...placed.map((node) => node.col), 0);
-  return Math.max(1, Math.ceil((maxCol + 0.01) / 12));
+  return Math.max(1, Math.ceil((maxCol + 0.01) / columnsPerSheet(width)));
 }
 
 function placeTree(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): PlacedNode[] {
   const children = new Map<string, string[]>();
   for (const edge of graph.edges) {
+    if (edge.role !== 'power') continue;
     if (!allowed.has(edge.fromId) || !allowed.has(edge.toId)) continue;
     const list = children.get(edge.fromId) ?? [];
     list.push(edge.toId);
@@ -584,6 +618,7 @@ function layoutTree(
 ): DrawnPage[] {
   const children = new Map<string, string[]>();
   for (const edge of graph.edges) {
+    if (edge.role !== 'power') continue;
     const list = children.get(edge.fromId) ?? [];
     list.push(edge.toId);
     children.set(edge.fromId, list);
@@ -591,7 +626,7 @@ function layoutTree(
   const placed = placeTree(graph, allowed);
   if (placed.length === 0) return [];
   const maxCol = Math.max(...placed.map((node) => node.col), 0);
-  const perPage = 12;
+  const perPage = columnsPerSheet(box.width);
   const pageCount = Math.max(1, Math.ceil((maxCol + 0.01) / perPage));
   const pages: DrawnPage[] = [];
   for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
@@ -605,6 +640,16 @@ function layoutTree(
       : page);
   }
   return pages;
+}
+
+function deviceRatingText(device: PanelDevice): string {
+  const amps = device.rating.amps != null ? `${device.rating.amps}A` : '';
+  const head = device.poles > 1 && amps ? `${device.poles}×${amps}` : amps;
+  return [head, device.rating.curve, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : ''].filter(Boolean).join(' ');
+}
+
+function phaseText(phase: string): string {
+  return phase === 'L1L2L3' ? 'L1 L2 L3' : phase;
 }
 
 function drawSldPage(
@@ -623,16 +668,22 @@ function drawSldPage(
   const pageWidth = box.width;
   const pageHeight = box.height;
   const span = Math.max(...nodes.map((node) => node.col - colStart), 0) + 1;
-  const colW = Math.min(156, (pageWidth - 72) / Math.max(span, 1));
-  const rowH = 150;
-  const symW = Math.min(52, colW * 0.42);
-  const symH = 70;
+  const colW = Math.min(130, Math.max(76, (pageWidth - 80) / Math.max(span, 1)));
+  const origin = Math.max(36, (pageWidth - span * colW) / 2);
+  const maxDepth = Math.max(...nodes.map((node) => node.depth), 0);
+  const contentTop = 96;
+  const contentBottom = pageHeight - 132;
+  const rowPitch = maxDepth === 0
+    ? 0
+    : Math.max(74, Math.min(118, (contentBottom - contentTop - 58 - 84) / maxDepth));
+  const symW = Math.min(40, colW * 0.5);
+  const symH = 52;
   const marks: DrawMark[] = [...frame(pageWidth, pageHeight, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets))];
   marks.push({
     t: 'text',
     x: pageWidth - 36,
     y: 40,
-    text: 'הקו מגיע לקצה הסמל שחולץ. מיקום ההדק לא אומת מול יצרן.',
+    text: 'הקווים הם קשרי הזנה שהוגדרו. מיקום ההדק לא אומת מול יצרן.',
     size: 11,
     anchor: 'end',
     chrome: true,
@@ -640,17 +691,21 @@ function drawSldPage(
   const hits: SheetHit[] = [];
   const anchor = new Map<string, { top: DrawPoint; bottom: DrawPoint; verified: boolean }>();
   for (const node of nodes) {
-    const x = 40 + (node.col - colStart) * colW;
-    const y = 58 + node.depth * rowH;
+    const x = origin + (node.col - colStart) * colW;
+    const y = contentTop + node.depth * rowPitch;
     const device = board.devices.find((item) => item.id === node.id);
     const labelNode = graph.nodes.find((item) => item.id === node.id);
+    const cx = x + colW / 2;
     if (node.kind === 'source' || !device) {
-      marks.push({ t: 'line', x1: x + 8, y1: y + 28, x2: x + symW, y2: y + 28, sw: 2.2 });
-      marks.push({ t: 'text', x: x + symW + 8, y: y + 24, text: labelNode?.tag ?? '', size: 12, anchor: 'start' });
-      hits.push({ id: node.id, x, y, w: symW, h: 36 });
+      const source = document.sources.find((item) => item.id === node.id);
+      if (source?.cable?.trim()) marks.push({ t: 'text', x: cx, y: y - 14, text: source.cable.trim(), size: 10, anchor: 'middle' });
+      marks.push({ t: 'text', x: cx, y: y - 2, text: labelNode?.tag ?? source?.name ?? '', size: 11, anchor: 'middle' });
+      marks.push({ t: 'line', x1: cx, y1: y + 6, x2: cx, y2: y + 22, sw: 2 });
+      marks.push({ t: 'line', x1: cx - 16, y1: y + 22, x2: cx + 16, y2: y + 22, sw: 2.2 });
+      hits.push({ id: node.id, x: cx - 18, y, w: 36, h: 28 });
       anchor.set(node.id, {
-        top: { x: x + symW / 2, y: y + 28 },
-        bottom: { x: x + symW / 2, y: y + 28 },
+        top: { x: cx, y: y + 6 },
+        bottom: { x: cx, y: y + 22 },
         verified: false,
       });
       continue;
@@ -658,96 +713,121 @@ function drawSldPage(
     const family = familyOf(device);
     const name = symbolNameFor(family, device.poles);
     const geom = name ? symbolGeometry(name) : null;
-    const box = { x: x + 4, y, w: symW, h: symH };
+    const symbolBox = { x: cx - symW / 2, y, w: symW, h: symH };
     if (!geom || !name) {
-      marks.push({ t: 'gap', x: box.x, y: box.y, w: box.w, h: box.h, text: family === 'rcbo' ? 'סמל RCBO חסר' : 'סמל חסר' });
+      marks.push({ t: 'gap', x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h, text: family === 'rcbo' ? 'סמל RCBO חסר' : 'סמל חסר' });
       anchor.set(node.id, {
-        top: { x: box.x + box.w / 2, y: box.y },
-        bottom: { x: box.x + box.w / 2, y: box.y + box.h },
+        top: { x: cx, y: symbolBox.y },
+        bottom: { x: cx, y: symbolBox.y + symbolBox.h },
         verified: false,
       });
     } else {
-      marks.push({ t: 'symbol', name, x: box.x, y: box.y, w: box.w, h: box.h });
+      marks.push({ t: 'symbol', name, x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h });
       if (geom.terminals) {
         anchor.set(node.id, {
           top: {
-            x: box.x + (geom.terminals.top.x / 100) * box.w,
-            y: box.y + (geom.terminals.top.y / 100) * box.h,
+            x: symbolBox.x + (geom.terminals.top.x / 100) * symbolBox.w,
+            y: symbolBox.y + (geom.terminals.top.y / 100) * symbolBox.h,
           },
           bottom: {
-            x: box.x + (geom.terminals.bottom.x / 100) * box.w,
-            y: box.y + (geom.terminals.bottom.y / 100) * box.h,
+            x: symbolBox.x + (geom.terminals.bottom.x / 100) * symbolBox.w,
+            y: symbolBox.y + (geom.terminals.bottom.y / 100) * symbolBox.h,
           },
           verified: true,
         });
       } else {
         anchor.set(node.id, {
-          top: { x: box.x + box.w / 2, y: box.y },
-          bottom: { x: box.x + box.w / 2, y: box.y + box.h },
+          top: { x: cx, y: symbolBox.y },
+          bottom: { x: cx, y: symbolBox.y + symbolBox.h },
           verified: false,
         });
-        marks.push({ t: 'text', x: box.x + box.w + 4, y: box.y + 14, text: geom.claim === 'candidate' ? 'מועמד, חיבור לא מאומת' : 'חיבור לא מאומת', size: 10, anchor: 'start' });
+        marks.push({ t: 'text', x: cx, y: symbolBox.y + symbolBox.h + 10, text: geom.claim === 'candidate' ? 'מועמד, חיבור לא מאומת' : 'חיבור לא מאומת', size: 9, anchor: 'middle' });
       }
     }
     const circuit = board.circuits.find((item) => item.id === device.circuitId);
-    const short = [device.tag, `${device.poles}P`, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
     const leaf = (children.get(node.id) ?? []).length === 0;
-    const outlet = leaf && Boolean(circuit?.name?.trim() || circuit?.description?.trim() || circuit?.cable?.trim());
     const placed = anchor.get(node.id);
-    if (outlet && placed) {
-      marks.push({ t: 'line', x1: placed.bottom.x, y1: placed.bottom.y, x2: placed.bottom.x, y2: placed.bottom.y + 12, sw: 1.15 });
+    const lines = [`${device.poles}P`, device.tag, deviceRatingText(device)].filter(Boolean);
+    if (document.showBreaking && device.rating.kiloAmps != null) lines.push(`${device.rating.kiloAmps}kA`);
+    if (leaf && document.showCircuitIndex !== false && circuit) {
+      const index = board.circuits.findIndex((item) => item.id === circuit.id);
+      if (index >= 0) lines.push(String(index + 1));
     }
-    if (!leaf && colW > symW + 78) {
-      marks.push({ t: 'text', x: x + symW + 8, y: y + 20, text: familyName(family), size: 10, anchor: 'start' });
-      marks.push({ t: 'text', x: x + symW + 8, y: y + 34, text: short, size: 10, anchor: 'start' });
-    } else {
-      let textY = y + symH + (outlet ? 28 : 14);
-      marks.push({ t: 'text', x: x + Math.min(colW, symW + 24) / 2, y: textY, text: short, size: 10, anchor: 'middle' });
-      if (document.showCircuitLabels !== false && circuit?.name?.trim()) {
-        textY += 13;
-        marks.push({ t: 'text', x: x + Math.min(colW, symW + 24) / 2, y: textY, text: circuit.name.trim(), size: 10, anchor: 'middle' });
-      }
-      if (circuit?.cable?.trim()) {
-        textY += 13;
-        marks.push({ t: 'text', x: x + Math.min(colW, symW + 24) / 2, y: textY, text: circuit.cable.trim(), size: 10, anchor: 'middle' });
+    if (leaf && document.showCircuitLabels !== false && circuit?.name?.trim()) lines.push(circuit.name.trim());
+    if (leaf && document.showCircuitLabels !== false && circuit?.description?.trim() && circuit.description.trim() !== circuit.name?.trim()) lines.push(circuit.description.trim());
+    if (leaf && circuit?.cable?.trim()) lines.push(circuit.cable.trim());
+    if (leaf && document.showPhases && circuit?.phase) lines.push(phaseText(circuit.phase));
+    if (placed) {
+      let textY = placed.bottom.y + 14;
+      if (!leaf) {
+        marks.push({ t: 'text', x: cx, y: symbolBox.y - 11, text: lines.slice(0, 3).join(' '), size: 9, anchor: 'middle' });
+      } else {
+        marks.push({ t: 'line', x1: placed.bottom.x, y1: placed.bottom.y, x2: placed.bottom.x, y2: placed.bottom.y + 10, sw: 1.15 });
+        for (const line of lines) {
+          marks.push({ t: 'text', x: cx, y: textY, text: line, size: 9, anchor: 'middle' });
+          textY += 11;
+        }
       }
     }
-    hits.push({ id: node.id, x: box.x, y: box.y, w: box.w, h: box.h });
+    hits.push({ id: node.id, x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h });
   }
+  const hasMain = board.devices.some((device) => ids.has(device.id) && familyOf(device) === 'main');
+  const sourceNode = nodes.find((node) => node.kind === 'source');
+  if (sourceNode && !hasMain) {
+    const from = anchor.get(sourceNode.id);
+    if (from) marks.push({ t: 'text', x: from.bottom.x + 22, y: from.bottom.y, text: 'אין מפסק ראשי', size: 10, anchor: 'start' });
+  }
+  const busY = new Map<string, number>();
   for (const edge of graph.edges) {
+    if (edge.role !== 'power') continue;
     if (!ids.has(edge.fromId) || !ids.has(edge.toId)) continue;
     const from = anchor.get(edge.fromId);
     const to = anchor.get(edge.toId);
     if (!from || !to) continue;
-    const kids = (children.get(edge.fromId) ?? []).filter((id) => ids.has(id));
-    const bus = kids.length > 1;
-    const yBus = (from.bottom.y + to.top.y) / 2;
-    const sw = bus ? 2.4 : 1.35;
-    marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBus, sw });
-    marks.push({ t: 'line', x1: from.bottom.x, y1: yBus, x2: to.top.x, y2: yBus, sw });
-    const dropEnd = to.verified ? to.top.y : to.top.y - 8;
-    marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: dropEnd, sw: 1.35, dash: !to.verified });
-  }
-  const busParents = [...children.entries()].filter(([, kids]) => kids.filter((id) => ids.has(id)).length > 1);
-  if (busParents.length > 0) {
-    marks.push({ t: 'text', x: pageWidth - 36, y: 72, text: 'פס צבירה', size: 11, anchor: 'end', chrome: true });
-  }
-  if (document.showCircuitLabels !== false && sheet === sheets) {
-    const circuits = board.circuits.filter((circuit) => circuit.name || circuit.description || circuit.cable?.trim());
-    const titleTop = pageHeight - 108;
-    let lowest = 80;
-    for (const point of anchor.values()) lowest = Math.max(lowest, point.bottom.y + 64);
-    const tableTop = titleTop - 16 - circuits.length * 12;
-    if (circuits.length > 0 && circuits.length <= 10 && tableTop > lowest + 16) {
-      let y = tableTop;
-      marks.push({ t: 'text', x: pageWidth - 36, y, text: 'מעגלים', size: 11, anchor: 'end', chrome: true });
-      for (const circuit of circuits) {
-        y += 12;
-        const bits = [circuit.name, circuit.description, circuit.cable?.trim()].filter(Boolean).join(' · ');
-        marks.push({ t: 'text', x: pageWidth - 36, y, text: bits, size: 10, anchor: 'end', chrome: true });
+    const kids = (children.get(edge.fromId) ?? []).filter((id) => ids.has(id) && anchor.has(id));
+    const dropEnd = to.verified ? to.top.y : to.top.y - 6;
+    if (kids.length > 1) {
+      let yBus = busY.get(edge.fromId);
+      if (yBus == null) {
+        const tops = kids.map((id) => anchor.get(id)?.top.y ?? to.top.y);
+        yBus = from.bottom.y + Math.max(14, (Math.min(...tops) - from.bottom.y) / 2);
+        const xs = kids.map((id) => anchor.get(id)?.top.x).filter((value): value is number => value != null);
+        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBus, sw: 2.2 });
+        marks.push({ t: 'line', x1: Math.min(...xs), y1: yBus, x2: Math.max(...xs), y2: yBus, sw: 2.6 });
+        busY.set(edge.fromId, yBus);
       }
+      marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: dropEnd, sw: 1.25, dash: !to.verified });
+    } else {
+      const yMid = (from.bottom.y + to.top.y) / 2;
+      marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yMid, sw: 1.35 });
+      marks.push({ t: 'line', x1: from.bottom.x, y1: yMid, x2: to.top.x, y2: yMid, sw: 1.35 });
+      marks.push({ t: 'line', x1: to.top.x, y1: yMid, x2: to.top.x, y2: dropEnd, sw: 1.35, dash: !to.verified });
     }
   }
+  if (busY.size > 0) {
+    const bars = [
+      board.busbars.some((bar) => bar.name === 'פס אפס') ? 'פס אפס' : null,
+      board.busbars.some((bar) => bar.name === 'פס הארקה') ? 'פס הארקה' : null,
+    ].filter(Boolean);
+    marks.push({ t: 'text', x: pageWidth - 36, y: 58, text: bars.length > 0 ? `פס חלוקה · ${bars.join(' · ')}` : 'פס חלוקה', size: 10, anchor: 'end' });
+  }
+  const fedBoards = document.boards.filter((item) => item.fedFromBoardId === board.id);
+  const host = nodes.find((node) => {
+    const device = board.devices.find((item) => item.id === node.id);
+    return device != null && familyOf(device) === 'main';
+  }) ?? sourceNode;
+  const hostPoint = host ? anchor.get(host.id) : undefined;
+  fedBoards.forEach((child, index) => {
+    const text = `הזנה אל ${child.name}`;
+    if (!hostPoint) {
+      marks.push({ t: 'text', x: pageWidth - 36, y: 76 + index * 12, text, size: 10, anchor: 'end' });
+      return;
+    }
+    const y = hostPoint.bottom.y + 16 + index * 16;
+    marks.push({ t: 'line', x1: hostPoint.bottom.x, y1: hostPoint.bottom.y, x2: hostPoint.bottom.x, y2: y, sw: 1.2 });
+    marks.push({ t: 'line', x1: hostPoint.bottom.x, y1: y, x2: hostPoint.bottom.x + 24, y2: y, sw: 1.2 });
+    marks.push({ t: 'text', x: hostPoint.bottom.x + 28, y, text, size: 10, anchor: 'start' });
+  });
   return { width: pageWidth, height: pageHeight, marks, hits };
 }
 
@@ -765,7 +845,7 @@ function unfedGrid(
     t: 'text',
     x: box.width - 36,
     y: 48,
-    text: 'אביזרים ללא הזנה. אין ביניהם קשר חשמלי, והם אינם חלק מהסכמה.',
+    text: 'אביזרים ללא הזנה. אין ביניהם קשר חשמלי, והם אינם חלק מהסכמה. זהו אזור אבחון.',
     size: 13,
     anchor: 'end',
   });

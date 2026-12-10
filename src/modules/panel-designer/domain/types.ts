@@ -17,10 +17,14 @@ export type LinkRole = 'power' | 'control';
 export type WidthSource = 'estimated' | 'verified';
 export type SymbolStatus = 'extracted' | 'approved' | 'not_a_symbol';
 
+export type CircuitPhase = 'L1' | 'L2' | 'L3' | 'L1L2L3';
+
 export interface PanelSource {
   readonly id: string;
   readonly kind: SourceKind;
   readonly name: string;
+  /** Incoming cable the user typed. Empty means the sheet draws no cable. */
+  readonly cable?: string | null;
 }
 
 export interface PanelSection {
@@ -138,6 +142,8 @@ export interface PanelCircuit {
   readonly description: string;
   /** Shown on the single-line only when the user typed it. Never invented. */
   readonly cable?: string | null;
+  /** Shown only when the user chose a phase and the phase layer is on. */
+  readonly phase?: CircuitPhase | null;
 }
 
 export interface FeedLink {
@@ -224,6 +230,12 @@ export interface PanelDocument {
   readonly sheetSize?: 'A4' | 'A3' | 'A2' | null;
   readonly sheetOrientation?: 'landscape' | 'portrait' | null;
   readonly showCircuitLabels?: boolean | null;
+  /** Phase marks are drawn only for circuits whose phase was chosen. */
+  readonly showPhases?: boolean | null;
+  /** Breaking capacity is drawn only where the user entered kiloamps. */
+  readonly showBreaking?: boolean | null;
+  /** Outgoing circuit index. Missing means the numbers are shown. */
+  readonly showCircuitIndex?: boolean | null;
   /** Missing on older documents. Those keep editing the first board. */
   readonly activeBoardId?: string | null;
 }

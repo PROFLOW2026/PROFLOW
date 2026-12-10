@@ -375,7 +375,7 @@ export function updateDevices(
 export function updateCircuit(
   document: PanelDocument,
   circuitId: string,
-  patch: Partial<Pick<PanelCircuit, 'name' | 'description' | 'cable'>>,
+  patch: Partial<Pick<PanelCircuit, 'name' | 'description' | 'cable' | 'phase'>>,
 ): CommandResult {
   const board = activeBoard(document);
   return commitBoard(document, {
@@ -488,7 +488,9 @@ export function devicesWithoutSupply(document: PanelDocument): PanelDevice[] {
 
 /**
  * A proposal only. Nothing is written until the user confirms.
- * Several protectors are not guessed: the user assigns those groups.
+ * With one protector, unfed MCBs are offered under it.
+ * With several protectors, each protector is offered under the main, and the MCB groups stay for the user to assign.
+ * Rail position is never treated as a connection.
  */
 export function suggestPowerFeeds(document: PanelDocument): { summary: string; steps: FeedStep[] } | null {
   const board = activeBoard(document);
@@ -503,6 +505,16 @@ export function suggestPowerFeeds(document: PanelDocument): { summary: string; s
   if (main && source && !fed.has(main.id)) steps.push({ toDeviceId: main.id, fromId: source.id, fromKind: 'source' });
   if (protector && main && !fed.has(protector.id)) steps.push({ toDeviceId: protector.id, fromId: main.id, fromKind: 'device' });
   if (protector && !main && source && !fed.has(protector.id)) steps.push({ toDeviceId: protector.id, fromId: source.id, fromKind: 'source' });
+  if (protectors.length > 1) {
+    const parentId = main?.id ?? source?.id ?? null;
+    const parentKind = main ? 'device' as const : 'source' as const;
+    if (parentId) {
+      for (const item of protectors) {
+        if (fed.has(item.id) || item.id === parentId) continue;
+        steps.push({ toDeviceId: item.id, fromId: parentId, fromKind: parentKind });
+      }
+    }
+  }
   const parent = protector ?? (protectors.length === 0 ? main : null);
   if (parent) {
     for (const branch of branches) {
@@ -512,11 +524,18 @@ export function suggestPowerFeeds(document: PanelDocument): { summary: string; s
   }
   if (steps.length === 0) return null;
   const summary = protectors.length > 1
-    ? 'יש כמה מפסקי מגן, לכן ההצעה מחברת רק את המפסק הראשי למקור. שייכו את המא״זים בלחיצה על המגן שלהם.'
+    ? 'הצעה: המגנים אל המפסק הראשי. סמנו קבוצת מא״זים ושייכו אותה למגן. המיקום במסילה אינו הזנה.'
     : protector
       ? 'הצעה: מקור אל המפסק הראשי, ממנו אל מפסק המגן, וממנו אל המא״זים בלי הזנה.'
       : 'הצעה: מקור אל המפסק הראשי, וממנו אל המא״זים בלי הזנה.';
   return { summary, steps };
+}
+
+export function setSupplyCable(document: PanelDocument, cable: string): CommandResult {
+  const current = document.sources[0];
+  if (!current) return { ok: false, document, message: 'קודם מגדירים מקור הזנה.' };
+  const trimmed = cable.trim();
+  return { ok: true, document: { ...document, sources: [{ ...current, cable: trimmed || null }, ...document.sources.slice(1)] } };
 }
 
 export function setSupplySource(document: PanelDocument, name: string): CommandResult {

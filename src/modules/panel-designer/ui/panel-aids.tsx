@@ -12,9 +12,12 @@ import type { BoardEnvelope, PanelDocument } from '../domain/types';
 export function PanelAids({
   document,
   onEnvelope,
+  mode = 'all',
 }: {
   document: PanelDocument;
   onEnvelope: (envelope: BoardEnvelope | null) => void;
+  /** Calculators stay out of the drawing. Cabinet size stays with the cabinet settings. */
+  mode?: 'all' | 'calculators' | 'envelope';
 }) {
   const board = document.boards.find((item) => item.id === document.activeBoardId) ?? document.boards[0];
   const modules = board ? Math.max(...board.rails.map((rail) => rail.modules), 0) : 0;
@@ -71,10 +74,13 @@ export function PanelAids({
   const envelope = board?.envelope ?? null;
   const fit = envelope ? railFits(envelope, modules, envelope.ductMm ?? 40) : null;
 
+  const calculators = mode !== 'envelope';
+  const envelopeEditor = mode !== 'calculators';
   return (
-    <details className="rounded border border-[var(--pf-border)] p-2 text-xs" data-testid="panel-aids">
-      <summary>מחשבונים ותמחור. נפרד מתכנון הלוח.</summary>
-      <p className="mt-2">{voltage.status}</p>
+    <div className="text-xs" data-testid={mode === 'envelope' ? undefined : 'panel-aids'}>
+      {calculators ? <p className="mb-2 text-[var(--pf-text-secondary)]">מחשבונים ותמחור. נפרד מתכנון הלוח. תוצאה לא מאומתת אינה המלצת ציוד.</p> : null}
+      {calculators ? <p className="mt-2">{voltage.status}</p> : null}
+      {calculators ? (<>
       <section className="mt-2 grid gap-1">
         <p className="font-medium">מפל מתח</p>
         <label>מערכת
@@ -115,7 +121,8 @@ export function PanelAids({
         <p>{surge.value}</p>
         {surge.assumptions.map((line) => <p key={line}>{line}</p>)}
       </section>
-      <section className="mt-2" data-testid="industrial-envelope">
+      </>) : null}
+      {envelopeEditor ? <section className="mt-2" data-testid="industrial-envelope">
         <p className="font-medium">מעטפת ארון משוערת</p>
         <select aria-label="מידת ארון משוערת" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={envelope?.presetId && envelope.presetId !== 'custom' ? envelope.presetId : ''} onChange={(event) => onEnvelope(envelopeById(event.target.value || null))}>
           <option value="">בלי מידה</option>
@@ -136,8 +143,8 @@ export function PanelAids({
         ))}
         {fit ? <p>{fit.fits ? 'המסילה הארוכה נכנסת ברוחב המשוער' : 'המסילה הארוכה חורגת מהרוחב המשוער'} · {fit.note}</p> : <p>לא נבחרה מידה. מידה בלי מקור נשארת משוערת.</p>}
         <p>בחירת מידה מוסיפה ל־DXF שרטוט הרכבה משוער וגיליון דלת. אביזר דלת מופיע רק אחרי שהוצב, והמידה נשארת משוערת.</p>
-      </section>
-      <section className="mt-2" data-testid="price-handoff">
+      </section> : null}
+      {calculators ? <section className="mt-2" data-testid="price-handoff">
         <p className="font-medium">העברת כמויות. בלי חיוב.</p>
         {lines.map((line) => (
           <label key={line.key} className="flex items-center gap-1">
@@ -189,7 +196,7 @@ export function PanelAids({
           });
         }}>בקשת ספק כטיוטה</Button>
         {notice ? <p role="status">{notice}</p> : null}
-      </section>
-    </details>
+      </section> : null}
+    </div>
   );
 }
