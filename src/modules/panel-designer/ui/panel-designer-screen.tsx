@@ -396,6 +396,9 @@ export function PanelDesignerScreen({
   const fields = selected ? catalogFields(familyOf(selected)) : null;
   const unfed = devicesWithoutSupply(document);
   const proposal = suggestPowerFeeds(document);
+  const schematicOffer = suggestPowerFeeds(document.sources.length === 0
+    ? { ...document, sources: [{ id: 'draft-src', kind: 'grid', name: 'מקור' }] }
+    : document);
   const gaps = drawingGaps(document);
   const workStatus = board.devices.length === 0
     ? 'הזנה: הלוח ריק. הציבו אביזרים, ואז חברו הזנה. מיקום במסילה לא יוצר הזנה.'
@@ -472,6 +475,16 @@ export function PanelDesignerScreen({
 
   const sldTools = (
     <div className="mb-1 flex flex-wrap items-center gap-1 text-xs">
+      {schematicOffer && unfed.length > 0 ? (
+        <Button type="button" size="sm" onClick={() => {
+          const base = document.sources.length === 0 ? setSupplySource(document, 'רשת') : { ok: true as const, document };
+          if (!base.ok) return;
+          const offer = suggestPowerFeeds(base.document);
+          if (!offer) return;
+          apply(setPowerFeeds(base.document, offer.steps));
+        }}>אשר את הצעת הסכמה</Button>
+      ) : null}
+      {schematicOffer && unfed.length > 0 ? <span className="text-[var(--pf-text-secondary)]">{schematicOffer.summary}</span> : null}
       <Button type="button" variant="ghost" size="sm" className={iconButton} title="הקטנה" aria-label="הקטנת החד־קווי" onClick={() => setSldZoom((value) => Math.max(0.6, value - 0.15))}><Minus /></Button>
       <span className="min-w-10 text-center tabular-nums">{sldZoom === 1 && !sldFit ? 'עמוד' : `${Math.round(sldZoom * 100)}%`}</span>
       <Button type="button" variant="ghost" size="sm" className={iconButton} title="הגדלה" aria-label="הגדלת החד־קווי" onClick={() => setSldZoom((value) => Math.min(2.4, value + 0.15))}><Plus /></Button>

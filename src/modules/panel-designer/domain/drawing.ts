@@ -1,5 +1,5 @@
 import { catalogFields, familyName, familyOf, type DeviceFamily } from './catalog';
-import { activeBoard, boqLines, enclosureNotes, singleLine, supplyReach } from './document';
+import { activeBoard, boqLines, draftFeedDocument, enclosureNotes, singleLine, supplyReach } from './document';
 import { symbolByName } from './library';
 import type { PanelDevice, PanelDocument } from './types';
 
@@ -308,7 +308,7 @@ export function deviceFace(
     marks.push({ t: 'line', x1: cx - 2.4, y1: 17, x2: cx + 2.4, y2: 17, sw: 1 });
     marks.push({ t: 'circle', cx, cy: height - 17, r: 4.2, fill: PAPER, stroke: INK, sw: 1.1 });
     marks.push({ t: 'line', x1: cx - 2.4, y1: height - 17, x2: cx + 2.4, y2: height - 17, sw: 1 });
-    if (pole > 0) marks.push({ t: 'line', x1: pole * 54, y1: 28, x2: pole * 54, y2: height - 28, sw: 1.1 });
+    if (pole > 0) marks.push({ t: 'line', x1: pole * 54, y1: 30, x2: pole * 54, y2: height - 30, sw: 0.6 });
   }
   const rating = [device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
   if (family === 'indicator') {
@@ -330,43 +330,30 @@ export function deviceFace(
     marks.push({ t: 'rect', x: 16, y: 46, w: width - 32, h: 28, fill: PAPER, stroke: INK, sw: 1.4 });
     marks.push({ t: 'text', x: width / 2, y: 65, text: family === 'contactor' ? 'מגען' : 'ממסר', size: 11, anchor: 'middle' });
     marks.push({ t: 'line', x1: 18, y1: 86, x2: width - 18, y2: 98, sw: 1.3 });
-  } else if (family === 'mcb' || family === 'rcbo') {
+  } else if (family === 'mcb') {
     for (let pole = 0; pole < poles; pole += 1) {
       const left = pole * 54;
-      const lastPole = pole === poles - 1;
-      const reserveTest = family === 'rcbo' && lastPole;
-      const windowX = left + (reserveTest ? 5 : 8);
-      const windowW = reserveTest ? 28 : 38;
+      const windowX = left + 8;
+      const windowW = 38;
       const cx = windowX + windowW / 2;
       marks.push({ t: 'rect', x: windowX, y: 44, w: windowW, h: 46, rx: 2, fill: '#ecece8', stroke: INK, sw: 0.9 });
       marks.push({ t: 'rect', x: cx - 6, y: 50, w: 12, h: 32, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
       marks.push({ t: 'rect', x: cx - 4, y: 53, w: 8, h: 7, rx: 1, fill: '#f7f7f7' });
-      if (reserveTest) {
-        marks.push({ t: 'circle', cx: left + 42, cy: 78, r: 7, fill: PAPER, stroke: INK, sw: 1.2 });
-        marks.push({ t: 'text', x: left + 42, y: 81, text: 'T', size: 9, anchor: 'middle' });
-      }
     }
     if (poles > 1) {
-      const first = 8 + 19;
-      const lastLeft = (poles - 1) * 54 + (family === 'rcbo' ? 5 + 14 : 8 + 19);
-      marks.push({ t: 'rect', x: first - 7, y: 63, w: lastLeft - (first - 7), h: 5, rx: 1, fill: '#1b1b1b', stroke: INK, sw: 0.6 });
+      const first = 27;
+      const last = (poles - 1) * 54 + 27;
+      marks.push({ t: 'rect', x: first - 7, y: 63, w: last - first + 14, h: 5, rx: 1, fill: '#1b1b1b', stroke: INK, sw: 0.6 });
     }
-  } else if (family === 'rcd') {
-    const leverW = 16;
-    const leverX = width / 2 - leverW / 2;
-    marks.push({ t: 'rect', x: leverX - 4, y: 44, w: leverW + 8, h: 48, rx: 2, fill: '#ecece8', stroke: INK, sw: 0.9 });
-    marks.push({ t: 'rect', x: leverX, y: 50, w: leverW, h: 34, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
-    marks.push({ t: 'rect', x: leverX + 3, y: 53, w: leverW - 6, h: 7, rx: 1, fill: '#f2f2f2' });
-    marks.push({ t: 'circle', cx: Math.min(width - 14, leverX + leverW + 22), cy: 66, r: 8, fill: PAPER, stroke: INK, sw: 1.3 });
-    marks.push({ t: 'text', x: Math.min(width - 14, leverX + leverW + 22), y: 69, text: 'T', size: 9, anchor: 'middle' });
-  } else if (family === 'main' || family === 'mccb') {
-    marks.push({ t: 'rect', x: 8, y: 42, w: width - 16, h: 52, rx: 4, fill: '#e6e6e1', stroke: INK, sw: 1.4 });
-    marks.push({ t: 'rect', x: 16, y: 52, w: width - 32, h: 26, rx: 3, fill: '#1b1b1b', stroke: INK, sw: 1 });
-    marks.push({ t: 'rect', x: 22, y: 56, w: width - 44, h: 8, rx: 1, fill: '#f2f2f2' });
   } else {
-    const leverW = Math.min(22, width - 28);
-    marks.push({ t: 'rect', x: 16, y: 44, w: leverW, h: 42, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
-    marks.push({ t: 'rect', x: 19, y: 48, w: Math.max(6, leverW - 6), h: 8, rx: 1, fill: '#f2f2f2' });
+    const leverX = family === 'main' ? 12 : 16;
+    const leverW = family === 'main' ? width - 24 : Math.min(22, width - 28);
+    marks.push({ t: 'rect', x: leverX, y: 44, w: leverW, h: 42, rx: 2, fill: '#1b1b1b', stroke: INK, sw: 1 });
+    marks.push({ t: 'rect', x: leverX + 3, y: 48, w: Math.max(6, leverW - 6), h: 8, rx: 1, fill: '#f2f2f2' });
+    if (family === 'rcd' || family === 'rcbo') {
+      marks.push({ t: 'circle', cx: width - 16, cy: 62, r: 7, fill: PAPER, stroke: INK, sw: 1.2 });
+      marks.push({ t: 'text', x: width - 16, y: 65, text: 'T', size: 9, anchor: 'middle' });
+    }
   }
   if (device.tag) marks.push({ t: 'text', x: width / 2, y: 40, text: device.tag, size: 11, anchor: 'middle' });
   if (rating) marks.push({ t: 'text', x: width / 2, y: height - 36, text: rating, size: 11, anchor: 'middle' });
@@ -510,7 +497,15 @@ interface PlacedNode {
   readonly kind: 'source' | 'device';
 }
 
-export function singleLinePages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
+export function singleLinePages(document: PanelDocument, context: DrawingContext, draft = false): DrawnPage[] {
+  if (!draft) {
+    const reached = supplyReach(document);
+    const boardNow = activeBoard(document);
+    if (boardNow.devices.length > 0 && !boardNow.devices.some((device) => reached.has(device.id))) {
+      const proposed = draftFeedDocument(document);
+      if (proposed) return singleLinePages(proposed, context, true);
+    }
+  }
   const graph = singleLine(document);
   const board = activeBoard(document);
   if (board.devices.length === 0) {
@@ -544,7 +539,7 @@ export function singleLinePages(document: PanelDocument, context: DrawingContext
       sheet += 1;
       return;
     }
-    const drawn = layoutTree(document, context, graph, chunk.ids, box, sheet, total, chunk.banner);
+    const drawn = layoutTree(document, context, graph, chunk.ids, box, sheet, total, chunk.banner, draft);
     pages.push(...drawn);
     sheet += planned[index] ?? drawn.length;
   });
@@ -615,6 +610,7 @@ function layoutTree(
   sheetStart: number,
   sheets: number,
   banner?: string,
+  draft = false,
 ): DrawnPage[] {
   const children = new Map<string, string[]>();
   for (const edge of graph.edges) {
@@ -634,10 +630,11 @@ function layoutTree(
     const end = start + perPage;
     const visible = placed.filter((node) => node.col >= start - 0.01 && node.col < end - 0.01);
     const ids = new Set(visible.map((node) => node.id));
-    const page = drawSldPage(document, context, visible, ids, children, start, sheetStart + pageIndex, sheets, box);
-    pages.push(banner
-      ? { ...page, marks: [...page.marks, { t: 'text', x: box.width - 36, y: 56, text: banner, size: 12, anchor: 'end' }] }
-      : page);
+    const page = drawSldPage(document, context, visible, ids, children, start, sheetStart + pageIndex, sheets, box, draft);
+    const notes: DrawMark[] = [];
+    if (draft) notes.push({ t: 'text', x: box.width - 36, y: 28, text: 'טיוטת סכמה. החיבורים לא אושרו.', size: 13, anchor: 'end' });
+    if (banner) notes.push({ t: 'text', x: box.width - 36, y: 56, text: banner, size: 12, anchor: 'end' });
+    pages.push(notes.length > 0 ? { ...page, marks: [...notes, ...page.marks] } : page);
   }
   return pages;
 }
@@ -662,6 +659,7 @@ function drawSldPage(
   sheet: number,
   sheets: number,
   box: { width: number; height: number } = { width: A3W, height: A3H },
+  draft = false,
 ): DrawnPage {
   const board = activeBoard(document);
   const graph = singleLine(document);
@@ -786,22 +784,23 @@ function drawSldPage(
     if (!from || !to) continue;
     const kids = (children.get(edge.fromId) ?? []).filter((id) => ids.has(id) && anchor.has(id));
     const dropEnd = to.verified ? to.top.y : to.top.y - 6;
+    const proposed = draft || !to.verified;
     if (kids.length > 1) {
       let yBus = busY.get(edge.fromId);
       if (yBus == null) {
         const tops = kids.map((id) => anchor.get(id)?.top.y ?? to.top.y);
         yBus = from.bottom.y + Math.max(14, (Math.min(...tops) - from.bottom.y) / 2);
         const xs = kids.map((id) => anchor.get(id)?.top.x).filter((value): value is number => value != null);
-        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBus, sw: 2.2 });
-        marks.push({ t: 'line', x1: Math.min(...xs), y1: yBus, x2: Math.max(...xs), y2: yBus, sw: 2.6 });
+        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBus, sw: 2.2, dash: draft });
+        marks.push({ t: 'line', x1: Math.min(...xs), y1: yBus, x2: Math.max(...xs), y2: yBus, sw: 2.6, dash: draft });
         busY.set(edge.fromId, yBus);
       }
-      marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: dropEnd, sw: 1.25, dash: !to.verified });
+      marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: dropEnd, sw: 1.25, dash: proposed });
     } else {
       const yMid = (from.bottom.y + to.top.y) / 2;
-      marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yMid, sw: 1.35 });
-      marks.push({ t: 'line', x1: from.bottom.x, y1: yMid, x2: to.top.x, y2: yMid, sw: 1.35 });
-      marks.push({ t: 'line', x1: to.top.x, y1: yMid, x2: to.top.x, y2: dropEnd, sw: 1.35, dash: !to.verified });
+      marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yMid, sw: 1.35, dash: draft });
+      marks.push({ t: 'line', x1: from.bottom.x, y1: yMid, x2: to.top.x, y2: yMid, sw: 1.35, dash: draft });
+      marks.push({ t: 'line', x1: to.top.x, y1: yMid, x2: to.top.x, y2: dropEnd, sw: 1.35, dash: proposed });
     }
   }
   if (busY.size > 0) {

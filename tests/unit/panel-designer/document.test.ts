@@ -191,7 +191,8 @@ describe('panel designer document', () => {
     expect(activeBoard(document).devices).toHaveLength(10);
     expect(activeBoard(document).links).toHaveLength(0);
     const before = pageToSvg(singleLinePages(document, drawingContext('חברה', '10.12.2026'))[0]!);
-    expect(before).toContain('אביזרים ללא הזנה');
+    expect(before).toContain('טיוטת סכמה');
+    expect(before).not.toContain('אביזרים ללא הזנה');
     expect(before).not.toContain('פס צבירה');
     expect(drawingGaps(document).some((gap) => gap.includes('אינם מחוברים'))).toBe(true);
     const proposal = suggestPowerFeeds(document);

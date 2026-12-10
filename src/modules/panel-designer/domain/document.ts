@@ -488,9 +488,9 @@ export function devicesWithoutSupply(document: PanelDocument): PanelDevice[] {
 
 /**
  * A proposal only. Nothing is written until the user confirms.
- * With one protector, unfed MCBs are offered under it.
- * With several protectors, each protector is offered under the main, and the MCB groups stay for the user to assign.
- * Rail position is never treated as a connection.
+ * One protector receives the unfed MCBs.
+ * Several protectors split those MCBs by placement order into editable groups.
+ * Placement is only a draft grouping. It is not a verified connection.
  */
 export function suggestPowerFeeds(document: PanelDocument): { summary: string; steps: FeedStep[] } | null {
   const board = activeBoard(document);
@@ -514,6 +514,16 @@ export function suggestPowerFeeds(document: PanelDocument): { summary: string; s
         steps.push({ toDeviceId: item.id, fromId: parentId, fromKind: parentKind });
       }
     }
+    const railOrder = new Map(board.rails.map((rail) => [rail.id, rail.order]));
+    const open = branches
+      .filter((branch) => !fed.has(branch.id))
+      .sort((a, b) => (railOrder.get(a.railId) ?? 0) - (railOrder.get(b.railId) ?? 0) || a.moduleIndex - b.moduleIndex);
+    const size = Math.ceil(open.length / protectors.length);
+    protectors.forEach((item, index) => {
+      for (const branch of open.slice(index * size, (index + 1) * size)) {
+        steps.push({ toDeviceId: branch.id, fromId: item.id, fromKind: 'device' });
+      }
+    });
   }
   const parent = protector ?? (protectors.length === 0 ? main : null);
   if (parent) {
@@ -522,13 +532,30 @@ export function suggestPowerFeeds(document: PanelDocument): { summary: string; s
       steps.push({ toDeviceId: branch.id, fromId: parent.id, fromKind: 'device' });
     }
   }
+  if (!parent && protectors.length === 0 && source) {
+    for (const branch of branches) {
+      if (fed.has(branch.id)) continue;
+      steps.push({ toDeviceId: branch.id, fromId: source.id, fromKind: 'source' });
+    }
+  }
   if (steps.length === 0) return null;
   const summary = protectors.length > 1
-    ? 'הצעה: המגנים אל המפסק הראשי. סמנו קבוצת מא״זים ושייכו אותה למגן. המיקום במסילה אינו הזנה.'
+    ? 'טיוטה: ראשי, ואז מגן לכל קבוצה לפי סדר ההצבה. אפשר לערוך לפני האישור. המיקום אינו חיבור מאומת.'
     : protector
-      ? 'הצעה: מקור אל המפסק הראשי, ממנו אל מפסק המגן, וממנו אל המא״זים בלי הזנה.'
-      : 'הצעה: מקור אל המפסק הראשי, וממנו אל המא״זים בלי הזנה.';
+      ? 'טיוטה: מקור, מפסק ראשי, מפסק מגן, וכל המא״זים בלי הזנה. אפשר לערוך לפני האישור.'
+      : 'טיוטה: מקור, מפסק ראשי, ופס חלוקה אל המא״זים בלי הזנה. אפשר לערוך לפני האישור.';
   return { summary, steps };
+}
+
+/** In-memory proposal used to draw a draft schematic. It is not saved. */
+export function draftFeedDocument(document: PanelDocument): PanelDocument | null {
+  const base = document.sources.length === 0
+    ? { ...document, sources: [{ id: 'draft-src', kind: 'grid' as const, name: 'מקור' }] }
+    : document;
+  const proposal = suggestPowerFeeds(base);
+  if (!proposal) return null;
+  const applied = setPowerFeeds(base, proposal.steps);
+  return applied.ok ? applied.document : null;
 }
 
 export function setSupplyCable(document: PanelDocument, cable: string): CommandResult {
