@@ -1,6 +1,6 @@
 import { composeCatalogItem, type DeviceFamily } from './catalog';
 import { applyComposition, type DraftWire, type TemplatePart } from './control-templates';
-import { activeBoard, addFeedLink, updateDevice, type CommandResult } from './document';
+import { activeBoard, addCircuit, addFeedLink, updateCircuit, updateDevice, type CommandResult } from './document';
 import { setDeviceHost } from './layout';
 import type { CircuitKind, PanelDocument } from './types';
 
@@ -81,6 +81,19 @@ const outputsChoice: CircuitChoice = {
   label: 'יציאות',
   options: ['1', '2', '3', '4', '6', '8'].map((id) => ({ id, label: id })),
 };
+const countChoice = (id: string, label: string, when?: CircuitChoice['when']): CircuitChoice => ({
+  id,
+  label,
+  options: Array.from({ length: 13 }, (_, index) => ({ id: String(index), label: String(index) })),
+  when,
+});
+const groupAmps = (id: string, label: string, when?: CircuitChoice['when']): CircuitChoice => ({
+  id,
+  label,
+  options: ['6', '10', '16', '20', '25', '32', '40', '63'].map((item) => ({ id: item, label: `${item}A` })),
+  when,
+});
+const fourPole = { choice: 'rcdPoles', is: ['4'] } as const;
 
 function flag(id: string, label: string, when?: CircuitChoice['when']): CircuitChoice {
   return {
@@ -105,6 +118,8 @@ interface Built {
   readonly wires: readonly DraftWire[];
   readonly power: readonly string[];
   readonly branches: readonly string[];
+  readonly busBranches?: readonly string[];
+  readonly phases?: readonly { readonly role: string; readonly phase: 'L1' | 'L2' | 'L3' | 'L1L2L3' }[];
   readonly controlSheet: boolean;
   readonly connectionsDefined: boolean;
 }
@@ -151,8 +166,8 @@ function lighting(spec: ReadyCircuit, values: Readonly<Record<string, string>>, 
   const withTimer = mode === 'timer' || value(spec, values, 'timer') === 'yes';
   const withSelector = value(spec, values, 'selector') === 'yes';
   const withIndicator = value(spec, values, 'indicator') === 'yes';
-  const withPhotocell = mode === 'photocell';
-  const withPresence = mode === 'presence';
+  const withPhotocell = mode === 'photocell' || value(spec, values, 'photocell') === 'yes';
+  const withPresence = mode === 'presence' || value(spec, values, 'presence') === 'yes';
   const withStep = mode === 'step';
   const parts: TemplatePart[] = [];
   const wires: DraftWire[] = [];
@@ -214,11 +229,12 @@ function indicatorCircuit(spec: ReadyCircuit, values: Readonly<Record<string, st
   const curve = value(spec, values, 'curve') || 'C';
   const ka = Number(value(spec, values, 'ka') || '6');
   const phases = value(spec, values, 'lamps') === 'phases';
+  const status = value(spec, values, 'lamps') === 'status';
   const withContactor = value(spec, values, 'contactor') === 'yes';
   const parts: TemplatePart[] = [breaker('מא״ז', poles, amps, curve, ka)];
   const wires: DraftWire[] = [];
-  if (phases || spec.id === 'run-fault') {
-    const roles = spec.id === 'run-fault' ? ['חיווי פעולה', 'חיווי תקלה'] : ['חיווי 1', 'חיווי 2', 'חיווי 3'];
+  if (phases || status || spec.id === 'run-fault') {
+    const roles = spec.id === 'run-fault' || status ? ['חיווי פעולה', 'חיווי תקלה'] : ['חיווי 1', 'חיווי 2', 'חיווי 3'];
     for (const role of roles) {
       parts.push(part('indicator', role));
       wires.push({ from: 'מא״ז', to: role, note: CONTROL_NOTE });
@@ -226,6 +242,12 @@ function indicatorCircuit(spec: ReadyCircuit, values: Readonly<Record<string, st
   } else {
     parts.push(part('indicator', 'נורת חיווי'));
     wires.push({ from: 'מא״ז', to: 'נורת חיווי', note: CONTROL_NOTE });
+    const extra = Math.max(0, Math.min(6, Number(value(spec, values, 'lampCount') || '1') || 1) - 1);
+    for (let index = 0; index < extra; index += 1) {
+      const role = `נורת חיווי ${index + 2}`;
+      parts.push(part('indicator', role));
+      wires.push({ from: 'מא״ז', to: role, note: CONTROL_NOTE });
+    }
   }
   if (withContactor) parts.push(part('contactor', 'מגען', poles >= 3 ? 3 : 2, 25));
   return {
@@ -246,7 +268,8 @@ function motorCircuit(spec: ReadyCircuit, values: Readonly<Record<string, string
   const amps = ampsOf(spec, values, 16);
   const curve = value(spec, values, 'curve') || 'C';
   const ka = Number(value(spec, values, 'ka') || '6');
-  const parts: TemplatePart[] = [breaker('מפסק', 3, amps, curve, ka)];
+  const protector: DeviceFamily = value(spec, values, 'protector') === 'mccb' ? 'mccb' : 'mcb';
+  const parts: TemplatePart[] = [breaker('מפסק', 3, amps, curve, ka, protector)];
   const power = ['מפסק'];
   const wires: DraftWire[] = [];
   if (starter) {
@@ -355,23 +378,40 @@ function build(spec: ReadyCircuit, values: Readonly<Record<string, string>>): Bu
     };
   }
   if (mode === 'rcd-group') {
-    const count = Math.max(2, Math.min(8, Number(value(spec, values, 'outputs') || '4') || 4));
-    const parts: TemplatePart[] = [{ family: 'rcd', poles: poles >= 3 ? 4 : 2, amps: Math.max(amps, 40), residualMa: Number(value(spec, values, 'residual') || '30'), roleLabel: 'מפסק מגן' }];
+    const rcdPoles = value(spec, values, 'rcdPoles') === '4' ? 4 : 2;
+    const parts: TemplatePart[] = [{ family: 'rcd', poles: rcdPoles, amps: Math.max(amps, 40), residualMa: Number(value(spec, values, 'residual') || '30'), roleLabel: 'מפסק מגן' }];
     const branches: string[] = [];
-    for (let index = 0; index < count; index += 1) {
-      const role = `מעגל ${index + 1}`;
-      parts.push(breaker(role, poles >= 3 ? 3 : 1, amps, curve, ka));
-      branches.push(role);
+    const phases: NonNullable<Built['phases']>[number][] = [];
+    const order = ['L1', 'L2', 'L3'] as const;
+    const start = value(spec, values, 'phaseStart');
+    let cursor = start === 'L2' ? 1 : start === 'L3' ? 2 : 0;
+    const addGroup = (count: number, groupAmps: number, groupPoles: number) => {
+      const total = Math.max(0, Math.min(24, count));
+      for (let index = 0; index < total; index += 1) {
+        const role = `מעגל ${parts.length}`;
+        parts.push(breaker(role, groupPoles, groupAmps, curve, ka));
+        branches.push(role);
+        const phase = groupPoles >= 3 ? 'L1L2L3' as const : order[cursor % 3]!;
+        if (groupPoles < 3) cursor += 1;
+        phases.push({ role, phase });
+      }
+    };
+    addGroup(Number(value(spec, values, 'aCount') || value(spec, values, 'outputs') || '4'), Number(value(spec, values, 'aAmps') || String(amps)), 1);
+    if (rcdPoles === 4) {
+      addGroup(Number(value(spec, values, 'bCount') || '0'), Number(value(spec, values, 'bAmps') || '10'), 1);
+      addGroup(Number(value(spec, values, 'cCount') || '0'), Number(value(spec, values, 'cAmps') || '16'), 3);
     }
+    if (branches.length === 0) addGroup(1, amps, 1);
     return {
       title: spec.title,
       kind: 'power',
-      sourceNote: definedNote('קבוצת מעגלים אחרי מפסק מגן אחד. השיוך הוא לפי הבחירה, לא לפי המיקום על המסילה.'),
+      sourceNote: definedNote('קבוצת מעגלים אחרי מפסק מגן אחד. בחירת הקטבים אינה אישור לתיאום הגנות או עומסים.'),
       disclaimer: SHORT_DRAFT,
       parts,
       wires: [],
       power: ['מפסק מגן'],
       branches,
+      phases,
       controlSheet: false,
       connectionsDefined: true,
     };
@@ -519,7 +559,19 @@ const LIBRARY: readonly ReadyCircuit[] = [
   spec({ id: 'power-1', title: 'מעגל חד־פאזי', category: 'כוח וחלוקה', systems: ['כללי'], description: 'מא״ז למעגל כוח או מאור.', connectionsDefined: true, choices: [...rating, flag('rcd', 'מפסק מגן'), residualChoice, flag('contactor', 'מגען')], defaults: { ...baseDefaults, mode: 'outgoing' } }),
   spec({ id: 'power-3', title: 'מעגל תלת־פאזי', category: 'כוח וחלוקה', systems: ['כללי'], description: 'מא״ז תלת־פאזי.', connectionsDefined: true, choices: [...rating, flag('rcd', 'מפסק מגן'), residualChoice, flag('contactor', 'מגען')], defaults: { ...baseDefaults, mode: 'outgoing', phase: '3', poles: '3', amps: '25' } }),
   spec({ id: 'rcbo', title: 'מעגל עם מפסק משולב', category: 'כוח וחלוקה', systems: ['כללי'], description: 'מפסק משולב למעגל יחיד.', connectionsDefined: true, choices: [...rating, residualChoice], defaults: { ...baseDefaults, mode: 'rcbo', amps: '16' } }),
-  spec({ id: 'rcd-group', title: 'קבוצת מעגלים תחת מפסק מגן', category: 'כוח וחלוקה', systems: ['כללי'], description: 'מפסק מגן אחד וכמה מעגלים אחריו.', connectionsDefined: true, choices: [...rating, residualChoice, outputsChoice], defaults: { ...baseDefaults, mode: 'rcd-group', outputs: '4', amps: '16' } }),
+  spec({ id: 'rcd-group', title: 'קבוצת מעגלים תחת מפסק מגן', category: 'כוח וחלוקה', systems: ['כללי'], description: 'מפסק מגן אחד וכמה מעגלים אחריו. סוג המפסק אינו קובע את סוג המא״זים.', connectionsDefined: true, choices: [
+    { id: 'rcdPoles', label: 'מפסק מגן', options: [{ id: '2', label: 'דו־קוטבי' }, { id: '4', label: 'ארבעה־קוטבי' }] },
+    residualChoice,
+    curveChoice,
+    kaChoice,
+    countChoice('aCount', 'מא״זים חד־פאזיים'),
+    groupAmps('aAmps', 'דירוג הקבוצה'),
+    countChoice('bCount', 'קבוצה חד־פאזית נוספת', fourPole),
+    groupAmps('bAmps', 'דירוג הקבוצה הנוספת', fourPole),
+    countChoice('cCount', 'מא״זים תלת־פאזיים', fourPole),
+    groupAmps('cAmps', 'דירוג תלת־פאזי', fourPole),
+    { id: 'phaseStart', label: 'פאזה ראשונה', options: [{ id: 'L1', label: 'L1' }, { id: 'L2', label: 'L2' }, { id: 'L3', label: 'L3' }] },
+  ], defaults: { ...baseDefaults, mode: 'rcd-group', rcdPoles: '2', aCount: '4', aAmps: '16', bCount: '0', bAmps: '10', cCount: '0', cAmps: '16', phaseStart: 'L1', amps: '16' } }),
   spec({ id: 'subfeed', title: 'הזנה ללוח משנה', category: 'כוח וחלוקה', systems: ['כללי'], description: 'מפסק הזנה ללוח משנה. הלוח עצמו נוצר בנפרד.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'outgoing', phase: '3', poles: '3', amps: '40' } }),
   spec({ id: 'fixed', title: 'הזנה לציוד קבוע', category: 'כוח וחלוקה', systems: ['כללי'], description: 'הזנה לצרכן קבוע.', connectionsDefined: true, choices: [...rating, flag('contactor', 'מגען')], defaults: { ...baseDefaults, mode: 'fixed', phase: '3', poles: '3', amps: '20' } }),
   spec({ id: 'field', title: 'מעגל חלוקה לשדה נוסף', category: 'כוח וחלוקה', systems: ['כללי'], description: 'הזנה לשדה נוסף באותו לוח.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'field', phase: '3', poles: '3', amps: '63' } }),
@@ -587,23 +639,129 @@ const LIBRARY: readonly ReadyCircuit[] = [
   spec({ id: 'estop', title: 'הפסקת חירום', category: 'לוחות ומערכות', systems: ['תעשייה', 'ציבור'], description: 'לחצן חירום בפיקוד סליל. זה אינו מעגל בטיחות מאומת.', connectionsDefined: true, choices: [ampsChoice, curveChoice, kaChoice], defaults: { ...baseDefaults, mode: 'control-buttons', phase: '3', poles: '3', amps: '16' } }),
 ];
 
+function extendSpec(item: ReadyCircuit): ReadyCircuit {
+  const has = (id: string) => item.choices.some((choice) => choice.id === id);
+  const extra: CircuitChoice[] = [];
+  const mode = item.defaults.mode ?? '';
+  if (item.category === 'תאורה') {
+    if (!has('contactor')) extra.push(flag('contactor', 'מגען'));
+    if (!has('timer') && mode !== 'timer') extra.push(flag('timer', 'שעון'));
+    if (!has('selector')) extra.push(flag('selector', 'בורר'));
+    if (!has('photocell') && mode !== 'photocell') extra.push(flag('photocell', 'חיישן אור'));
+    if (!has('presence') && mode !== 'presence') extra.push(flag('presence', 'גלאי נוכחות'));
+    if (!has('indicator')) extra.push(flag('indicator', 'חיווי'));
+  }
+  if (item.category === 'פיקוד וחיווי' && mode === 'indicator') {
+    if (!has('contactor')) extra.push(flag('contactor', 'מגען'));
+    if (!has('lamps')) extra.push({ id: 'lamps', label: 'סוג חיווי', options: [{ id: 'one', label: 'מנורה' }, { id: 'phases', label: 'חיווי פאזות' }, { id: 'status', label: 'מצב' }] });
+    if (!has('lampCount')) extra.push({ id: 'lampCount', label: 'מנורות', options: ['1', '2', '3', '4'].map((id) => ({ id, label: id })) });
+  }
+  if ((item.category === 'מנועים' || item.category === 'משאבות') && mode !== 'open-motor') {
+    if (!has('protector') && (mode === 'dol' || mode === 'pump' || mode === 'soft' || mode === 'vfd')) {
+      extra.push({ id: 'protector', label: 'הגנה', options: [{ id: 'mcb', label: 'מא״ז' }, { id: 'mccb', label: 'מפסק יצוק' }] });
+    }
+    if (!has('overload')) extra.push(flag('overload', 'עומס יתר'));
+    if (!has('buttons')) extra.push(flag('buttons', 'לחצנים'));
+    if (!has('selector')) extra.push(flag('selector', 'בורר'));
+    if (!has('indicator')) extra.push(flag('indicator', 'חיווי'));
+  }
+  return extra.length === 0 ? item : { ...item, choices: [...item.choices, ...extra] };
+}
+
 export function readyCircuits(): readonly ReadyCircuit[] {
-  return LIBRARY;
+  return LIBRARY.map(extendSpec);
 }
 
 export function visibleChoices(spec: ReadyCircuit, values: Readonly<Record<string, string>>): readonly CircuitChoice[] {
   return spec.choices.filter((choice) => !choice.when || choice.when.is.includes(value(spec, values, choice.when.choice)));
 }
 
-export function previewReady(spec: ReadyCircuit, values: Readonly<Record<string, string>>): { parts: readonly TemplatePart[]; connectionsDefined: boolean; sourceNote: string; controlSheet: boolean } {
-  const built = build(spec, values);
-  return { parts: built.parts, connectionsDefined: built.connectionsDefined, sourceNote: built.sourceNote, controlSheet: built.controlSheet };
+function terminalParts(values: Readonly<Record<string, string>>): { part: TemplatePart; bus: boolean; switched: boolean }[] {
+  const count = Math.max(1, Math.min(8, Number(values.termCount || '1') || 1));
+  const mark = (values.termMark ?? '').trim();
+  const note = (values.termNote ?? '').trim();
+  const rows: { role: string; bus: boolean; switched: boolean }[] = [];
+  const add = (on: boolean, role: string, bus: boolean, switched: boolean) => {
+    if (!on) return;
+    for (let index = 0; index < count; index += 1) {
+      const suffix = count > 1 ? ` ${index + 1}` : '';
+      const tagged = mark ? `${role}${suffix} ${mark}` : `${role}${suffix}`;
+      rows.push({ role: note ? `${tagged} ${note}` : tagged, bus, switched });
+    }
+  };
+  add(values.termPhase === 'yes', 'מהדק פאזה', true, false);
+  add(values.termNeutral === 'yes', 'מהדק אפס', true, false);
+  add(values.termEarth === 'yes', 'מהדק הארקה', true, false);
+  add(values.termMulti === 'yes', 'מהדק רב־קומתי', true, false);
+  add(values.termFixed === 'yes', 'יציאה קבועה', true, false);
+  add(values.termSwitched === 'yes', 'יציאה נשלטת', false, true);
+  return rows.map((row) => ({ part: part('terminal', row.role), bus: row.bus, switched: row.switched }));
 }
 
-export function applyReadyCircuit(
+export function shapeReady(spec: ReadyCircuit, values: Readonly<Record<string, string>>, omitControlBreaker = false): Built {
+  const built = build(spec, values);
+  const parts = omitControlBreaker ? built.parts.filter((item) => item.roleLabel !== 'מא״ז פיקוד') : [...built.parts];
+  const terminals = terminalParts(values);
+  return {
+    ...built,
+    parts: [...parts, ...terminals.map((item) => item.part)],
+    branches: [...built.branches, ...terminals.filter((item) => item.switched).map((item) => item.part.roleLabel)],
+    busBranches: terminals.filter((item) => item.bus).map((item) => item.part.roleLabel),
+  };
+}
+
+export function previewReady(spec: ReadyCircuit, values: Readonly<Record<string, string>>, omitControlBreaker = false): { parts: readonly TemplatePart[]; connectionsDefined: boolean; sourceNote: string; controlSheet: boolean; circuits: number } {
+  const built = shapeReady(spec, values, omitControlBreaker);
+  const circuits = 1 + (built.phases?.length ?? 0);
+  return { parts: built.parts, connectionsDefined: built.connectionsDefined, sourceNote: built.sourceNote, controlSheet: built.controlSheet, circuits };
+}
+
+export function railFreeModules(document: PanelDocument, railId: string | null): number {
+  const board = activeBoard(document);
+  const rail = railId ? board.rails.find((item) => item.id === railId) : board.rails[0];
+  if (!rail) return 0;
+  const used = board.devices.filter((device) => device.railId === rail.id && device.layout?.host !== 'plate').reduce((sum, device) => sum + device.widthModules, 0);
+  return Math.max(0, rail.modules - used);
+}
+
+const STARTER_SECTIONS: Record<number, readonly number[]> = {
+  6: [1.5, 2.5],
+  10: [1.5, 2.5],
+  16: [2.5, 4],
+  20: [4, 6],
+  25: [4, 6],
+  32: [6, 10],
+  40: [10, 16],
+  50: [10, 16, 25],
+  63: [16, 25],
+};
+const MORE_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240];
+
+export function sectionChoices(amps: number): readonly number[] {
+  return [...new Set([...(STARTER_SECTIONS[amps] ?? []), ...MORE_SECTIONS])].sort((left, right) => left - right);
+}
+
+export function starterSections(amps: number): readonly number[] {
+  return STARTER_SECTIONS[amps] ?? [];
+}
+
+export function cableCores(phase: string, neutral: boolean, earth: boolean): number {
+  return (phase === '3' ? 3 : 1) + (neutral ? 1 : 0) + (earth ? 1 : 0);
+}
+
+export function composeCable(input: { type: string; material: string; cores: number; section: string; manual: string }): string {
+  const manual = input.manual.trim();
+  if (manual) return manual;
+  if (!input.section) return '';
+  const type = input.type.trim() ? `${input.type.trim()} ` : '';
+  const material = input.material === 'al' ? ' אלומיניום' : input.material === 'cu' ? ' נחושת' : '';
+  return `${type}${input.cores}×${input.section}${material}`.trim();
+}
+
+function applyOneReady(
   document: PanelDocument,
+  specItem: ReadyCircuit,
   input: {
-    templateId: string;
     values: Readonly<Record<string, string>>;
     description: string;
     cable: string;
@@ -611,15 +769,17 @@ export function applyReadyCircuit(
     sectionId: string | null;
     railId: string | null;
     host: 'din' | 'plate';
+    omitControlBreaker: boolean;
+    controlDeviceId: string | null;
+    titleSuffix: string;
+    controlVoltage: string;
   },
-): CommandResult {
-  const specItem = LIBRARY.find((item) => item.id === input.templateId);
-  if (!specItem) return { ok: false, document, message: 'המעגל לא נמצא' };
-  const built = build(specItem, input.values);
+): CommandResult & { controlDeviceId?: string } {
+  const built = shapeReady(specItem, input.values, input.omitControlBreaker);
   const before = new Set(activeBoard(document).circuits.map((circuit) => circuit.id));
   const placed = applyComposition(document, {
     id: specItem.id,
-    title: input.description.trim() || built.title,
+    title: `${input.description.trim() || built.title}${input.titleSuffix}`,
     kind: built.kind,
     sourceNote: built.sourceNote,
     disclaimer: input.description.trim() || built.disclaimer,
@@ -633,6 +793,10 @@ export function applyReadyCircuit(
   const circuit = activeBoard(placed.document).circuits.find((item) => !before.has(item.id));
   if (!circuit) return placed;
   let current = placed.document;
+  if (input.controlVoltage.trim()) {
+    const noted = updateCircuit(current, circuit.id, { controlVoltage: input.controlVoltage.trim() });
+    if (noted.ok) current = noted.document;
+  }
   const devices = activeBoard(current).devices.filter((device) => device.circuitId === circuit.id);
   if (input.sectionId) {
     for (const device of devices) {
@@ -643,11 +807,21 @@ export function applyReadyCircuit(
   }
   const byRole = new Map(activeBoard(current).devices.filter((device) => device.circuitId === circuit.id).map((device) => [device.rating.description, device.id]));
   const busKind = input.busId && current.sources.some((source) => source.id === input.busId) ? 'source' as const : 'device' as const;
-  const controlSupply = byRole.get('מא״ז פיקוד');
-  if (controlSupply && input.busId && input.busId !== controlSupply) {
-    const linked = addFeedLink(current, { fromId: input.busId, fromKind: busKind, toDeviceId: controlSupply, role: 'power', draft: true, note: POWER_NOTE });
+  const controlSupply = byRole.get('מא״ז פיקוד') ?? (input.controlDeviceId && activeBoard(current).devices.some((device) => device.id === input.controlDeviceId) ? input.controlDeviceId : null);
+  if (byRole.get('מא״ז פיקוד') && input.busId && input.busId !== byRole.get('מא״ז פיקוד')) {
+    const linked = addFeedLink(current, { fromId: input.busId, fromKind: busKind, toDeviceId: byRole.get('מא״ז פיקוד')!, role: 'power', draft: true, note: POWER_NOTE });
     if (!linked.ok) return linked;
     current = linked.document;
+  }
+  if (input.omitControlBreaker && input.controlDeviceId) {
+    for (const wire of built.wires) {
+      if (wire.from !== 'מא״ז פיקוד') continue;
+      const toDeviceId = byRole.get(wire.to);
+      if (!toDeviceId || toDeviceId === input.controlDeviceId) continue;
+      const linked = addFeedLink(current, { fromId: input.controlDeviceId, fromKind: 'device', toDeviceId, role: 'control', draft: true, note: CONTROL_NOTE });
+      if (!linked.ok) return linked;
+      current = linked.document;
+    }
   }
   let previous: { id: string; kind: 'source' | 'device' } | null = input.busId ? { id: input.busId, kind: busKind } : null;
   for (const role of built.power) {
@@ -666,17 +840,95 @@ export function applyReadyCircuit(
     for (const role of built.branches) {
       const id = byRole.get(role);
       if (!id || id === branchParent) continue;
-      const linked = addFeedLink(current, { fromId: branchParent, fromKind: branchKind, toDeviceId: id, role: 'power', draft: true, note: POWER_NOTE });
+      const linked = addFeedLink(current, { fromId: branchParent, fromKind: branchKind, toDeviceId: id, role: 'power', draft: true, note: role.includes('נשלט') ? 'יציאה נשלטת. אין מספר הדק.' : POWER_NOTE });
       if (!linked.ok) return linked;
       current = linked.document;
     }
   }
+  if (input.busId) {
+    for (const role of built.busBranches ?? []) {
+      const id = byRole.get(role);
+      if (!id || id === input.busId) continue;
+      const linked = addFeedLink(current, { fromId: input.busId, fromKind: busKind, toDeviceId: id, role: 'power', draft: true, note: role.includes('קבוע') ? 'יציאה קבועה. אין מספר הדק.' : 'מהדק במעגל. אין מספר הדק.' });
+      if (!linked.ok) return linked;
+      current = linked.document;
+    }
+  }
+  for (const phase of built.phases ?? []) {
+    const id = byRole.get(phase.role);
+    if (!id) continue;
+    const added = addCircuit(current, `${circuit.name} ${phase.role}`, SHORT_DRAFT);
+    if (!added.ok) return added;
+    const created = activeBoard(added.document).circuits.at(-1);
+    if (!created) return added;
+    current = added.document;
+    const moved = updateDevice(current, id, { circuitId: created.id });
+    if (!moved.ok) return moved;
+    current = moved.document;
+    const phased = updateCircuit(current, created.id, { phase: phase.phase, cable: input.cable.trim() || null });
+    if (!phased.ok) return phased;
+    current = phased.document;
+  }
   if (input.host === 'plate') {
-    for (const device of activeBoard(current).devices.filter((item) => item.circuitId === circuit.id)) {
+    for (const device of activeBoard(current).devices.filter((item) => item.circuitId === circuit.id || (built.phases ?? []).some((phase) => byRole.get(phase.role) === item.id))) {
       const moved = setDeviceHost(current, device.id, 'plate');
       if (!moved.ok) return moved;
       current = moved.document;
     }
+  }
+  return { ok: true, document: current, controlDeviceId: controlSupply ?? undefined };
+}
+
+export function applyReadyCircuit(
+  document: PanelDocument,
+  input: {
+    templateId: string;
+    values: Readonly<Record<string, string>>;
+    description: string;
+    cable: string;
+    busId: string | null;
+    sectionId: string | null;
+    railId: string | null;
+    host: 'din' | 'plate';
+    copies?: number;
+    controlMode?: 'new' | 'existing' | 'group' | 'other';
+    controlDeviceId?: string | null;
+    shareControl?: boolean;
+    controlVoltage?: string;
+  },
+): CommandResult {
+  const specItem = LIBRARY.find((item) => item.id === input.templateId);
+  if (!specItem) return { ok: false, document, message: 'המעגל לא נמצא' };
+  const copies = Math.max(1, Math.min(50, input.copies ?? 1));
+  const mode = input.controlMode ?? 'new';
+  const share = mode === 'existing' || mode === 'group' || (mode === 'new' && input.shareControl === true && copies > 1);
+  const external = mode === 'existing' || mode === 'group' ? input.controlDeviceId ?? null : null;
+  if ((mode === 'existing' || mode === 'group') && !external) return { ok: false, document, message: 'בחרו מא״ז פיקוד קיים' };
+  const firstOmit = mode === 'existing' || mode === 'group' || mode === 'other';
+  const first = shapeReady(specItem, input.values, firstOmit);
+  const rest = shapeReady(specItem, input.values, share || firstOmit);
+  const need = readyModuleCount(first.parts) + readyModuleCount(rest.parts) * (copies - 1);
+  const free = railFreeModules(document, input.railId);
+  if (need > free) return { ok: false, document, message: `אין מספיק מקום במסילה. נדרשים ${need} מודולים ופנויים ${free}.` };
+  let current = document;
+  let sharedId = external;
+  for (let index = 0; index < copies; index += 1) {
+    const once = applyOneReady(current, specItem, {
+      values: input.values,
+      description: input.description,
+      cable: input.cable,
+      busId: input.busId,
+      sectionId: input.sectionId,
+      railId: input.railId,
+      host: input.host,
+      omitControlBreaker: index === 0 ? firstOmit : share || firstOmit,
+      controlDeviceId: sharedId,
+      titleSuffix: copies > 1 ? ` ${index + 1}` : '',
+      controlVoltage: input.controlVoltage ?? '',
+    });
+    if (!once.ok) return { ok: false, document, message: once.message };
+    current = once.document;
+    if (share && !sharedId && once.controlDeviceId) sharedId = once.controlDeviceId;
   }
   return { ok: true, document: current };
 }

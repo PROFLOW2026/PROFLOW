@@ -144,6 +144,8 @@ export interface PanelCircuit {
   readonly cable?: string | null;
   /** Shown only when the user chose a phase and the phase layer is on. */
   readonly phase?: CircuitPhase | null;
+  /** User-chosen control supply voltage. Not a verified coil rating. */
+  readonly controlVoltage?: string | null;
 }
 
 export interface FeedLink {

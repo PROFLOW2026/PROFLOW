@@ -361,10 +361,16 @@ export function controlPages(document: PanelDocument, context?: DrawingContext):
   const height = 842;
   const sheets = board.sheets ?? [];
   return sheets.map((sheet, sheetIndex) => {
-    const devices = board.devices.filter((device) => device.circuitId === sheet.circuitId);
+    const onCircuit = board.devices.filter((device) => device.circuitId === sheet.circuitId);
+    const circuit = board.circuits.find((item) => item.id === sheet.circuitId);
+    const external = board.devices.filter((device) => device.circuitId !== sheet.circuitId && board.links.some((link) => link.role === 'control' && link.draft === true && link.fromId === device.id && onCircuit.some((item) => item.id === link.toDeviceId)));
+    const devices = [...external, ...onCircuit];
     const marks: DrawMark[] = [
       ...titledSheet(document, context, sheet.title, sheetIndex + 1, Math.max(sheets.length, 1), sheet.draft ? 'טיוטה' : null, width, height),
     ];
+    if (circuit?.controlVoltage?.trim()) {
+      marks.push({ t: 'text', x: width - 36, y: 32, text: circuit.controlVoltage.trim(), size: 9, anchor: 'end' });
+    }
     const positions = new Map<string, { x: number; y: number }>();
     devices.forEach((device, index) => {
       const x = 80 + (index % 6) * 180;

@@ -68,6 +68,28 @@ describe('editor drawing', () => {
     }
   });
 
+  it('packs leftover circuits from the right on a continuation sheet', () => {
+    for (const count of [15, 17, 19]) {
+      const pages = singleLinePages(fedBoard(count), drawingContext('חברה לדוגמה', '10.12.2026'));
+      expect(pages.length).toBe(2);
+      const svg = pageToSvg(pages[1]!);
+      const buses = [...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)" stroke="[^"]+" stroke-width="2.4"/g)]
+        .map((match) => ({ x1: Number(match[1]), y1: Number(match[2]), x2: Number(match[3]), y2: Number(match[4]) }))
+        .filter((line) => line.y1 === line.y2);
+      expect(buses.length).toBeGreaterThan(0);
+      const bus = buses[0]!;
+      const width = Math.abs(bus.x2 - bus.x1);
+      const right = Math.max(bus.x1, bus.x2);
+      const leftover = count - 14;
+      expect(width).toBeGreaterThan(40);
+      expect(width).toBeLessThan(78 * Math.max(leftover - 1, 0) + 80);
+      expect(right).toBeGreaterThan(1100);
+      expect(svg).toContain('המשך');
+      expect(svg).not.toContain('>Q0<');
+      expect(svg).not.toContain('>QF<');
+    }
+  });
+
   it('does not invent an RCBO symbol when the extracted library has none', () => {
     expect(extractedSymbols().some((symbol) => /rcbo/i.test(symbol.name))).toBe(false);
     expect(extractedSymbols().find((symbol) => symbol.name === 'mafsekMemuna')?.pathCount).toBe(1);

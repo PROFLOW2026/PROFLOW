@@ -376,7 +376,7 @@ export function updateDevices(
 export function updateCircuit(
   document: PanelDocument,
   circuitId: string,
-  patch: Partial<Pick<PanelCircuit, 'name' | 'description' | 'cable' | 'phase'>>,
+  patch: Partial<Pick<PanelCircuit, 'name' | 'description' | 'cable' | 'phase' | 'controlVoltage'>>,
 ): CommandResult {
   const board = activeBoard(document);
   return commitBoard(document, {
