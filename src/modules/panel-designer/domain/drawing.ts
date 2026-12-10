@@ -83,10 +83,11 @@ export function drawingGaps(document: PanelDocument): string[] {
   if (missingRating.length > 0) gaps.push(countDevices(missingRating.length, 'אביזרים בלי דירוג', 'אביזר אחד בלי דירוג'));
   const missingSymbol = board.devices.filter((device) => symbolNameFor(familyOf(device), device.poles) == null);
   if (missingSymbol.length > 0) {
-    const rcboOnly = missingSymbol.every((device) => familyOf(device) === 'rcbo');
-    gaps.push(rcboOnly
-      ? 'אין בלוק RCBO בקובץ 3031-SW. לא הורכב סמל חלופי.'
-      : countDevices(missingSymbol.length, 'אביזרים בלי סמל', 'אביזר אחד בלי סמל'));
+    gaps.push(countDevices(missingSymbol.length, 'אביזרים בלי סמל', 'אביזר אחד בלי סמל'));
+  }
+  const candidates = board.devices.filter((device) => symbolNameFor(familyOf(device), device.poles)?.startsWith('candidate-') === true);
+  if (candidates.length > 0) {
+    gaps.push('יש סמל מועמד שלא אומת. אין לו בלוק בקובץ 3031-SW, והחיבור שלו לא מאומת.');
   }
   const unverified = board.devices.filter((device) => {
     const name = symbolNameFor(familyOf(device), device.poles);
@@ -107,13 +108,13 @@ export function drawingContext(companyName: string, date = new Date().toLocaleDa
 
 /**
  * One extracted block per family. Ratings are drawn as text, never taken from the block name.
- * 3031-SW has no RCBO block (`mafsekMemuna` is a single path, not a device). Do not substitute an RCD or an MCB.
+ * 3031-SW has no RCBO block. A candidate is a separate drawing, never an RCD or MCB block reused as if it were verified.
  */
 export function symbolNameFor(family: DeviceFamily, poles: number): string | null {
-  if (family === 'rcbo') return null;
+  if (family === 'rcbo') return 'candidate-rcbo';
   if (family === 'mcb') return poles >= 3 ? '3X16A' : '1X16A';
   if (family === 'main' || family === 'mccb') return poles >= 4 ? '4PBreaker' : poles === 2 ? '2Pmccb' : '3PBreaker';
-  if (family === 'isolator') return poles === 2 ? '2PSW' : null;
+  if (family === 'isolator') return poles === 2 ? '2PSW' : 'candidate-isolator';
   if (family === 'rcd') return poles <= 2 ? '1PRCD' : '3PRCD';
   if (family === 'contactor') return 'contctor';
   if (family === 'relay' || family === 'step') return 'stepRelay';
@@ -131,6 +132,8 @@ interface SymbolGeom {
   readonly paths: readonly string[];
   readonly inner: string;
   readonly terminals: { readonly top: DrawPoint; readonly bottom: DrawPoint } | null;
+  /** A candidate is drawn geometry. Its circles are not manufacturer terminals. */
+  readonly claim: 'extracted' | 'candidate';
 }
 
 export function symbolGeometry(name: string): SymbolGeom | null {
@@ -153,8 +156,9 @@ export function symbolGeometry(name: string): SymbolGeom | null {
   const box = { x: 0, y: 0, w: 100, h: 100 };
   const mapped = centers.map((center) => mapPoint(center.x, center.y, [minX, minY, width, height], box));
   mapped.sort((a, b) => a.y - b.y);
-  const terminals = mapped.length >= 2 ? { top: mapped[0]!, bottom: mapped[mapped.length - 1]! } : null;
-  return { name, viewBox: [minX, minY, width, height], paths, inner, terminals };
+  const candidate = name.startsWith('candidate-');
+  const terminals = !candidate && mapped.length >= 2 ? { top: mapped[0]!, bottom: mapped[mapped.length - 1]! } : null;
+  return { name, viewBox: [minX, minY, width, height], paths, inner, terminals, claim: candidate ? 'candidate' : 'extracted' };
 }
 
 function circleCenters(paths: readonly string[]): DrawPoint[] {
@@ -662,7 +666,7 @@ function drawSldPage(
           bottom: { x: box.x + box.w / 2, y: box.y + box.h },
           verified: false,
         });
-        marks.push({ t: 'text', x: box.x + box.w + 4, y: box.y + 14, text: 'חיבור לא מאומת', size: 10, anchor: 'start' });
+        marks.push({ t: 'text', x: box.x + box.w + 4, y: box.y + 14, text: geom.claim === 'candidate' ? 'מועמד, חיבור לא מאומת' : 'חיבור לא מאומת', size: 10, anchor: 'start' });
       }
     }
     const circuit = board.circuits.find((item) => item.id === device.circuitId);
@@ -757,8 +761,11 @@ function unfedGrid(
     const name = symbolNameFor(family, device.poles);
     const geom = name ? symbolGeometry(name) : null;
     const sym = { x, y, w: Math.min(48, colW * 0.5), h: 64 };
-    if (!geom || !name) marks.push({ t: 'gap', x: sym.x, y: sym.y, w: sym.w, h: sym.h, text: family === 'rcbo' ? 'סמל RCBO חסר' : 'סמל חסר' });
-    else marks.push({ t: 'symbol', name, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
+    if (!geom || !name) marks.push({ t: 'gap', x: sym.x, y: sym.y, w: sym.w, h: sym.h, text: 'סמל חסר' });
+    else {
+      marks.push({ t: 'symbol', name, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
+      if (geom.claim === 'candidate') marks.push({ t: 'text', x: x + colW / 2, y: y + 66, text: 'מועמד לא מאומת', size: 9, anchor: 'middle' });
+    }
     const circuit = board.circuits.find((item) => item.id === device.circuitId);
     const rating = [device.tag, `${device.poles}P`, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
     const lines = [familyName(family), rating];

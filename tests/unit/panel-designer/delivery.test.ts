@@ -8,7 +8,7 @@ import { apartmentBoardDocument } from '@/modules/panel-designer/domain/apartmen
 import { PDFDocument } from 'pdf-lib';
 import { renderPanelBoqXlsx } from '@/modules/panel-designer/application/boq-xlsx';
 import { renderPanelPdf } from '@/modules/panel-designer/application/pdf';
-import { pageToSvg, singleLinePages, drawingContext, symbolNameFor } from '@/modules/panel-designer/domain/drawing';
+import { pageToSvg, singleLinePages, drawingContext, symbolGeometry, symbolNameFor } from '@/modules/panel-designer/domain/drawing';
 
 function contextWith(keys: readonly string[]): OrgContext {
   return { permissions: new Set(keys) } as unknown as OrgContext;
@@ -31,7 +31,12 @@ describe('panel designer delivery gates', () => {
 
   it('draws extracted symbols and keeps Hebrew logical in the sheet', () => {
     expect(symbolNameFor('mcb', 1)).toBe('1X16A');
-    expect(symbolNameFor('rcbo', 1)).toBeNull();
+    expect(symbolNameFor('rcbo', 1)).toBe('candidate-rcbo');
+    expect(symbolNameFor('isolator', 2)).toBe('2PSW');
+    expect(symbolNameFor('isolator', 3)).toBe('candidate-isolator');
+    const rcbo = symbolGeometry('candidate-rcbo');
+    expect(rcbo?.claim).toBe('candidate');
+    expect(rcbo?.terminals).toBeNull();
     const pages = singleLinePages(apartmentBoardDocument(), drawingContext('חברה לדוגמה', '10.12.2026'));
     const names = pages.flatMap((page) => page.marks.filter((mark) => mark.t === 'symbol').map((mark) => mark.name));
     expect(names).toContain('3PBreaker');

@@ -80,6 +80,8 @@ export interface FeedLink {
   readonly role: LinkRole;
   /** A template proposal. It is not a verified terminal connection. */
   readonly draft?: boolean;
+  /** What the draft line claims. Empty means no terminal role was stated. */
+  readonly note?: string;
 }
 
 export interface ControlSheetRef {
@@ -107,6 +109,16 @@ export interface PanelBoard {
   /** Explicit supply from another board in this document. Position never sets this. */
   readonly fedFromBoardId?: string | null;
   readonly sheets?: readonly ControlSheetRef[];
+  /** Outer cabinet size. Estimated presets are not a manufacturer model. */
+  readonly envelope?: BoardEnvelope | null;
+}
+
+export interface BoardEnvelope {
+  readonly presetId: string;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly depthMm: number;
+  readonly estimated: true;
 }
 
 export interface PanelDocument {

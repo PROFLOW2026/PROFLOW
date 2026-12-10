@@ -19,7 +19,7 @@ export function renameActiveBoard(document: PanelDocument, name: string): PanelD
   return document.boards.length === 1 ? { ...next, name } : next;
 }
 
-export function updateActiveBoard(document: PanelDocument, patch: Partial<Pick<PanelBoard, 'kind' | 'location' | 'drawingNumber' | 'revision'>>): PanelDocument {
+export function updateActiveBoard(document: PanelDocument, patch: Partial<Pick<PanelBoard, 'kind' | 'location' | 'drawingNumber' | 'revision' | 'envelope'>>): PanelDocument {
   const board = activeBoard(document);
   return withBoard(document, { ...board, ...patch });
 }

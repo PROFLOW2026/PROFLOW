@@ -1,4 +1,5 @@
 import extracted from '../library/extracted-symbols.json';
+import { candidateSymbol } from './candidate-symbols';
 import type { PanelDocument, SymbolStatus } from './types';
 
 export interface ExtractedSymbol {
@@ -39,7 +40,7 @@ export function extractedSymbols(): readonly ExtractedSymbol[] {
 }
 
 export function symbolByName(name: string): ExtractedSymbol | undefined {
-  return extractedSymbols().find((symbol) => symbol.name === name);
+  return extractedSymbols().find((symbol) => symbol.name === name) ?? candidateSymbol(name);
 }
 
 export function symbolStatus(document: PanelDocument, name: string): SymbolStatus {

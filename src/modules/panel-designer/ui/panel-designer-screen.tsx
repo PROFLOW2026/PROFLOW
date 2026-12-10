@@ -30,8 +30,11 @@ import {
   type DeviceFamily,
 } from '../domain/catalog';
 import { boardKindLabel, boardKinds, cabinetSize, resizeCabinet } from '../domain/cabinet';
+import { renderPanelDxf } from '../domain/dxf';
 import { applyComposition, applyControlTemplate, controlSheetViews, controlTemplates, type TemplatePart } from '../domain/control-templates';
+import { envelopeById } from '../domain/industrial';
 import { addEmptyBoard, deleteBoard, duplicateBoard, duplicateTypical, feedTree, renameActiveBoard, selectBoard, setBoardFeed, updateActiveBoard } from '../domain/multi-board';
+import { PanelAids } from './panel-aids';
 import {
   activeBoard,
   addCircuit,
@@ -521,6 +524,7 @@ export function PanelDesignerScreen({
       <p className="text-sm" data-testid="work-status">{workStatus}</p>
       <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="data-status">{dataStatus}</p>
       <p className="text-xs text-[var(--pf-text-secondary)]" data-testid="verify-status">{verifyStatus}</p>
+      <PanelAids document={document} onEnvelope={(presetId) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { envelope: envelopeById(presetId) })))} />
       <div className="flex min-w-0 flex-wrap items-center gap-1" data-testid="board-bar">
         {document.boards.map((item) => (
           <Button key={item.id} type="button" size="sm" variant={item.id === board.id ? 'primary' : 'secondary'} onClick={() => apply(selectBoard(document, item.id))}>{item.name}</Button>
@@ -559,7 +563,8 @@ export function PanelDesignerScreen({
             <section key={sheet.title} className="mb-1">
               <p className="font-medium">{sheet.title} · טיוטה לא מאומתת</p>
               <p>{sheet.sourceNote}</p>
-              <p>חיבורים: לא הוגדרו.</p>
+              <p>קווים מקווקווים בגיליון הם טיוטה, בלי מספר הדק.</p>
+              {board.links.filter((link) => link.draft && link.note).map((link) => <p key={link.id}>{link.note}</p>)}
               <p>{sheet.devices.map((device) => `${device.tag} ${device.label}`).join(' · ')}</p>
             </section>
           ))}
@@ -897,6 +902,7 @@ export function PanelDesignerScreen({
         <ExportDialog
           document={document}
           kind={exportKind}
+          companyName={companyName}
           gaps={gaps}
           onClose={() => setExportKind(null)}
           onApply={(next) => setHistory((state) => commitHistory(state, next))}
@@ -1097,6 +1103,7 @@ function FamilyPicker({ onChoose, onDragItem }: { onChoose: (item: CatalogItem) 
 function ExportDialog({
   document,
   kind,
+  companyName,
   gaps,
   onClose,
   onApply,
@@ -1105,6 +1112,7 @@ function ExportDialog({
 }: {
   document: PanelDocument;
   kind: PanelExportKind;
+  companyName: string;
   gaps: readonly string[];
   onClose: () => void;
   onApply: (document: PanelDocument) => void;
@@ -1181,6 +1189,16 @@ function ExportDialog({
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={() => { onApply(draft); onPreview(); }}>תצוגה מקדימה</Button>
           <Button type="submit" size="sm">{gaps.length > 0 && drawing ? 'ייצוא טיוטה' : 'הפקה'}</Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => {
+            onApply(draft);
+            const text = renderPanelDxf(draft, kind, { companyName });
+            const url = URL.createObjectURL(new Blob([text], { type: 'application/dxf;charset=utf-8' }));
+            const link = window.document.createElement('a');
+            link.href = url;
+            link.download = `${draft.name || 'panel'}-${kind}.dxf`;
+            link.click();
+            URL.revokeObjectURL(url);
+          }}>הורדת DXF</Button>
           <Button type="button" variant="secondary" size="sm" onClick={onClose}>סגירה</Button>
         </div>
         <p className="sr-only">{board.name}</p>

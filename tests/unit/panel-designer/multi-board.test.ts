@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyPanelDocument } from '@/modules/panel-designer/domain/cabinet';
-import { applyControlTemplate, controlSheetViews } from '@/modules/panel-designer/domain/control-templates';
+import { applyControlTemplate, controlPages, controlSheetViews } from '@/modules/panel-designer/domain/control-templates';
 import { activeBoard, boqLines, parsePanelDocument } from '@/modules/panel-designer/domain/document';
 import { addEmptyBoard, deleteBoard, duplicateTypical, feedTree, selectBoard, setBoardFeed } from '@/modules/panel-designer/domain/multi-board';
 
@@ -40,19 +40,24 @@ describe('several boards in one document', () => {
     expect(deleteBoard({ ...removed.document, boards: removed.document.boards.slice(0, 1) }, removed.document.boards[0]!.id).ok).toBe(false);
   });
 
-  it('places a draft control composition without inventing a connection', () => {
+  it('places a draft control composition with dashed lines and no power feed', () => {
     const placed = applyControlTemplate(empty(), 'shabbat-lighting');
     expect(placed.ok).toBe(true);
     if (!placed.ok) return;
     const board = activeBoard(placed.document);
     expect(board.devices).toHaveLength(5);
-    expect(board.links).toHaveLength(0);
+    expect(board.links.filter((link) => link.role === 'power')).toHaveLength(0);
+    expect(board.links.filter((link) => link.draft)).toHaveLength(5);
+    expect(board.links.every((link) => link.note && !link.note.includes('A1'))).toBe(true);
     expect(board.circuits[0]?.kind).toBe('control');
     expect(board.circuits[0]?.description).toContain('טיוטה');
     expect(board.sheets?.[0]?.draft).toBe(true);
     const sheet = controlSheetViews(placed.document)[0];
     expect(sheet?.devices).toHaveLength(5);
     expect(sheet?.sourceNote).toContain('ElectroPanel');
+    const page = controlPages(placed.document)[0];
+    expect(page?.marks.some((mark) => mark.t === 'line' && mark.dash)).toBe(true);
+    expect(page?.marks.some((mark) => mark.t === 'text' && mark.text.includes('לא מאומתת'))).toBe(true);
     expect(boqLines(placed.document, board.id)).toHaveLength(4);
     expect(boqLines(placed.document).reduce((sum, line) => sum + line.quantity, 0)).toBe(5);
   });
