@@ -203,6 +203,9 @@ describe('panel designer document', () => {
     const after = pageToSvg(singleLinePages(document, drawingContext('חברה', '10.12.2026'))[0]!);
     expect(after).not.toContain('אביזרים ללא הזנה');
     expect(after).toContain('<line');
+    expect(after).toContain('1P');
+    expect(after).toContain('3P');
+    expect(after).toContain('4P');
     const graph = singleLine(document);
     expect(graph.edges.length).toBe(10);
     const movedId = activeBoard(document).devices.find((device) => device.libraryItemId === 'mcb-1-c10')!.id;

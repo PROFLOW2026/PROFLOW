@@ -602,22 +602,28 @@ function drawSldPage(
       }
     }
     const circuit = board.circuits.find((item) => item.id === device.circuitId);
-    const ratingBits = [device.tag, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean);
-    const lines = [familyName(family), ratingBits.join(' ')];
-    if (circuit?.name) lines.push(circuit.name);
-    if (circuit?.description && circuit.description !== circuit.name) lines.push(circuit.description);
-    if (circuit?.cable?.trim()) lines.push(circuit.cable.trim());
+    const short = [device.tag, `${device.poles}P`, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
     const leaf = (children.get(node.id) ?? []).length === 0;
-    lines.forEach((line, index) => {
-      marks.push({
-        t: 'text',
-        x: leaf ? x + colW / 2 : x + symW + 14,
-        y: leaf ? y + symH + 16 + index * 14 : y + 16 + index * 14,
-        text: line,
-        size: 11,
-        anchor: leaf ? 'middle' : 'start',
-      });
-    });
+    const outlet = leaf && Boolean(circuit?.name?.trim() || circuit?.description?.trim() || circuit?.cable?.trim());
+    const placed = anchor.get(node.id);
+    if (outlet && placed) {
+      marks.push({ t: 'line', x1: placed.bottom.x, y1: placed.bottom.y, x2: placed.bottom.x, y2: placed.bottom.y + 12, sw: 1.15 });
+    }
+    if (!leaf && colW > symW + 78) {
+      marks.push({ t: 'text', x: x + symW + 8, y: y + 20, text: familyName(family), size: 10, anchor: 'start' });
+      marks.push({ t: 'text', x: x + symW + 8, y: y + 34, text: short, size: 10, anchor: 'start' });
+    } else {
+      let textY = y + symH + (outlet ? 28 : 14);
+      marks.push({ t: 'text', x: x + Math.min(colW, symW + 24) / 2, y: textY, text: short, size: 10, anchor: 'middle' });
+      if (document.showCircuitLabels !== false && circuit?.name?.trim()) {
+        textY += 13;
+        marks.push({ t: 'text', x: x + Math.min(colW, symW + 24) / 2, y: textY, text: circuit.name.trim(), size: 10, anchor: 'middle' });
+      }
+      if (circuit?.cable?.trim()) {
+        textY += 13;
+        marks.push({ t: 'text', x: x + Math.min(colW, symW + 24) / 2, y: textY, text: circuit.cable.trim(), size: 10, anchor: 'middle' });
+      }
+    }
     hits.push({ id: node.id, x: box.x, y: box.y, w: box.w, h: box.h });
   }
   for (const edge of graph.edges) {
@@ -742,6 +748,8 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
     const railX = left + 14;
     const railY = top + 14 + railIndex * (railH + 18);
     marks.push({ t: 'rect', x: railX, y: railY, w: rail.modules * moduleW, h: railH, fill: '#f7f7f4', stroke: INK, sw: 1 });
+    marks.push({ t: 'line', x1: railX + 6, y1: railY + railH / 2 - 2, x2: railX + rail.modules * moduleW - 6, y2: railY + railH / 2 - 2, sw: 1.4 });
+    marks.push({ t: 'line', x1: railX + 6, y1: railY + railH / 2 + 2, x2: railX + rail.modules * moduleW - 6, y2: railY + railH / 2 + 2, sw: 1.4 });
     marks.push({ t: 'text', x: railX + rail.modules * moduleW - 4, y: railY + 11, text: `מסילה ${railIndex + 1}`, size: 9, anchor: 'end' });
     const occupied = new Set<number>();
     for (const device of board.devices.filter((item) => item.railId === rail.id)) {
@@ -758,19 +766,20 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
     }
     for (const device of board.devices.filter((item) => item.railId === rail.id)) {
       const face = deviceFace(device);
+      const circuit = board.circuits.find((item) => item.id === device.circuitId);
+      const circuitName = document.showCircuitLabels !== false && circuit?.name ? circuit.name : null;
       const slotW = device.widthModules * moduleW - 3;
-      const slotH = railH - 22;
+      const slotH = railH - 22 - (circuitName ? 12 : 0);
       const slotX = railX + (rail.modules - device.moduleIndex - device.widthModules) * moduleW + 1.5;
-      const slotY = railY + 14;
+      const slotY = railY + 14 + (circuitName ? 12 : 0);
       const scale = Math.min(slotW / face.width, slotH / face.height);
       const drawW = face.width * scale;
       const drawH = face.height * scale;
       const ox = slotX + (slotW - drawW) / 2;
       const oy = slotY + (slotH - drawH) / 2;
       marks.push(...offsetMarks(face.marks, ox, oy, scale));
-      const circuit = board.circuits.find((item) => item.id === device.circuitId);
-      if (document.showCircuitLabels !== false && circuit?.name) {
-        marks.push({ t: 'text', x: slotX + slotW - 2, y: slotY + 9, text: circuit.name, size: 8, anchor: 'end' });
+      if (circuitName) {
+        marks.push({ t: 'text', x: slotX + slotW - 2, y: railY + 12, text: circuitName, size: 8, anchor: 'end' });
       }
       hits.push({ id: device.id, x: slotX, y: slotY, w: slotW, h: slotH });
     }

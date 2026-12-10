@@ -1,0 +1,191 @@
+[
+  {
+    "name": "13-fit-18.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      }
+    ]
+  },
+  {
+    "name": "14-fit-fullscreen.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      }
+    ]
+  },
+  {
+    "name": "15-fit-12.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "12",
+        "slots": 12,
+        "clipped": 0
+      },
+      {
+        "modules": "12",
+        "slots": 12,
+        "clipped": 0
+      },
+      {
+        "modules": "12",
+        "slots": 12,
+        "clipped": 0
+      }
+    ]
+  },
+  {
+    "name": "15-fit-24.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "24",
+        "slots": 24,
+        "clipped": 0
+      },
+      {
+        "modules": "24",
+        "slots": 24,
+        "clipped": 0
+      },
+      {
+        "modules": "24",
+        "slots": 24,
+        "clipped": 0
+      }
+    ]
+  },
+  {
+    "name": "15-fit-36.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "36",
+        "slots": 36,
+        "clipped": 0
+      },
+      {
+        "modules": "36",
+        "slots": 36,
+        "clipped": 0
+      },
+      {
+        "modules": "36",
+        "slots": 36,
+        "clipped": 0
+      }
+    ]
+  },
+  {
+    "name": "16-fit-18-mobile.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      }
+    ]
+  },
+  {
+    "name": "17-split.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      }
+    ]
+  },
+  {
+    "name": "18-modern.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      }
+    ]
+  },
+  {
+    "name": "18-premium.png",
+    "pageOverflow": 0,
+    "rails": [
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      },
+      {
+        "modules": "18",
+        "slots": 18,
+        "clipped": 0
+      }
+    ]
+  }
+]

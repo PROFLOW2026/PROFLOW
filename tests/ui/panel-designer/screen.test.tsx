@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -13,6 +13,8 @@ function renderUi(ui: ReactElement) {
 }
 
 describe('panel designer screen', () => {
+  beforeEach(() => window.localStorage.clear());
+
   it('keeps the apartment board consistent across front, single-line and quantities', () => {
     renderUi(<PanelDesignerScreen initial={apartmentBoardDocument()} />);
     expect(screen.getByTestId('device-dev-q1')).toBeTruthy();
@@ -88,5 +90,19 @@ describe('panel designer screen', () => {
     expect(screen.getByRole('menuitem', { name: 'חזית הלוח' })).toBeTruthy();
     await user.click(screen.getByRole('menuitem', { name: 'חזית הלוח' }));
     expect(screen.getByTestId('export-dialog')).toBeTruthy();
+    expect(screen.getByTestId('data-status').textContent).toContain('נתונים');
+    expect(screen.getByTestId('verify-status').textContent).toContain('אימות מקצועי');
+    expect(screen.getByTestId('work-status').textContent).not.toContain('שלמים');
+  });
+
+  it('shows every module and the combined drawing', () => {
+    renderUi(<PanelDesignerScreen initial={emptyPanelDocument({ name: 'ריק', kind: 'apartment', rows: 3, modules: 18, fields: 1 })} />);
+    const rails = screen.getAllByTestId('panel-rail');
+    expect(rails).toHaveLength(3);
+    for (const rail of rails) expect(rail.getAttribute('data-modules')).toBe('18');
+    fireEvent.click(screen.getByRole('button', { name: 'משולב' }));
+    expect(screen.getByTestId('split-view')).toBeTruthy();
+    expect(screen.getByTestId('panel-front')).toBeTruthy();
+    expect(screen.getByTestId('panel-sld')).toBeTruthy();
   });
 });

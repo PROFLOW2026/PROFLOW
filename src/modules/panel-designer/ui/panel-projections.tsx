@@ -9,16 +9,19 @@ import type { PanelDocument } from '../domain/types';
 export function PanelSingleLine({
   document,
   selectedId,
+  selectedIds,
   companyName = 'הארגון',
   onSelect,
 }: {
   document: PanelDocument;
   selectedId: string | null;
+  selectedIds?: readonly string[];
   companyName?: string;
   onSelect: (id: string, extend: boolean) => void;
 }) {
   const pages = useMemo(() => singleLinePages(document, drawingContext(companyName)), [document, companyName]);
   const board = activeBoard(document);
+  const chosen = new Set(selectedIds ?? (selectedId ? [selectedId] : []));
   return (
     <div className="min-w-0 overflow-auto rounded-lg border border-[var(--pf-border-strong)] bg-white p-3 text-black" data-testid="panel-sld">
       {pages.map((page, index) => (
@@ -31,7 +34,7 @@ export function PanelSingleLine({
                 key={hit.id}
                 type="button"
                 data-testid={`sld-${hit.id}`}
-                className={`absolute bg-transparent ${selectedId === hit.id ? 'outline outline-2 outline-[var(--pf-text-brand)]' : ''}`}
+                className={`absolute bg-transparent ${chosen.has(hit.id) ? 'outline outline-2 outline-[var(--pf-text-brand)]' : ''}`}
                 style={{ left: hit.x, top: hit.y, width: hit.w, height: hit.h }}
                 onClick={(event) => onSelect(hit.id, event.shiftKey || event.metaKey || event.ctrlKey)}
               >

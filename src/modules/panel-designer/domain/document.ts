@@ -324,6 +324,37 @@ export function duplicateDevice(document: PanelDocument, deviceId: string): Comm
   return placed;
 }
 
+export function duplicateDevices(document: PanelDocument, deviceIds: readonly string[]): CommandResult {
+  let current = document;
+  let placed = 0;
+  for (const id of deviceIds) {
+    const result = duplicateDevice(current, id);
+    if (!result.ok) continue;
+    current = result.document;
+    placed += 1;
+  }
+  if (placed === 0) return { ok: false, document, message: 'אין מקום פנוי על המסילה' };
+  return { ok: true, document: current };
+}
+
+export function updateDevices(
+  document: PanelDocument,
+  deviceIds: readonly string[],
+  patch: { rating?: Partial<PanelDevice['rating']>; circuitId?: string | null },
+): CommandResult {
+  const ids = new Set(deviceIds);
+  const board = activeBoard(document);
+  const devices = board.devices.map((device) => {
+    if (!ids.has(device.id)) return device;
+    return {
+      ...device,
+      circuitId: patch.circuitId === undefined ? device.circuitId : patch.circuitId,
+      rating: patch.rating ? { ...device.rating, ...patch.rating } : device.rating,
+    };
+  });
+  return commitBoard(document, { ...board, devices });
+}
+
 export function updateCircuit(
   document: PanelDocument,
   circuitId: string,
