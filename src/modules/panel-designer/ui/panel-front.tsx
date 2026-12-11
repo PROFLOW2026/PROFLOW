@@ -148,17 +148,17 @@ export function PanelFront({
                   <span
                     key={slot}
                     data-slot={slot + 1}
-                    className="pointer-events-none absolute top-0 h-full border-s border-[var(--pf-border)]"
-                    style={{ insetInlineStart: slot * modulePx, width: modulePx }}
+                    className="pointer-events-none absolute top-0 h-full border-r border-[var(--pf-border)]"
+                    style={{ right: slot * modulePx, width: modulePx }}
                   >
-                    {taken || modulePx < 16 ? null : <span className="absolute top-0.5 text-[10px] text-[var(--pf-text-secondary)]" style={{ insetInlineStart: 2 }}>{slot + 1}</span>}
+                    {taken || modulePx < 16 ? null : <span className="absolute top-0.5 text-[10px] text-[var(--pf-text-secondary)]" style={{ right: 2 }}>{slot + 1}</span>}
                   </span>
                 );
               })}
               {ghost?.railId === rail.id ? (
                 <div
                   className={`pointer-events-none absolute top-1 rounded border-2 border-dashed ${ghost.ok ? 'border-[var(--pf-text-brand)] bg-[var(--pf-status-info-bg)]' : 'border-[var(--pf-status-danger-fg)] bg-[var(--pf-status-danger-bg)]'}`}
-                  style={{ width: ghost.width * modulePx - 4, height: metrics.railPx - 8, insetInlineStart: ghost.index * modulePx + 2 }}
+                  style={{ width: ghost.width * modulePx - 4, height: metrics.railPx - 8, right: ghost.index * modulePx + 2 }}
                 />
               ) : null}
               {band?.railId === rail.id ? (
@@ -181,7 +181,7 @@ export function PanelFront({
                     style={{
                       width: device.widthModules * modulePx - 4,
                       height: metrics.railPx - 8,
-                      insetInlineStart: device.moduleIndex * modulePx + 2,
+                      right: device.moduleIndex * modulePx + 2,
                     }}
                     onClick={(event) => {
                       event.stopPropagation();

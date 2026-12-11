@@ -379,33 +379,36 @@ export function commitScheduleBuild(
 
 function rearrange(document: PanelDocument): CommandResult {
   const board = activeBoard(document);
-  const circuits = [...board.circuits].sort((a, b) => circuitDisplayNumber(a, 0).localeCompare(circuitDisplayNumber(b, 0), 'he', { numeric: true }));
-  const order = new Map(circuits.map((circuit, index) => [circuit.id, index]));
+  const order = new Map(board.circuits.map((circuit, index) => [circuit.id, index + 1]));
   let devices = [...board.devices];
   for (const section of board.sections) {
     const rails = board.rails.filter((rail) => rail.sectionId === section.id).sort((a, b) => a.order - b.order);
     const manual = new Set(board.circuits.filter((circuit) => circuit.manualOverride).map((circuit) => circuit.id));
     const moving = devices.filter((device) => device.sectionId === section.id && device.shared !== true && device.layout?.host !== 'plate' && !manual.has(device.circuitId ?? '')).sort((a, b) => (order.get(a.circuitId ?? '') ?? 0) - (order.get(b.circuitId ?? '') ?? 0));
     const fixed = devices.filter((device) => device.sectionId === section.id && (device.shared === true || device.layout?.host === 'plate' || manual.has(device.circuitId ?? '')));
+    const ltr = board.mountDirection === 'ltr';
     let cursorRail = 0;
-    let cursor = 0;
+    let cursor = ltr ? (rails[0]?.modules ?? 0) : 0;
     const placed = new Map<string, { railId: string; moduleIndex: number }>();
     for (const device of moving) {
       let parked = false;
       while (cursorRail < rails.length) {
         const rail = rails[cursorRail]!;
-        const reserved = (rail.reservedRanges ?? []).some((range) => cursor < range.start + range.width && cursor + device.widthModules > range.start);
-        const blocked = fixed.some((item) => item.railId === rail.id && cursor < item.moduleIndex + item.widthModules && cursor + device.widthModules > item.moduleIndex);
-        if (!reserved && !blocked && cursor + device.widthModules <= rail.modules) {
-          placed.set(device.id, { railId: rail.id, moduleIndex: cursor });
-          cursor += device.widthModules;
+        const index = ltr ? cursor - device.widthModules : cursor;
+        const reserved = index >= 0 && (rail.reservedRanges ?? []).some((range) => index < range.start + range.width && index + device.widthModules > range.start);
+        const blocked = index >= 0 && fixed.some((item) => item.railId === rail.id && index < item.moduleIndex + item.widthModules && index + device.widthModules > item.moduleIndex);
+        if (index >= 0 && !reserved && !blocked && index + device.widthModules <= rail.modules) {
+          placed.set(device.id, { railId: rail.id, moduleIndex: index });
+          cursor = ltr ? index : index + device.widthModules;
           parked = true;
           break;
         }
-        cursor += 1;
-        if (cursor >= rail.modules) {
+        cursor += ltr ? -1 : 1;
+        const exhausted = ltr ? cursor - device.widthModules < 0 : cursor >= rail.modules;
+        if (exhausted) {
           cursorRail += 1;
-          cursor = 0;
+          const next = rails[cursorRail];
+          cursor = next ? (ltr ? next.modules : 0) : 0;
         }
       }
       if (!parked) return { ok: false, document, message: 'אין מקום לסידור מחדש בלי להזיז ציוד משותף' };

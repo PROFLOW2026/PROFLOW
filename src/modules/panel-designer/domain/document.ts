@@ -286,10 +286,16 @@ function firstFreeSlot(board: PanelBoard, railId: string, width: number): number
   const rail = board.rails.find((item) => item.id === railId);
   if (!rail) return null;
   const taken = board.devices.filter((device) => device.railId === railId && device.layout?.host !== 'plate');
+  const free = (index: number) => !taken.some((device) => rangesOverlap(index, width, device.moduleIndex, device.widthModules))
+    && !(rail.reservedRanges ?? []).some((reserve) => rangesOverlap(index, width, reserve.start, reserve.width));
+  if (board.mountDirection === 'ltr') {
+    for (let index = rail.modules - width; index >= 0; index -= 1) {
+      if (free(index)) return index;
+    }
+    return null;
+  }
   for (let index = 0; index <= rail.modules - width; index += 1) {
-    const hit = taken.some((device) => rangesOverlap(index, width, device.moduleIndex, device.widthModules))
-      || (rail.reservedRanges ?? []).some((reserve) => rangesOverlap(index, width, reserve.start, reserve.width));
-    if (!hit) return index;
+    if (free(index)) return index;
   }
   return null;
 }

@@ -599,6 +599,10 @@ export function PanelDesignerScreen({
             }}>שכפול טיפוסי</Button>
             <input id="typical-count" aria-label="מספר עותקים טיפוסיים" className="w-12 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" type="number" min={1} max={40} defaultValue={2} />
             <Button type="button" variant="secondary" size="sm" onClick={() => apply(deleteBoard(document, board.id))} disabled={document.boards.length < 2}>מחיקת לוח</Button>
+            <select aria-label="כיוון סידור האביזרים" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={board.mountDirection === 'ltr' ? 'ltr' : 'rtl'} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { mountDirection: event.target.value === 'ltr' ? 'ltr' : 'rtl' })))}>
+              <option value="rtl">סידור מימין לשמאל</option>
+              <option value="ltr">סידור משמאל לימין</option>
+            </select>
             <select aria-label="סוג לוח" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1 text-xs" value={board.kind} onChange={(event) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { kind: event.target.value as typeof board.kind })))}>
               {boardKinds().map((kind) => <option key={kind} value={kind}>{boardKindLabel(kind)}</option>)}
             </select>

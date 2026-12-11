@@ -205,6 +205,7 @@ function collect(page: DrawnPage, blocks: Map<string, BlockDef>): { model: Segme
       continue;
     }
     if (mark.t === 'line') {
+      if (mark.sw === 0) continue;
       model.push({
         t: 'line',
         a: flip({ x: mark.x1, y: mark.y1 }, page.height),

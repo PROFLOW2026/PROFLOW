@@ -106,6 +106,7 @@ function paintPage(paint: Paint, marks: readonly DrawMark[]) {
       continue;
     }
     if (mark.t === 'line') {
+      if (mark.sw === 0) continue;
       paint.page.drawLine({
         start: { x: mark.x1, y: yOf(mark.y1) },
         end: { x: mark.x2, y: yOf(mark.y2) },
@@ -119,7 +120,7 @@ function paintPage(paint: Paint, marks: readonly DrawMark[]) {
       paint.page.drawCircle({
         x: mark.cx,
         y: yOf(mark.cy),
-        size: mark.r * 2,
+        size: mark.r,
         borderColor: BLACK,
         borderWidth: mark.sw ?? 1,
         color: fillColor(mark.fill),
@@ -184,6 +185,23 @@ export async function renderPanelPdf(
     drawnPages.push(...pagesFor(document, kind, context, options?.schedule));
   }
   for (const drawn of drawnPages) {
+    const page = pdf.addPage([drawn.width, drawn.height]);
+    paintPage({ page, hebrew, latin, height: drawn.height }, drawn.marks);
+  }
+  return pdf.save();
+}
+
+/** Control schematic pages, using the same painter as the single-line export. */
+export async function renderControlSchematicPdf(
+  document: PanelDocument,
+  options?: { companyName?: string; date?: string },
+): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  const hebrew = await pdf.embedFont(await fontBytes(), { subset: true });
+  const latin = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const context = drawingContext(options?.companyName ?? 'הארגון', options?.date);
+  for (const drawn of controlPages(document, context)) {
     const page = pdf.addPage([drawn.width, drawn.height]);
     paintPage({ page, hebrew, latin, height: drawn.height }, drawn.marks);
   }

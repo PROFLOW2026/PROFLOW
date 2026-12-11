@@ -65,6 +65,8 @@ export function ReadyCircuits({
   const [controlDeviceId, setControlDeviceId] = useState('');
   const [shareControl, setShareControl] = useState(false);
   const [controlVoltage, setControlVoltage] = useState('');
+  const [coilVoltage, setCoilVoltage] = useState('');
+  const [supplyKind, setSupplyKind] = useState<'' | 'ac' | 'dc'>('');
   const [cableType, setCableType] = useState('');
   const [cableMaterial, setCableMaterial] = useState('cu');
   const [cableNeutral, setCableNeutral] = useState(true);
@@ -79,6 +81,9 @@ export function ReadyCircuits({
   const [recent, setRecent] = useState<string[]>(() => readIds(RECENT_KEY));
   const [only, setOnly] = useState<'all' | 'favorite' | 'recent' | 'personal'>('all');
   const [openCircuit, setOpenCircuit] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const railLive = board.rails.some((rail) => rail.id === railId) ? railId : board.rails[0]?.id ?? '';
+  const sectionLive = board.sections.some((section) => section.id === sectionId) ? sectionId : board.sections[0]?.id ?? '';
 
   const spec = templates.find((item) => item.id === picked) ?? templates[0];
   const omitControl = controlMode !== 'new';
@@ -103,31 +108,60 @@ export function ReadyCircuits({
   }
 
   function add() {
-    if (!spec) return;
+    if (!spec) {
+      setStatus('בחרו מעגל מוכן.');
+      return;
+    }
     const phase = values.phase ?? spec.defaults.phase ?? '1';
-    const result = applyReadyCircuit(document, {
-      templateId: spec.id,
-      values,
-      description,
-      cable: composeCable({
-        type: cableType,
-        material: cableMaterial,
-        cores: cableCores(phase, cableNeutral, cableEarth),
-        section: cableSection,
-        manual: cableManual,
-      }),
-      busId: busId || null,
-      sectionId: sectionId || null,
-      railId: railId || null,
-      host,
-      copies,
-      controlMode,
-      controlDeviceId: controlDeviceId || null,
-      shareControl,
-      controlVoltage,
-    });
+    const count = Number.isFinite(copies) ? Math.max(1, Math.min(50, Math.trunc(copies))) : 1;
+    const rail = railLive;
+    const section = sectionLive;
+    const moved = rail !== railId && rail ? 'המסילה שנבחרה לא נמצאת על הלוח, ונבחרה המסילה הראשונה. ' : '';
+    if (rail !== railId) setRailId(rail);
+    if (section !== sectionId) setSectionId(section);
+    let result: { ok: boolean; document: PanelDocument; message?: string };
+    try {
+      result = applyReadyCircuit(document, {
+        templateId: spec.id,
+        values,
+        description,
+        cable: composeCable({
+          type: cableType,
+          material: cableMaterial,
+          cores: cableCores(phase, cableNeutral, cableEarth),
+          section: cableSection,
+          manual: cableManual,
+        }),
+        busId: busId || null,
+        sectionId: section || null,
+        railId: rail || null,
+        host,
+        copies: count,
+        controlMode,
+        controlDeviceId: controlDeviceId || null,
+        shareControl,
+        controlVoltage,
+        coilVoltage: coilVoltage === 'same' ? controlVoltage : coilVoltage,
+        controlSupplyKind: supplyKind,
+      });
+    } catch {
+      setStatus('ההוספה נעצרה בגלל נתון חסר. בדקו מסילה, שדה ומא״ז פיקוד.');
+      return;
+    }
     onApply(result);
-    if (!result.ok) return;
+    if (!result.ok) {
+      const room = board.rails.findIndex((item) => item.id !== rail && railFreeModules(document, item.id) > 0);
+      const extra = room >= 0 ? ` יש מקום במסילה ${room + 1}.` : '';
+      setStatus(`${moved}${result.message ?? 'הפעולה נדחתה'}${extra}`);
+      return;
+    }
+    const added = activeBoard(result.document).circuits.length - board.circuits.length;
+    if (added < 1) {
+      setStatus('המעגל לא נוסף. לא השתנה דבר בלוח.');
+      return;
+    }
+    const feeder = busId ? '' : ' לא נבחר פס מזין, והמעגל מופיע בחזית, ברשימה ובגיליון ללא הזנה.';
+    setStatus(`${moved}נוספו ${added} מעגלים ללוח.${feeder}`);
     const next = [spec.id, ...recent.filter((id) => id !== spec.id)].slice(0, 8);
     setRecent(next);
     window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
@@ -205,7 +239,7 @@ export function ReadyCircuits({
           <label className="flex max-w-xs flex-col gap-1 text-xs">תיאור המעגל
             <input aria-label="תיאור המעגל" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={description} onChange={(event) => setDescription(event.target.value)} />
           </label>
-          <details className="rounded border border-[var(--pf-border)] p-2">
+          {preview?.controlSheet ? <details className="rounded border border-[var(--pf-border)] p-2">
             <summary className="cursor-pointer text-sm">פיקוד</summary>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-xs">הזנת פיקוד
@@ -242,8 +276,28 @@ export function ReadyCircuits({
                 </label>
               ) : null}
               <label className="flex flex-col gap-1 text-xs">מתח פיקוד
-                <select aria-label="מתח פיקוד" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={controlVoltage} onChange={(event) => setControlVoltage(event.target.value)}>
+                <select aria-label="מתח פיקוד" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={controlVoltage} onChange={(event) => {
+                  const next = event.target.value;
+                  setControlVoltage(next);
+                  if ((next === '230V' || next === '400V') && !supplyKind) setSupplyKind('ac');
+                }}>
                   <option value="">ללא</option>
+                  <option value="24V">24V</option>
+                  <option value="230V">230V</option>
+                  <option value="400V">400V</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs">AC או DC
+                <select aria-label="סוג הזנת פיקוד" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={supplyKind} onChange={(event) => setSupplyKind(event.target.value === 'dc' ? 'dc' : event.target.value === 'ac' ? 'ac' : '')}>
+                  <option value="">לא נבחר</option>
+                  <option value="ac">AC</option>
+                  <option value="dc">DC</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs">מתח סליל
+                <select aria-label="מתח סליל" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={coilVoltage} onChange={(event) => setCoilVoltage(event.target.value)}>
+                  <option value="">לא נבחר</option>
+                  <option value="same">כמתח הפיקוד</option>
                   <option value="24V">24V</option>
                   <option value="230V">230V</option>
                   <option value="400V">400V</option>
@@ -251,7 +305,7 @@ export function ReadyCircuits({
               </label>
               <ChoiceFields choices={choices.filter((choice) => !PROTECTION.has(choice.id) && !POWER.has(choice.id))} spec={spec} values={values} onChange={setValues} />
             </div>
-          </details>
+          </details> : null}
           <details className="rounded border border-[var(--pf-border)] p-2">
             <summary className="cursor-pointer text-sm">כבלים</summary>
             <CableFields
@@ -299,6 +353,9 @@ export function ReadyCircuits({
                 <label className="flex flex-col gap-1 text-xs">תיאור יציאה
                   <input aria-label="תיאור יציאה" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={values.termNote ?? ''} onChange={(event) => setValues((current) => ({ ...current, termNote: event.target.value }))} />
                 </label>
+                {values.termSwitched === 'yes' && preview && !preview.parts.some((part) => part.family === 'contactor' || part.family === 'timer' || part.family === 'step' || part.family === 'photocell' || part.family === 'presence') ? (
+                  <p className="text-xs sm:col-span-2">יציאה נשלטת תתווסף רק כשיש אביזר ממתג במעגל.</p>
+                ) : null}
               </div>
             </details>
           ) : null}
@@ -312,12 +369,12 @@ export function ReadyCircuits({
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs">שדה
-                <select aria-label="שדה" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={sectionId} onChange={(event) => setSectionId(event.target.value)}>
+                <select aria-label="שדה" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={sectionLive} onChange={(event) => setSectionId(event.target.value)}>
                   {board.sections.map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs">מסילה
-                <select aria-label="מסילה" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={railId} onChange={(event) => setRailId(event.target.value)}>
+                <select aria-label="מסילה" className="rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" value={railLive} onChange={(event) => setRailId(event.target.value)}>
                   {board.rails.map((rail, index) => <option key={rail.id} value={rail.id}>{`מסילה ${index + 1}`}</option>)}
                 </select>
               </label>
@@ -334,7 +391,8 @@ export function ReadyCircuits({
               <input aria-label="כמות עותקים" className="w-20 rounded border border-[var(--pf-border)] bg-[var(--pf-surface)] px-1 py-1" inputMode="numeric" value={String(copies)} onChange={(event) => setCopies(Math.max(1, Math.min(50, Number(event.target.value) || 1)))} />
             </label>
             <Button type="button" size="sm" onClick={add}>הוספה ללוח</Button>
-            {preview && restPreview ? <FitLine copies={copies} first={preview.parts} rest={restPreview.parts} circuits={preview.circuits * copies} free={railFreeModules(document, railId || null)} /> : null}
+            {status ? <p role="status" className="text-sm">{status}</p> : null}
+            {preview && restPreview ? <FitLine copies={copies} first={preview.parts} rest={restPreview.parts} circuits={preview.circuits * copies} free={railFreeModules(document, railLive || null)} /> : null}
           </div>
         </div>
       ) : null}

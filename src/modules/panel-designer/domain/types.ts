@@ -180,6 +180,10 @@ export interface PanelCircuit {
   readonly phase?: CircuitPhase | null;
   /** User-chosen control supply voltage. Not a verified coil rating. */
   readonly controlVoltage?: string | null;
+  /** User-chosen coil voltage. Empty means it was not stated. */
+  readonly coilVoltage?: string | null;
+  /** User-chosen control supply. Empty means AC or DC was not stated. */
+  readonly controlSupplyKind?: 'ac' | 'dc' | null;
   /** Display number. Independent of the internal id. Sorting never rewrites it. */
   readonly circuitNumber?: string | null;
   readonly templateId?: string | null;
@@ -217,7 +221,20 @@ export interface FeedLink {
   readonly draft?: boolean;
   /** What the draft line claims. Empty means no terminal role was stated. */
   readonly note?: string;
+  /** Functional contact state. Absent means the template did not state one. */
+  readonly contact?: 'no' | 'nc' | null;
+  /** How this wire joins the previous one. Absent means a plain series proposal. */
+  readonly join?: 'series' | 'parallel' | null;
+  /** Feed, contact, coil, holding contact, lamp, device supply, circuit load, logical reference, or a power reference. */
+  readonly wireRole?: 'feed' | 'contact' | 'coil' | 'hold' | 'lamp' | 'power' | 'supply' | 'load' | 'logic' | null;
+  /** Selector position this wire belongs to, such as ידני or אוטומטי. */
+  readonly state?: string | null;
+  /** Role of the device whose own contact this wire draws. Not a second device. */
+  readonly ofCoil?: string | null;
 }
+
+/** How many control circuits share one schematic sheet. */
+export const CONTROL_CIRCUITS_PER_SHEET = 2;
 
 export interface ControlSheetRef {
   readonly id: string;
@@ -246,6 +263,11 @@ export interface PanelBoard {
   readonly sheets?: readonly ControlSheetRef[];
   /** Outer cabinet size. Estimated presets are not a manufacturer model. */
   readonly envelope?: BoardEnvelope | null;
+  /**
+   * Physical DIN order for new placements and an explicit rearrange.
+   * Missing means right to left. Changing it does not move devices already placed.
+   */
+  readonly mountDirection?: 'rtl' | 'ltr';
   /** Free plate geometry. Older documents simply have no field. */
   readonly industrial?: IndustrialLayout;
   /** Hand-drawn control sheet. It is not a verified diagram. */

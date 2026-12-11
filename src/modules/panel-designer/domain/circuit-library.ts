@@ -33,8 +33,6 @@ export const CIRCUIT_SYSTEMS = ['הכל', 'מגורים', 'ציבור', 'חינ�
 const SHORT_DRAFT = 'טיוטה';
 const SHORT_OPEN = 'החיבורים טרם הוגדרו';
 const POWER_NOTE = 'הזנת כוח מוצעת. אין מספר הדק.';
-const CONTROL_NOTE = 'קשר פיקוד מוצע. אין מספר הדק.';
-
 const phaseChoice: CircuitChoice = {
   id: 'phase',
   label: 'הזנה',
@@ -119,9 +117,13 @@ interface Built {
   readonly power: readonly string[];
   readonly branches: readonly string[];
   readonly busBranches?: readonly string[];
+  /** Terminals fed from the circuit breaker, not from the distribution bus. */
+  readonly headBranches?: readonly string[];
   readonly phases?: readonly { readonly role: string; readonly phase: 'L1' | 'L2' | 'L3' | 'L1L2L3' }[];
   readonly controlSheet: boolean;
   readonly connectionsDefined: boolean;
+  /** Role whose contact switches a controlled phase terminal. Absent when no switch exists. */
+  readonly switchedFrom?: string | null;
 }
 
 function value(spec: ReadyCircuit, values: Readonly<Record<string, string>>, id: string): string {
@@ -146,6 +148,10 @@ function breaker(role: string, poles: number, amps: number, curve: string, ka: n
 
 function part(family: DeviceFamily, role: string, poles = 1, amps: number | null = null): TemplatePart {
   return { family, poles, amps, roleLabel: role };
+}
+
+function wire(from: string, to: string, note: string, extra: Omit<DraftWire, 'from' | 'to' | 'note'> = {}): DraftWire {
+  return { from, to, note, ...extra };
 }
 
 function definedNote(text: string): string {
@@ -177,8 +183,13 @@ function lighting(spec: ReadyCircuit, values: Readonly<Record<string, string>>, 
     parts.push({ family: 'rcd', poles: poles >= 3 ? 4 : 2, amps: Math.max(amps, 40), residualMa: Number(value(spec, values, 'residual') || '30'), roleLabel: 'מפסק מגן' });
     power.push('מפסק מגן');
   }
-  const control = withTimer || withSelector || withPhotocell || withPresence || withStep || mode === 'buttons';
+  const directTimer = withTimer && !withContactor && !withSelector && !withPhotocell && !withPresence && !withStep;
+  const control = !directTimer && (withTimer || withSelector || withPhotocell || withPresence || withStep || mode === 'buttons');
   if (control) parts.push(breaker('מא״ז פיקוד', 1, 6, 'C', ka));
+  const buttonCount = Math.max(1, Math.min(4, Number(value(spec, values, 'buttonCount') || '1') || 1));
+  if (withStep) {
+    for (let index = 0; index < buttonCount; index += 1) parts.push(part('pushbutton', index === 0 ? 'לחצן' : `לחצן ${index + 1}`));
+  }
   if (withTimer) parts.push(part('timer', 'שעון'));
   if (withSelector) parts.push(part('selector', 'בורר'));
   if (withPhotocell) parts.push(part('photocell', 'חיישן אור'));
@@ -187,6 +198,7 @@ function lighting(spec: ReadyCircuit, values: Readonly<Record<string, string>>, 
   if (withIndicator) parts.push(part('indicator', 'נורת חיווי'));
   parts.push(breaker('מא״ז כוח', poles, amps, curve, ka));
   power.push('מא״ז כוח');
+  if (directTimer) power.push('שעון');
   if (withContactor) {
     parts.push(part('contactor', 'מגען', poles >= 3 ? 3 : 2, Math.max(amps, 25)));
     power.push('מגען');
@@ -198,16 +210,48 @@ function lighting(spec: ReadyCircuit, values: Readonly<Record<string, string>>, 
       branches.push(role);
     }
   }
-  if (withTimer) wires.push({ from: 'מא״ז פיקוד', to: 'שעון', note: CONTROL_NOTE });
-  if (withSelector) wires.push({ from: 'מא״ז פיקוד', to: 'בורר', note: CONTROL_NOTE });
-  if (withPhotocell) wires.push({ from: 'מא״ז פיקוד', to: 'חיישן אור', note: CONTROL_NOTE });
-  if (withPresence) wires.push({ from: 'מא״ז פיקוד', to: 'גלאי נוכחות', note: CONTROL_NOTE });
-  if (withTimer && withContactor) wires.push({ from: 'שעון', to: 'מגען', note: 'מגע השעון אל סליל המגען. טיוטה, בלי מספר הדק.' });
-  if (withSelector && withContactor) wires.push({ from: 'בורר', to: 'מגען', note: 'מגע הבורר אל סליל המגען. טיוטה, בלי מספר הדק.' });
-  if (withPhotocell && withContactor) wires.push({ from: 'חיישן אור', to: 'מגען', note: CONTROL_NOTE });
-  if (withPresence && withContactor) wires.push({ from: 'גלאי נוכחות', to: 'מגען', note: CONTROL_NOTE });
-  if (withStep) wires.push({ from: 'מא״ז פיקוד', to: 'ממסר צעד', note: CONTROL_NOTE });
-  if (withIndicator && control) wires.push({ from: 'מא״ז פיקוד', to: 'נורת חיווי', note: CONTROL_NOTE });
+  const feed = control ? 'מא״ז פיקוד' : 'מא״ז כוח';
+  const coil = withContactor ? 'מגען' : '';
+  const sensorOutput = value(spec, values, 'sensorOutput') || (withPresence && !withPhotocell ? 'switched' : 'dry');
+  const switched = (role: string, note: string) => wire(feed, coil || role, note, coil
+    ? { wireRole: 'coil', join: 'parallel', ofCoil: role, ...(sensorOutput === 'switched' ? { state: 'switched' } : { contact: 'no' as const }) }
+    : { wireRole: 'load', join: 'parallel', ofCoil: role, ...(sensorOutput === 'switched' ? { state: 'switched' } : { contact: 'no' as const }) });
+  if (withTimer) {
+    wires.push(wire(feed, 'שעון', 'הזנת מנגנון השעון, נפרדת ממגע המיתוג. טיוטה, בלי מספר הדק.', { wireRole: 'supply', join: 'parallel' }));
+    if (withSelector && coil) {
+      wires.push(wire(feed, 'בורר', 'הזנה אל בורר ידני/אפס/אוטומטי. טיוטה, בלי מספר הדק.', { wireRole: 'feed', join: 'parallel' }));
+      wires.push(wire('בורר', coil, 'מצב ידני: מגע מוחזק אל הסליל. מצב אפס פתוח. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'ידני', wireRole: 'coil' }));
+      wires.push(wire('בורר', coil, 'מצב אוטומטי: מגע NO של השעון אל הסליל. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'אוטומטי', wireRole: 'coil', ofCoil: 'שעון' }));
+    } else if (coil) {
+      wires.push(wire(feed, coil, 'מגע NO של השעון אל סליל המגען. טיוטה, בלי מספר הדק.', { contact: 'no', wireRole: 'coil', ofCoil: 'שעון', join: 'parallel' }));
+    } else {
+      wires.push(wire(feed, 'שעון', 'מגע NO של השעון אל יציאת המעגל. אין סגירה בלי צרכן. טיוטה, בלי מספר הדק.', { contact: 'no', wireRole: 'load', ofCoil: 'שעון', join: 'parallel' }));
+    }
+  }
+  if (withSelector && !withTimer && coil) {
+    wires.push(wire(feed, 'בורר', 'הזנה אל הבורר. מצב אפס פתוח. טיוטה, בלי מספר הדק.', { wireRole: 'feed', join: 'parallel' }));
+    wires.push(wire('בורר', coil, 'מצב ידני אל הסליל. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'ידני', wireRole: 'coil' }));
+  }
+  if (withPhotocell) {
+    wires.push(wire(feed, 'חיישן אור', 'הזנת חיישן האור. טיוטה, בלי דגם ובלי מספר הדק.', { wireRole: 'supply', join: 'parallel' }));
+    wires.push(switched('חיישן אור', sensorOutput === 'switched'
+      ? 'יציאה ממותגת. נסגרת בחושך. טיוטה, בלי דגם ובלי מספר הדק.'
+      : 'מגע יבש NO. נסגר בחושך. טיוטה, בלי דגם ובלי מספר הדק.'));
+  }
+  if (withPresence) {
+    wires.push(wire(feed, 'גלאי נוכחות', 'הזנת גלאי הנוכחות. טיוטה, בלי דגם ובלי מספר הדק.', { wireRole: 'supply', join: 'parallel' }));
+    wires.push(switched('גלאי נוכחות', sensorOutput === 'dry'
+      ? 'מגע יבש NO. נסגר בנוכחות. טיוטה, בלי דגם ובלי מספר הדק.'
+      : 'יציאה ממותגת. נסגרת בנוכחות. טיוטה, בלי דגם ובלי מספר הדק.'));
+  }
+  if (withStep) {
+    for (let index = 0; index < buttonCount; index += 1) {
+      const role = index === 0 ? 'לחצן' : `לחצן ${index + 1}`;
+      wires.push(wire(feed, role, 'לחצן NO רגעי. טיוטה, בלי מספר הדק.', { contact: 'no', wireRole: 'contact', join: index === 0 ? 'series' : 'parallel' }));
+      wires.push(wire(role, 'ממסר צעד', 'הלחצן מפעיל את סליל ממסר הצעד. מגע הכוח שייך לאותו ממסר ואינו אביזר נוסף. טיוטה, בלי מספר הדק.', { wireRole: 'coil', join: index === 0 ? 'series' : 'parallel' }));
+    }
+  }
+  if (withIndicator && coil) wires.push(wire(feed, 'נורת חיווי', 'נורת הסימון במקביל לסליל. טיוטה, בלי מספר הדק.', { join: 'parallel', wireRole: 'lamp' }));
   const sheet = wires.length > 0;
   return {
     title: spec.title,
@@ -228,25 +272,34 @@ function indicatorCircuit(spec: ReadyCircuit, values: Readonly<Record<string, st
   const amps = ampsOf(spec, values, 6);
   const curve = value(spec, values, 'curve') || 'C';
   const ka = Number(value(spec, values, 'ka') || '6');
-  const phases = value(spec, values, 'lamps') === 'phases';
-  const status = value(spec, values, 'lamps') === 'status';
+  const phases = value(spec, values, 'lamps') === 'phases' || spec.id === 'phase-lamps';
+  const status = value(spec, values, 'lamps') === 'status' || spec.id === 'breaker-status';
   const withContactor = value(spec, values, 'contactor') === 'yes';
   const parts: TemplatePart[] = [breaker('מא״ז', poles, amps, curve, ka)];
   const wires: DraftWire[] = [];
-  if (phases || status || spec.id === 'run-fault') {
-    const roles = spec.id === 'run-fault' || status ? ['חיווי פעולה', 'חיווי תקלה'] : ['חיווי 1', 'חיווי 2', 'חיווי 3'];
-    for (const role of roles) {
+  if (spec.id === 'run-fault') {
+    parts.push(part('indicator', 'חיווי פעולה'), part('indicator', 'חיווי תקלה'));
+    wires.push(wire('מא״ז', 'חיווי פעולה', 'מגע הפעולה לא שויך. אין סגירת מסלול. טיוטה, בלי מספר הדק.', { wireRole: 'lamp', state: 'open', join: 'parallel' }));
+    wires.push(wire('מא״ז', 'חיווי תקלה', 'מגע התקלה לא שויך. אין סגירת מסלול. טיוטה, בלי מספר הדק.', { wireRole: 'lamp', state: 'open', join: 'parallel' }));
+  } else if (phases) {
+    for (const role of ['חיווי 1', 'חיווי 2', 'חיווי 3']) {
       parts.push(part('indicator', role));
-      wires.push({ from: 'מא״ז', to: role, note: CONTROL_NOTE });
+      wires.push(wire('מא״ז', role, 'נורת חיווי בין הזנה להחזרה. אין מספר הדק ואין שיוך פאזה מאומת.', { wireRole: 'lamp', join: 'parallel' }));
     }
+  } else if (status) {
+    parts.push(part('indicator', 'נורת חיווי'));
+    wires.push(wire('מא״ז', 'נורת חיווי', 'מגע עזר NO של המפסק אל הנורה. אין מספר הדק.', { wireRole: 'lamp', contact: 'no', ofCoil: 'מא״ז' }));
+  } else if (withContactor) {
+    parts.push(part('indicator', 'נורת חיווי'));
+    wires.push(wire('מא״ז', 'נורת חיווי', 'מגע עזר NO של המגען אל הנורה. אין מספר הדק.', { wireRole: 'lamp', contact: 'no', ofCoil: 'מגען' }));
   } else {
     parts.push(part('indicator', 'נורת חיווי'));
-    wires.push({ from: 'מא״ז', to: 'נורת חיווי', note: CONTROL_NOTE });
+    wires.push(wire('מא״ז', 'נורת חיווי', 'הנורה בין הזנת הפיקוד להחזרה. טיוטה, בלי מספר הדק.', { wireRole: 'lamp' }));
     const extra = Math.max(0, Math.min(6, Number(value(spec, values, 'lampCount') || '1') || 1) - 1);
     for (let index = 0; index < extra; index += 1) {
       const role = `נורת חיווי ${index + 2}`;
       parts.push(part('indicator', role));
-      wires.push({ from: 'מא״ז', to: role, note: CONTROL_NOTE });
+      wires.push(wire('מא״ז', role, 'הנורה במקביל. טיוטה, בלי מספר הדק.', { wireRole: 'lamp', join: 'parallel' }));
     }
   }
   if (withContactor) parts.push(part('contactor', 'מגען', poles >= 3 ? 3 : 2, 25));
@@ -287,15 +340,19 @@ function motorCircuit(spec: ReadyCircuit, values: Readonly<Record<string, string
     parts.push(breaker('מא״ז פיקוד', 1, 6, 'C', ka));
     parts.push(part('pushbutton', 'הפסקה'));
     parts.push(part('pushbutton', 'הפעלה'));
-    wires.push({ from: 'מא״ז פיקוד', to: 'הפסקה', note: CONTROL_NOTE }, { from: 'הפסקה', to: 'הפעלה', note: CONTROL_NOTE });
     const coil = starter ? 'מתנע' : 'מגען';
-    wires.push({ from: 'הפעלה', to: coil, note: 'המשך אל הסליל. טיוטה, בלי מגע אחזקה ובלי מספר הדק.' });
+    wires.push(
+      wire('מא״ז פיקוד', 'הפסקה', 'הזנה אל לחצן הפסקה NC. טיוטה, בלי מספר הדק.', { contact: 'nc', wireRole: 'feed' }),
+      wire('הפסקה', 'הפעלה', 'המשך אל לחצן הפעלה NO. טיוטה, בלי מספר הדק.', { contact: 'no', wireRole: 'contact' }),
+      wire('הפעלה', coil, 'המשך אל הסליל, בלי אחזקה. טיוטה, בלי מספר הדק.', { wireRole: 'coil' }),
+    );
   }
   if (value(spec, values, 'selector') === 'yes') {
     if (!parts.some((item) => item.roleLabel === 'מא״ז פיקוד')) parts.push(breaker('מא״ז פיקוד', 1, 6, 'C', ka));
     parts.push(part('selector', 'בורר'));
-    wires.push({ from: 'מא״ז פיקוד', to: 'בורר', note: CONTROL_NOTE });
-    wires.push({ from: 'בורר', to: starter ? 'מתנע' : 'מגען', note: CONTROL_NOTE });
+    const coil = starter ? 'מתנע' : 'מגען';
+    wires.push(wire('מא״ז פיקוד', 'בורר', 'הזנה אל הבורר. מצב אפס פתוח. טיוטה, בלי מספר הדק.', { wireRole: 'feed' }));
+    wires.push(wire('בורר', coil, 'מצב ידני אל הסליל. אוטומטי לא שויך כל עוד לא נבחר מקור. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'ידני', wireRole: 'coil' }));
   }
   if (value(spec, values, 'indicator') === 'yes') {
     parts.push(part('indicator', 'חיווי פעולה'));
@@ -433,13 +490,58 @@ function build(spec: ReadyCircuit, values: Readonly<Record<string, string>>): Bu
       ...built,
       parts,
       wires: [
-        { from: 'מא״ז פיקוד', to: 'הפסקה', note: CONTROL_NOTE },
-        { from: 'הפסקה', to: 'הפעלה', note: CONTROL_NOTE },
-        { from: 'הפעלה', to: 'מגען', note: CONTROL_NOTE },
-        ...(spec.id === 'estop' ? [{ from: 'הפסקה', to: 'חירום', note: CONTROL_NOTE }] : []),
+        wire('מא״ז פיקוד', 'הפסקה', 'הזנה אל לחצן הפסקה NC, נלחץ לפתיחה. טיוטה, בלי מספר הדק.', { contact: 'nc', wireRole: 'feed' }),
+        wire('הפסקה', 'הפעלה', 'המשך אל לחצן הפעלה NO. טיוטה, בלי מספר הדק.', { contact: 'no', wireRole: 'contact' }),
+        wire('הפעלה', 'מגען', 'המשך אל סליל המגען. טיוטה, בלי מספר הדק.', { wireRole: 'coil' }),
+        ...(value(spec, values, 'hold') === 'yes' ? [wire('הפסקה', 'מגען', 'מגע עזר NO של אותו מגען, במקביל ללחצן ההפעלה. טיוטה, בלי מספר הדק.', { contact: 'no', join: 'parallel', wireRole: 'hold', ofCoil: 'מגען' })] : []),
+        ...(spec.id === 'estop' ? [wire('הפסקה', 'חירום', 'לחצן חירום NC בטור. זה אינו מעגל בטיחות מאומת. טיוטה, בלי מספר הדק.', { contact: 'nc', wireRole: 'contact' })] : []),
       ],
       controlSheet: true,
-      sourceNote: definedNote('לחצני הפעלה והפסקה אל סליל. אין מגע אחזקה ואין מספר הדק.'),
+      sourceNote: definedNote(value(spec, values, 'hold') === 'yes'
+        ? 'הפסקה NC, הפעלה NO, ומגע עזר NO של אותו מגען לאחזקה. לפי מעגל הפיקוד של מתנע ישיר ב־IEC 60947-4-1. אין מספרי הדקים.'
+        : 'הפסקה NC והפעלה NO בטור אל הסליל, בלי אחזקה. טיוטה, בלי מספר הדק.'),
+    };
+  }
+  if (spec.id === 'hoa') {
+    const parts: TemplatePart[] = [
+      breaker('מא״ז פיקוד', 1, 6, 'C', ka),
+      part('selector', 'בורר'),
+      breaker('מא״ז כוח', poles, amps, curve, ka),
+      part('contactor', 'מגען', poles >= 3 ? 3 : 2, 25),
+    ];
+    if (value(spec, values, 'indicator') === 'yes') parts.push(part('indicator', 'נורת חיווי'));
+    const auto = value(spec, values, 'autoSource') || 'none';
+    const autoRole = auto === 'timer' ? 'שעון' : auto === 'photocell' ? 'חיישן אור' : auto === 'presence' ? 'גלאי נוכחות' : auto === 'float' ? 'מצוף' : '';
+    if (auto === 'timer') parts.push(part('timer', 'שעון'));
+    if (auto === 'photocell') parts.push(part('photocell', 'חיישן אור'));
+    if (auto === 'presence') parts.push(part('presence', 'גלאי נוכחות'));
+    if (auto === 'float') parts.push(part('float', 'מצוף'));
+    const wires: DraftWire[] = [
+      wire('מא״ז פיקוד', 'בורר', 'הזנה אל בורר ידני/אפס/אוטומטי. מצב אפס פתוח ואין אליו קשר. טיוטה, בלי מספר הדק.', { wireRole: 'feed' }),
+      wire('בורר', 'מגען', 'מצב ידני: מגע מוחזק אל הסליל. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'ידני', wireRole: 'coil' }),
+    ];
+    if (auto === 'timer' || auto === 'photocell' || auto === 'presence') {
+      wires.push(wire('מא״ז פיקוד', autoRole, 'הזנת האביזר האוטומטי, נפרדת ממגע המוצא. טיוטה, בלי מספר הדק.', { wireRole: 'supply', join: 'parallel' }));
+    }
+    if (autoRole) {
+      wires.push(wire('בורר', 'מגען', 'מצב אוטומטי דרך המגע שנבחר. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'אוטומטי', wireRole: 'coil', ofCoil: autoRole }));
+    } else if (auto === 'dry' || auto === 'external') {
+      wires.push(wire('בורר', 'מגען', auto === 'dry' ? 'מצב אוטומטי דרך מגע יבש. טיוטה, בלי מספר הדק.' : 'מצב אוטומטי דרך מגע מערכת חיצונית. אין ממשק מאומת. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'אוטומטי', wireRole: 'coil', ofCoil: auto === 'dry' ? 'מגע יבש' : 'מערכת חיצונית' }));
+    }
+    if (value(spec, values, 'indicator') === 'yes') wires.push(wire('בורר', 'נורת חיווי', 'נורה במקביל לסליל במצב ידני. טיוטה, בלי מספר הדק.', { join: 'parallel', wireRole: 'lamp', state: 'ידני' }));
+    return {
+      title: spec.title,
+      kind: 'control',
+      sourceNote: definedNote(auto === 'none'
+        ? 'בורר שלושה מצבים: ידני מפעיל את הסליל, אפס פתוח, ואוטומטי פתוח כל עוד לא נבחר מקור. אין מספרי הדקים.'
+        : `בורר שלושה מצבים: ידני אל הסליל, אפס פתוח, ואוטומטי דרך ${autoRole || (auto === 'dry' ? 'מגע יבש' : 'מערכת חיצונית')}. אין מספרי הדקים.`),
+      disclaimer: SHORT_DRAFT,
+      parts,
+      wires,
+      power: ['מא״ז כוח', 'מגען'],
+      branches: [],
+      controlSheet: true,
+      connectionsDefined: true,
     };
   }
   if (mode === 'relay' || mode === 'delay' || mode === 'buzzer' || mode === 'dry' || mode === 'remote') {
@@ -447,17 +549,18 @@ function build(spec: ReadyCircuit, values: Readonly<Record<string, string>>): Bu
     const role = mode === 'delay' ? 'ממסר השהיה' : mode === 'buzzer' ? 'זמזם' : 'ממסר';
     const withContactor = value(spec, values, 'contactor') !== 'no';
     const parts: TemplatePart[] = [breaker('מא״ז פיקוד', 1, 6, 'C', ka), part(accessory, role)];
-    const wires: DraftWire[] = [{ from: 'מא״ז פיקוד', to: role, note: CONTROL_NOTE }];
+    const wires: DraftWire[] = [wire('מא״ז פיקוד', role, mode === 'buzzer' ? 'הזמזם הוא הצרכן. אין כניסת תקלה משויכת. טיוטה, בלי מספר הדק.' : mode === 'dry' ? 'מגע יבש חיצוני אל סליל הממסר. טיוטה, בלי מספר הדק.' : 'הזנה אל הסליל. טיוטה, בלי מספר הדק.', mode === 'dry' ? { contact: 'no', wireRole: 'coil', ofCoil: 'מגע יבש' } : { wireRole: 'coil' })];
     const power: string[] = [];
     if (withContactor) {
       parts.push(breaker('מא״ז כוח', poles, amps, curve, ka));
       parts.push(part('contactor', 'מגען', poles >= 3 ? 3 : 2, 25));
-      wires.push({ from: role, to: 'מגען', note: CONTROL_NOTE });
+      wires.push(wire('מא״ז פיקוד', 'מגען', 'מגע NO של הממסר אל סליל המגען. טיוטה, בלי מספר הדק.', { contact: 'no', wireRole: 'coil', ofCoil: role, join: 'parallel' }));
       power.push('מא״ז כוח', 'מגען');
     }
-    if (value(spec, values, 'selector') === 'yes') {
+    if (value(spec, values, 'selector') === 'yes' || mode === 'remote') {
       parts.push(part('selector', 'בורר'));
-      wires.push({ from: 'מא״ז פיקוד', to: 'בורר', note: CONTROL_NOTE });
+      wires.push(wire('מא״ז פיקוד', 'בורר', 'הזנה אל הבורר. מצב אפס פתוח. טיוטה, בלי מספר הדק.', { wireRole: 'feed', join: 'parallel' }));
+      wires.push(wire('בורר', withContactor ? 'מגען' : role, 'מצב מקומי אל הסליל. מרוחק לא שויך. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'מקומי', wireRole: 'coil' }));
     }
     return {
       title: spec.title,
@@ -538,11 +641,15 @@ function build(spec: ReadyCircuit, values: Readonly<Record<string, string>>): Bu
     const wires = [...built.wires];
     if (value(spec, values, 'float') === 'yes') {
       extra.push(part('float', 'מצוף'));
-      wires.push({ from: 'מצוף', to: 'מגען', note: CONTROL_NOTE });
+      if (!built.parts.some((item) => item.roleLabel === 'מא״ז פיקוד') && !extra.some((item) => item.roleLabel === 'מא״ז פיקוד')) extra.push(breaker('מא״ז פיקוד', 1, 6, 'C', ka));
+      wires.push(wire('מא״ז פיקוד', 'מצוף', 'מגע NO של המצוף. נסגר לפי מצב המצוף. טיוטה, בלי דגם ובלי מספר הדק.', { contact: 'no', wireRole: 'contact' }));
+      wires.push(wire('מצוף', 'מגען', 'המשך אל סליל המגען. טיוטה, בלי מספר הדק.', { wireRole: 'coil' }));
     }
     if (value(spec, values, 'selector') === 'yes' && !built.parts.some((item) => item.roleLabel === 'בורר')) {
       extra.push(part('selector', 'בורר'));
-      wires.push({ from: 'בורר', to: 'מגען', note: CONTROL_NOTE });
+      if (!built.parts.some((item) => item.roleLabel === 'מא״ז פיקוד') && !extra.some((item) => item.roleLabel === 'מא״ז פיקוד')) extra.push(breaker('מא״ז פיקוד', 1, 6, 'C', ka));
+      wires.push(wire('מא״ז פיקוד', 'בורר', 'הזנה אל הבורר. מצב אפס פתוח. טיוטה, בלי מספר הדק.', { wireRole: 'feed' }));
+      wires.push(wire('בורר', 'מגען', 'מצב ידני אל הסליל. טיוטה, בלי מספר הדק.', { contact: 'no', state: 'ידני', wireRole: 'coil' }));
     }
     return { ...built, parts: [...built.parts, ...extra], wires, controlSheet: wires.length > 0, sourceNote: definedNote(spec.description) };
   }
@@ -581,23 +688,23 @@ const LIBRARY: readonly ReadyCircuit[] = [
   spec({ id: 'shabbat', title: 'שעון שבת', category: 'תאורה', systems: ['מגורים'], description: 'שעון שבת, עם או בלי מגען, בורר וחיווי.', connectionsDefined: true, choices: [...rating, flag('contactor', 'מגען'), flag('selector', 'בורר'), flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'timer', timer: 'yes', contactor: 'yes', amps: '10' } }),
   spec({ id: 'shabbat-contactor', title: 'שעון שבת עם מגען', category: 'תאורה', systems: ['מגורים'], description: 'שעון ומגען לתאורה.', connectionsDefined: true, choices: [...rating, flag('selector', 'בורר'), flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'timer', timer: 'yes', contactor: 'yes', amps: '10' } }),
   spec({ id: 'clock-selector', title: 'שעון ובורר ידני/אוטומטי', category: 'תאורה', systems: ['כללי'], description: 'שעון ובורר במקביל אל סליל.', connectionsDefined: true, choices: [...rating, flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'timer', timer: 'yes', contactor: 'yes', selector: 'yes', amps: '10' } }),
-  spec({ id: 'step', title: 'ממסר צעד', category: 'תאורה', systems: ['כללי'], description: 'הפעלה באמצעות ממסר צעד.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'step', amps: '10' } }),
-  spec({ id: 'push-light', title: 'הפעלה באמצעות לחצנים', category: 'תאורה', systems: ['כללי'], description: 'לחצני הפעלה והפסקה אל מגען תאורה.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'control-buttons', amps: '10' } }),
-  spec({ id: 'photocell', title: 'חיישן אור', category: 'תאורה', systems: ['כללי'], description: 'חיישן אור אל מגען.', connectionsDefined: true, choices: [...rating, flag('selector', 'בורר'), flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'photocell', contactor: 'yes', amps: '10' } }),
-  spec({ id: 'presence', title: 'גלאי נוכחות', category: 'תאורה', systems: ['כללי'], description: 'גלאי נוכחות אל מגען.', connectionsDefined: true, choices: [...rating, flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'presence', contactor: 'yes', amps: '10' } }),
+  spec({ id: 'step', title: 'ממסר צעד', category: 'תאורה', systems: ['כללי'], description: 'הפעלה באמצעות ממסר צעד.', connectionsDefined: true, choices: [...rating, { id: 'buttonCount', label: 'לחצנים', options: ['1', '2', '3', '4'].map((id) => ({ id, label: id })) }], defaults: { ...baseDefaults, mode: 'step', amps: '10', buttonCount: '1' } }),
+  spec({ id: 'push-light', title: 'הפעלה באמצעות לחצנים', category: 'תאורה', systems: ['כללי'], description: 'לחצני הפעלה והפסקה אל מגען תאורה. אפשר להוסיף אחזקה.', connectionsDefined: true, choices: [...rating, flag('hold', 'החזקה עצמית')], defaults: { ...baseDefaults, mode: 'control-buttons', amps: '10', hold: 'no' } }),
+  spec({ id: 'photocell', title: 'חיישן אור', category: 'תאורה', systems: ['כללי'], description: 'חיישן אור אל מגען.', connectionsDefined: true, choices: [...rating, { id: 'sensorOutput', label: 'סוג יציאה', options: [{ id: 'dry', label: 'מגע יבש' }, { id: 'switched', label: 'יציאה ממותגת' }] }, flag('contactor', 'מגען'), flag('selector', 'בורר'), flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'photocell', contactor: 'yes', sensorOutput: 'dry', amps: '10' } }),
+  spec({ id: 'presence', title: 'גלאי נוכחות', category: 'תאורה', systems: ['כללי'], description: 'גלאי נוכחות אל מגען.', connectionsDefined: true, choices: [...rating, { id: 'sensorOutput', label: 'סוג יציאה', options: [{ id: 'switched', label: 'יציאה ממותגת' }, { id: 'dry', label: 'מגע יבש' }] }, flag('contactor', 'מגען'), flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'presence', contactor: 'yes', sensorOutput: 'switched', amps: '10' } }),
   spec({ id: 'outdoor', title: 'תאורת חוץ', category: 'תאורה', systems: ['ציבור', 'מסחר'], description: 'תאורת חוץ עם שעון ומגען.', connectionsDefined: true, choices: [...rating, flag('selector', 'בורר'), flag('indicator', 'חיווי'), outputsChoice], defaults: { ...baseDefaults, mode: 'timer', timer: 'yes', contactor: 'yes', phase: '1', amps: '10' } }),
   spec({ id: 'parking-light', title: 'תאורת חניון', category: 'תאורה', systems: ['חניון'], description: 'קבוצות תאורת חניון.', connectionsDefined: true, choices: [...rating, flag('selector', 'בורר'), outputsChoice], defaults: { ...baseDefaults, mode: 'timer', timer: 'yes', contactor: 'yes', phase: '3', poles: '3', outputs: '3', amps: '16' } }),
   spec({ id: 'public-light', title: 'תאורת שטחים ציבוריים', category: 'תאורה', systems: ['ציבור', 'חינוך'], description: 'תאורת שטח עם שעון ומגען.', connectionsDefined: true, choices: [...rating, outputsChoice], defaults: { ...baseDefaults, mode: 'timer', timer: 'yes', contactor: 'yes', outputs: '2', amps: '10' } }),
   spec({ id: 'street', title: 'תאורת רחובות', category: 'תאורה', systems: ['ציבור'], description: 'תאורת רחוב עם חיישן אור ומגען.', connectionsDefined: true, choices: [...rating, flag('selector', 'בורר')], defaults: { ...baseDefaults, mode: 'photocell', contactor: 'yes', phase: '3', poles: '3', amps: '16' } }),
   spec({ id: 'light-groups', title: 'מספר קבוצות תאורה', category: 'תאורה', systems: ['כללי'], description: 'כמה יציאות תאורה תחת אותו פיקוד.', connectionsDefined: true, choices: [...rating, outputsChoice, flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'contactor', contactor: 'yes', outputs: '4', amps: '10' } }),
-  spec({ id: 'pilot', title: 'מנורת סימון', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'מא״ז ונורת סימון אחת או חיווי פאזות.', connectionsDefined: true, choices: [...rating, { id: 'lamps', label: 'חיווי', options: [{ id: 'one', label: 'נורה אחת' }, { id: 'phases', label: 'חיווי פאזות' }] }, flag('contactor', 'מגען')], defaults: { ...baseDefaults, mode: 'indicator', lamps: 'one', amps: '6' } }),
+  spec({ id: 'pilot', title: 'מנורת סימון', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'מא״ז ונורת סימון אחת או חיווי פאזות.', connectionsDefined: true, choices: [...rating, { id: 'lamps', label: 'חיווי', options: [{ id: 'one', label: 'מנורה חד־פאזית' }, { id: 'phases', label: 'חיווי שלוש פאזות' }, { id: 'status', label: 'חיווי מצב מפסק' }] }, flag('contactor', 'מגען')], defaults: { ...baseDefaults, mode: 'indicator', lamps: 'one', amps: '6' } }),
   spec({ id: 'phase-lamps', title: 'חיווי פאזות', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'שלוש נורות חיווי.', connectionsDefined: true, choices: [ampsChoice, curveChoice, kaChoice], defaults: { ...baseDefaults, mode: 'indicator', lamps: 'phases', phase: '3', poles: '3', amps: '6' } }),
   spec({ id: 'breaker-status', title: 'חיווי מצב מפסק', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'נורת חיווי ליד המפסק. מגע העזר אינו ממוספר.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'indicator', lamps: 'one' } }),
   spec({ id: 'run-fault', title: 'חיווי פעולה ותקלה', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'שתי נורות, פעולה ותקלה. אין שיוך מגע מאומת.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'indicator', lamps: 'one', indicator: 'yes' } }),
-  spec({ id: 'start-stop', title: 'לחצני הפעלה והפסקה', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'הפסקה והפעלה אל סליל.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'control-buttons', phase: '3', poles: '3' } }),
+  spec({ id: 'start-stop', title: 'לחצני הפעלה והפסקה', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'הפסקה והפעלה אל סליל. אפשר להוסיף אחזקה ממגע העזר של אותו מגען.', connectionsDefined: true, choices: [...rating, flag('hold', 'החזקה עצמית')], defaults: { ...baseDefaults, mode: 'control-buttons', phase: '3', poles: '3', hold: 'no' } }),
   spec({ id: 'aux-relay', title: 'ממסר עזר', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'ממסר עזר, עם או בלי מגען.', connectionsDefined: true, choices: [...rating, flag('contactor', 'מגען')], defaults: { ...baseDefaults, mode: 'relay', contactor: 'no' } }),
   spec({ id: 'delay', title: 'ממסר השהיה', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'ממסר השהיה. זמן ההשהיה אינו ערך מאומת.', connectionsDefined: true, choices: [...rating, flag('contactor', 'מגען')], defaults: { ...baseDefaults, mode: 'delay', contactor: 'yes' } }),
-  spec({ id: 'hoa', title: 'בורר ידני/אפס/אוטומטי', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'בורר מצב אל סליל.', connectionsDefined: true, choices: [...rating, flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'relay', selector: 'yes', contactor: 'yes' } }),
+  spec({ id: 'hoa', title: 'בורר ידני/אפס/אוטומטי', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'בורר מצב אל סליל.', connectionsDefined: true, choices: [...rating, { id: 'autoSource', label: 'מקור אוטומטי', options: [{ id: 'none', label: 'לא שויך' }, { id: 'timer', label: 'שעון שבת' }, { id: 'photocell', label: 'חיישן אור' }, { id: 'presence', label: 'גלאי נוכחות' }, { id: 'float', label: 'מצוף' }, { id: 'dry', label: 'מגע יבש' }, { id: 'external', label: 'מערכת חיצונית' }] }, flag('indicator', 'חיווי')], defaults: { ...baseDefaults, mode: 'relay', selector: 'yes', contactor: 'yes', autoSource: 'none' } }),
   spec({ id: 'dry', title: 'פיקוד באמצעות מגע יבש', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'ממסר למגע חיצוני. תפקיד ההדק לא הוגדר.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'dry', contactor: 'yes' } }),
   spec({ id: 'local-remote', title: 'הפעלה מקומית ומרוחקת', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'בורר וממסר להפעלה מקומית או מרוחקת. אין ממשק מערכת מאומת.', connectionsDefined: true, choices: rating, defaults: { ...baseDefaults, mode: 'remote', selector: 'yes', contactor: 'yes' } }),
   spec({ id: 'buzzer', title: 'התראה באמצעות זמזם', category: 'פיקוד וחיווי', systems: ['כללי'], description: 'זמזם. אין שיוך לכניסת תקלה ממוספרת.', connectionsDefined: true, choices: [flag('contactor', 'מגען')], defaults: { ...baseDefaults, mode: 'buzzer', contactor: 'no' } }),
@@ -676,38 +783,75 @@ export function visibleChoices(spec: ReadyCircuit, values: Readonly<Record<strin
   return spec.choices.filter((choice) => !choice.when || choice.when.is.includes(value(spec, values, choice.when.choice)));
 }
 
-function terminalParts(values: Readonly<Record<string, string>>): { part: TemplatePart; bus: boolean; switched: boolean }[] {
+function terminalParts(values: Readonly<Record<string, string>>): { part: TemplatePart; feed: 'output' | 'breaker' | 'none' }[] {
   const count = Math.max(1, Math.min(8, Number(values.termCount || '1') || 1));
   const mark = (values.termMark ?? '').trim();
   const note = (values.termNote ?? '').trim();
-  const rows: { role: string; bus: boolean; switched: boolean }[] = [];
-  const add = (on: boolean, role: string, bus: boolean, switched: boolean) => {
+  const rows: { role: string; feed: 'output' | 'breaker' | 'none' }[] = [];
+  const add = (on: boolean, role: string, feed: 'output' | 'breaker' | 'none') => {
     if (!on) return;
     for (let index = 0; index < count; index += 1) {
       const suffix = count > 1 ? ` ${index + 1}` : '';
       const tagged = mark ? `${role}${suffix} ${mark}` : `${role}${suffix}`;
-      rows.push({ role: note ? `${tagged} ${note}` : tagged, bus, switched });
+      rows.push({ role: note ? `${tagged} ${note}` : tagged, feed });
     }
   };
-  add(values.termPhase === 'yes', 'מהדק פאזה', true, false);
-  add(values.termNeutral === 'yes', 'מהדק אפס', true, false);
-  add(values.termEarth === 'yes', 'מהדק הארקה', true, false);
-  add(values.termMulti === 'yes', 'מהדק רב־קומתי', true, false);
-  add(values.termFixed === 'yes', 'יציאה קבועה', true, false);
-  add(values.termSwitched === 'yes', 'יציאה נשלטת', false, true);
-  return rows.map((row) => ({ part: part('terminal', row.role), bus: row.bus, switched: row.switched }));
+  // Phase and switched terminals belong to the circuit output. A fixed terminal is tapped at the breaker.
+  // Neutral, earth and multi-level terminals are not phase-bus feeds.
+  add(values.termPhase === 'yes', 'מהדק פאזה', 'output');
+  add(values.termNeutral === 'yes', 'מהדק אפס', 'none');
+  add(values.termEarth === 'yes', 'מהדק הארקה', 'none');
+  add(values.termMulti === 'yes', 'מהדק רב־קומתי', 'none');
+  add(values.termFixed === 'yes', 'יציאה קבועה', 'breaker');
+  add(values.termSwitched === 'yes', 'יציאה נשלטת', 'output');
+  return rows.map((row) => ({ part: part('terminal', row.role), feed: row.feed }));
+}
+
+function switchingRole(parts: readonly TemplatePart[]): string | null {
+  const order: DeviceFamily[] = ['contactor', 'timer', 'step', 'photocell', 'presence'];
+  for (const family of order) {
+    const found = parts.find((item) => item.family === family);
+    if (found) return found.roleLabel;
+  }
+  return null;
 }
 
 export function shapeReady(spec: ReadyCircuit, values: Readonly<Record<string, string>>, omitControlBreaker = false): Built {
   const built = build(spec, values);
   const parts = omitControlBreaker ? built.parts.filter((item) => item.roleLabel !== 'מא״ז פיקוד') : [...built.parts];
-  const terminals = terminalParts(values);
+  const switcher = switchingRole(parts);
+  const terminals = terminalParts(values).filter((item) => !item.part.roleLabel.includes('נשלט') || Boolean(switcher));
   return {
     ...built,
+    switchedFrom: switcher,
     parts: [...parts, ...terminals.map((item) => item.part)],
-    branches: [...built.branches, ...terminals.filter((item) => item.switched).map((item) => item.part.roleLabel)],
-    busBranches: terminals.filter((item) => item.bus).map((item) => item.part.roleLabel),
+    branches: [...built.branches, ...terminals.filter((item) => item.feed === 'output').map((item) => item.part.roleLabel)],
+    headBranches: terminals.filter((item) => item.feed === 'breaker').map((item) => item.part.roleLabel),
+    busBranches: [],
   };
+}
+
+export type TemplateClass = 'power' | 'power-control' | 'control' | 'partial' | 'equipment';
+
+const NOT_A_VERIFIED_SYSTEM = new Set(['estop', 'fire', 'smoke', 'ats', 'emergency-interface', 'essential']);
+
+/** Default composition. A power circuit is complete without a control sheet. Safety systems stay partial. */
+export function templateClass(spec: ReadyCircuit, values: Readonly<Record<string, string>> = spec.defaults): TemplateClass {
+  if (NOT_A_VERIFIED_SYSTEM.has(spec.id)) return 'partial';
+  const built = shapeReady(spec, values);
+  const control = built.wires.filter((item) => item.wireRole !== 'power');
+  const stated = control.length > 0 && control.every((item) => item.wireRole === 'feed' || item.wireRole === 'contact' || item.wireRole === 'coil' || item.wireRole === 'hold' || item.wireRole === 'lamp' || item.wireRole === 'supply' || item.wireRole === 'load' || item.wireRole === 'logic');
+  if (!built.connectionsDefined) return 'equipment';
+  if (control.length === 0 || !built.controlSheet) return built.power.length > 0 ? 'power' : 'equipment';
+  if (!stated) return 'partial';
+  return built.power.length > 0 ? 'power-control' : 'control';
+}
+
+export function controlDepth(spec: ReadyCircuit, values: Readonly<Record<string, string>> = spec.defaults): 'schematic' | 'partial' | 'equipment' {
+  const kind = templateClass(spec, values);
+  if (kind === 'partial') return 'partial';
+  if (kind === 'power-control' || kind === 'control') return 'schematic';
+  return 'equipment';
 }
 
 export function previewReady(spec: ReadyCircuit, values: Readonly<Record<string, string>>, omitControlBreaker = false): { parts: readonly TemplatePart[]; connectionsDefined: boolean; sourceNote: string; controlSheet: boolean; circuits: number } {
@@ -774,6 +918,8 @@ function applyOneReady(
     controlDeviceId: string | null;
     titleSuffix: string;
     controlVoltage: string;
+    coilVoltage: string;
+    controlSupplyKind: 'ac' | 'dc' | '';
   },
 ): CommandResult & { controlDeviceId?: string } {
   const built = shapeReady(specItem, input.values, input.omitControlBreaker);
@@ -794,8 +940,12 @@ function applyOneReady(
   const circuit = activeBoard(placed.document).circuits.find((item) => !before.has(item.id));
   if (!circuit) return placed;
   let current = placed.document;
-  if (input.controlVoltage.trim()) {
-    const noted = updateCircuit(current, circuit.id, { controlVoltage: input.controlVoltage.trim() });
+  if (input.controlVoltage.trim() || input.coilVoltage.trim() || input.controlSupplyKind) {
+    const noted = updateCircuit(current, circuit.id, {
+      controlVoltage: input.controlVoltage.trim() || null,
+      coilVoltage: input.coilVoltage.trim() || null,
+      controlSupplyKind: input.controlSupplyKind || null,
+    });
     if (noted.ok) current = noted.document;
   }
   const devices = activeBoard(current).devices.filter((device) => device.circuitId === circuit.id);
@@ -819,7 +969,19 @@ function applyOneReady(
       if (wire.from !== 'מא״ז פיקוד') continue;
       const toDeviceId = byRole.get(wire.to);
       if (!toDeviceId || toDeviceId === input.controlDeviceId) continue;
-      const linked = addFeedLink(current, { fromId: input.controlDeviceId, fromKind: 'device', toDeviceId, role: 'control', draft: true, note: CONTROL_NOTE });
+      const linked = addFeedLink(current, {
+        fromId: input.controlDeviceId,
+        fromKind: 'device',
+        toDeviceId,
+        role: 'control',
+        draft: true,
+        note: wire.note,
+        contact: wire.contact,
+        join: wire.join,
+        wireRole: wire.wireRole,
+        state: wire.state,
+        ofCoil: wire.ofCoil,
+      });
       if (!linked.ok) return linked;
       current = linked.document;
     }
@@ -840,8 +1002,22 @@ function applyOneReady(
   if (branchParent) {
     for (const role of built.branches) {
       const id = byRole.get(role);
-      if (!id || id === branchParent) continue;
-      const linked = addFeedLink(current, { fromId: branchParent, fromKind: branchKind, toDeviceId: id, role: 'power', draft: true, note: role.includes('נשלט') ? 'יציאה נשלטת. אין מספר הדק.' : POWER_NOTE });
+      const switched = role.includes('נשלט');
+      const switchId = switched && built.switchedFrom ? byRole.get(built.switchedFrom) : undefined;
+      const parentId = switchId ?? branchParent;
+      if (!id || !parentId || id === parentId) continue;
+      if (switched && !switchId) continue;
+      const linked = addFeedLink(current, { fromId: parentId, fromKind: parentId === branchParent ? branchKind : 'device', toDeviceId: id, role: 'power', draft: true, note: switched ? 'יציאה נשלטת מהאביזר הממתג. אין מספר הדק.' : role.includes('פאזה') ? 'מהדק פאזה של היציאה. אין מספר הדק.' : POWER_NOTE });
+      if (!linked.ok) return linked;
+      current = linked.document;
+    }
+  }
+  const headId = built.power.length > 0 ? byRole.get(built.power[0]!) : undefined;
+  if (headId) {
+    for (const role of built.headBranches ?? []) {
+      const id = byRole.get(role);
+      if (!id || id === headId) continue;
+      const linked = addFeedLink(current, { fromId: headId, fromKind: 'device', toDeviceId: id, role: 'power', draft: true, note: 'יציאה קבועה מהמפסק. אין מספר הדק.' });
       if (!linked.ok) return linked;
       current = linked.document;
     }
@@ -896,11 +1072,14 @@ export function applyReadyCircuit(
     controlDeviceId?: string | null;
     shareControl?: boolean;
     controlVoltage?: string;
+    coilVoltage?: string;
+    controlSupplyKind?: 'ac' | 'dc' | '';
   },
 ): CommandResult {
   const specItem = LIBRARY.find((item) => item.id === input.templateId);
   if (!specItem) return { ok: false, document, message: 'המעגל לא נמצא' };
-  const copies = Math.max(1, Math.min(50, input.copies ?? 1));
+  const requested = Number(input.copies ?? 1);
+  const copies = Number.isFinite(requested) ? Math.max(1, Math.min(50, Math.trunc(requested))) : 1;
   const mode = input.controlMode ?? 'new';
   const share = mode === 'existing' || mode === 'group' || (mode === 'new' && input.shareControl === true && copies > 1);
   const external = mode === 'existing' || mode === 'group' ? input.controlDeviceId ?? null : null;
@@ -926,6 +1105,8 @@ export function applyReadyCircuit(
       controlDeviceId: sharedId,
       titleSuffix: copies > 1 ? ` ${index + 1}` : '',
       controlVoltage: input.controlVoltage ?? '',
+      coilVoltage: input.coilVoltage ?? '',
+      controlSupplyKind: input.controlSupplyKind ?? '',
     });
     if (!once.ok) return { ok: false, document, message: once.message };
     current = once.document;

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { drawingGaps, pageToSvg, singleLinePages, drawingContext } from '@/modules/panel-designer/domain/drawing';
 import { apartmentBoardDocument } from '@/modules/panel-designer/domain/apartment';
 import { emptyPanelDocument, resizeCabinet } from '@/modules/panel-designer/domain/cabinet';
+import { updateActiveBoard } from '@/modules/panel-designer/domain/multi-board';
+import { commitScheduleBuild } from '@/modules/panel-designer/domain/schedule';
 import {
   addFeedLink,
   boqLines,
@@ -123,6 +125,26 @@ describe('panel designer document', () => {
 
   it('refuses a document without the schema version', () => {
     expect(() => parsePanelDocument({ name: 'x' })).toThrow('panel_schema_version');
+  });
+
+  it('keeps existing devices when the board direction changes and packs new ones the other way', () => {
+    const empty = emptyPanelDocument({ name: 'כיוון', kind: 'apartment', rows: 1, modules: 12, fields: 1 });
+    const rtl = placeDevice(empty, { libraryItemId: 'mcb-1', poles: 1, widthModules: 1 });
+    expect(rtl.ok).toBe(true);
+    if (!rtl.ok) return;
+    expect(activeBoard(rtl.document).devices[0]?.moduleIndex).toBe(0);
+    const kept = updateActiveBoard(rtl.document, { mountDirection: 'ltr' });
+    expect(activeBoard(kept).devices[0]?.moduleIndex).toBe(0);
+    const added = placeDevice(kept, { libraryItemId: 'mcb-1', poles: 1, widthModules: 1 });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    expect(activeBoard(added.document).devices[1]?.moduleIndex).toBe(11);
+    const arranged = commitScheduleBuild(added.document, { mode: 'rearrange' });
+    expect(arranged.ok).toBe(true);
+    if (!arranged.ok) return;
+    const indexes = activeBoard(arranged.document).devices.map((device) => device.moduleIndex).sort((a, b) => b - a);
+    expect(indexes[0]).toBe(11);
+    expect(indexes[1]).toBe(10);
   });
 
   it('places a symbol only when the rail has room', () => {

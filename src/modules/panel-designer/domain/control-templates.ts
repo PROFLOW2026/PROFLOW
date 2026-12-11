@@ -1,7 +1,7 @@
 import { composeCatalogItem, type DeviceFamily } from './catalog';
 import { activeBoard, newId, placeDevice, structuralIssues, type CommandResult } from './document';
-import { titledSheet, type DrawingContext, type DrawMark, type DrawnPage } from './drawing';
 import type { CircuitKind, PanelDocument } from './types';
+export { controlPages, controlRouteFaults, linesCrossSymbols } from './control-schematic';
 
 export interface TemplatePart {
   readonly family: DeviceFamily;
@@ -17,6 +17,11 @@ export interface DraftWire {
   readonly from: string;
   readonly to: string;
   readonly note: string;
+  readonly contact?: 'no' | 'nc';
+  readonly join?: 'series' | 'parallel';
+  readonly wireRole?: 'feed' | 'contact' | 'coil' | 'hold' | 'lamp' | 'power' | 'supply' | 'load' | 'logic';
+  readonly state?: string;
+  readonly ofCoil?: string;
 }
 
 export interface ControlTemplate {
@@ -318,7 +323,20 @@ export function applyComposition(
     const fromId = byRole.get(wire.from);
     const toDeviceId = byRole.get(wire.to);
     if (!fromId || !toDeviceId || fromId === toDeviceId) return [];
-    return [{ id: newId('link'), fromId, fromKind: 'device' as const, toDeviceId, role: 'control' as const, draft: true, note: wire.note }];
+    return [{
+      id: newId('link'),
+      fromId,
+      fromKind: 'device' as const,
+      toDeviceId,
+      role: 'control' as const,
+      draft: true,
+      note: wire.note,
+      contact: wire.contact,
+      join: wire.join,
+      wireRole: wire.wireRole,
+      state: wire.state,
+      ofCoil: wire.ofCoil,
+    }];
   });
   if (links.length === 0) return { ok: true, document: current };
   const next: PanelDocument = {
@@ -352,44 +370,6 @@ export interface ControlSheetView {
   readonly sourceNote: string;
   readonly draft: true;
   readonly devices: readonly { tag: string; label: string }[];
-}
-
-/** One draft sheet per saved template. Dashed lines are the stored draft links, not a verified diagram. */
-export function controlPages(document: PanelDocument, context?: DrawingContext): DrawnPage[] {
-  const board = activeBoard(document);
-  const width = 1191;
-  const height = 842;
-  const sheets = board.sheets ?? [];
-  return sheets.map((sheet, sheetIndex) => {
-    const onCircuit = board.devices.filter((device) => device.circuitId === sheet.circuitId);
-    const circuit = board.circuits.find((item) => item.id === sheet.circuitId);
-    const external = board.devices.filter((device) => device.circuitId !== sheet.circuitId && board.links.some((link) => link.role === 'control' && link.draft === true && link.fromId === device.id && onCircuit.some((item) => item.id === link.toDeviceId)));
-    const devices = [...external, ...onCircuit];
-    const marks: DrawMark[] = [
-      ...titledSheet(document, context, sheet.title, sheetIndex + 1, Math.max(sheets.length, 1), sheet.draft ? 'טיוטה' : null, width, height),
-    ];
-    if (circuit?.controlVoltage?.trim()) {
-      marks.push({ t: 'text', x: width - 36, y: 32, text: circuit.controlVoltage.trim(), size: 9, anchor: 'end' });
-    }
-    const positions = new Map<string, { x: number; y: number }>();
-    devices.forEach((device, index) => {
-      const x = 80 + (index % 6) * 180;
-      const y = 70 + Math.floor(index / 6) * 120;
-      positions.set(device.id, { x: x + 60, y: y + 28 });
-      marks.push({ t: 'rect', x, y, w: 120, h: 48, stroke: '#111111', sw: 1.2 });
-      marks.push({ t: 'text', x: x + 112, y: y + 18, text: `${device.tag} ${device.rating.description}`, size: 11, anchor: 'end' });
-      const onPower = board.links.some((link) => link.role === 'power' && (link.toDeviceId === device.id || link.fromId === device.id));
-      if (onPower) marks.push({ t: 'text', x: x + 112, y: y + 36, text: 'חד־קווי', size: 9, anchor: 'end' });
-    });
-    const onSheet = new Set(devices.map((device) => device.id));
-    for (const link of board.links) {
-      if (link.role !== 'control' || !link.draft || (!onSheet.has(link.toDeviceId) && !onSheet.has(link.fromId))) continue;
-      const from = positions.get(link.fromId);
-      const to = positions.get(link.toDeviceId);
-      if (from && to) marks.push({ t: 'line', x1: from.x, y1: from.y, x2: to.x, y2: to.y, dash: true, sw: 1.1 });
-    }
-    return { width, height, marks, hits: [] };
-  });
 }
 
 export function controlSheetViews(document: PanelDocument): readonly ControlSheetView[] {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyPanelDocument } from '@/modules/panel-designer/domain/cabinet';
-import { applyReadyCircuit, composeCable, readyCircuits } from '@/modules/panel-designer/domain/circuit-library';
+import { applyReadyCircuit, composeCable, controlDepth, readyCircuits, shapeReady } from '@/modules/panel-designer/domain/circuit-library';
 import { familyOf } from '@/modules/panel-designer/domain/catalog';
 import { activeBoard, placeDevice, setPowerFeed, setSupplySource } from '@/modules/panel-designer/domain/document';
 import { drawingContext, pageToSvg, singleLinePages } from '@/modules/panel-designer/domain/drawing';
@@ -28,6 +28,18 @@ describe('ready circuit options', () => {
     expect(board.circuits.some((circuit) => circuit.phase === 'L1L2L3')).toBe(true);
     expect(board.devices.every((device) => device.sectionId === board.sections[1]?.id)).toBe(true);
     expect(readyCircuits()).toHaveLength(69);
+    const schematic = ['shabbat', 'shabbat-contactor', 'hoa', 'start-stop', 'photocell', 'presence', 'step', 'pilot'];
+    for (const id of schematic) {
+      const spec = readyCircuits().find((item) => item.id === id);
+      expect(spec, id).toBeTruthy();
+      expect(controlDepth(spec!, spec!.id === 'shabbat' ? { contactor: 'no' } : spec!.defaults), id).toBe('schematic');
+    }
+    expect(controlDepth(readyCircuits().find((item) => item.id === 'start-stop')!, { hold: 'yes' })).toBe('schematic');
+    const plain = shapeReady(readyCircuits().find((item) => item.id === 'power-1')!, { termSwitched: 'yes', termPhase: 'yes', termFixed: 'yes' });
+    expect(plain.parts.some((part) => part.roleLabel.includes('נשלט'))).toBe(false);
+    const switched = shapeReady(readyCircuits().find((item) => item.id === 'power-3')!, { contactor: 'yes', termSwitched: 'yes' });
+    expect(switched.switchedFrom).toBe('מגען');
+    expect(switched.parts.some((part) => part.roleLabel.includes('נשלט'))).toBe(true);
   });
 
   it('uses one control breaker for two copies and does not place a partial set', () => {

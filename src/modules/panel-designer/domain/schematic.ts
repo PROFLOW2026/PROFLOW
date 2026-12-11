@@ -332,11 +332,34 @@ export function schematicPages(document: PanelDocument, context?: DrawingContext
     const marks: DrawMark[] = [
       ...titledSheet(document, context, sheet?.title ?? 'פיקוד', 1, ids.length, 'טיוטה', width, height),
     ];
+    marks.push({ t: 'text', x: width - 36, y: 40, text: 'תרשים פונקציונלי. טיוטה. אינו חיווט מאומת.', size: 9, anchor: 'end' });
     for (const symbol of schematic.symbols.filter((item) => item.sheetId === sheetId)) {
-      marks.push({ t: 'rect', x: symbol.x, y: symbol.y, w: 72, h: 36, stroke: '#111111', sw: 1.1, dash: true });
+      const cx = symbol.x + 16;
+      const top = symbol.y;
+      if (symbol.kind === 'coil') {
+        marks.push({ t: 'circle', cx, cy: top + 14, r: 14, stroke: '#111111', sw: 1.2 });
+        marks.push({ t: 'text', x: cx, y: top + 17, text: 'סליל', size: 8, anchor: 'middle' });
+      } else if (symbol.kind === 'contact' || symbol.kind === 'aux') {
+        marks.push({ t: 'line', x1: cx, y1: top, x2: cx, y2: top + 8, sw: 1.2 });
+        marks.push({ t: 'line', x1: cx - 8, y1: top + 16, x2: cx + 8, y2: top + 8, sw: 1.3 });
+        marks.push({ t: 'line', x1: cx, y1: top + 16, x2: cx, y2: top + 26, sw: 1.2 });
+        if (!symbol.terminal.trim()) marks.push({ t: 'text', x: cx + 12, y: top + 14, text: 'מצב לא הוגדר', size: 8, anchor: 'start' });
+      } else if (symbol.kind === 'button') {
+        marks.push({ t: 'line', x1: cx, y1: top, x2: cx, y2: top + 6, sw: 1.2 });
+        marks.push({ t: 'circle', cx, cy: top + 14, r: 8, stroke: '#111111', sw: 1.2 });
+        marks.push({ t: 'line', x1: cx, y1: top + 22, x2: cx, y2: top + 28, sw: 1.2 });
+      } else if (symbol.kind === 'lamp') {
+        marks.push({ t: 'circle', cx, cy: top + 12, r: 10, stroke: '#111111', sw: 1.2 });
+        marks.push({ t: 'line', x1: cx - 6, y1: top + 6, x2: cx + 6, y2: top + 18, sw: 1 });
+        marks.push({ t: 'line', x1: cx + 6, y1: top + 6, x2: cx - 6, y2: top + 18, sw: 1 });
+      } else if (symbol.kind === 'terminal') {
+        marks.push({ t: 'circle', cx, cy: top + 8, r: 4, stroke: '#111111', sw: 1.2 });
+      } else {
+        marks.push({ t: 'circle', cx, cy: top + 8, r: 3, fill: '#111111', stroke: '#111111', sw: 0.6 });
+      }
       const device = symbol.deviceId ? board.devices.find((item) => item.id === symbol.deviceId) : null;
       const terminal = symbol.terminal ? ` · ${symbol.terminal}` : '';
-      marks.push({ t: 'text', x: symbol.x + 68, y: symbol.y + 16, text: `${symbol.label}${terminal}${device ? ` · ${device.tag}` : ''}`, size: 10, anchor: 'end' });
+      marks.push({ t: 'text', x: symbol.x + 36, y: symbol.y + 16, text: `${symbol.label}${terminal}${device ? ` · ${device.tag}` : ''}`, size: 10, anchor: 'start' });
     }
     for (const wire of schematic.wires.filter((item) => item.sheetId === sheetId)) {
       for (let index = 1; index < wire.points.length; index += 1) {

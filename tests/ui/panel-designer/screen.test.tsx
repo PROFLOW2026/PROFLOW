@@ -130,6 +130,25 @@ describe('panel designer screen', () => {
     expect(screen.getByTestId('panel-preview').innerHTML).toContain('תאריך');
   });
 
+  it('changes the board direction without moving devices already placed', () => {
+    renderUi(<PanelDesignerScreen initial={emptyPanelDocument({ name: 'כיוון', kind: 'apartment', rows: 1, modules: 12, fields: 1 })} />);
+    fireEvent.click(screen.getByTestId('catalog-mcb-1-c16'));
+    fireEvent.click(screen.getByTestId('catalog-add'));
+    const first = screen.getByText('Q1').closest('button');
+    expect(first).toBeTruthy();
+    const rightBefore = first?.style.right;
+    fireEvent.click(screen.getByText('ניהול לוחות'));
+    const direction = screen.getByLabelText('כיוון סידור האביזרים');
+    expect((direction as HTMLSelectElement).value).toBe('rtl');
+    fireEvent.change(direction, { target: { value: 'ltr' } });
+    expect((screen.getByLabelText('כיוון סידור האביזרים') as HTMLSelectElement).value).toBe('ltr');
+    expect(screen.getByText('Q1').closest('button')?.style.right).toBe(rightBefore);
+    fireEvent.click(screen.getByTestId('catalog-mcb-1-c16'));
+    fireEvent.click(screen.getByTestId('catalog-add'));
+    const added = Number.parseFloat(screen.getByText('Q2').closest('button')?.style.right ?? '0');
+    expect(added).toBeGreaterThan(Number.parseFloat(rightBefore ?? '0'));
+  });
+
   it('saves, duplicates, and restores a rating with undo', async () => {
     const onSave = vi.fn().mockResolvedValue('הלוח נשמר');
     renderUi(<PanelDesignerScreen initial={apartmentBoardDocument()} onSave={onSave} />);
