@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
-import { duplicatePanelDocument, emptyPanelDocument, structuralPanelTemplate } from '@/modules/panel-designer/domain/cabinet';
+import { duplicatePanelDocument, emptyPanelDocument, resizeCabinet, structuralPanelTemplate } from '@/modules/panel-designer/domain/cabinet';
 import { examplePanelDocument } from '@/modules/panel-designer/domain/panel-templates';
 import { applyWizardStructure } from '@/modules/panel-designer/domain/wizard-structure';
-import { activeBoard, boqLines, deleteCircuit, newId } from '@/modules/panel-designer/domain/document';
+import { activeBoard, boqLines, deleteCircuit, newId, setSupplyCable, supplyReach } from '@/modules/panel-designer/domain/document';
 import { applyReadyCircuit } from '@/modules/panel-designer/domain/circuit-library';
 import { clusterTextTable, linkControlRows, parseCableToken, parseScheduleMatrix, suggestHeaderMap, textsInRect } from '@/modules/panel-designer/domain/schedule-import';
 import { decodeImportedCadText } from '@/modules/panel-designer/domain/schedule-cad-text';
+import { familyOf } from '@/modules/panel-designer/domain/catalog';
+import { assignNamedBoardFeeds, circuitRecordState, circuitStateLabel, incomingFeed, isMainDevice, setIncomingFeedCable } from '@/modules/panel-designer/domain/feed-structure';
 import { addScheduleRow, applyReserve, commitScheduleBuild, fillMissingNumbers, importAcrossBoards, previewScheduleBuild, setActiveReserveModules } from '@/modules/panel-designer/domain/schedule';
 import { scheduleTable } from '@/modules/panel-designer/domain/schedule-lists';
 import { readWorkbookSheets } from '@/modules/panel-designer/domain/schedule-workbook';
@@ -264,5 +266,262 @@ describe('circuit schedule', () => {
     const dxf = renderPanelDxf(document, 'circuits', { schedule: { asScheduleList: true, columns: ['מספר'] } });
     expect(dxf).toContain('01');
     expect(dxf).not.toContain('ACAD_TABLE');
+  });
+
+  it('places the next circuit on another rail in the same field', () => {
+    let document = emptyPanelDocument({ name: 'לוח', kind: 'main', rows: 2, modules: 3, fields: 1 });
+    const sectionId = document.boards[0]?.sections[0]?.id ?? null;
+    document = addScheduleRow(document, { description: 'א', templateId: 'power-3', circuitNumber: '1', amps: 16, poles: 3, sectionId, values: { phase: '3', poles: '3', amps: '16' } }).document;
+    document = addScheduleRow(document, { description: 'ב', templateId: 'power-3', circuitNumber: '2', amps: 16, poles: 3, sectionId, values: { phase: '3', poles: '3', amps: '16' } }).document;
+    const built = commitScheduleBuild(document, { mode: 'initial', allowPartial: false });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const board = activeBoard(built.document);
+    const used = new Set(board.devices.map((device) => device.railId));
+    expect(used.size).toBe(2);
+  });
+
+  it('enlarges only the field that is short', () => {
+    let document = emptyPanelDocument({ name: 'לוח', kind: 'public', rows: 1, modules: 4, fields: 2 });
+    const sectionId = document.boards[0]?.sections[1]?.id ?? null;
+    for (let index = 0; index < 6; index += 1) {
+      document = addScheduleRow(document, { description: `כוח ${index}`, templateId: 'power-1', circuitNumber: String(index + 1), amps: 16, poles: 1, sectionId, values: { amps: '16', poles: '1' } }).document;
+    }
+    const built = commitScheduleBuild(document, { mode: 'initial', allowPartial: false, enlarge: true });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const board = activeBoard(built.document);
+    const first = board.rails.filter((rail) => rail.sectionId === board.sections[0]?.id);
+    const second = board.rails.filter((rail) => rail.sectionId === board.sections[1]?.id);
+    expect(first).toHaveLength(1);
+    expect(first[0]?.modules).toBe(4);
+    expect((second[0]?.modules ?? 0) > 4 || second.length > 1).toBe(true);
+    expect(board.rails.length).toBeLessThan(10);
+    expect(built.preview.capacityNote ?? '').toContain('אינה בדיקת חום');
+  });
+
+  it('widens a field when free modules are split into short runs', () => {
+    let document = emptyPanelDocument({ name: 'לוח', kind: 'industrial', rows: 2, modules: 4, fields: 1 });
+    document = applyReserve(document, { mode: 'percent', percent: 50 }).document;
+    const sectionId = document.boards[0]?.sections[0]?.id ?? null;
+    document = addScheduleRow(document, { description: 'מנוע', templateId: 'power-3', circuitNumber: '1', amps: 16, poles: 3, sectionId, values: { phase: '3', poles: '3', amps: '16' } }).document;
+    const built = commitScheduleBuild(document, { mode: 'initial', allowPartial: false, enlarge: true });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(activeBoard(built.document).devices.some((device) => device.widthModules >= 3)).toBe(true);
+  });
+
+  it('keeps a percent reserve at the end after the rail grows', () => {
+    let document = emptyPanelDocument({ name: 'לוח', kind: 'main', rows: 1, modules: 12, fields: 1 });
+    document = applyReserve(document, { mode: 'percent', percent: 25 }).document;
+    const before = activeBoard(document).rails[0]?.reservedRanges?.[0];
+    expect(before?.start).toBe(9);
+    const grown = resizeCabinet(document, 1, 18, 1);
+    expect(grown.ok).toBe(true);
+    if (!grown.ok) return;
+    const after = activeBoard(grown.document).rails[0]?.reservedRanges?.[0];
+    expect((after?.start ?? 0) + (after?.width ?? 0)).toBe(18);
+    expect(after?.start ?? 0).toBeGreaterThan(before?.start ?? 0);
+  });
+
+  it('deletes the apartment template circuits from a fresh copy', () => {
+    let document = duplicatePanelDocument(examplePanelDocument('apartment'), 'עותק');
+    for (const circuit of [...activeBoard(document).circuits]) {
+      const removed = deleteCircuit(document, circuit.id);
+      expect(removed.ok).toBe(true);
+      if (!removed.ok) return;
+      document = removed.document;
+    }
+    expect(activeBoard(document).circuits).toHaveLength(0);
+  });
+
+  it('connects a circuit to the RCD group the list named', () => {
+    let document = emptyPanelDocument({ name: 'לוח', kind: 'apartment', rows: 2, modules: 18, fields: 1, sourceName: 'רשת' });
+    const structured = applyWizardStructure(document, {
+      sources: ['רשת'],
+      busbars: ['פס חלוקה', 'פס אפס', 'פס הארקה'],
+      mainBreaker: { description: 'מפסק ראשי', family: 'main', poles: 3, amps: 40 },
+      protections: [{ description: 'RCD-1', family: 'rcd', poles: 4, amps: 40, residualMa: 30 }],
+      controlFeed: null,
+    });
+    expect(structured.ok).toBe(true);
+    if (!structured.ok) return;
+    document = addScheduleRow(structured.document, {
+      description: 'שקע',
+      templateId: 'power-1',
+      circuitNumber: '01',
+      amps: 16,
+      poles: 1,
+      rcdGroupKey: 'RCD-1',
+      values: { amps: '16', poles: '1' },
+    }).document;
+    const built = commitScheduleBuild(document, { mode: 'initial', allowPartial: false });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const board = activeBoard(built.document);
+    const group = board.rcdGroups?.find((item) => item.name === 'RCD-1');
+    const circuit = board.circuits.find((item) => item.circuitNumber === '01');
+    const device = board.devices.find((item) => item.circuitId === circuit?.id);
+    const link = board.links.find((item) => item.role === 'power' && item.toDeviceId === device?.id);
+    expect(group?.residualMa).toBe(30);
+    expect(link?.fromId).toBe(group?.deviceId);
+    expect(link?.fromKind).toBe('device');
+    expect(board.busbars.find((bar) => bar.name === 'פס הארקה')?.fedFromId ?? null).toBeNull();
+  });
+
+  it('blocks a full build when a named RCD group was not defined, and records the gap only after an explicit choice', () => {
+    let document = emptyPanelDocument({ name: 'לוח', kind: 'apartment', rows: 2, modules: 18, fields: 1, sourceName: 'רשת' });
+    const structured = applyWizardStructure(document, {
+      sources: ['רשת'],
+      busbars: ['פס חלוקה'],
+      mainBreaker: { description: 'מפסק ראשי', family: 'main', poles: 3, amps: 40 },
+      protections: [{ description: 'RCD-1', family: 'rcd', poles: 4, amps: 40, residualMa: 30 }],
+      controlFeed: null,
+    });
+    expect(structured.ok).toBe(true);
+    if (!structured.ok) return;
+    document = addScheduleRow(structured.document, {
+      description: 'כוח',
+      templateId: 'power-3',
+      circuitNumber: '401',
+      amps: 16,
+      poles: 3,
+      rcdGroupKey: 'פחת-4',
+      values: { amps: '16', poles: '3', phase: '3' },
+    }).document;
+    const preview = previewScheduleBuild(document, 'initial');
+    expect(preview.feedGaps.some((gap) => gap.kind === 'rcd' && gap.name === 'פחת-4' && gap.circuitNumbers.includes('401'))).toBe(true);
+    const blocked = commitScheduleBuild(document, { mode: 'initial', allowPartial: false });
+    expect(blocked.ok).toBe(false);
+    expect(activeBoard(blocked.document).devices.some((device) => device.rating.description.includes('פחת-4'))).toBe(false);
+    const opted = commitScheduleBuild(document, { mode: 'initial', allowPartial: false, allowMissingFeeds: true });
+    expect(opted.ok).toBe(true);
+    if (!opted.ok) return;
+    const board = activeBoard(opted.document);
+    const circuit = board.circuits.find((item) => item.circuitNumber === '401');
+    expect(circuit?.missingKeys).toContain('פחת:פחת-4');
+    expect(board.devices.some((device) => device.circuitId === circuit?.id)).toBe(true);
+    expect(board.rcdGroups?.some((group) => group.name === 'פחת-4')).toBe(false);
+  });
+
+  it('keeps a named distribution bus as the RCD parent', () => {
+    let document = emptyPanelDocument({ name: 'לוח', kind: 'apartment', rows: 2, modules: 18, fields: 1, sourceName: 'רשת' });
+    const structured = applyWizardStructure(document, {
+      sources: ['רשת'],
+      busbars: ['פס 1', 'פס אפס', 'פס הארקה'],
+      mainBreaker: { description: 'מפסק ראשי', family: 'main', poles: 3, amps: 40 },
+      protections: [{ description: 'פחת-1', family: 'rcd', poles: 4, amps: 40, residualMa: 30, busName: 'פס 1' }],
+      controlFeed: null,
+    });
+    expect(structured.ok).toBe(true);
+    if (!structured.ok) return;
+    document = addScheduleRow(structured.document, {
+      description: 'שקע',
+      templateId: 'power-1',
+      circuitNumber: '01',
+      amps: 16,
+      poles: 1,
+      rcdGroupKey: 'פחת-1',
+      busbarName: 'פס 1',
+      values: { amps: '16', poles: '1' },
+    }).document;
+    const built = commitScheduleBuild(document, { mode: 'initial', allowPartial: false });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const board = activeBoard(built.document);
+    const bus = board.busbars.find((bar) => bar.name === 'פס 1');
+    const group = board.rcdGroups?.find((item) => item.name === 'פחת-1');
+    const rcdLink = board.links.find((link) => link.role === 'power' && link.toDeviceId === group?.deviceId);
+    expect(group?.busbarId).toBe(bus?.id);
+    expect(rcdLink?.fromKind).toBe('busbar');
+    expect(rcdLink?.fromId).toBe(bus?.id);
+  });
+
+  it('recognizes an MCCB main breaker by its role', () => {
+    const document = emptyPanelDocument({ name: 'לוח', kind: 'office', rows: 2, modules: 18, fields: 1, sourceName: 'רשת' });
+    const structured = applyWizardStructure(document, {
+      sources: ['רשת'],
+      busbars: ['פס חלוקה'],
+      mainBreaker: { description: 'מפסק ראשי יצוק', family: 'mccb', poles: 3, amps: 160 },
+      protections: [],
+      controlFeed: null,
+    });
+    expect(structured.ok).toBe(true);
+    if (!structured.ok) return;
+    const device = activeBoard(structured.document).devices.find((item) => item.rating.description.includes('מפסק ראשי'));
+    expect(device).toBeTruthy();
+    if (!device) return;
+    expect(familyOf(device)).toBe('mccb');
+    expect(isMainDevice(device)).toBe(true);
+  });
+
+  it('shows the feeding circuit cable on the sub-board and follows a later edit', () => {
+    const parsed = parseScheduleMatrix([
+      ['001', 'הזנה DB-P', 'MDB', '', 'NYY 5×16', 'DB-P'],
+      ['101', 'מאור', 'DB-P', 'MDB', 'NYY 3×1.5', ''],
+    ], { columns: { 0: 'circuitNumber', 1: 'description', 2: 'boardName', 3: 'fedFrom', 4: 'cable', 5: 'feedsBoard' }, name: 'list' }, 'excel', 'list');
+    const imported = importAcrossBoards(emptyPanelDocument({ name: 'MDB', kind: 'main', rows: 2, modules: 18, fields: 1, sourceName: 'רשת' }), parsed.rows);
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+    const linked = setSupplyCable(assignNamedBoardFeeds(imported.document), 'NYY 5×70');
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+    const child = linked.document.boards.find((board) => board.name === 'DB-P');
+    expect(child).toBeTruthy();
+    if (!child) return;
+    expect(incomingFeed(linked.document, child)?.cable).toBe('NYY 5×16');
+    const feeds = scheduleTable(linked.document, 'feeds');
+    expect(feeds.rows.find((row) => row[0] === 'DB-P' && row[3] === 'מעגל הזנה')?.[4]).toBe('NYY 5×16');
+    const cables = scheduleTable(linked.document, 'cables');
+    expect(cables.rows.find((row) => row[0] === 'DB-P' && row[3] === 'הזנה מלוח')?.[2]).toBe('NYY 5×16');
+    expect(cables.rows.filter((row) => row[0] === 'DB-P').some((row) => (row[2] ?? '').includes('5×70'))).toBe(false);
+    const edited = setIncomingFeedCable(linked.document, child.id, 'NYY 5×25');
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    const editedChild = edited.document.boards.find((board) => board.id === child.id);
+    expect(editedChild && incomingFeed(edited.document, editedChild)?.cable).toBe('NYY 5×25');
+    expect(edited.document.sources[0]?.cable).toBe('NYY 5×70');
+  });
+
+  it('does not call a circuit fully connected when only its incoming breaker is fed', () => {
+    const placed = applyReadyCircuit(emptyPanelDocument({ name: 'לוח', kind: 'public', rows: 3, modules: 18, fields: 1, sourceName: 'רשת' }), {
+      templateId: 'hvac',
+      values: {},
+      description: 'מיזוג',
+      cable: 'NYY 5×6',
+      busId: null,
+      sectionId: null,
+      railId: null,
+      host: 'din',
+    });
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    const board = activeBoard(placed.document);
+    const contactor = board.devices.find((device) => familyOf(device) === 'contactor');
+    const circuit = board.circuits.find((item) => item.id === contactor?.circuitId);
+    const breaker = board.devices.find((device) => device.circuitId === circuit?.id && familyOf(device) === 'mcb');
+    expect(circuit && breaker && contactor).toBeTruthy();
+    if (!circuit || !breaker || !contactor) return;
+    expect(circuitRecordState(board, circuit, new Set([breaker.id]))).toBe('entry-open');
+    expect(circuitStateLabel('entry-open')).toBe('הזנה בכניסה, פיקוד חלקי');
+    expect(circuitRecordState(board, circuit, new Set([breaker.id, contactor.id]))).toBe('open-control');
+    const plain = applyReadyCircuit(placed.document, {
+      templateId: 'power-1',
+      values: {},
+      description: 'כוח',
+      cable: 'NYY 3×2.5',
+      busId: null,
+      sectionId: null,
+      railId: null,
+      host: 'din',
+    });
+    expect(plain.ok).toBe(true);
+    if (!plain.ok) return;
+    const powerBoard = activeBoard(plain.document);
+    const power = powerBoard.circuits.find((item) => item.id !== circuit.id && item.description === 'כוח');
+    const powerBreaker = powerBoard.devices.find((device) => device.circuitId === power?.id && familyOf(device) === 'mcb');
+    expect(power && powerBreaker).toBeTruthy();
+    if (!power || !powerBreaker) return;
+    expect(circuitRecordState(powerBoard, power, new Set([...supplyReach(plain.document), powerBreaker.id]))).toBe('built');
   });
 });

@@ -269,17 +269,24 @@ function compileCircuit(document: PanelDocument, circuitId: string): { mcb: Pane
   return { mcb: localMcb, branches, holds, devices };
 }
 
+function withSupplyKind(voltage: string, kind: 'ac' | 'dc' | null | undefined): string {
+  const text = voltage.trim();
+  if (!kind) return text;
+  const token = kind === 'ac' ? 'AC' : 'DC';
+  if (new RegExp(`\\b${token}\\b`, 'i').test(text)) return text;
+  return `${text} ${token}`;
+}
+
 function supplyText(voltage: string, kind: 'ac' | 'dc' | null | undefined): string {
   if (!voltage) return 'מתח פיקוד לא הוגדר';
-  if (kind === 'ac') return `מתח פיקוד ${voltage} AC`;
-  if (kind === 'dc') return `מתח פיקוד ${voltage} DC`;
-  return `מתח פיקוד ${voltage}`;
+  return `מתח פיקוד ${withSupplyKind(voltage, kind)}`;
 }
 
 function returnText(voltage: string, kind: 'ac' | 'dc' | null | undefined): string {
   if (!voltage) return '';
-  if (kind === 'dc') return `החזרה − · ${voltage} DC`;
-  if (kind === 'ac') return `החזרה N · ${voltage} AC`;
+  const text = withSupplyKind(voltage, kind);
+  if (kind === 'dc') return `החזרה − · ${text}`;
+  if (kind === 'ac') return `החזרה N · ${text}`;
   return `החזרה · ${voltage}`;
 }
 
@@ -434,7 +441,7 @@ function drawLadder(
   const bump = (x: number) => { if (x > far) far = x; };
   marks.push({ t: 'text', x: left, y: top, text: names.join(' · '), size: 11, anchor: 'start' });
   marks.push({ t: 'text', x: left, y: top + 16, text: supplyText(voltage, kind), size: 10, anchor: 'start' });
-  if (coilVoltage) marks.push({ t: 'text', x: left, y: top + 32, text: `מתח סליל ${coilVoltage}${kind === 'ac' ? ' AC' : kind === 'dc' ? ' DC' : ''}`, size: 10, anchor: 'start' });
+  if (coilVoltage) marks.push({ t: 'text', x: left, y: top + 32, text: `מתח סליל ${withSupplyKind(coilVoltage, kind)}`, size: 10, anchor: 'start' });
   const powers = [...new Set(compiled.flatMap((item) => item.devices).filter((device) => familyOf(device) === 'mcb' && !(device.rating.description ?? '').includes('פיקוד')).map((device) => device.tag))];
   const coils = [...new Set(compiled.flatMap((item) => item.devices).filter((device) => familyOf(device) === 'contactor' || familyOf(device) === 'step').map((device) => device.tag))];
   const reference = [powers.length ? `מא״ז ${powers.join(', ')}` : null, coils.length ? `סליל ${coils.join(', ')}` : null].filter(Boolean).join(' · ');
@@ -541,11 +548,20 @@ function drawLadder(
   return { width: far - left + 24, height: bottom - top + 24 };
 }
 
-/** Page number used by the single-line cross-reference. Two circuits share one sheet. */
+function sheetWiringOpen(sheet: { connectionsDefined?: boolean; sourceNote: string }): boolean {
+  return sheet.connectionsDefined === false || sheet.sourceNote.includes('החיבורים טרם הוגדרו');
+}
+
+/** Page number used by the single-line cross-reference. Two defined circuits share one sheet. */
 export function controlSheetNumber(document: PanelDocument, circuitId: string): number {
-  const index = (activeBoard(document).sheets ?? []).findIndex((sheet) => sheet.circuitId === circuitId);
-  if (index < 0) return -1;
-  return Math.floor(index / CONTROL_CIRCUITS_PER_SHEET) + 1;
+  const sheets = activeBoard(document).sheets ?? [];
+  const defined = sheets.filter((sheet) => !sheetWiringOpen(sheet));
+  const index = defined.findIndex((sheet) => sheet.circuitId === circuitId);
+  if (index >= 0) return Math.floor(index / CONTROL_CIRCUITS_PER_SHEET) + 1;
+  if (sheets.some((sheet) => sheet.circuitId === circuitId && sheetWiringOpen(sheet))) {
+    return Math.floor(defined.length / CONTROL_CIRCUITS_PER_SHEET) + (defined.length % CONTROL_CIRCUITS_PER_SHEET === 0 ? 0 : 1) + 1;
+  }
+  return -1;
 }
 
 function sharedGroups(document: PanelDocument, circuitIds: readonly string[]): string[][] {
@@ -573,14 +589,17 @@ export function controlPages(document: PanelDocument, context?: DrawingContext):
   const width = 1191;
   const height = 842;
   const sheets = board.sheets ?? [];
+  const defined = sheets.filter((sheet) => !sheetWiringOpen(sheet));
+  const open = sheets.filter(sheetWiringOpen);
   const pages: (typeof sheets)[] = [];
-  for (let index = 0; index < sheets.length; index += CONTROL_CIRCUITS_PER_SHEET) pages.push(sheets.slice(index, index + CONTROL_CIRCUITS_PER_SHEET));
+  for (let index = 0; index < defined.length; index += CONTROL_CIRCUITS_PER_SHEET) pages.push(defined.slice(index, index + CONTROL_CIRCUITS_PER_SHEET));
   routeFaults = [];
-  if (pages.length === 0) return [];
-  return pages.map((group, pageIndex) => {
+  const total = pages.length + (open.length > 0 ? 1 : 0);
+  if (total === 0) return [];
+  const drawn = pages.map((group, pageIndex) => {
     const title = group.length === 1 ? group[0]!.title : 'סכמות פיקוד';
     const marks: DrawMark[] = [
-      ...titledSheet(document, context, title, pageIndex + 1, pages.length, 'טיוטה', width, height),
+      ...titledSheet(document, context, title, pageIndex + 1, total, 'טיוטה', width, height),
       { t: 'text', x: width - 36, y: 36, text: 'תרשים פונקציונלי. טיוטה. אינו חיווט מאומת.', size: 11, anchor: 'end' },
     ];
     let x = 56;
@@ -598,4 +617,16 @@ export function controlPages(document: PanelDocument, context?: DrawingContext):
     }
     return { width, height, marks, hits: [] };
   });
+  if (open.length === 0) return drawn;
+  const marks: DrawMark[] = [
+    ...titledSheet(document, context, 'תבניות ללא סכמת פיקוד מוגדרת', drawn.length + 1, total, 'טיוטה', width, height),
+    { t: 'text', x: width - 36, y: 36, text: 'הרכב ציוד בלבד. הקשרים לא הוגדרו, ולא הומצא חיווט.', size: 11, anchor: 'end' },
+  ];
+  open.forEach((sheet, index) => {
+    const circuit = board.circuits.find((item) => item.id === sheet.circuitId);
+    const number = circuit?.circuitNumber?.trim();
+    const label = [number, sheet.title].filter(Boolean).join(' · ');
+    marks.push({ t: 'text', x: 56, y: 78 + index * 18, text: `${label} — הרכב ציוד בלבד. הקשרים לא הוגדרו.`, size: 11, anchor: 'start' });
+  });
+  return [...drawn, { width, height, marks, hits: [] }];
 }

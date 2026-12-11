@@ -1,6 +1,6 @@
 import { composeCatalogItem, type DeviceFamily } from './catalog';
 import { applyComposition, type DraftWire, type TemplatePart } from './control-templates';
-import { activeBoard, addCircuit, addFeedLink, updateCircuit, updateDevice, type CommandResult } from './document';
+import { activeBoard, addCircuit, addFeedLink, fieldFreeModules, fieldShortage, findPlacementRail, updateCircuit, updateDevice, type CommandResult } from './document';
 import { setDeviceHost } from './layout';
 import type { CircuitKind, PanelDocument } from './types';
 
@@ -933,8 +933,10 @@ function applyOneReady(
     parts: built.parts,
     wires: built.wires,
     controlSheet: built.controlSheet,
+    connectionsDefined: built.connectionsDefined,
     cable: input.cable.trim() || null,
     railId: input.railId ?? undefined,
+    sectionId: input.sectionId,
   });
   if (!placed.ok) return placed;
   const circuit = activeBoard(placed.document).circuits.find((item) => !before.has(item.id));
@@ -957,7 +959,11 @@ function applyOneReady(
     }
   }
   const byRole = new Map(activeBoard(current).devices.filter((device) => device.circuitId === circuit.id).map((device) => [device.rating.description, device.id]));
-  const busKind = input.busId && current.sources.some((source) => source.id === input.busId) ? 'source' as const : 'device' as const;
+  const busKind = input.busId && current.sources.some((source) => source.id === input.busId)
+    ? 'source' as const
+    : input.busId && activeBoard(current).busbars.some((bar) => bar.id === input.busId)
+      ? 'busbar' as const
+      : 'device' as const;
   const controlSupply = byRole.get('מא״ז פיקוד') ?? (input.controlDeviceId && activeBoard(current).devices.some((device) => device.id === input.controlDeviceId) ? input.controlDeviceId : null);
   if (byRole.get('מא״ז פיקוד') && input.busId && input.busId !== byRole.get('מא״ז פיקוד')) {
     const linked = addFeedLink(current, { fromId: input.busId, fromKind: busKind, toDeviceId: byRole.get('מא״ז פיקוד')!, role: 'power', draft: true, note: POWER_NOTE });
@@ -986,7 +992,7 @@ function applyOneReady(
       current = linked.document;
     }
   }
-  let previous: { id: string; kind: 'source' | 'device' } | null = input.busId ? { id: input.busId, kind: busKind } : null;
+  let previous: { id: string; kind: 'source' | 'device' | 'busbar' } | null = input.busId ? { id: input.busId, kind: busKind } : null;
   for (const role of built.power) {
     const id = byRole.get(role);
     if (!id) continue;
@@ -1087,9 +1093,15 @@ export function applyReadyCircuit(
   const firstOmit = mode === 'existing' || mode === 'group' || mode === 'other';
   const first = shapeReady(specItem, input.values, firstOmit);
   const rest = shapeReady(specItem, input.values, share || firstOmit);
-  const need = readyModuleCount(first.parts) + readyModuleCount(rest.parts) * (copies - 1);
-  const free = railFreeModules(document, input.railId);
-  if (need > free) return { ok: false, document, message: `אין מספיק מקום במסילה. נדרשים ${need} מודולים ופנויים ${free}.` };
+  const widths = [
+    ...first.parts.map((part) => composeCatalogItem(part).widthModules),
+    ...Array.from({ length: copies - 1 }, () => rest.parts.map((part) => composeCatalogItem(part).widthModules)).flat(),
+  ];
+  const need = widths.reduce((sum, width) => sum + width, 0);
+  const board = activeBoard(document);
+  const free = fieldFreeModules(board, input.sectionId);
+  const blocked = widths.find((width) => !findPlacementRail(board, input.sectionId, width));
+  if (need > free || blocked != null) return { ok: false, document, message: fieldShortage(board, input.sectionId, blocked ?? need) };
   let current = document;
   let sharedId = external;
   for (let index = 0; index < copies; index += 1) {
@@ -1129,4 +1141,11 @@ export function applyReadyCircuit(
 
 export function readyModuleCount(parts: readonly TemplatePart[]): number {
   return parts.reduce((sum, item) => sum + composeCatalogItem(item).widthModules, 0);
+}
+
+/** Module width of every part, repeated for each copy. */
+export function readyPartWidths(spec: ReadyCircuit, values: Readonly<Record<string, string>>, copies: number): number[] {
+  const parts = shapeReady(spec, values, false).parts.map((part) => composeCatalogItem(part).widthModules);
+  const count = Number.isFinite(copies) ? Math.max(1, Math.min(50, Math.trunc(copies))) : 1;
+  return Array.from({ length: count }, () => parts).flat();
 }

@@ -16,6 +16,7 @@ import {
   mapSymbolPath,
   singleLinePages,
   symbolGeometry,
+  titledSheet,
   type DrawingContext,
   type DrawMark,
   type DrawnPage,
@@ -28,7 +29,7 @@ import type { ScheduleQuery } from '../domain/schedule-lists';
 import { schematicPages } from '../domain/schematic';
 import type { PanelDocument } from '../domain/types';
 
-export type PanelPdfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls';
+export type PanelPdfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door';
 
 const BLACK = rgb(0, 0, 0);
 
@@ -67,24 +68,44 @@ function pdfText(text: string): string {
   return text.replace(/[·•]/g, ' - ').replace(/[—–]/g, '-').replace(/×/g, 'x').replace(/\s+/g, ' ').trim();
 }
 
-/** Logical Hebrew, black, with Latin runs in a Latin font. Characters are not reversed. */
+interface VisualRun {
+  readonly text: string;
+  readonly kind: 'latin' | 'hebrew';
+}
+
+/** Noto draws Hebrew in logical order. Runs stay unreversed, with one space between Hebrew and Latin. */
+function visualRuns(text: string): VisualRun[] {
+  const runs: VisualRun[] = [];
+  for (const run of splitPdfTextRuns(text)) {
+    const trimmed = run.text.trim();
+    if (!trimmed) continue;
+    runs.push({ text: trimmed, kind: run.kind === 'latin' ? 'latin' : 'hebrew' });
+  }
+  return runs;
+}
+
 function drawText(paint: Paint, text: string, right: number, baseline: number, size: number) {
   const clean = pdfText(text);
   if (!clean) return;
-  const runs = splitPdfTextRuns(clean);
+  const runs = visualRuns(clean);
+  const gap = runs.length > 1 ? paint.latin.widthOfTextAtSize(' ', size) : 0;
   let cursor = right;
-  for (const run of runs) {
+  runs.forEach((run, index) => {
+    if (index > 0) cursor -= gap;
     const font = run.kind === 'latin' ? paint.latin : paint.hebrew;
     const width = font.widthOfTextAtSize(run.text, size);
     cursor -= width;
     paint.page.drawText(run.text, { x: cursor, y: baseline, size, font, color: BLACK });
-  }
+  });
 }
 
 function textWidth(paint: Paint, text: string, size: number): number {
-  return splitPdfTextRuns(pdfText(text)).reduce((sum, run) => {
+  const clean = pdfText(text);
+  const runs = visualRuns(clean);
+  const gap = runs.length > 1 ? paint.latin.widthOfTextAtSize(' ', size) : 0;
+  return runs.reduce((sum, run, index) => {
     const font = run.kind === 'latin' ? paint.latin : paint.hebrew;
-    return sum + font.widthOfTextAtSize(run.text, size);
+    return sum + font.widthOfTextAtSize(run.text, size) + (index > 0 ? gap : 0);
   }, 0);
 }
 
@@ -156,7 +177,31 @@ function pagesFor(document: PanelDocument, kind: Exclude<PanelPdfKind, 'set'>, c
     return scheduleListPages(document, context, kind, scope);
   }
   if (kind === 'circuits') return circuitPages(document, context);
+  if (kind === 'plate') {
+    const plate = platePage(document, context);
+    return plate ? [plate] : [];
+  }
+  if (kind === 'assembly') {
+    const pages = assemblyPages(document, context);
+    return pages.length > 0 ? pages : [blankDrawing(document, context, 'שרטוט הרכבה', 'אין מעטפת ארון, ולכן אין שרטוט הרכבה.')];
+  }
+  if (kind === 'door') {
+    const door = doorPage(document, context);
+    return door ? [door] : [];
+  }
   return labelPages(document, context);
+}
+
+function blankDrawing(document: PanelDocument, context: DrawingContext, title: string, message: string): DrawnPage {
+  return {
+    width: 1191,
+    height: 842,
+    marks: [
+      ...titledSheet(document, context, title, 1, 1, 'טיוטה', 1191, 842),
+      { t: 'text', x: 1100, y: 80, text: message, size: 14, anchor: 'end' },
+    ],
+    hits: [],
+  };
 }
 
 /** Vector sheets. Hebrew is stored in logical order; Latin stays in a Latin font. */

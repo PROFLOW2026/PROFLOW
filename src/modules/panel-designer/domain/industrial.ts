@@ -151,7 +151,8 @@ export function assemblyPages(document: PanelDocument, context?: DrawingContext)
   const pitch = 28;
   const usable = Math.max(pitch, bodyH - 48);
   const perPage = Math.max(1, Math.floor(usable / pitch));
-  const rails = [...board.rails].sort((a, b) => a.order - b.order);
+  const sectionOrder = new Map(board.sections.map((section) => [section.id, section.order]));
+  const rails = [...board.rails].sort((a, b) => (sectionOrder.get(a.sectionId) ?? 0) - (sectionOrder.get(b.sectionId) ?? 0) || a.order - b.order);
   const chunks: typeof rails[] = [];
   for (let index = 0; index < Math.max(rails.length, 1); index += perPage) chunks.push(rails.slice(index, index + perPage));
   return chunks.map((slice, pageIndex) => {
@@ -167,6 +168,8 @@ export function assemblyPages(document: PanelDocument, context?: DrawingContext)
     slice.forEach((rail, index) => {
       const y = originY + 36 + index * pitch;
       const railX = originX + ductMm * scale;
+      const sectionName = board.sections.find((section) => section.id === rail.sectionId)?.name ?? '';
+      marks.push({ t: 'text', x: railX - 4, y: y + 3, text: `${sectionName} ${rail.order + 1}`, size: 8, anchor: 'end' });
       const railW = modulePitchMm(rail.modules) * scale;
       const bodies = board.devices.filter((item) => item.railId === rail.id && item.layout?.host !== 'plate').map((device) => {
         const x = railX + modulePitchMm(device.moduleIndex) * scale;
@@ -193,7 +196,7 @@ export function assemblyPage(document: PanelDocument): DrawnPage | null {
 export function doorPage(document: PanelDocument, context?: DrawingContext): DrawnPage | null {
   const board = activeBoard(document);
   const envelope = board.envelope;
-  if (!envelope) return null;
+  if (!envelope || (envelope.doorDevices ?? []).length === 0) return null;
   const width = 1191;
   const height = 842;
   const scale = Math.min((width - 140) / envelope.widthMm, (height - 180) / envelope.heightMm);
@@ -214,7 +217,7 @@ export function doorPage(document: PanelDocument, context?: DrawingContext): Dra
 export function platePage(document: PanelDocument, context?: DrawingContext): DrawnPage | null {
   const board = activeBoard(document);
   const boxes = plateBoxes(board);
-  if (boxes.length === 0 && !board.envelope) return null;
+  if (boxes.length === 0) return null;
   const width = 1191;
   const height = 842;
   const envelope = board.envelope;

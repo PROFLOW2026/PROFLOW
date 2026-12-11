@@ -6,6 +6,7 @@ import type {
   PanelCircuit,
   PanelDevice,
   PanelDocument,
+  PanelRail,
   SingleLineGraph,
   SingleLineNode,
   StructuralIssue,
@@ -78,11 +79,16 @@ export function structuralIssues(document: PanelDocument): StructuralIssue[] {
       }
     }
     const outgoing = new Map<string, string[]>();
+    const buses = new Set(board.busbars.map((bar) => bar.id));
     for (const link of board.links) {
       if (link.fromKind === 'device' && link.fromId === link.toDeviceId) {
         issues.push({ code: 'self-feed', message: 'אביזר לא יכול להזין את עצמו' });
       }
-      const fromKnown = link.fromKind === 'source' ? sources.has(link.fromId) : devices.has(link.fromId);
+      const fromKnown = link.fromKind === 'source'
+        ? sources.has(link.fromId)
+        : link.fromKind === 'busbar'
+          ? buses.has(link.fromId)
+          : devices.has(link.fromId);
       if (!fromKnown || !devices.has(link.toDeviceId)) {
         issues.push({ code: 'dangling-link', message: 'קישור הזנה מצביע על פריט חסר' });
       }
@@ -182,6 +188,17 @@ export function singleLine(document: PanelDocument): SingleLineGraph {
   let changed = true;
   while (changed) {
     changed = false;
+    for (const bar of board.busbars) {
+      if (!bar.fedFromId) continue;
+      const from = depth.get(bar.fedFromId);
+      if (from == null) continue;
+      const next = from + 1;
+      const current = depth.get(bar.id);
+      if (current == null || next > current) {
+        depth.set(bar.id, next);
+        changed = true;
+      }
+    }
     for (const link of board.links) {
       const from = depth.get(link.fromId);
       if (from == null) continue;
@@ -282,22 +299,82 @@ function nextTag(board: PanelBoard): string {
   return `Q${Math.max(0, ...numbers) + 1}`;
 }
 
-function firstFreeSlot(board: PanelBoard, railId: string, width: number): number | null {
+export interface OccupiedSpan {
+  readonly railId: string;
+  readonly start: number;
+  readonly width: number;
+}
+
+function slotOnRail(board: PanelBoard, railId: string, width: number, extra: readonly OccupiedSpan[]): number | null {
   const rail = board.rails.find((item) => item.id === railId);
-  if (!rail) return null;
+  if (!rail || width <= 0) return null;
   const taken = board.devices.filter((device) => device.railId === railId && device.layout?.host !== 'plate');
-  const free = (index: number) => !taken.some((device) => rangesOverlap(index, width, device.moduleIndex, device.widthModules))
-    && !(rail.reservedRanges ?? []).some((reserve) => rangesOverlap(index, width, reserve.start, reserve.width));
+  const blocked = (index: number) => taken.some((device) => rangesOverlap(index, width, device.moduleIndex, device.widthModules))
+    || (rail.reservedRanges ?? []).some((reserve) => rangesOverlap(index, width, reserve.start, reserve.width))
+    || extra.some((span) => span.railId === railId && rangesOverlap(index, width, span.start, span.width));
   if (board.mountDirection === 'ltr') {
     for (let index = rail.modules - width; index >= 0; index -= 1) {
-      if (free(index)) return index;
+      if (!blocked(index)) return index;
     }
     return null;
   }
   for (let index = 0; index <= rail.modules - width; index += 1) {
-    if (free(index)) return index;
+    if (!blocked(index)) return index;
   }
   return null;
+}
+
+function firstFreeSlot(board: PanelBoard, railId: string, width: number): number | null {
+  return slotOnRail(board, railId, width, []);
+}
+
+/** Largest uninterrupted free run in the field, after devices, reserve, and planned spans. */
+export function largestOpenSpan(board: PanelBoard, sectionId: string | null, extra: readonly OccupiedSpan[] = []): number {
+  let best = 0;
+  for (const rail of railsInField(board, sectionId)) {
+    for (let width = rail.modules; width > best; width -= 1) {
+      if (slotOnRail(board, rail.id, width, extra) != null) {
+        best = width;
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Plans module spans the way placement does: one rail for the whole group when it fits,
+ * otherwise the next rail in the field that has a free run for each part.
+ * Returns only the new spans.
+ */
+export function planSpans(
+  board: PanelBoard,
+  sectionId: string | null,
+  widths: readonly number[],
+  extra: readonly OccupiedSpan[] = [],
+): OccupiedSpan[] | null {
+  if (widths.length === 0) return [];
+  const spans = [...extra];
+  const place = (railId: string, width: number): boolean => {
+    const index = slotOnRail(board, railId, width, spans);
+    if (index == null) return false;
+    spans.push({ railId, start: index, width });
+    return true;
+  };
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  const together = widths.length > 1
+    ? railsInField(board, sectionId).find((rail) => slotOnRail(board, rail.id, total, spans) != null)
+    : null;
+  if (together) {
+    const before = spans.length;
+    if (widths.every((width) => place(together.id, width))) return spans.slice(extra.length);
+    spans.splice(before);
+  }
+  for (const width of widths) {
+    const rail = railsInField(board, sectionId).find((item) => slotOnRail(board, item.id, width, spans) != null);
+    if (!rail || !place(rail.id, width)) return null;
+  }
+  return spans.slice(extra.length);
 }
 
 export interface PlaceInput {
@@ -305,6 +382,9 @@ export interface PlaceInput {
   readonly poles: number;
   readonly widthModules: number;
   readonly railId?: string;
+  readonly sectionId?: string | null;
+  /** Stay on railId. An automatic placement may move to the next rail in the same field. */
+  readonly lockRail?: boolean;
   readonly moduleIndex?: number;
   readonly amps?: number | null;
   readonly curve?: string | null;
@@ -315,18 +395,73 @@ export interface PlaceInput {
   readonly kiloAmps?: number | null;
 }
 
+export function railsInField(board: PanelBoard, sectionId: string | null): PanelRail[] {
+  const order = new Map(board.sections.map((section) => [section.id, section.order]));
+  const rails = sectionId ? board.rails.filter((rail) => rail.sectionId === sectionId) : [...board.rails];
+  return [...rails].sort((left, right) => (order.get(left.sectionId) ?? 0) - (order.get(right.sectionId) ?? 0) || left.order - right.order);
+}
+
+export function railFreeModulesOf(board: PanelBoard, railId: string): number {
+  const rail = board.rails.find((item) => item.id === railId);
+  if (!rail) return 0;
+  const used = board.devices.filter((device) => device.railId === rail.id && device.layout?.host !== 'plate').reduce((sum, device) => sum + device.widthModules, 0);
+  const reserved = (rail.reservedRanges ?? []).reduce((sum, item) => sum + item.width, 0);
+  return Math.max(0, rail.modules - used - reserved);
+}
+
+export function fieldFreeModules(board: PanelBoard, sectionId: string | null): number {
+  return railsInField(board, sectionId).reduce((sum, rail) => sum + railFreeModulesOf(board, rail.id), 0);
+}
+
+export function findPlacementRail(board: PanelBoard, sectionId: string | null, width: number): string | null {
+  for (const rail of railsInField(board, sectionId)) {
+    if (firstFreeSlot(board, rail.id, width) != null) return rail.id;
+  }
+  return null;
+}
+
+export function fieldShortage(board: PanelBoard, sectionId: string | null, need: number): string {
+  const section = sectionId ? board.sections.find((item) => item.id === sectionId) : null;
+  const name = section?.name ?? (board.sections.length === 1 ? board.sections[0]?.name ?? 'הלוח' : 'הלוח');
+  const free = fieldFreeModules(board, sectionId);
+  const largest = largestOpenSpan(board, sectionId);
+  if (need > largest) {
+    return `בשדה ${name} אין רצף פנוי של ${need} מודולים. הרצף הגדול הוא ${largest}. חסרים ${need - largest} מודולים ברצף.`;
+  }
+  const missing = Math.max(0, need - free);
+  return `בשדה ${name} חסרים ${missing} מודולים. פנויים ${free}, נדרשים ${need}.`;
+}
+
 export function placeDevice(document: PanelDocument, input: PlaceInput): CommandResult {
   const board = activeBoard(document);
-  const railId = input.railId ?? board.rails[0]?.id;
-  if (!railId) return { ok: false, document, message: 'אין מסילה' };
-  const moduleIndex = input.moduleIndex ?? firstFreeSlot(board, railId, input.widthModules);
-  if (moduleIndex == null) return { ok: false, document, message: 'אין מקום פנוי על המסילה' };
+  const preferred = input.railId ? board.rails.find((rail) => rail.id === input.railId) : null;
+  const sectionId = preferred?.sectionId ?? input.sectionId ?? null;
+  let railId = preferred?.id;
+  let moduleIndex = input.moduleIndex ?? null;
+  if (moduleIndex == null) {
+    if (input.lockRail && railId) {
+      moduleIndex = firstFreeSlot(board, railId, input.widthModules);
+    } else {
+      if (railId) moduleIndex = firstFreeSlot(board, railId, input.widthModules);
+      if (moduleIndex == null) {
+        const next = findPlacementRail(board, sectionId, input.widthModules);
+        if (next) {
+          railId = next;
+          moduleIndex = firstFreeSlot(board, next, input.widthModules);
+        }
+      }
+    }
+  }
+  const rail = railId ? board.rails.find((item) => item.id === railId) : null;
+  if (!rail || moduleIndex == null) {
+    return { ok: false, document, message: fieldShortage(board, sectionId, input.widthModules) };
+  }
   const device: PanelDevice = {
     id: newId('dev'),
     libraryItemId: input.libraryItemId,
     tag: input.tag ?? nextTag(board),
-    sectionId: board.sections[0]?.id ?? 'section',
-    railId,
+    sectionId: rail.sectionId,
+    railId: rail.id,
     moduleIndex,
     widthModules: input.widthModules,
     widthSource: 'estimated',
@@ -495,15 +630,28 @@ export function deleteCircuit(document: PanelDocument, circuitId: string): Comma
   const owned = board.devices.filter((device) => device.circuitId === circuitId);
   const keptIds = new Set(owned.filter((device) => device.shared === true || deviceSharedWithOthers(board, device.id, circuitId)).map((device) => device.id));
   const removedIds = new Set(owned.filter((device) => !keptIds.has(device.id)).map((device) => device.id));
+  const devices = board.devices.flatMap((device) => {
+    if (removedIds.has(device.id)) return [];
+    if (keptIds.has(device.id)) return [{ ...device, circuitId: null, shared: true }];
+    return [device];
+  });
+  const deviceIds = new Set(devices.map((device) => device.id));
+  const sources = new Set(document.sources.map((source) => source.id));
   return commitBoard(document, {
     ...board,
     circuits: board.circuits.filter((item) => item.id !== circuitId),
-    devices: board.devices.flatMap((device) => {
-      if (removedIds.has(device.id)) return [];
-      if (keptIds.has(device.id)) return [{ ...device, circuitId: null, shared: true }];
-      return [device];
+    devices,
+    rcdGroups: (board.rcdGroups ?? []).map((group) => (group.deviceId && removedIds.has(group.deviceId) ? { ...group, deviceId: null } : group)),
+    links: board.links.filter((link) => {
+      if (removedIds.has(link.toDeviceId) || removedIds.has(link.fromId)) return false;
+      const buses = new Set(board.busbars.map((bar) => bar.id));
+      const fromKnown = link.fromKind === 'source'
+        ? sources.has(link.fromId)
+        : link.fromKind === 'busbar'
+          ? buses.has(link.fromId)
+          : deviceIds.has(link.fromId);
+      return fromKnown && deviceIds.has(link.toDeviceId);
     }),
-    links: board.links.filter((link) => !removedIds.has(link.toDeviceId) && !removedIds.has(link.fromId)),
     sheets: (board.sheets ?? []).filter((sheet) => sheet.circuitId !== circuitId),
     schematic: board.schematic ? {
       ...board.schematic,
@@ -565,6 +713,12 @@ export function clearPowerFeeds(document: PanelDocument, deviceIds: readonly str
 export function supplyReach(document: PanelDocument): Set<string> {
   const board = activeBoard(document);
   const children = new Map<string, string[]>();
+  for (const bar of board.busbars) {
+    if (!bar.fedFromId) continue;
+    const list = children.get(bar.fedFromId) ?? [];
+    list.push(bar.id);
+    children.set(bar.fedFromId, list);
+  }
   for (const link of board.links) {
     if (link.role !== 'power') continue;
     const list = children.get(link.fromId) ?? [];
@@ -708,7 +862,11 @@ export function enclosureNotes(document: PanelDocument): { label: string; quanti
     if (board.rails.length > 0) {
       const modules = board.rails[0]?.modules ?? 0;
       const uniform = board.rails.every((rail) => rail.modules === modules);
-      push(prefix + (uniform ? `ארון ${board.rails.length} שורות × ${modules} מודולים` : `ארון ${board.rails.length} מסילות`));
+      const perField = Math.max(1, ...board.sections.map((section) => board.rails.filter((rail) => rail.sectionId === section.id).length));
+      const label = uniform
+        ? `ארון ${board.sections.length} שדות × ${perField} מסילות × ${modules} מודולים. מידה גיאומטרית, לא בדיקת חום או תקן.`
+        : `ארון ${board.rails.length} מסילות. מידה גיאומטרית, לא בדיקת חום או תקן.`;
+      push(prefix + label);
     }
     for (const bar of board.busbars) {
       const sized = bar.wMm != null && bar.hMm != null ? ` ${bar.wMm}×${bar.hMm} מ״מ, מידה משוערת` : '';

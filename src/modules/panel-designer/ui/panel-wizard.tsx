@@ -68,6 +68,9 @@ export function PanelScheduleWizard({
   const [mainAmps, setMainAmps] = useState('');
   const [protections, setProtections] = useState<WizardGear[]>([]);
   const [bars, setBars] = useState<string[]>([]);
+  const [extraBars, setExtraBars] = useState('');
+  const [controlName2, setControlName2] = useState('');
+  const [meters, setMeters] = useState<Array<'multimeter' | 'ct' | 'phase-lamps'>>([]);
   const [extraSources, setExtraSources] = useState('');
   const [controlName, setControlName] = useState('');
   const [controlVoltage, setControlVoltage] = useState('');
@@ -124,12 +127,18 @@ export function PanelScheduleWizard({
     }
     const structured = applyWizardStructure(next, {
       sources: [sourceName, ...extraSources.split(/\r?\n/)].map((item) => item.trim()).filter(Boolean),
-      busbars: bars,
+      busbars: [...bars, ...extraBars.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)],
       mainBreaker: mainOn ? { description: 'מפסק ראשי', family: mainFamily, poles: mainPoles, amps: mainAmps === '' ? null : Number(mainAmps) } : null,
       protections,
-      controlFeed: controlName.trim()
-        ? { description: controlName.trim(), family: 'mcb', poles: controlPoles, amps: controlAmps === '' ? null : Number(controlAmps), voltage: controlVoltage }
-        : null,
+      controlFeed: null,
+      controlFeeds: [controlName, controlName2].map((item) => item.trim()).filter(Boolean).map((description) => ({
+        description,
+        family: 'mcb' as const,
+        poles: controlPoles,
+        amps: controlAmps === '' ? null : Number(controlAmps),
+        voltage: controlVoltage,
+      })),
+      metering: meters,
       supplyVoltage,
       essentialBoard,
       subfeed: subfeedOn ? { description: 'הזנה ללוח משנה', family: 'mccb', poles: 3, amps: subfeedAmps === '' ? null : Number(subfeedAmps) } : null,
@@ -263,10 +272,14 @@ export function PanelScheduleWizard({
                 </select>
                 <input aria-label="קטבים" type="number" min={1} max={4} className="w-16 rounded border border-[var(--pf-border)] px-1" value={item.poles} onChange={(event) => setProtections((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, poles: Number(event.target.value) } : row))} />
                 <input aria-label="זרם קבוצה" className="w-20 rounded border border-[var(--pf-border)] px-1" value={item.amps ?? ''} onChange={(event) => setProtections((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, amps: event.target.value === '' ? null : Number(event.target.value) } : row))} />
+                <input aria-label="רגישות מיליאמפר" className="w-20 rounded border border-[var(--pf-border)] px-1" placeholder="mA" value={item.residualMa ?? ''} onChange={(event) => setProtections((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, residualMa: event.target.value === '' ? null : Number(event.target.value) } : row))} />
+                <input aria-label="שדה הקבוצה" className="w-24 rounded border border-[var(--pf-border)] px-1" placeholder="שדה" value={item.sectionName ?? ''} onChange={(event) => setProtections((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, sectionName: event.target.value } : row))} />
+                <input aria-label="פס מזין" className="w-24 rounded border border-[var(--pf-border)] px-1" placeholder="פס" value={item.busName ?? ''} onChange={(event) => setProtections((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, busName: event.target.value } : row))} />
                 <Button type="button" size="sm" variant="ghost" onClick={() => setProtections((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>הסרה</Button>
               </div>
             ))}
-            <Button type="button" size="sm" variant="secondary" onClick={() => setProtections((rows) => [...rows, { description: 'קבוצת הזנה', family: 'rcd', poles: 4, amps: null }])}>הוספת קבוצה</Button>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setProtections((rows) => [...rows, { description: 'קבוצת הזנה', family: 'rcd', poles: 4, amps: null, residualMa: null }])}>הוספת קבוצה</Button>
+            <p className="text-xs text-[var(--pf-text-secondary)]">שם הקבוצה הוא השם שהמעגלים ישויכו אליו. אין כאן התאמה הנדסית של מפסק המגן. 2 קטבים או 4 קטבים לפי מה שהוקלד.</p>
           </div>
           <fieldset className="flex flex-col gap-1">
             <legend>פסים</legend>
@@ -277,7 +290,17 @@ export function PanelScheduleWizard({
           <label className="flex flex-col gap-1">מקורות נוספים, שורה לכל מקור
             <textarea className="min-h-16 rounded border border-[var(--pf-border)] px-2 py-1" value={extraSources} onChange={(event) => setExtraSources(event.target.value)} placeholder="גנרטור" />
           </label>
+          <label className="flex flex-col gap-1 sm:col-span-2">פסים נוספים, שורה לכל פס
+            <textarea className="min-h-16 rounded border border-[var(--pf-border)] px-2 py-1" value={extraBars} onChange={(event) => setExtraBars(event.target.value)} placeholder="פס חלוקה א" />
+          </label>
           <label className="flex flex-col gap-1">הזנת פיקוד<input className="rounded border border-[var(--pf-border)] px-2 py-1" value={controlName} onChange={(event) => setControlName(event.target.value)} placeholder="ריק = בלי הזנת פיקוד" /></label>
+          <label className="flex flex-col gap-1">הזנת פיקוד נוספת<input className="rounded border border-[var(--pf-border)] px-2 py-1" value={controlName2} onChange={(event) => setControlName2(event.target.value)} placeholder="ריק = בלי הזנה שנייה" /></label>
+          <div className="flex flex-col gap-1 sm:col-span-2">
+            <span>ציוד מדידה וחיווי, נפרד ממעגלים יוצאים</span>
+            {([['multimeter', 'רב־מודד'], ['ct', 'שנאי זרם'], ['phase-lamps', 'חיווי']] as const).map(([id, label]) => (
+              <label key={id} className="flex items-center gap-2"><input type="checkbox" checked={meters.includes(id)} onChange={(event) => setMeters((current) => event.target.checked ? [...current, id] : current.filter((item) => item !== id))} />{label}</label>
+            ))}
+          </div>
           <label className="flex flex-col gap-1">מתח פיקוד, כטקסט<input className="rounded border border-[var(--pf-border)] px-2 py-1" value={controlVoltage} onChange={(event) => setControlVoltage(event.target.value)} /></label>
           <label className="flex flex-col gap-1">קטבי פיקוד<input type="number" min={1} max={4} className="rounded border border-[var(--pf-border)] px-2 py-1" value={controlPoles} onChange={(event) => setControlPoles(Number(event.target.value))} /></label>
           <label className="flex flex-col gap-1">זרם פיקוד<input className="rounded border border-[var(--pf-border)] px-2 py-1" value={controlAmps} onChange={(event) => setControlAmps(event.target.value)} /></label>

@@ -28,9 +28,19 @@ export function PanelBuildPreview({ document }: { document: PanelDocument }) {
     <div className="flex min-w-0 flex-col gap-2" data-testid="panel-build-preview">
       <p className="text-sm">
         נדרש {view.preview.modulesNeeded} מודולים, פנוי {view.preview.modulesFree}.
-        הצעת ארון: {view.suggestion.rows} מסילות × {view.suggestion.modules} מודולים, {view.suggestion.fields} שדות.
-        זו הצעת מקום גאומטרית, לא אימות תקן.
+        הצעת ארון: {view.suggestion.rows} מסילות בכל שדה × {view.suggestion.modules} מודולים, {view.suggestion.fields} שדות.
+        זו הצעת מקום גאומטרית, לא בדיקת חום, מרווחי בטיחות או התאמה לתקן.
       </p>
+      {view.preview.feedGaps.length > 0 ? (
+        <div className="text-xs">
+          <p>לפני הבנייה חסרים קשרי הזנה. יצירה מלאה חסומה עד השלמת השיוך או אישור מפורש.</p>
+          <ul>
+            {view.preview.feedGaps.map((gap) => (
+              <li key={`${gap.kind}:${gap.name}`}>{gap.name}: {gap.circuitNumbers.join(', ')}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {!view.built.ok ? <p className="text-sm">{view.built.message ?? 'הבנייה לא הושלמה. הלוח לא נשמר.'}</p> : null}
       <ul className="max-h-32 overflow-auto text-xs">
         {view.preview.rows.map((row) => <li key={row.circuitId}>{row.circuitNumber}: {row.message}</li>)}

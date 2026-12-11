@@ -65,6 +65,7 @@ import {
   updateDevice,
   type HistoryState,
 } from '../domain/document';
+import { incomingFeed, setIncomingFeedCable } from '../domain/feed-structure';
 import { preservePlacement, reflectDeviceRating, reflectDeviceRatings } from '../domain/schedule';
 import { candidateSymbols } from '../domain/candidate-symbols';
 import { extractedSymbols, geometryGroups, symbolStatus } from '../domain/library';
@@ -78,7 +79,7 @@ import { PanelSchematic } from './panel-schematic';
 import { DeviceFace } from './device-glyph';
 
 type View = 'front' | 'sld' | 'split' | 'circuits' | 'schedule' | 'boq' | 'labels' | 'library' | 'plate' | 'control' | 'ready';
-export type PanelExportKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls';
+export type PanelExportKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door';
 
 const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'front', label: 'חזית' },
@@ -556,6 +557,9 @@ export function PanelDesignerScreen({
               <DropdownMenuItem onSelect={() => setExportKind('sld')}>סכמה חד־קווית</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('circuits')}>טבלת מעגלים</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('controls')}>רשימת פיקודים</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('assembly')}>שרטוט הרכבה</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('plate')}>פלטת הרכבה</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('door')}>דלת הלוח</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('cables')}>רשימת כבלים</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('terminals')}>רשימת מהדקים</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('feeds')}>רשימת הזנות</DropdownMenuItem>
@@ -636,14 +640,18 @@ export function PanelDesignerScreen({
             onBlur={(event) => apply(setSupplySource(document, event.target.value))}
           />
         </label>
-        <label className="flex items-center gap-1">כבל
+        <label className="flex items-center gap-1">{incomingFeed(document, board) ? 'כבל מהמעגל' : 'כבל'}
           <input
-            aria-label="כבל הזנה"
+            aria-label={incomingFeed(document, board) ? 'כבל הזנה מהמעגל המזין' : 'כבל הזנה'}
             className="w-28 rounded border border-[var(--pf-border)] px-2 py-1"
             placeholder="סוג וחתך"
-            defaultValue={document.sources[0]?.cable ?? ''}
-            key={`${document.sources[0]?.id ?? 'none'}-${document.sources[0]?.cable ?? ''}`}
-            onBlur={(event) => apply(setSupplyCable(document, event.target.value))}
+            defaultValue={incomingFeed(document, board)?.cable ?? document.sources[0]?.cable ?? ''}
+            key={incomingFeed(document, board)
+              ? `feed-${board.fedFromCircuitId ?? ''}-${incomingFeed(document, board)?.cable ?? ''}`
+              : `${document.sources[0]?.id ?? 'none'}-${document.sources[0]?.cable ?? ''}`}
+            onBlur={(event) => apply(incomingFeed(document, board)
+              ? setIncomingFeedCable(document, board.id, event.target.value)
+              : setSupplyCable(document, event.target.value))}
           />
         </label>
         <label className="flex items-center gap-1">מתח
@@ -1270,6 +1278,9 @@ function ExportDialog({
     boq: 'כתב כמויות',
     labels: 'שילוט',
     set: 'סט תוכניות',
+    plate: 'פלטת הרכבה',
+    assembly: 'שרטוט הרכבה',
+    door: 'דלת הלוח',
   };
   return (
     <div className="fixed inset-0 flex items-start justify-center overflow-auto bg-black/40 p-4" style={{ zIndex: 90 }} data-testid="export-dialog">

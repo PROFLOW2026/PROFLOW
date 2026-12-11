@@ -43,6 +43,8 @@ export interface RailReserve {
   readonly start: number;
   readonly width: number;
   readonly note?: string | null;
+  /** Percent of the rail, when the user chose a percent. Used again after the rail grows. */
+  readonly percent?: number | null;
 }
 
 export interface PanelRail {
@@ -64,6 +66,26 @@ export interface PanelBusbar {
   readonly hMm?: number;
   readonly depthMm?: number;
   readonly estimated?: true;
+  /** Power, neutral and earth stay separate. A missing role is read from the name. */
+  readonly role?: 'power' | 'neutral' | 'earth' | null;
+  /** The supply the user assigned. Neutral and earth are not given a power feed. */
+  readonly fedFromId?: string | null;
+  readonly fedFromKind?: 'source' | 'device' | null;
+  /** Optional physical field. A bus is not a field. */
+  readonly sectionId?: string | null;
+}
+
+/** A protection group the user defined. Membership is by name or id, not an automatic match. */
+export interface RcdGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly sectionId: string | null;
+  readonly busbarId: string | null;
+  readonly deviceId: string | null;
+  readonly poles: number;
+  readonly amps: number | null;
+  readonly residualMa: number | null;
+  readonly kind: 'rcd' | 'rcbo';
 }
 
 export type QuarterTurn = 0 | 90 | 180 | 270;
@@ -191,6 +213,15 @@ export interface PanelCircuit {
   readonly sectionId?: string | null;
   readonly sourceId?: string | null;
   readonly rcdGroupKey?: string | null;
+  /** Distribution bus name from the list, resolved when a bar with that name exists. */
+  readonly busbarName?: string | null;
+  readonly busbarId?: string | null;
+  /** Shared control breaker chosen by group name. The first built circuit owns the device. */
+  readonly controlGroupKey?: string | null;
+  /** Child board this outgoing circuit feeds, when the user named one. */
+  readonly feedsBoardName?: string | null;
+  /** Supply gear, metering, or an ordinary outgoing circuit. */
+  readonly planningRole?: 'outgoing' | 'supply' | 'auxiliary' | null;
   readonly poles?: number | null;
   readonly amps?: number | null;
   readonly curve?: string | null;
@@ -214,7 +245,7 @@ export interface PanelCircuit {
 export interface FeedLink {
   readonly id: string;
   readonly fromId: string;
-  readonly fromKind: 'source' | 'device';
+  readonly fromKind: 'source' | 'device' | 'busbar';
   readonly toDeviceId: string;
   readonly role: LinkRole;
   /** A template proposal. It is not a verified terminal connection. */
@@ -243,6 +274,8 @@ export interface ControlSheetRef {
   readonly circuitId: string;
   readonly draft: true;
   readonly sourceNote: string;
+  /** False when the template is an equipment list and its wiring was not defined. */
+  readonly connectionsDefined?: boolean;
 }
 
 export interface PanelBoard {
@@ -252,6 +285,7 @@ export interface PanelBoard {
   readonly sections: readonly PanelSection[];
   readonly rails: readonly PanelRail[];
   readonly busbars: readonly PanelBusbar[];
+  readonly rcdGroups?: readonly RcdGroup[];
   readonly devices: readonly PanelDevice[];
   readonly circuits: readonly PanelCircuit[];
   readonly links: readonly FeedLink[];
@@ -260,6 +294,8 @@ export interface PanelBoard {
   readonly revision?: string | null;
   /** Explicit supply from another board in this document. Position never sets this. */
   readonly fedFromBoardId?: string | null;
+  /** Outgoing circuit on the feeding board, when the user named one. The board link alone is not enough. */
+  readonly fedFromCircuitId?: string | null;
   readonly sheets?: readonly ControlSheetRef[];
   /** Outer cabinet size. Estimated presets are not a manufacturer model. */
   readonly envelope?: BoardEnvelope | null;

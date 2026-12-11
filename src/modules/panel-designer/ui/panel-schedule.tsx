@@ -60,6 +60,7 @@ export function PanelSchedule({
   const [groupField, setGroupField] = useState<GroupField>('cable');
   const [groupValue, setGroupValue] = useState('');
   const [allowPartial, setAllowPartial] = useState(false);
+  const [allowMissingFeeds, setAllowMissingFeeds] = useState(false);
   const [reserveMode, setReserveMode] = useState<'modules' | 'percent' | 'field' | 'rail'>('modules');
   const [reserveAmount, setReserveAmount] = useState(2);
   const [exportScope, setExportScope] = useState<'project' | 'board' | 'field'>('project');
@@ -97,10 +98,12 @@ export function PanelSchedule({
       mode,
       circuitIds: checked.length > 0 ? checked : undefined,
       allowPartial,
+      allowMissingFeeds,
       enlarge,
     });
     onApply(result);
     if (!result.ok) onNotice?.(result.message ?? 'הבנייה לא נשמרה');
+    else if (result.preview.feedGaps.length > 0) onNotice?.('הציוד נוצר. קשרי הזנה שהוגדרו עדיין חסרים, והמעגלים לא מסומנים כמחוברים.');
     else onNotice?.(mode === 'rearrange' ? 'הסידור המלא הוחל' : 'עודכן לפי הרשימה');
     setPreviewMode(null);
   }
@@ -484,6 +487,19 @@ export function PanelSchedule({
             <label className="flex flex-col gap-1">יציאות<input className={inputClass} value={circuit.outletCount ?? ''} onChange={(event) => patch(circuit.id, { outletCount: event.target.value === '' ? null : Number(event.target.value) })} /></label>
             <label className="flex flex-col gap-1">עותקים<input className={inputClass} value={circuit.copies ?? ''} onChange={(event) => patch(circuit.id, { copies: event.target.value === '' ? null : Number(event.target.value) })} /></label>
             <label className="flex flex-col gap-1">קבוצת פחת<input className={inputClass} value={circuit.rcdGroupKey ?? ''} onChange={(event) => patch(circuit.id, { rcdGroupKey: event.target.value || null })} /></label>
+            <label className="flex flex-col gap-1">פס מזין<input className={inputClass} value={circuit.busbarName ?? ''} onChange={(event) => patch(circuit.id, { busbarName: event.target.value || null })} /></label>
+            <label className="flex flex-col gap-1">קבוצת פיקוד<input className={inputClass} value={circuit.controlGroupKey ?? ''} onChange={(event) => patch(circuit.id, { controlGroupKey: event.target.value || null })} /></label>
+            <label className="flex flex-col gap-1">מתח פיקוד<input className={inputClass} value={circuit.controlVoltage ?? ''} onChange={(event) => patch(circuit.id, { controlVoltage: event.target.value || null })} /></label>
+            <label className="flex flex-col gap-1">מתח סליל<input className={inputClass} value={circuit.coilVoltage ?? ''} onChange={(event) => patch(circuit.id, { coilVoltage: event.target.value || null })} /></label>
+            <label className="flex flex-col gap-1">לוח מוזן<input className={inputClass} value={circuit.feedsBoardName ?? ''} onChange={(event) => patch(circuit.id, { feedsBoardName: event.target.value || null })} /></label>
+            <label className="flex flex-col gap-1 sm:col-span-3">מאפייני תבנית<input className={inputClass} value={Object.entries(circuit.values ?? {}).map(([key, value]) => `${key}=${value}`).join(';')} onChange={(event) => {
+              const values: Record<string, string> = {};
+              for (const piece of event.target.value.split(';')) {
+                const [key, raw] = piece.split('=');
+                if (key?.trim() && raw != null) values[key.trim()] = raw.trim();
+              }
+              patch(circuit.id, { values });
+            }} placeholder="contactor=yes;start=timer" /></label>
             <label className="flex flex-col gap-1">מעגל משויך<input className={inputClass} value={circuit.linkedCircuitNumber ?? ''} onChange={(event) => patch(circuit.id, { linkedCircuitNumber: event.target.value || null })} /></label>
             <label className="flex items-center gap-2">רזרבה<input type="checkbox" checked={circuit.reserve === true} onChange={(event) => patch(circuit.id, { reserve: event.target.checked })} /></label>
             <label className="flex items-center gap-2">רשימת פיקוד<input type="checkbox" checked={circuit.listKind === 'control'} onChange={(event) => patch(circuit.id, { listKind: event.target.checked ? 'control' : 'circuit' })} /></label>
@@ -500,7 +516,19 @@ export function PanelSchedule({
           </ul>
           {preview.shared.length > 0 ? <p className="text-xs">ציוד משותף: {preview.shared.join(', ')}</p> : null}
           {preview.reserves.length > 0 ? <p className="text-xs">רזרבות מסילה: {preview.reserves.length}</p> : null}
+          {(preview.feedGaps ?? []).length > 0 ? (
+            <div className="text-xs">
+              <p>חסרים קשרי הזנה שהוגדרו. ברירת המחדל לא יוצרת לוח מלא.</p>
+              <ul>
+                {preview.feedGaps.map((gap) => (
+                  <li key={`${gap.kind}:${gap.name}`}>{gap.kind === 'rcd' ? 'קבוצת פחת' : gap.kind === 'busbar' ? 'פס חלוקה' : gap.kind === 'control' ? 'קבוצת פיקוד' : 'מקור הזנה'} {gap.name}: מעגלים {gap.circuitNumbers.join(', ')}</li>
+                ))}
+              </ul>
+              <p>אפשר להשלים את השיוך בשדות הפחת, הפס או קבוצת הפיקוד, או לאשר יצירה עם קשרים חסרים.</p>
+            </div>
+          ) : null}
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={allowPartial} onChange={(event) => setAllowPartial(event.target.checked)} />יצירה חלקית רק לשורות שנבחרו ואפשר לבנות</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={allowMissingFeeds} onChange={(event) => setAllowMissingFeeds(event.target.checked)} />יצירה גם כשקשרי הזנה שהוגדרו חסרים</label>
           <div className="mt-2 flex flex-wrap gap-1">
             <Button type="button" size="sm" onClick={() => run(previewMode ?? 'add')}>אישור</Button>
             {preview.canEnlarge ? <Button type="button" size="sm" variant="secondary" onClick={() => run(previewMode ?? 'add', true)}>הגדלת ארון ואישור</Button> : null}

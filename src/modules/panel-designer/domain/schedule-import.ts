@@ -25,7 +25,13 @@ export type ScheduleField =
   | 'linkedCircuitNumber'
   | 'listKind'
   | 'reserve'
-  | 'note';
+  | 'note'
+  | 'controlVoltage'
+  | 'coilVoltage'
+  | 'controlSupply'
+  | 'controlGroup'
+  | 'feedsBoard'
+  | 'options';
 
 export const SCHEDULE_FIELD_LABELS: Record<ScheduleField, string> = {
   circuitNumber: 'מספר מעגל',
@@ -53,6 +59,12 @@ export const SCHEDULE_FIELD_LABELS: Record<ScheduleField, string> = {
   listKind: 'סוג רשימה',
   reserve: 'רזרבה',
   note: 'הערה',
+  controlVoltage: 'מתח פיקוד',
+  coilVoltage: 'מתח סליל',
+  controlSupply: 'סוג פיקוד',
+  controlGroup: 'קבוצת פיקוד',
+  feedsBoard: 'לוח מוזן',
+  options: 'מאפייני תבנית',
 };
 
 export interface HeaderMap {
@@ -83,6 +95,12 @@ export interface ImportedScheduleRow {
   readonly listKind: ScheduleListKind;
   readonly reserve: boolean;
   readonly note: string;
+  readonly controlVoltage: string;
+  readonly coilVoltage: string;
+  readonly controlSupplyKind: 'ac' | 'dc' | null;
+  readonly controlGroup: string;
+  readonly feedsBoard: string;
+  readonly options: string;
   readonly missingKeys: readonly string[];
   readonly raw: readonly CircuitRawValue[];
   readonly origin: CircuitOrigin;
@@ -121,6 +139,12 @@ const ALIASES: Record<ScheduleField, readonly string[]> = {
   listKind: ['סוג רשימה', 'list'],
   reserve: ['רזרבה', 'reserve', 'spare'],
   note: ['הערות', 'הערה', 'notes', 'note'],
+  controlVoltage: ['מתח פיקוד', 'control voltage'],
+  coilVoltage: ['מתח סליל', 'coil'],
+  controlSupply: ['סוג פיקוד', 'ac dc'],
+  controlGroup: ['קבוצת פיקוד', 'מא״ז פיקוד', 'control group'],
+  feedsBoard: ['לוח מוזן', 'feeds board'],
+  options: ['מאפייני תבנית', 'options'],
 };
 
 function normalHeader(value: string): string {
@@ -236,6 +260,12 @@ export function parseScheduleMatrix(
       listKind,
       reserve,
       note,
+      controlVoltage: cell(line, map, 'controlVoltage'),
+      coilVoltage: cell(line, map, 'coilVoltage'),
+      controlSupplyKind: /dc/i.test(cell(line, map, 'controlSupply')) ? 'dc' : /ac/i.test(cell(line, map, 'controlSupply')) ? 'ac' : null,
+      controlGroup: cell(line, map, 'controlGroup'),
+      feedsBoard: cell(line, map, 'feedsBoard'),
+      options: cell(line, map, 'options'),
       missingKeys: missing,
       raw,
       origin,

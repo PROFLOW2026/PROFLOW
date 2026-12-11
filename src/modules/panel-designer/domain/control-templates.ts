@@ -1,5 +1,5 @@
 import { composeCatalogItem, type DeviceFamily } from './catalog';
-import { activeBoard, newId, placeDevice, structuralIssues, type CommandResult } from './document';
+import { activeBoard, findPlacementRail, newId, placeDevice, structuralIssues, type CommandResult } from './document';
 import type { CircuitKind, PanelDocument } from './types';
 export { controlPages, controlRouteFaults, linesCrossSymbols } from './control-schematic';
 
@@ -276,12 +276,18 @@ export function applyComposition(
     parts: readonly TemplatePart[];
     wires?: readonly DraftWire[];
     controlSheet?: boolean;
+    connectionsDefined?: boolean;
     cable?: string | null;
     railId?: string;
+    sectionId?: string | null;
   },
 ): CommandResult {
   const circuitId = newId('cir');
   const board = activeBoard(document);
+  const sectionId = input.sectionId ?? (input.railId ? board.rails.find((rail) => rail.id === input.railId)?.sectionId ?? null : null);
+  const total = templateModuleCount(input.parts);
+  const preferredFits = input.railId ? findPlacementRail({ ...board, rails: board.rails.filter((rail) => rail.id === input.railId) }, null, total) : null;
+  const together = preferredFits ?? findPlacementRail(board, sectionId, total);
   const sheet = input.controlSheet === false ? [] : [{
     id: newId('sheet'),
     templateId: input.id,
@@ -289,6 +295,7 @@ export function applyComposition(
     circuitId,
     draft: true as const,
     sourceNote: input.sourceNote,
+    connectionsDefined: input.connectionsDefined,
   }];
   let current: PanelDocument = {
     ...document,
@@ -300,23 +307,33 @@ export function applyComposition(
       }
       : item),
   };
-  for (const part of input.parts) {
-    const item = composeCatalogItem(part);
-    const placed = placeDevice(current, {
-      libraryItemId: item.id,
-      poles: item.poles,
-      widthModules: item.widthModules,
-      amps: item.amps,
-      curve: item.curve,
-      residualMa: item.residualMa,
-      kiloAmps: item.kiloAmps,
-      circuitId,
-      description: part.roleLabel,
-      railId: input.railId,
-    });
-    if (!placed.ok) return { ok: false, document, message: placed.message };
-    current = placed.document;
-  }
+  const placeAll = (start: PanelDocument, railId: string | undefined, lock: boolean): CommandResult => {
+    let next = start;
+    for (const part of input.parts) {
+      const item = composeCatalogItem(part);
+      const placed = placeDevice(next, {
+        libraryItemId: item.id,
+        poles: item.poles,
+        widthModules: item.widthModules,
+        amps: item.amps,
+        curve: item.curve,
+        residualMa: item.residualMa,
+        kiloAmps: item.kiloAmps,
+        circuitId,
+        description: part.roleLabel,
+        railId,
+        sectionId,
+        lockRail: lock,
+      });
+      if (!placed.ok) return placed;
+      next = placed.document;
+    }
+    return { ok: true, document: next };
+  };
+  const locked = together ? placeAll(current, together, true) : { ok: false as const, document, message: '' };
+  const placedAll = locked.ok ? locked : placeAll(current, undefined, false);
+  if (!placedAll.ok) return { ok: false, document, message: placedAll.message };
+  current = placedAll.document;
   const wired = activeBoard(current);
   const byRole = new Map(wired.devices.filter((device) => device.circuitId === circuitId).map((device) => [device.rating.description, device.id]));
   const links = (input.wires ?? []).flatMap((wire) => {

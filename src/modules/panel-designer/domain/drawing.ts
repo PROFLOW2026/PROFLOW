@@ -1,5 +1,6 @@
 import { catalogFields, familyName, familyOf, type DeviceFamily } from './catalog';
 import { activeBoard, boqLines, draftFeedDocument, enclosureNotes, singleLine, supplyReach } from './document';
+import { incomingFeed, isMainDevice, isMeterTemplate } from './feed-structure';
 import { symbolByName } from './library';
 import { CONTROL_CIRCUITS_PER_SHEET, type PanelDevice, type PanelDocument } from './types';
 
@@ -664,14 +665,15 @@ export function singleLinePages(document: PanelDocument, context: DrawingContext
   if (linkedIds.size > 0) chunks.push({ ids: linkedIds });
   if (alone.length > 0) chunks.push({ alone });
   const box = sheetBox(document);
-  const planned = chunks.map((chunk) => ('alone' in chunk ? 1 : treePageCount(document, graph, chunk.ids, box.width)));
+  const planned = chunks.map((chunk) => ('alone' in chunk ? unfedPageCount(document, chunk.alone, box, reach) : treePageCount(document, graph, chunk.ids, box.width)));
   const total = planned.reduce((sum, count) => sum + count, 0);
   const pages: DrawnPage[] = [];
   let sheet = 1;
   chunks.forEach((chunk, index) => {
     if ('alone' in chunk) {
-      pages.push(unfedGrid(document, context, chunk.alone, box, sheet, total));
-      sheet += 1;
+      const drawn = unfedPages(document, context, chunk.alone, box, sheet, total, reach);
+      pages.push(...drawn);
+      sheet += drawn.length;
       return;
     }
     const drawn = layoutTree(document, context, graph, chunk.ids, box, sheet, total, chunk.banner, draft);
@@ -690,7 +692,7 @@ function withSources(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<
   return next;
 }
 
-const COLUMN_PITCH = 78;
+const COLUMN_PITCH = 108;
 const SHEET_MARGIN = 44;
 
 function columnsPerSheet(width: number): number {
@@ -705,13 +707,19 @@ function deviceRank(document: PanelDocument, id: string): number {
   return (rail?.order ?? 0) * 10_000 + device.moduleIndex;
 }
 
+function visualFrom(document: PanelDocument, fromId: string): string {
+  const bus = activeBoard(document).busbars.find((bar) => bar.id === fromId);
+  return bus?.fedFromId || fromId;
+}
+
 function powerChildren(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>, document: PanelDocument): Map<string, string[]> {
   const children = new Map<string, string[]>();
   for (const edge of graph.edges) {
-    if (edge.role !== 'power' || !allowed.has(edge.fromId) || !allowed.has(edge.toId)) continue;
-    const list = children.get(edge.fromId) ?? [];
+    const fromId = visualFrom(document, edge.fromId);
+    if (edge.role !== 'power' || !allowed.has(fromId) || !allowed.has(edge.toId)) continue;
+    const list = children.get(fromId) ?? [];
     list.push(edge.toId);
-    children.set(edge.fromId, list);
+    children.set(fromId, list);
   }
   for (const [id, list] of children) {
     children.set(id, [...list].sort((a, b) => deviceRank(document, a) - deviceRank(document, b) || a.localeCompare(b)));
@@ -757,7 +765,7 @@ function placeTree(document: PanelDocument, graph: ReturnType<typeof singleLine>
   const roots = graph.nodes.filter((node) => {
     if (node.kind === 'source') return (children.get(node.id) ?? []).length > 0;
     if (!allowed.has(node.id)) return false;
-    return !graph.edges.some((edge) => edge.role === 'power' && edge.toId === node.id && allowed.has(edge.fromId));
+    return !graph.edges.some((edge) => edge.role === 'power' && edge.toId === node.id && allowed.has(visualFrom(document, edge.fromId)));
   });
   roots.forEach((node) => {
     if (!col.has(node.id)) walk(node.id);
@@ -780,17 +788,20 @@ interface PlannedSheet {
   readonly flow: SheetFlow;
 }
 
-function powerParent(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): Map<string, string> {
+function powerParent(document: PanelDocument, graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>): Map<string, string> {
   const parent = new Map<string, string>();
   for (const edge of graph.edges) {
-    if (edge.role !== 'power' || !allowed.has(edge.fromId) || !allowed.has(edge.toId)) continue;
-    if (!parent.has(edge.toId)) parent.set(edge.toId, edge.fromId);
+    const fromId = visualFrom(document, edge.fromId);
+    if (edge.role !== 'power' || !allowed.has(fromId) || !allowed.has(edge.toId)) continue;
+    if (!parent.has(edge.toId)) parent.set(edge.toId, fromId);
   }
   return parent;
 }
 
 function busLabel(document: PanelDocument, parentId: string, index: number): string {
   const board = activeBoard(document);
+  const group = (board.rcdGroups ?? []).find((item) => item.deviceId === parentId);
+  if (group?.name.trim()) return group.name.trim();
   const device = board.devices.find((item) => item.id === parentId);
   if (device?.tag.trim()) return device.tag.trim();
   const source = document.sources.find((item) => item.id === parentId);
@@ -816,7 +827,7 @@ function planTreeSheets(
   if (leaves.length === 0) return [];
   const perPage = columnsPerSheet(width);
   const pageCount = Math.max(1, Math.ceil(Math.max(leaves.length, 1) / perPage));
-  const parentOf = powerParent(graph, allowed);
+  const parentOf = powerParent(document, graph, allowed);
   const labels = new Map<string, string>();
   let busIndex = 0;
   for (const leaf of leaves) {
@@ -1020,13 +1031,17 @@ function drawSldPage(
   flow: SheetFlow = { continuations: [], outgoing: [], feedNotes: [], upfeeds: [], downfeeds: [] },
 ): DrawnPage {
   const board = activeBoard(document);
-  const graph = singleLine(document);
   const pageWidth = box.width;
   const pageHeight = box.height;
+  const stored = singleLine(document);
+  const graph = {
+    ...stored,
+    edges: stored.edges.map((edge) => ({ ...edge, fromId: visualFrom(document, edge.fromId) })),
+  };
   const linkedDraft = board.links.some((link) => link.role === 'power' && link.draft === true && ids.has(link.toDeviceId) && (
-    ids.has(link.fromId) || link.fromKind === 'source' || flow.continuations.some((item) => item.parentId === link.fromId)
+    ids.has(link.fromId) || ids.has(visualFrom(document, link.fromId)) || link.fromKind === 'source' || link.fromKind === 'busbar' || flow.continuations.some((item) => item.parentId === link.fromId)
   ));
-  const dashed = (fromId: string, toId: string) => draft || board.links.some((link) => link.role === 'power' && link.draft === true && link.fromId === fromId && link.toDeviceId === toId);
+  const dashed = (fromId: string, toId: string) => draft || board.links.some((link) => link.role === 'power' && link.draft === true && link.toDeviceId === toId && (link.fromId === fromId || visualFrom(document, link.fromId) === fromId));
   const symW = 28;
   const symH = 34;
   const frameLeft = 36;
@@ -1067,11 +1082,27 @@ function drawSldPage(
     const body = node.kind === 'source' ? 16 : symH;
     topY.set(node.id, Math.max(frameTop, BUS_Y - 14 - body - above));
   }
+  const sourceNode = nodes.find((node) => node.kind === 'source');
+  const fedBySource = sourceNode
+    ? graph.edges.find((edge) => edge.role === 'power' && edge.fromId === sourceNode.id)?.toId
+    : undefined;
+  if (sourceNode && fedBySource && topY.has(fedBySource)) {
+    const sourceTop = topY.get(sourceNode.id) ?? frameTop;
+    const fedTop = topY.get(fedBySource) ?? frameTop;
+    const sourceBody = 16;
+    const gap = 10;
+    if (sourceTop + sourceBody + gap > fedTop) {
+      const lifted = Math.max(22, Math.min(sourceTop, fedTop - sourceBody - gap));
+      topY.set(sourceNode.id, lifted);
+      const clearTop = lifted + sourceBody + gap;
+      if (fedTop < clearTop) topY.set(fedBySource, clearTop);
+    }
+  }
   const marks: DrawMark[] = [...sheetFrame(pageWidth, pageHeight, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets, draft || linkedDraft ? 'טיוטה' : null))];
   marks.push({ t: 'line', x1: frameLeft, y1: frameTop, x2: frameRight, y2: frameTop, sw: 0 });
   const inkText = (x: number, y: number, text: string, size: number, anchor: 'start' | 'middle' | 'end') => {
     const clean = text.trim();
-    if (!clean || y > frameBottom || y < frameTop - 4) return;
+    if (!clean || y > frameBottom || y < 22) return;
     const width = Math.max(8, clean.length * size * 0.62);
     let nextX = x;
     let nextAnchor = anchor;
@@ -1111,6 +1142,7 @@ function drawSldPage(
   });
   const hits: SheetHit[] = [];
   const anchor = new Map<string, { top: DrawPoint; bottom: DrawPoint }>();
+  const symbolBounds = new Map<string, { right: number; bottom: number }>();
   const sectionNameOf = (id: string) => {
     const owner = board.devices.find((item) => item.id === id);
     return board.sections.find((item) => item.id === owner?.sectionId)?.name ?? null;
@@ -1118,7 +1150,8 @@ function drawSldPage(
   const kidsOf = new Map<string, string[]>();
   for (const node of nodes) {
     if (!leafNode(node.id)) continue;
-    const parent = board.links.find((link) => link.role === 'power' && link.toDeviceId === node.id)?.fromId;
+    const rawParent = board.links.find((link) => link.role === 'power' && link.toDeviceId === node.id)?.fromId;
+    const parent = rawParent ? visualFrom(document, rawParent) : undefined;
     if (!parent) continue;
     const list = kidsOf.get(parent) ?? [];
     list.push(node.id);
@@ -1160,9 +1193,20 @@ function drawSldPage(
     const labelNode = graph.nodes.find((item) => item.id === node.id);
     if (node.kind === 'source' || !device) {
       const source = document.sources.find((item) => item.id === node.id);
-      const name = labelNode?.tag ?? source?.name ?? '';
-      if (source?.cable?.trim()) inkText(cx + 8, y + 8, source.cable.trim(), 9, 'start');
-      inkText(cx - 8, y + 8, name, 10, 'end');
+      const incoming = incomingFeed(document, board);
+      const fedName = incoming
+        ? [incoming.boardName, incoming.circuitNumber ? `מעגל ${incoming.circuitNumber}` : null].filter(Boolean).join(', ')
+        : '';
+      const name = fedName || labelNode?.tag || source?.name || '';
+      const cableText = incoming ? (incoming.cable ?? '') : (source?.cable?.trim() ?? '');
+      if (y < frameTop) {
+        if (name) inkText(cx - 18, y + 8, name, 9, 'end');
+        if (cableText) inkText(cx + 18, y + 8, cableText, 9, 'start');
+      } else {
+        [name, cableText].filter(Boolean).forEach((line, index) => {
+          inkText(cx + 16, y + index * 11, line, 9, 'start');
+        });
+      }
       marks.push({ t: 'line', x1: cx, y1: y, x2: cx, y2: y + 16, sw: 1.6, dash: draft || linkedDraft });
       marks.push({ t: 'line', x1: cx - 14, y1: y + 16, x2: cx + 14, y2: y + 16, sw: 2.2 });
       hits.push({ id: node.id, x: cx - 16, y, w: 32, h: 22 });
@@ -1258,7 +1302,8 @@ function drawSldPage(
         if (document.showCircuitLabels !== false && circuit.description?.trim() && !draftDisclaimer(circuit.description) && circuit.description.trim() !== circuit.name?.trim()) {
           lines.push(...wrapLabel(circuit.description, 14));
         }
-        if (circuit.cable?.trim()) lines.push(circuit.cable.trim());
+        if (circuit.cable?.trim()) lines.push(...wrapLabel(circuit.cable.trim(), 18));
+        if (circuit.feedsBoardName?.trim()) lines.push(`אל ${circuit.feedsBoardName.trim()}`);
         if (document.showPhases && circuit.phase) lines.push(phaseText(circuit.phase));
         const parentLink = board.links.find((link) => link.role === 'power' && link.toDeviceId === device.id);
         const grouped = parentLink ? busGroups.has(parentLink.fromId) : false;
@@ -1352,9 +1397,9 @@ function drawSldPage(
       });
     }
     hits.push({ id: node.id, x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h });
+    symbolBounds.set(node.id, { right: symbolBox.x + symbolBox.w, bottom: symbolBox.y + symbolBox.h });
   }
-  const hasMain = board.devices.some((device) => ids.has(device.id) && familyOf(device) === 'main');
-  const sourceNode = nodes.find((node) => node.kind === 'source');
+  const hasMain = board.devices.some((device) => ids.has(device.id) && isMainDevice(device));
   if (sourceNode && !hasMain) {
     const from = anchor.get(sourceNode.id);
     if (from) inkText(from.bottom.x + 18, from.bottom.y, 'אין מפסק ראשי', 9, 'start');
@@ -1380,9 +1425,15 @@ function drawSldPage(
         marks.push({ t: 'line', x1: span.left, y1: yBus, x2: span.right, y2: yBus, sw: 2.4, dash: dropDash });
         const feederDevice = board.devices.find((item) => item.id === edge.fromId);
         const feederSource = document.sources.find((item) => item.id === edge.fromId);
-        const busName = feederDevice?.tag.trim() || feederSource?.name.trim() || 'חלוקה';
+        const namedBuses = [...new Set(leafKids.flatMap((id) => {
+          const link = board.links.find((item) => item.role === 'power' && item.toDeviceId === id && item.fromKind === 'busbar');
+          const bus = link ? board.busbars.find((bar) => bar.id === link.fromId) : null;
+          return bus ? [bus.name] : [];
+        }))];
+        const busName = namedBuses.length === 1 ? namedBuses[0]! : (feederDevice?.tag.trim() || feederSource?.name.trim() || 'חלוקה');
         const group = oneSection(leafKids);
-        inkText(span.outgoing && !span.incoming ? span.left : span.right, yBus - 8, group ? `פס ${busName} · ${group}` : `פס ${busName}`, 8, span.outgoing && !span.incoming ? 'start' : 'end');
+        const busCaption = namedBuses.length === 1 ? busName : `פס ${busName}`;
+        inkText(span.outgoing && !span.incoming ? span.left : span.right, yBus - 8, group ? `${busCaption} · ${group}` : busCaption, 8, span.outgoing && !span.incoming ? 'start' : 'end');
         markContinuation(edge.fromId, span.left, span.right, yBus);
         busDrawn.add(edge.fromId);
       }
@@ -1417,14 +1468,23 @@ function drawSldPage(
       marks.push({ t: 'line', x1: point.top.x, y1: yBus, x2: point.top.x, y2: point.top.y, sw: 1.15, dash: dropDash });
     }
   }
+  const downByPoint = new Map<string, SheetFlow['downfeeds'][number][]>();
   for (const feed of flow.downfeeds) {
-    const point = anchor.get(feed.fromId);
+    const list = downByPoint.get(feed.fromId) ?? [];
+    list.push(feed);
+    downByPoint.set(feed.fromId, list);
+  }
+  for (const [fromId, feeds] of downByPoint) {
+    const point = anchor.get(fromId);
     if (!point) continue;
+    const bounds = symbolBounds.get(fromId);
+    const textX = Math.max(point.bottom.x + 28, (bounds?.right ?? point.bottom.x) + 16);
+    const firstY = Math.max(point.bottom.y + 16, (bounds?.bottom ?? point.bottom.y) + 14);
     marks.push({ t: 'circle', cx: point.bottom.x, cy: point.bottom.y, r: 2.2, fill: INK, stroke: INK, sw: 0.6 });
-    const leftRoom = point.bottom.x - 22 >= frameLeft + 4;
-    const stubX = leftRoom ? point.bottom.x - 18 : point.bottom.x + 18;
-    marks.push({ t: 'line', x1: point.bottom.x, y1: point.bottom.y, x2: stubX, y2: point.bottom.y, sw: 1.2 });
-    inkText(leftRoom ? point.bottom.x - 22 : point.bottom.x + 22, point.bottom.y + 11, `הזנה ${feed.toLabel} בגיליון ${feed.toSheet}`, 8, leftRoom ? 'end' : 'start');
+    marks.push({ t: 'line', x1: point.bottom.x, y1: point.bottom.y, x2: textX - 16, y2: firstY - 12, sw: 1.1 });
+    feeds.forEach((feed, index) => {
+      inkText(textX, firstY + index * 12, `הזנה ${feed.toLabel} בגיליון ${feed.toSheet}`, 8, 'start');
+    });
   }
   for (const feed of flow.upfeeds) {
     const point = anchor.get(feed.deviceId);
@@ -1437,62 +1497,171 @@ function drawSldPage(
   const fedBoards = document.boards.filter((item) => item.fedFromBoardId === board.id);
   const host = nodes.find((node) => {
     const device = board.devices.find((item) => item.id === node.id);
-    return device != null && familyOf(device) === 'main';
+    return device != null && isMainDevice(device);
   }) ?? sourceNode;
   const hostPoint = host ? anchor.get(host.id) : undefined;
   fedBoards.forEach((child, index) => {
-    const text = `הזנה אל ${child.name}`;
-    if (!hostPoint) return;
-    const y = hostPoint.bottom.y + 8 + index * 12;
-    marks.push({ t: 'line', x1: hostPoint.bottom.x, y1: hostPoint.bottom.y, x2: hostPoint.bottom.x + 18, y2: y, sw: 1.1, dash: draft });
-    inkText(hostPoint.bottom.x + 22, y, text, 9, 'start');
+    const circuit = board.circuits.find((item) => item.id === child.fedFromCircuitId);
+    const outlet = circuit
+      ? board.devices.find((item) => item.circuitId === circuit.id && !CONTROL_ACCESSORY.has(familyOf(item)))
+      : null;
+    const point = (outlet ? anchor.get(outlet.id) : undefined) ?? hostPoint;
+    const number = circuit?.circuitNumber?.trim();
+    const text = number ? `יציאה אל ${child.name}, מעגל ${number}` : `יציאה אל ${child.name}`;
+    if (!point) return;
+    const y = point.bottom.y + 8 + index * 12;
+    marks.push({ t: 'line', x1: point.bottom.x, y1: point.bottom.y, x2: point.bottom.x + 18, y2: y, sw: 1.1, dash: draft });
+    inkText(point.bottom.x + 22, y, text, 9, 'start');
   });
   return { width: pageWidth, height: pageHeight, marks, hits };
 }
-function unfedGrid(
+interface UnfedCard {
+  readonly kind: 'כוח' | 'פיקוד' | 'מהדק' | 'נלווה';
+  readonly lines: readonly string[];
+  readonly devices: readonly PanelDevice[];
+}
+
+function unfedKind(document: PanelDocument, device: PanelDevice): UnfedCard['kind'] {
+  const family = familyOf(device);
+  if (family === 'terminal') return 'מהדק';
+  if (CONTROL_ACCESSORY.has(family)) return 'פיקוד';
+  const circuit = activeBoard(document).circuits.find((item) => item.id === device.circuitId);
+  if (circuit?.planningRole === 'auxiliary' || isMeterTemplate(circuit?.templateId)) return 'נלווה';
+  return 'כוח';
+}
+
+function unfedCards(document: PanelDocument, devices: readonly PanelDevice[], reach: ReadonlySet<string>): UnfedCard[] {
+  const board = activeBoard(document);
+  const byCircuit = new Map<string, PanelDevice[]>();
+  const loose: PanelDevice[] = [];
+  for (const device of devices) {
+    if (!device.circuitId) {
+      loose.push(device);
+      continue;
+    }
+    const list = byCircuit.get(device.circuitId) ?? [];
+    list.push(device);
+    byCircuit.set(device.circuitId, list);
+  }
+  const cards: UnfedCard[] = [];
+  const pushGroup = (items: readonly PanelDevice[], circuitId: string | null) => {
+    const circuit = circuitId ? board.circuits.find((item) => item.id === circuitId) : null;
+    const buckets = new Map<UnfedCard['kind'], PanelDevice[]>();
+    for (const device of items) {
+      const kind = unfedKind(document, device);
+      const list = buckets.get(kind) ?? [];
+      list.push(device);
+      buckets.set(kind, list);
+    }
+    const alreadyFed = Boolean(circuit && board.devices.some((device) => device.circuitId === circuit.id && reach.has(device.id)));
+    let cableLeft = alreadyFed ? '' : (circuit?.cable?.trim() ?? '');
+    for (const kind of ['כוח', 'פיקוד', 'מהדק', 'נלווה'] as const) {
+      const group = buckets.get(kind);
+      if (!group || group.length === 0) continue;
+      const lines = [
+        circuit ? [circuit.circuitNumber?.trim(), circuit.name].filter(Boolean).join(' ') : '',
+        kind,
+        ...group.map((device) => [device.tag, familyName(familyOf(device)), device.rating.amps != null ? `${device.rating.amps}A` : ''].filter(Boolean).join(' ')),
+      ].filter(Boolean);
+      if (cableLeft) {
+        lines.push(cableLeft);
+        cableLeft = '';
+      }
+      cards.push({ kind, lines, devices: group });
+    }
+  };
+  for (const [circuitId, items] of byCircuit) pushGroup(items, circuitId);
+  for (const device of loose) pushGroup([device], null);
+  return cards;
+}
+
+function unfedCardHeight(card: UnfedCard): number {
+  return 16 + card.devices.length * 70 + card.lines.length * 12 + 14;
+}
+
+function packUnfed(document: PanelDocument, devices: readonly PanelDevice[], box: { width: number; height: number }, reach: ReadonlySet<string>): UnfedCard[][] {
+  const cards = unfedCards(document, devices, reach);
+  const columns = 6;
+  const bottom = box.height - 132;
+  const pages: UnfedCard[][] = [];
+  let page: UnfedCard[] = [];
+  let row: UnfedCard[] = [];
+  let y = 70;
+  const flushRow = () => {
+    if (row.length === 0) return;
+    y += Math.max(...row.map(unfedCardHeight));
+    page.push(...row);
+    row = [];
+  };
+  for (const card of cards) {
+    const nextRow = [...row, card];
+    const height = Math.max(...nextRow.map(unfedCardHeight));
+    if (row.length > 0 && (row.length >= columns || y + height > bottom)) flushRow();
+    if (page.length > 0 && y + unfedCardHeight(card) > bottom) {
+      pages.push(page);
+      page = [];
+      y = 70;
+    }
+    row.push(card);
+  }
+  flushRow();
+  if (page.length > 0) pages.push(page);
+  return pages.length > 0 ? pages : [[]];
+}
+
+function unfedPageCount(document: PanelDocument, devices: readonly PanelDevice[], box: { width: number; height: number }, reach: ReadonlySet<string>): number {
+  return Math.max(1, packUnfed(document, devices, box, reach).length);
+}
+
+function paintUnfedSymbol(marks: DrawMark[], device: PanelDevice, sym: { x: number; y: number; w: number; h: number }): void {
+  const family = familyOf(device);
+  const name = symbolNameFor(family, device.poles);
+  const geom = name ? symbolGeometry(name) : null;
+  if (family === 'contactor') drawPowerContactor(marks, sym);
+  else if (genericSymbolLabel(family) || family === 'terminal') drawIdentifiedSymbol(marks, family, sym, deviceCaption(family, device));
+  else if (!geom || !name) marks.push({ t: 'gap', x: sym.x, y: sym.y, w: sym.w, h: sym.h, text: 'סמל חסר' });
+  else {
+    marks.push({ t: 'symbol', name, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
+    if (family === 'relay' || family === 'step' || family === 'timer') {
+      marks.push({ t: 'text', x: sym.x + sym.w / 2, y: sym.y + sym.h - 1, text: deviceCaption(family, device), size: 6, anchor: 'middle' });
+    }
+  }
+}
+
+function unfedPages(
   document: PanelDocument,
   context: DrawingContext,
   devices: readonly PanelDevice[],
   box: { width: number; height: number },
-  sheet: number,
+  sheetStart: number,
   sheets: number,
-): DrawnPage {
-  const board = activeBoard(document);
-  const marks: DrawMark[] = [...sheetFrame(box.width, box.height, metaOf(document, context, 'אביזרים ללא הזנה', sheet, sheets))];
-  const hits: SheetHit[] = [];
-  const cols = Math.max(1, Math.min(8, devices.length));
-  const colW = Math.min(120, (box.width - 80) / cols);
-  devices.forEach((device, index) => {
-    const column = index % cols;
-    const row = Math.floor(index / cols);
-    const x = 50 + column * colW;
-    const y = 78 + row * 130;
-    const family = familyOf(device);
-    const name = symbolNameFor(family, device.poles);
-    const geom = name ? symbolGeometry(name) : null;
-    const sym = { x, y, w: Math.min(48, colW * 0.5), h: 64 };
-    if (family === 'contactor') {
-      drawPowerContactor(marks, sym);
-    } else if (genericSymbolLabel(family) || family === 'terminal') {
-      drawIdentifiedSymbol(marks, family, sym, deviceCaption(family, device));
-    } else if (!geom || !name) marks.push({ t: 'gap', x: sym.x, y: sym.y, w: sym.w, h: sym.h, text: 'סמל חסר' });
-    else {
-      marks.push({ t: 'symbol', name, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
-      if (family === 'relay' || family === 'step' || family === 'timer') {
-        marks.push({ t: 'text', x: sym.x + sym.w / 2, y: sym.y + sym.h - 1, text: deviceCaption(family, device), size: 6, anchor: 'middle' });
-      }
+  reach: ReadonlySet<string>,
+): DrawnPage[] {
+  const columns = 6;
+  const colW = (box.width - 72) / columns;
+  return packUnfed(document, devices, box, reach).map((cards, pageIndex) => {
+    const marks: DrawMark[] = [...sheetFrame(box.width, box.height, metaOf(document, context, 'אביזרים ללא הזנה', sheetStart + pageIndex, sheets))];
+    const hits: SheetHit[] = [];
+    let y = 70;
+    for (let index = 0; index < cards.length; index += columns) {
+      const row = cards.slice(index, index + columns);
+      const height = Math.max(...row.map(unfedCardHeight));
+      row.forEach((card, column) => {
+        const x = 40 + column * colW;
+        card.devices.forEach((device, deviceIndex) => {
+          const sym = { x: x + 8, y: y + deviceIndex * 70, w: 48, h: 64 };
+          paintUnfedSymbol(marks, device, sym);
+          hits.push({ id: device.id, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
+        });
+        const textY = y + card.devices.length * 70 + 4;
+        card.lines.forEach((line, lineIndex) => {
+          marks.push({ t: 'text', x: x + colW / 2, y: textY + lineIndex * 12, text: line, size: 8, anchor: 'middle' });
+        });
+      });
+      y += height;
     }
-    const circuit = board.circuits.find((item) => item.id === device.circuitId);
-    const rating = [device.tag, `${device.poles}P`, device.rating.curve, device.rating.amps != null ? `${device.rating.amps}A` : null, device.rating.residualMa != null ? `${device.rating.residualMa}mA` : null].filter(Boolean).join(' ');
-    const lines = [familyName(family), rating];
-    if (document.showCircuitLabels !== false && circuit?.name) lines.push(circuit.name);
-    if (circuit?.cable?.trim()) lines.push(circuit.cable.trim());
-    lines.forEach((line, lineIndex) => {
-      marks.push({ t: 'text', x: x + colW / 2, y: y + 78 + lineIndex * 13, text: line, size: 10, anchor: 'middle' });
-    });
-    hits.push({ id: device.id, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
+    return { width: box.width, height: box.height, marks, hits };
   });
-  return { width: box.width, height: box.height, marks, hits };
 }
 
 function blankPage(document: PanelDocument, context: DrawingContext, title: string, message: string): DrawnPage {
@@ -1526,7 +1695,8 @@ export function openRuns(start: number, end: number, blocked: readonly (readonly
 export function frontPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
   const board = activeBoard(document);
   const box = sheetBox(document);
-  const rails = [...board.rails].sort((a, b) => a.order - b.order);
+  const sectionOrder = new Map(board.sections.map((section) => [section.id, section.order]));
+  const rails = [...board.rails].sort((a, b) => (sectionOrder.get(a.sectionId) ?? 0) - (sectionOrder.get(b.sectionId) ?? 0) || a.order - b.order);
   if (rails.length === 0) {
     const marks: DrawMark[] = [...sheetFrame(box.width, box.height, metaOf(document, context, 'חזית לוח', 1, 1))];
     marks.push({ t: 'text', x: box.width - 40, y: 80, text: 'הלוח ריק.', size: 16, anchor: 'end' });
@@ -1565,7 +1735,8 @@ export function frontPages(document: PanelDocument, context: DrawingContext): Dr
       marks.push({ t: 'line', x1: from, y1: railY + railH / 2 - 2, x2: to, y2: railY + railH / 2 - 2, sw: 1.4 });
       marks.push({ t: 'line', x1: from, y1: railY + railH / 2 + 2, x2: to, y2: railY + railH / 2 + 2, sw: 1.4 });
     }
-    marks.push({ t: 'text', x: railX + rail.modules * moduleW - 4, y: railY - 4, text: `מסילה ${pageIndex * rowsPerPage + railIndex + 1}`, size: 9, anchor: 'end' });
+    const sectionName = board.sections.find((section) => section.id === rail.sectionId)?.name ?? '';
+    marks.push({ t: 'text', x: railX + rail.modules * moduleW - 4, y: railY - 4, text: `${sectionName} · מסילה ${rail.order + 1}`, size: 9, anchor: 'end' });
     const occupied = new Set<number>();
     for (const device of board.devices.filter((item) => item.railId === rail.id && item.layout?.host !== 'plate')) {
       for (let slot = 0; slot < device.widthModules; slot += 1) occupied.add(device.moduleIndex + slot);
@@ -1805,7 +1976,7 @@ function tablePages(
         cursor = right;
         row.cells.forEach((cell, cellIndex) => {
           const text = cell[line];
-          if (text) marks.push({ t: 'text', x: cursor, y, text, size, anchor: 'end' });
+          if (text) marks.push({ t: 'text', x: cursor - 6, y, text, size, anchor: 'end' });
           cursor -= columns[cellIndex]?.width ?? 40;
         });
         y += line === row.lines - 1 ? 0 : lineH;

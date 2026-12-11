@@ -19,7 +19,7 @@ import { scheduleListPages } from './schedule-pages';
 import type { ScheduleQuery } from './schedule-lists';
 import type { PanelDocument } from './types';
 
-export type PanelDxfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls';
+export type PanelDxfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door';
 
 interface Xy {
   readonly x: number;
@@ -174,6 +174,15 @@ function pagesFor(document: PanelDocument, kind: Exclude<PanelDxfKind, 'set'>, c
     return scheduleListPages(document, context, kind, scope);
   }
   if (kind === 'circuits') return circuitPages(document, context);
+  if (kind === 'plate') {
+    const plate = platePage(document, context);
+    return plate ? [plate] : [];
+  }
+  if (kind === 'assembly') return assemblyPages(document, context);
+  if (kind === 'door') {
+    const door = doorPage(document, context);
+    return door ? [door] : [];
+  }
   return labelPages(document, context);
 }
 

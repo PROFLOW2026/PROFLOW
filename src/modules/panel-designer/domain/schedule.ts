@@ -1,16 +1,21 @@
-import { resizeCabinet } from './cabinet';
-import { applyReadyCircuit, railFreeModules, readyCircuits, readyModuleCount, shapeReady } from './circuit-library';
+import { shiftedReserve } from './cabinet';
+import { applyReadyCircuit, railFreeModules, readyCircuits, readyPartWidths } from './circuit-library';
 import {
   activeBoard,
   addCircuit,
   discardCircuitRecord,
   deleteDevice,
+  fieldFreeModules,
+  largestOpenSpan,
   newId,
+  planSpans,
   structuralIssues,
   updateCircuit,
   updateDevice,
   type CommandResult,
+  type OccupiedSpan,
 } from './document';
+import { assignNamedBoardFeeds, collectFeedGaps, connectDefinedSupply, feedGapPrefix, isFeedGapKey, isMeterTemplate, sharedControlDeviceId, supplyParentFor, type FeedGap } from './feed-structure';
 import { addEmptyBoard, renameActiveBoard, selectBoard, setBoardFeed } from './multi-board';
 import type { ImportedScheduleRow } from './schedule-import';
 import type { PanelBoard, PanelCircuit, PanelDevice, PanelDocument } from './types';
@@ -20,7 +25,7 @@ export type ScheduleBuildMode = 'initial' | 'add' | 'metadata' | 'compose' | 're
 export interface BuildRowReport {
   readonly circuitId: string;
   readonly circuitNumber: string;
-  readonly status: 'ready' | 'missing' | 'no-template' | 'no-space' | 'reserve' | 'exists' | 'control';
+  readonly status: 'ready' | 'missing' | 'no-template' | 'no-space' | 'reserve' | 'exists' | 'control' | 'feed-gap';
   readonly message: string;
   readonly modules: number;
 }
@@ -35,6 +40,10 @@ export interface BuildPreview {
   readonly reserves: readonly string[];
   readonly canEnlarge: boolean;
   readonly blocked: boolean;
+  /** Geometric capacity only. It is not a thermal or standards check. */
+  readonly capacityNote?: string;
+  /** User-named feed links that are not on the board. A full build stays blocked until they are completed or explicitly allowed. */
+  readonly feedGaps: readonly FeedGap[];
 }
 
 export function circuitDisplayNumber(circuit: PanelCircuit, index: number): string {
@@ -136,15 +145,35 @@ export function rowsFromImport(document: PanelDocument, rows: readonly ImportedS
       missingKeys: row.missingKeys,
       raw: row.raw,
       origin: row.origin,
-      values: {
-        ...(row.amps != null ? { amps: String(row.amps) } : {}),
-        ...(row.poles != null ? { poles: String(row.poles) } : {}),
-        ...(row.curve ? { curve: row.curve } : {}),
-      },
+      busbarName: row.busName.trim() || null,
+      controlGroupKey: row.controlGroup.trim() || null,
+      controlVoltage: row.controlVoltage.trim() || null,
+      coilVoltage: row.coilVoltage.trim() || null,
+      controlSupplyKind: row.controlSupplyKind || null,
+      feedsBoardName: row.feedsBoard.trim() || null,
+      planningRole: isMeterTemplate(resolveTemplateId(row.templateId)) ? 'auxiliary' : 'outgoing',
+      values: templateValues(row),
     });
     if (added.ok) current = added.document;
   });
   return { ok: true, document: current };
+}
+
+function templateValues(row: ImportedScheduleRow): Record<string, string> {
+  const values: Record<string, string> = {};
+  if (row.amps != null) values.amps = String(row.amps);
+  if (row.poles != null) values.poles = String(row.poles);
+  if (row.curve) values.curve = row.curve;
+  if (row.kiloAmps != null) values.ka = String(row.kiloAmps);
+  if (row.phase === 'L1L2L3') values.phase = '3';
+  if (row.phase === 'L1' || row.phase === 'L2' || row.phase === 'L3') values.phase = '1';
+  for (const piece of row.options.split(/[;\n]/)) {
+    const [key, raw] = piece.split('=');
+    const name = key?.trim();
+    if (!name || raw == null) continue;
+    values[name] = raw.trim();
+  }
+  return values;
 }
 
 function resolveTemplateId(value: string | null): string | null {
@@ -218,37 +247,62 @@ export function reflectDeviceRatings(
   return { ok: true, document: current };
 }
 
-function reportFor(document: PanelDocument, circuit: PanelCircuit): BuildRowReport {
+function reportFor(document: PanelDocument, circuit: PanelCircuit, claimed: readonly OccupiedSpan[] = []): { row: BuildRowReport; spans: OccupiedSpan[] } {
   const number = circuitDisplayNumber(circuit, activeBoard(document).circuits.indexOf(circuit));
-  if (circuit.reserve) return { circuitId: circuit.id, circuitNumber: number, status: 'reserve', message: 'רזרבה בלי ציוד', modules: 0 };
-  if (circuit.listKind === 'control' && !circuit.templateId) return { circuitId: circuit.id, circuitNumber: number, status: 'control', message: 'שורת פיקוד בלי תבנית ציוד', modules: 0 };
-  if (!circuit.templateId) return { circuitId: circuit.id, circuitNumber: number, status: 'no-template', message: 'אין תבנית, הציוד לא נבנה', modules: 0 };
+  const plain = (status: BuildRowReport['status'], message: string, modules = 0): { row: BuildRowReport; spans: OccupiedSpan[] } => ({
+    row: { circuitId: circuit.id, circuitNumber: number, status, message, modules },
+    spans: [],
+  });
+  if (circuit.reserve) return plain('reserve', 'רזרבה בלי ציוד');
+  if (circuit.listKind === 'control' && !circuit.templateId) return plain('control', 'שורת פיקוד בלי תבנית ציוד');
+  if (!circuit.templateId) return plain('no-template', 'אין תבנית, הציוד לא נבנה');
   const spec = readyCircuits().find((item) => item.id === circuit.templateId);
-  if (!spec) return { circuitId: circuit.id, circuitNumber: number, status: 'missing', message: 'התבנית לא נמצאה', modules: 0 };
-  const missing = circuit.missingKeys ?? [];
-  if (missing.length > 0) return { circuitId: circuit.id, circuitNumber: number, status: 'missing', message: `חסר: ${missing.join(', ')}`, modules: 0 };
-  const shaped = shapeReady(spec, circuit.values ?? {}, false);
-  const modules = readyModuleCount(shaped.parts) * Math.max(1, circuit.copies ?? 1);
-  const free = railFreeModules(document, null);
-  if (modules > free && !(circuit.bindings && circuit.bindings.length > 0)) {
-    return { circuitId: circuit.id, circuitNumber: number, status: 'no-space', message: `נדרשים ${modules} מודולים`, modules };
+  if (!spec) return plain('missing', 'התבנית לא נמצאה');
+  const missing = (circuit.missingKeys ?? []).filter((key) => !isFeedGapKey(key));
+  if (missing.length > 0) return plain('missing', `חסר: ${missing.join(', ')}`);
+  const widths = readyPartWidths(spec, circuit.values ?? {}, circuit.copies ?? 1);
+  const modules = widths.reduce((sum, width) => sum + width, 0);
+  const board = activeBoard(document);
+  const planned = planSpans(board, circuit.sectionId ?? null, widths, claimed);
+  if (!planned && !(circuit.bindings && circuit.bindings.length > 0)) {
+    const section = circuit.sectionId ? board.sections.find((item) => item.id === circuit.sectionId) : null;
+    const name = section?.name ?? 'הלוח';
+    const largest = largestOpenSpan(board, circuit.sectionId ?? null, claimed);
+    const widest = widths.reduce((best, width) => Math.max(best, width), 0);
+    const message = widest > largest
+      ? `בשדה ${name} אין רצף פנוי של ${widest} מודולים. הרצף הגדול הוא ${largest}. חסרים ${widest - largest} מודולים ברצף.`
+      : `בשדה ${name} אין מסילה שקולטת את אביזרי המעגל ברצף. נדרשים ${modules} מודולים, והרצף הגדול הוא ${largest}.`;
+    return plain('no-space', message, modules);
   }
-  if ((circuit.bindings?.length ?? 0) > 0) return { circuitId: circuit.id, circuitNumber: number, status: 'exists', message: 'כבר הוצב', modules };
-  return { circuitId: circuit.id, circuitNumber: number, status: 'ready', message: 'אפשר ליצור', modules };
+  if ((circuit.bindings?.length ?? 0) > 0) return plain('exists', 'כבר הוצב', modules);
+  const gaps = collectFeedGaps(document).filter((gap) => gap.circuitIds.includes(circuit.id));
+  if (gaps.length > 0) {
+    const detail = gaps.map((gap) => `${feedGapPrefix(gap.kind)}:${gap.name}`).join(', ');
+    return { row: plain('feed-gap', `חסר קשר הזנה: ${detail}`, modules).row, spans: planned ?? [] };
+  }
+  return { row: plain('ready', 'אפשר ליצור', modules).row, spans: planned ?? [] };
 }
 
 export function previewScheduleBuild(document: PanelDocument, mode: ScheduleBuildMode = 'add'): BuildPreview {
   const board = activeBoard(document);
-  const rows = board.circuits.map((circuit) => reportFor(document, circuit));
-  const modulesNeeded = rows.reduce((sum, row) => sum + (row.status === 'ready' ? row.modules : 0), 0);
+  const claimed = new Map<string, OccupiedSpan[]>();
+  const rows = board.circuits.map((circuit) => {
+    const key = circuit.sectionId ?? '';
+    const spans = claimed.get(key) ?? [];
+    const assessed = reportFor(document, circuit, spans);
+    if (assessed.row.status === 'ready' || assessed.row.status === 'feed-gap') claimed.set(key, [...spans, ...assessed.spans]);
+    return assessed.row;
+  });
+  const modulesNeeded = rows.reduce((sum, row) => sum + (row.status === 'ready' || row.status === 'feed-gap' ? row.modules : 0), 0);
   const modulesFree = board.rails.reduce((sum, rail) => sum + railFreeModules(document, rail.id), 0);
   const missingSections = board.circuits.filter((circuit) => circuit.sectionId && !board.sections.some((section) => section.id === circuit.sectionId)).map((circuit) => circuitDisplayNumber(circuit, 0));
   const reserves = board.rails.flatMap((rail) => (rail.reservedRanges ?? []).map((range) => `${rail.id}:${range.start}+${range.width}`));
   const shared = board.devices.filter((device) => device.shared).map((device) => device.tag);
   const collisions = structuralIssues(document).map((issue) => issue.message);
+  const feedGaps = collectFeedGaps(document);
   const blocked = mode === 'rearrange'
     ? false
-    : rows.some((row) => row.status === 'no-space' || row.status === 'missing');
+    : rows.some((row) => row.status === 'no-space' || row.status === 'missing' || row.status === 'feed-gap');
   return {
     rows,
     modulesNeeded,
@@ -259,6 +313,7 @@ export function previewScheduleBuild(document: PanelDocument, mode: ScheduleBuil
     reserves,
     canEnlarge: modulesNeeded > modulesFree,
     blocked,
+    feedGaps,
   };
 }
 
@@ -297,37 +352,55 @@ function foldBuilt(before: PanelDocument, after: PanelDocument, targetId: string
 
 function buildOne(document: PanelDocument, circuit: PanelCircuit): CommandResult {
   if (!circuit.templateId || circuit.reserve) return { ok: true, document };
-  const board = activeBoard(document);
-  const rail = board.rails.find((item) => !circuit.sectionId || item.sectionId === circuit.sectionId) ?? board.rails[0];
-  const built = applyReadyCircuit(document, {
+  const prepared = connectDefinedSupply(document);
+  const board = activeBoard(prepared);
+  const parent = supplyParentFor(prepared, circuit);
+  const controlId = sharedControlDeviceId(board, circuit);
+  const built = applyReadyCircuit(prepared, {
     templateId: circuit.templateId,
-    values: { ...(circuit.values ?? {}), ...(circuit.amps != null ? { amps: String(circuit.amps) } : {}), ...(circuit.poles != null ? { poles: String(circuit.poles) } : {}) },
+    values: {
+      ...(circuit.values ?? {}),
+      ...(circuit.amps != null ? { amps: String(circuit.amps) } : {}),
+      ...(circuit.poles != null ? { poles: String(circuit.poles) } : {}),
+      ...(circuit.curve ? { curve: circuit.curve } : {}),
+      ...(circuit.kiloAmps != null ? { ka: String(circuit.kiloAmps) } : {}),
+      ...(circuit.phase === 'L1L2L3' ? { phase: '3' } : {}),
+    },
     description: circuit.description || circuit.name,
     cable: circuit.cable ?? '',
-    busId: circuit.sourceId ?? document.sources[0]?.id ?? null,
-    sectionId: circuit.sectionId ?? rail?.sectionId ?? null,
-    railId: rail?.id ?? null,
+    busId: parent?.id ?? null,
+    sectionId: circuit.sectionId ?? null,
+    railId: null,
     host: 'din',
     copies: circuit.copies ?? 1,
-    controlMode: circuit.sharedControlDeviceId ? 'existing' : 'new',
-    controlDeviceId: circuit.sharedControlDeviceId ?? null,
-    shareControl: Boolean(circuit.sharedControlDeviceId),
+    controlMode: controlId ? 'existing' : 'new',
+    controlDeviceId: controlId,
+    shareControl: Boolean(controlId),
     controlVoltage: circuit.controlVoltage ?? '',
+    coilVoltage: circuit.coilVoltage ?? '',
+    controlSupplyKind: circuit.controlSupplyKind ?? '',
   });
   if (!built.ok) return built;
-  return foldBuilt(document, built.document, circuit.id);
+  const folded = foldBuilt(prepared, built.document, circuit.id);
+  if (!folded.ok || !circuit.controlGroupKey?.trim()) return folded;
+  const owned = activeBoard(folded.document).devices.find((device) => device.circuitId === circuit.id && /פיקוד/.test(`${device.scheduleRole ?? ''} ${device.rating.description}`));
+  if (!owned) return folded;
+  const shared = updateDevice(folded.document, owned.id, { shared: true });
+  if (!shared.ok) return folded;
+  const noted = updateCircuit(shared.document, circuit.id, { sharedControlDeviceId: owned.id });
+  return noted.ok ? noted : shared;
 }
 
 export function commitScheduleBuild(
   document: PanelDocument,
-  input: { mode: ScheduleBuildMode; circuitIds?: readonly string[]; allowPartial?: boolean; enlarge?: boolean },
+  input: { mode: ScheduleBuildMode; circuitIds?: readonly string[]; allowPartial?: boolean; allowMissingFeeds?: boolean; enlarge?: boolean },
 ): CommandResult & { preview: BuildPreview } {
-  let current = document;
+  let current = connectDefinedSupply(document);
+  let capacityNote = '';
   if (input.enlarge) {
-    const board = activeBoard(current);
-    const grown = resizeCabinet(current, Math.max(1, board.rails.length), Math.max(12, (board.rails[0]?.modules ?? 12) + 6), Math.max(1, board.sections.length));
-    if (!grown.ok) return { ...grown, preview: previewScheduleBuild(document, input.mode) };
+    const grown = growShortFields(current);
     current = grown.document;
+    capacityNote = grown.note;
   }
   if (input.mode === 'rearrange') {
     const arranged = rearrange(current);
@@ -338,9 +411,16 @@ export function commitScheduleBuild(
   }
   const preview = previewScheduleBuild(current, input.mode);
   const chosen = new Set(input.circuitIds ?? preview.rows.map((row) => row.circuitId));
+  const feedFailing = preview.rows.filter((row) => chosen.has(row.circuitId) && row.status === 'feed-gap');
   const failing = preview.rows.filter((row) => chosen.has(row.circuitId) && (row.status === 'no-space' || row.status === 'missing'));
-  if (failing.length > 0 && !input.allowPartial) {
-    return { ok: false, document, message: 'יש שורות שלא נבנו. לא נשמר חלק מהלוח.', preview };
+  if ((feedFailing.length > 0 && !input.allowMissingFeeds) || (failing.length > 0 && !input.allowPartial)) {
+    const gapNames = preview.feedGaps.map((gap) => `${gap.name} (${gap.circuitNumbers.join(', ')})`).join(' · ');
+    const detail = failing.slice(0, 4).map((row) => `${row.circuitNumber}: ${row.message}`).join(' ');
+    const message = [
+      feedFailing.length > 0 && !input.allowMissingFeeds ? `חסרים קשרי הזנה שהוגדרו. ${gapNames}` : '',
+      failing.length > 0 && !input.allowPartial ? `יש שורות שלא נבנו. לא נשמר חלק מהלוח. ${detail}` : '',
+    ].filter(Boolean).join(' ');
+    return { ok: false, document, message, preview: { ...preview, capacityNote } };
   }
   const targets = activeBoard(current).circuits.filter((circuit) => {
     if (!chosen.has(circuit.id)) return false;
@@ -348,6 +428,7 @@ export function commitScheduleBuild(
     if (!row || row.status === 'reserve' || row.status === 'control' || row.status === 'no-template') return false;
     if (input.mode === 'add' && row.status === 'exists') return false;
     if (input.mode === 'compose') return Boolean(circuit.templateId);
+    if (row.status === 'feed-gap') return input.allowMissingFeeds === true;
     return row.status === 'ready';
   });
   if (input.mode === 'compose') {
@@ -373,8 +454,36 @@ export function commitScheduleBuild(
     current = step.document;
     applied += 1;
   }
-  if (applied === 0 && targets.length > 0) return { ok: false, document, message: 'אף מעגל לא נבנה', preview: previewScheduleBuild(current, input.mode) };
-  return { ok: true, document: current, preview: previewScheduleBuild(current, input.mode) };
+  if (applied === 0 && targets.length > 0) return { ok: false, document, message: 'אף מעגל לא נבנה', preview: { ...previewScheduleBuild(current, input.mode), capacityNote } };
+  const linked = stampFeedGaps(assignNamedBoardFeeds(current));
+  return { ok: true, document: linked, preview: { ...previewScheduleBuild(linked, input.mode), capacityNote } };
+}
+
+function stampFeedGaps(document: PanelDocument): PanelDocument {
+  let current = document;
+  for (const board of document.boards) {
+    const view = { ...current, activeBoardId: board.id };
+    const gaps = collectFeedGaps(view);
+    const extra = new Map<string, string[]>();
+    for (const gap of gaps) {
+      const key = `${feedGapPrefix(gap.kind)}:${gap.name}`;
+      for (const id of gap.circuitIds) {
+        const list = extra.get(id) ?? [];
+        if (!list.includes(key)) list.push(key);
+        extra.set(id, list);
+      }
+    }
+    const active = activeBoard(view);
+    const circuits = active.circuits.map((circuit) => {
+      const kept = (circuit.missingKeys ?? []).filter((key) => !isFeedGapKey(key));
+      const next = [...kept, ...(extra.get(circuit.id) ?? [])];
+      const previous = circuit.missingKeys ?? [];
+      if (next.length === previous.length && next.every((key, index) => key === previous[index])) return circuit;
+      return { ...circuit, missingKeys: next };
+    });
+    current = replaceBoard(current, { ...active, circuits });
+  }
+  return current;
 }
 
 function rearrange(document: PanelDocument): CommandResult {
@@ -426,13 +535,70 @@ function rearrange(document: PanelDocument): CommandResult {
 
 export function suggestEnlarge(document: PanelDocument): { rows: number; modules: number; fields: number } {
   const board = activeBoard(document);
-  const needed = previewScheduleBuild(document).modulesNeeded;
-  const perRail = board.rails[0]?.modules ?? 18;
-  const extraRows = Math.ceil(needed / Math.max(1, perRail));
+  const perField = Math.max(1, ...board.sections.map((section) => board.rails.filter((rail) => rail.sectionId === section.id).length));
   return {
-    rows: Math.max(board.rails.length, extraRows),
-    modules: perRail,
+    rows: perField,
+    modules: board.rails[0]?.modules ?? 18,
     fields: Math.max(1, board.sections.length),
+  };
+}
+
+function fieldCapacity(board: PanelBoard): string {
+  return board.sections.map((section) => {
+    const rails = board.rails.filter((rail) => rail.sectionId === section.id);
+    return `${section.name}: ${rails.length} מסילות × ${rails[0]?.modules ?? 0}, פנוי ${fieldFreeModules(board, section.id)}`;
+  }).join(' · ');
+}
+
+function widenField(document: PanelDocument, sectionId: string, modules: number): PanelDocument {
+  const board = activeBoard(document);
+  const rails = board.rails.map((rail) => (rail.sectionId === sectionId
+    ? { ...rail, modules, reservedRanges: shiftedReserve(rail, modules) }
+    : rail));
+  return { ...document, boards: document.boards.map((item) => (item.id === board.id ? { ...board, rails } : item)) };
+}
+
+function addFieldRail(document: PanelDocument, sectionId: string): PanelDocument {
+  const board = activeBoard(document);
+  const rails = board.rails.filter((rail) => rail.sectionId === sectionId);
+  const sample = rails[rails.length - 1];
+  if (!sample || rails.length >= 24) return document;
+  const rail = {
+    id: newId('rail'),
+    sectionId,
+    order: Math.max(-1, ...rails.map((item) => item.order)) + 1,
+    modules: sample.modules,
+    reservedRanges: shiftedReserve(sample, sample.modules),
+  };
+  return { ...document, boards: document.boards.map((item) => (item.id === board.id ? { ...board, rails: [...board.rails, rail] } : item)) };
+}
+
+/** Adds modules or rails only in fields that cannot hold their own circuits. */
+function growShortFields(document: PanelDocument): { document: PanelDocument; note: string } {
+  const before = fieldCapacity(activeBoard(document));
+  let current = document;
+  for (let guard = 0; guard < 40; guard += 1) {
+    const board = activeBoard(current);
+    const short = previewScheduleBuild(current, 'initial').rows.filter((row) => row.status === 'no-space');
+    if (short.length === 0) break;
+    const sectionIds = [...new Set(short.map((row) => board.circuits.find((circuit) => circuit.id === row.circuitId)?.sectionId ?? board.sections[0]?.id).filter((id): id is string => Boolean(id)))];
+    let changed = false;
+    for (const sectionId of sectionIds) {
+      const rails = activeBoard(current).rails.filter((rail) => rail.sectionId === sectionId);
+      const modules = rails[0]?.modules ?? 12;
+      if (modules < 36) {
+        current = widenField(current, sectionId, Math.min(36, modules + 6));
+        changed = true;
+      } else if (rails.length < 24) {
+        current = addFieldRail(current, sectionId);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return {
+    document: current,
+    note: `קיבולת גיאומטרית לפני: ${before}. אחרי: ${fieldCapacity(activeBoard(current))}. זו אינה בדיקת חום, מרווחי בטיחות או התאמה לתקן.`,
   };
 }
 
@@ -480,7 +646,12 @@ export function applyReserve(document: PanelDocument, choice: ReserveChoice): Co
       : Math.max(0, Math.floor(choice.modules ?? 0));
     return {
       ...rail,
-      reservedRanges: width > 0 && width < rail.modules ? [{ start: rail.modules - width, width, note: 'רזרבה' }] : [],
+      reservedRanges: width > 0 && width < rail.modules ? [{
+        start: rail.modules - width,
+        width,
+        note: 'רזרבה',
+        percent: choice.mode === 'percent' ? Math.min(90, Math.max(0, choice.percent ?? 0)) : null,
+      }] : [],
     };
   });
   return { ok: true, document: replaceBoard(document, { ...board, rails }) };

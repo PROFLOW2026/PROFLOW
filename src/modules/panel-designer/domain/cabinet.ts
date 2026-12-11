@@ -37,6 +37,25 @@ export function boardKindLabel(kind: BoardKind): string {
   return labels[kind];
 }
 
+export function shiftedReserve(rail: PanelRail, nextModules: number): PanelRail['reservedRanges'] {
+  const ranges = (rail.reservedRanges ?? []).flatMap((range) => {
+    const percent = range.percent ?? (rail.modules > 0 && range.start + range.width >= rail.modules ? Math.round((range.width / rail.modules) * 100) : null);
+    if (percent != null) {
+      const width = Math.min(Math.max(0, nextModules - 1), Math.round((nextModules * percent) / 100));
+      if (width <= 0) return [];
+      return [{ ...range, percent, width, start: nextModules - width }];
+    }
+    if (range.start + range.width >= rail.modules) {
+      const width = Math.min(range.width, Math.max(0, nextModules - 1));
+      if (width <= 0) return [];
+      return [{ ...range, width, start: nextModules - width }];
+    }
+    if (range.start >= nextModules) return [];
+    return [{ ...range, width: Math.min(range.width, nextModules - range.start) }];
+  });
+  return ranges;
+}
+
 function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
   return Math.max(min, Math.min(max, Math.round(value)));
@@ -166,7 +185,12 @@ export function resizeCabinet(
       order: index,
       modules: nextModules,
     });
-  }).map((rail) => ({ ...rail, modules: nextModules, order: rail.order }));
+  }).map((rail) => ({
+    ...rail,
+    modules: nextModules,
+    order: rail.order,
+    reservedRanges: shiftedReserve(rail, nextModules),
+  }));
   const railIds = new Set(rails.map((rail) => rail.id));
   const lost = board.devices.find((device) => !railIds.has(device.railId) || device.moduleIndex + device.widthModules > nextModules);
   if (lost) {
@@ -184,16 +208,35 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
   const circuitMap = new Map<string, string>();
   const boardMap = new Map(raw.boards.map((board) => [board.id, newId('panel')]));
   raw.sources.forEach((source) => sourceMap.set(source.id, newId('src')));
+  raw.boards.forEach((board) => {
+    board.devices.forEach((device) => deviceMap.set(device.id, newId('dev')));
+    board.circuits.forEach((circuit) => circuitMap.set(circuit.id, newId('cir')));
+  });
   const boards = raw.boards.map((board) => {
     const sectionMap = new Map(board.sections.map((section) => [section.id, newId('section')]));
     const railMap = new Map(board.rails.map((rail) => [rail.id, newId('rail')]));
-    board.devices.forEach((device) => deviceMap.set(device.id, newId('dev')));
-    board.circuits.forEach((circuit) => circuitMap.set(circuit.id, newId('cir')));
+    const busMap = new Map(board.busbars.map((bar) => [bar.id, newId('bus')]));
     return {
       ...board,
       id: boardMap.get(board.id)!,
       fedFromBoardId: board.fedFromBoardId ? boardMap.get(board.fedFromBoardId) ?? null : board.fedFromBoardId,
+      fedFromCircuitId: board.fedFromCircuitId ? circuitMap.get(board.fedFromCircuitId) ?? null : board.fedFromCircuitId,
       sections: board.sections.map((section) => ({ ...section, id: sectionMap.get(section.id)! })),
+      busbars: board.busbars.map((bar) => ({
+        ...bar,
+        id: busMap.get(bar.id)!,
+        sectionId: bar.sectionId ? sectionMap.get(bar.sectionId) ?? bar.sectionId : bar.sectionId,
+        fedFromId: bar.fedFromKind === 'source'
+          ? (bar.fedFromId ? sourceMap.get(bar.fedFromId) ?? bar.fedFromId : bar.fedFromId)
+          : (bar.fedFromId ? deviceMap.get(bar.fedFromId) ?? bar.fedFromId : bar.fedFromId),
+      })),
+      rcdGroups: (board.rcdGroups ?? []).map((group) => ({
+        ...group,
+        id: newId('rcd'),
+        sectionId: group.sectionId ? sectionMap.get(group.sectionId) ?? group.sectionId : group.sectionId,
+        busbarId: group.busbarId ? busMap.get(group.busbarId) ?? null : group.busbarId,
+        deviceId: group.deviceId ? deviceMap.get(group.deviceId) ?? null : group.deviceId,
+      })),
       rails: board.rails.map((rail) => ({ ...rail, id: railMap.get(rail.id)!, sectionId: sectionMap.get(rail.sectionId) ?? rail.sectionId })),
       devices: board.devices.map((device) => ({
         ...device,
@@ -206,6 +249,7 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
         ...circuit,
         id: circuitMap.get(circuit.id)!,
         sectionId: circuit.sectionId ? sectionMap.get(circuit.sectionId) ?? circuit.sectionId : circuit.sectionId,
+        busbarId: circuit.busbarId ? busMap.get(circuit.busbarId) ?? circuit.busbarId : circuit.busbarId,
         parentCircuitId: circuit.parentCircuitId ? circuitMap.get(circuit.parentCircuitId) ?? null : circuit.parentCircuitId,
         sharedControlDeviceId: circuit.sharedControlDeviceId ? deviceMap.get(circuit.sharedControlDeviceId) ?? null : circuit.sharedControlDeviceId,
         bindings: (circuit.bindings ?? []).map((binding) => ({
@@ -222,7 +266,11 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
       links: board.links.map((link) => ({
         ...link,
         id: newId('link'),
-        fromId: link.fromKind === 'source' ? sourceMap.get(link.fromId) ?? link.fromId : deviceMap.get(link.fromId) ?? link.fromId,
+        fromId: link.fromKind === 'source'
+          ? sourceMap.get(link.fromId) ?? link.fromId
+          : link.fromKind === 'busbar'
+            ? busMap.get(link.fromId) ?? link.fromId
+            : deviceMap.get(link.fromId) ?? link.fromId,
         toDeviceId: deviceMap.get(link.toDeviceId) ?? link.toDeviceId,
       })),
     };
@@ -232,6 +280,7 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
     ...raw,
     id: newId('board'),
     name: title,
+    sources: raw.sources.map((source) => ({ ...source, id: sourceMap.get(source.id) ?? source.id })),
     activeBoardId: raw.activeBoardId ? boardMap.get(raw.activeBoardId) ?? null : raw.activeBoardId,
     boards: boards.map((board) => ({ ...board, name: raw.boards.length === 1 ? title : board.name })),
   };

@@ -1,6 +1,7 @@
 import { activeBoard, newId, placeDevice, setSupplySource, toggleBusbar, type CommandResult } from './document';
+import { connectDefinedSupply } from './feed-structure';
 import { addEmptyBoard, selectBoard, setBoardFeed } from './multi-board';
-import { addScheduleRow } from './schedule';
+import { addScheduleRow, ensureNamedSection } from './schedule';
 import type { PanelDocument } from './types';
 
 export type WizardDeviceFamily = 'mcb' | 'mccb' | 'isolator' | 'rcd' | 'rcbo' | 'main';
@@ -10,6 +11,9 @@ export interface WizardGear {
   readonly family: WizardDeviceFamily;
   readonly poles: number;
   readonly amps: number | null;
+  readonly residualMa?: number | null;
+  readonly sectionName?: string | null;
+  readonly busName?: string | null;
 }
 
 export interface WizardStructure {
@@ -18,6 +22,8 @@ export interface WizardStructure {
   readonly mainBreaker: WizardGear | null;
   readonly protections: readonly WizardGear[];
   readonly controlFeed: (WizardGear & { readonly voltage: string }) | null;
+  readonly controlFeeds?: readonly (WizardGear & { readonly voltage: string })[];
+  readonly metering?: readonly ('multimeter' | 'ct' | 'phase-lamps')[];
   readonly supplyVoltage?: string;
   readonly essentialBoard?: boolean;
   readonly subfeed?: WizardGear | null;
@@ -36,7 +42,15 @@ function placeChosen(
   templateId?: string,
 ): CommandResult {
   const description = gear.description.trim() || (listKind === 'control' ? 'הזנת פיקוד' : 'מפסק');
-  const added = addScheduleRow(document, {
+  let current = document;
+  if (gear.sectionName?.trim()) {
+    const named = ensureNamedSection(current, gear.sectionName);
+    if (named.ok) current = named.document;
+  }
+  const section = gear.sectionName?.trim()
+    ? activeBoard(current).sections.find((item) => item.name === gear.sectionName?.trim())
+    : null;
+  const added = addScheduleRow(current, {
     description,
     name: description,
     poles: gear.poles,
@@ -44,6 +58,10 @@ function placeChosen(
     templateId: templateId ?? null,
     listKind,
     controlVoltage: voltage?.trim() || null,
+    sectionId: section?.id ?? null,
+    rcdGroupKey: gear.family === 'rcd' || gear.family === 'rcbo' ? description : null,
+    busbarName: gear.busName?.trim() || null,
+    planningRole: 'supply',
     origin: 'manual',
     missingKeys: gear.amps == null ? ['amps'] : [],
   });
@@ -54,8 +72,10 @@ function placeChosen(
     poles: gear.poles,
     widthModules: widthFor(gear.family, gear.poles),
     amps: gear.amps,
+    residualMa: gear.residualMa ?? null,
     description,
     circuitId: circuit?.id ?? null,
+    sectionId: section?.id ?? null,
   });
 }
 
@@ -93,8 +113,27 @@ export function applyWizardStructure(document: PanelDocument, spec: WizardStruct
   for (const gear of spec.protections) {
     current = placeChosen(current, gear, 'circuit').document;
   }
-  if (spec.controlFeed?.description.trim()) {
-    current = placeChosen(current, spec.controlFeed, 'control', spec.controlFeed.voltage).document;
+  const controlFeeds = spec.controlFeeds?.length
+    ? spec.controlFeeds
+    : spec.controlFeed?.description.trim()
+      ? [spec.controlFeed]
+      : [];
+  for (const feed of controlFeeds) {
+    if (!feed.description.trim()) continue;
+    const placed = placeChosen(current, feed, 'control', feed.voltage);
+    if (placed.ok) current = placed.document;
+  }
+  for (const meter of spec.metering ?? []) {
+    const description = meter === 'multimeter' ? 'רב־מודד' : meter === 'ct' ? 'שנאי זרם' : 'חיווי';
+    const added = addScheduleRow(current, {
+      description,
+      name: description,
+      templateId: meter,
+      listKind: 'circuit',
+      planningRole: 'auxiliary',
+      origin: 'manual',
+    });
+    if (added.ok) current = added.document;
   }
   if (spec.subfeed) {
     current = placeChosen(current, spec.subfeed, 'circuit', undefined, 'subfeed').document;
@@ -109,5 +148,5 @@ export function applyWizardStructure(document: PanelDocument, spec: WizardStruct
       if (back.ok) current = back.document;
     }
   }
-  return { ok: true, document: current };
+  return { ok: true, document: connectDefinedSupply(current) };
 }
