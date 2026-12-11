@@ -332,6 +332,25 @@ export class CadEngineClient {
     return res;
   }
 
+  /** Local DWG/DXF. Keeps line segments and text so a rectangle can be drawn on the plan. */
+  async parseLocalBytes(fileName: string, bytes: Uint8Array): Promise<WorkerParseOk> {
+    const id = nextId();
+    const hostBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    const res = await this.postParse(
+      {
+        type: 'parse',
+        id,
+        bytes: hostBuffer,
+        hostPath: normalizeCadPath(fileName),
+        space: '',
+      },
+      [hostBuffer],
+      false,
+    );
+    if (res.scene.error) throw new Error(res.scene.error);
+    return res;
+  }
+
   dispose(): void {
     this.worker?.terminate();
     this.worker = null;

@@ -23,10 +23,12 @@ import {
 import { boardsInOrder } from '../domain/document';
 import { assemblyPages, doorPage, platePage } from '../domain/industrial';
 import { controlPages } from '../domain/control-templates';
+import { scheduleListPages } from '../domain/schedule-pages';
+import type { ScheduleQuery } from '../domain/schedule-lists';
 import { schematicPages } from '../domain/schematic';
 import type { PanelDocument } from '../domain/types';
 
-export type PanelPdfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set';
+export type PanelPdfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls';
 
 const BLACK = rgb(0, 0, 0);
 
@@ -145,10 +147,13 @@ function paintPage(paint: Paint, marks: readonly DrawMark[]) {
   }
 }
 
-function pagesFor(document: PanelDocument, kind: Exclude<PanelPdfKind, 'set'>, context: DrawingContext): DrawnPage[] {
+function pagesFor(document: PanelDocument, kind: Exclude<PanelPdfKind, 'set'>, context: DrawingContext, scope?: ScheduleQuery): DrawnPage[] {
   if (kind === 'front') return frontPages(document, context);
   if (kind === 'sld') return singleLinePages(document, context);
   if (kind === 'boq') return boqPages(document, context);
+  if (kind === 'cables' || kind === 'terminals' || kind === 'feeds' || kind === 'controls' || (scope?.asScheduleList && kind === 'circuits')) {
+    return scheduleListPages(document, context, kind, scope);
+  }
   if (kind === 'circuits') return circuitPages(document, context);
   return labelPages(document, context);
 }
@@ -157,7 +162,7 @@ function pagesFor(document: PanelDocument, kind: Exclude<PanelPdfKind, 'set'>, c
 export async function renderPanelPdf(
   document: PanelDocument,
   kind: PanelPdfKind = 'set',
-  options?: { companyName?: string; date?: string },
+  options?: { companyName?: string; date?: string; schedule?: ScheduleQuery },
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
@@ -176,7 +181,7 @@ export async function renderPanelPdf(
     }
     drawnPages.push(...pagesFor(document, 'boq', context));
   } else {
-    drawnPages.push(...pagesFor(document, kind, context));
+    drawnPages.push(...pagesFor(document, kind, context, options?.schedule));
   }
   for (const drawn of drawnPages) {
     const page = pdf.addPage([drawn.width, drawn.height]);

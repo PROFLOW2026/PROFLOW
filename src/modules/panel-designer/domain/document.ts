@@ -218,7 +218,7 @@ export function singleLine(document: PanelDocument): SingleLineGraph {
 export function updateDevice(
   document: PanelDocument,
   deviceId: string,
-  patch: Partial<Pick<PanelDevice, 'tag' | 'rating' | 'circuitId' | 'widthModules' | 'widthSource' | 'poles' | 'libraryItemId' | 'sectionId'>>,
+  patch: Partial<Pick<PanelDevice, 'tag' | 'rating' | 'circuitId' | 'widthModules' | 'widthSource' | 'poles' | 'libraryItemId' | 'sectionId' | 'scheduleRole' | 'shared'>>,
 ): CommandResult {
   const board = activeBoard(document);
   const devices = board.devices.map((device) => {
@@ -245,8 +245,27 @@ export function moveDevice(
   return commitBoard(document, { ...board, devices });
 }
 
+export function deviceSharedWithOthers(board: PanelBoard, deviceId: string, circuitId: string): boolean {
+  const device = board.devices.find((item) => item.id === deviceId);
+  if (!device) return false;
+  if (board.circuits.some((circuit) => circuit.id !== circuitId && (
+    circuit.sharedControlDeviceId === deviceId
+    || (circuit.bindings ?? []).some((binding) => binding.deviceId === deviceId)
+  ))) return true;
+  return board.links.some((link) => {
+    if (link.fromId !== deviceId && link.toDeviceId !== deviceId) return false;
+    const otherId = link.fromId === deviceId ? link.toDeviceId : link.fromId;
+    const other = board.devices.find((item) => item.id === otherId);
+    return Boolean(other?.circuitId && other.circuitId !== circuitId);
+  }) || (device.shared === true && board.circuits.some((circuit) => circuit.id !== circuitId && circuit.sharedControlDeviceId === deviceId));
+}
+
 export function deleteDevice(document: PanelDocument, deviceId: string): CommandResult {
   const board = activeBoard(document);
+  const ownerId = board.devices.find((item) => item.id === deviceId)?.circuitId ?? '';
+  if (deviceSharedWithOthers(board, deviceId, ownerId)) {
+    return { ok: false, document, message: 'האביזר משותף למעגל אחר ולא נמחק' };
+  }
   return commitBoard(document, {
     ...board,
     devices: board.devices.filter((device) => device.id !== deviceId),
@@ -268,7 +287,8 @@ function firstFreeSlot(board: PanelBoard, railId: string, width: number): number
   if (!rail) return null;
   const taken = board.devices.filter((device) => device.railId === railId && device.layout?.host !== 'plate');
   for (let index = 0; index <= rail.modules - width; index += 1) {
-    const hit = taken.some((device) => rangesOverlap(index, width, device.moduleIndex, device.widthModules));
+    const hit = taken.some((device) => rangesOverlap(index, width, device.moduleIndex, device.widthModules))
+      || (rail.reservedRanges ?? []).some((reserve) => rangesOverlap(index, width, reserve.start, reserve.width));
     if (!hit) return index;
   }
   return null;
@@ -376,7 +396,7 @@ export function updateDevices(
 export function updateCircuit(
   document: PanelDocument,
   circuitId: string,
-  patch: Partial<Pick<PanelCircuit, 'name' | 'description' | 'cable' | 'phase' | 'controlVoltage'>>,
+  patch: Partial<Omit<PanelCircuit, 'id'>>,
 ): CommandResult {
   const board = activeBoard(document);
   return commitBoard(document, {
@@ -400,7 +420,7 @@ export function duplicateCircuit(document: PanelDocument, circuitId: string): Co
     ...board,
     circuits: [...board.circuits, { ...circuit, id: copyId, name: `${circuit.name} עותק` }],
   });
-  const originals = board.devices.filter((item) => item.circuitId === circuitId);
+  const originals = board.devices.filter((item) => item.circuitId === circuitId && item.shared !== true && !deviceSharedWithOthers(board, item.id, circuitId));
   const idMap = new Map<string, string>();
   for (const device of originals) {
     const placed = duplicateDevice(next, device.id);
@@ -412,24 +432,52 @@ export function duplicateCircuit(document: PanelDocument, circuitId: string): Co
     if (!updated.ok) return updated;
     next = updated.document;
   }
-  const copiedBoard = activeBoard(next);
   const links = board.links.flatMap((link) => {
     const toDeviceId = idMap.get(link.toDeviceId);
     if (!toDeviceId) return [];
-    const fromId = idMap.get(link.fromId) ?? link.fromId;
-    return [{ ...link, id: newId('link'), fromId, toDeviceId }];
+    const mappedFrom = idMap.get(link.fromId);
+    if (!mappedFrom && link.fromKind === 'device') return [];
+    return [{ ...link, id: newId('link'), fromId: mappedFrom ?? link.fromId, toDeviceId }];
   });
   const sheets = (board.sheets ?? []).filter((sheet) => sheet.circuitId === circuitId).map((sheet) => ({
     ...sheet,
     id: newId('sheet'),
     circuitId: copyId,
   }));
+  const bindings = (circuit.bindings ?? []).flatMap((binding) => {
+    const deviceId = idMap.get(binding.deviceId);
+    if (!deviceId) return [];
+    return [{ ...binding, bindingId: newId('bind'), deviceId }];
+  });
+  const withBindings = replaceBoard(next, {
+    ...activeBoard(next),
+    circuits: activeBoard(next).circuits.map((item) => (item.id === copyId ? { ...item, bindings, sharedControlDeviceId: null } : item)),
+  });
+  const copiedBoard = activeBoard(withBindings);
   return {
     ok: true,
-    document: replaceBoard(next, {
+    document: replaceBoard(withBindings, {
       ...copiedBoard,
       links: [...copiedBoard.links, ...links],
       sheets: [...(copiedBoard.sheets ?? []), ...sheets],
+    }),
+  };
+}
+
+export function discardCircuitRecord(document: PanelDocument, circuitId: string, adoptSheetsTo: string | null): CommandResult {
+  const board = activeBoard(document);
+  if (!board.circuits.some((circuit) => circuit.id === circuitId)) return { ok: false, document, message: 'המעגל לא נמצא' };
+  const sheets = (board.sheets ?? []).flatMap((sheet) => {
+    if (sheet.circuitId !== circuitId) return [sheet];
+    if (!adoptSheetsTo) return [];
+    return [{ ...sheet, circuitId: adoptSheetsTo }];
+  });
+  return {
+    ok: true,
+    document: replaceBoard(document, {
+      ...board,
+      circuits: board.circuits.filter((circuit) => circuit.id !== circuitId),
+      sheets,
     }),
   };
 }
@@ -438,16 +486,22 @@ export function deleteCircuit(document: PanelDocument, circuitId: string): Comma
   const board = activeBoard(document);
   const circuit = board.circuits.find((item) => item.id === circuitId);
   if (!circuit) return { ok: false, document, message: 'המעגל לא נמצא' };
-  const deviceIds = new Set(board.devices.filter((device) => device.circuitId === circuitId).map((device) => device.id));
+  const owned = board.devices.filter((device) => device.circuitId === circuitId);
+  const keptIds = new Set(owned.filter((device) => device.shared === true || deviceSharedWithOthers(board, device.id, circuitId)).map((device) => device.id));
+  const removedIds = new Set(owned.filter((device) => !keptIds.has(device.id)).map((device) => device.id));
   return commitBoard(document, {
     ...board,
     circuits: board.circuits.filter((item) => item.id !== circuitId),
-    devices: board.devices.filter((device) => device.circuitId !== circuitId),
-    links: board.links.filter((link) => !deviceIds.has(link.toDeviceId) && !deviceIds.has(link.fromId)),
+    devices: board.devices.flatMap((device) => {
+      if (removedIds.has(device.id)) return [];
+      if (keptIds.has(device.id)) return [{ ...device, circuitId: null, shared: true }];
+      return [device];
+    }),
+    links: board.links.filter((link) => !removedIds.has(link.toDeviceId) && !removedIds.has(link.fromId)),
     sheets: (board.sheets ?? []).filter((sheet) => sheet.circuitId !== circuitId),
     schematic: board.schematic ? {
       ...board.schematic,
-      symbols: board.schematic.symbols.map((symbol) => (symbol.deviceId && deviceIds.has(symbol.deviceId) ? { ...symbol, deviceId: null } : symbol)),
+      symbols: board.schematic.symbols.map((symbol) => (symbol.deviceId && removedIds.has(symbol.deviceId) ? { ...symbol, deviceId: null } : symbol)),
     } : board.schematic,
   });
 }
@@ -604,6 +658,13 @@ export function setSupplyCable(document: PanelDocument, cable: string): CommandR
   if (!current) return { ok: false, document, message: 'קודם מגדירים מקור הזנה.' };
   const trimmed = cable.trim();
   return { ok: true, document: { ...document, sources: [{ ...current, cable: trimmed || null }, ...document.sources.slice(1)] } };
+}
+
+export function setSupplyVoltage(document: PanelDocument, voltage: string): CommandResult {
+  const current = document.sources[0];
+  if (!current) return { ok: false, document, message: 'קודם מגדירים מקור הזנה.' };
+  const trimmed = voltage.trim();
+  return { ok: true, document: { ...document, sources: [{ ...current, voltage: trimmed || null }, ...document.sources.slice(1)] } };
 }
 
 export function setSupplySource(document: PanelDocument, name: string): CommandResult {

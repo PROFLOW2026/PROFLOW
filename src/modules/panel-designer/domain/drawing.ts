@@ -1036,8 +1036,9 @@ function drawSldPage(
       marks.push({ t: 'circle', cx: bottom.x, cy: endY, r: 1.6, fill: INK, stroke: INK, sw: 0.4 });
       const lines: string[] = [];
       if (document.showCircuitIndex !== false && circuit) {
+        const number = circuit.circuitNumber?.trim();
         const index = board.circuits.findIndex((item) => item.id === circuit.id);
-        if (index >= 0) lines.push(String(index + 1));
+        lines.push(number || (index >= 0 ? String(index + 1) : ''));
       }
       if (named) lines.push(named);
       lines.push(`${device.poles}P`, device.tag, rating);
@@ -1370,17 +1371,29 @@ export function circuitPages(document: PanelDocument, context: DrawingContext): 
   const board = activeBoard(document);
   const columns = [
     { title: 'מעגל', width: 90 },
-    { title: 'תיאור', width: 140 },
+    { title: 'תיאור', width: 320 },
     { title: 'כבל', width: 90 },
     { title: 'אביזרים', width: 180 },
   ];
   const rows = board.circuits.map((circuit) => [
-    circuit.name,
+    circuit.circuitNumber?.trim() || circuit.name,
     circuit.description || '-',
     circuit.cable?.trim() || '-',
     board.devices.filter((device) => device.circuitId === circuit.id).map((device) => device.tag).join(', ') || '-',
   ]);
   return tablePages(document, context, 'טבלת מעגלים', columns, rows, 'אין מעגלים מוגדרים.');
+}
+
+/** Vector table of lines and text. Callers pass the rows. This is not an AutoCAD TABLE entity. */
+export function renderTablePages(
+  document: PanelDocument,
+  context: DrawingContext,
+  title: string,
+  columns: readonly { title: string; width: number }[],
+  rows: readonly (readonly string[])[],
+  empty: string,
+): DrawnPage[] {
+  return tablePages(document, context, title, columns, rows, empty);
 }
 
 export function labelPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {
@@ -1389,7 +1402,11 @@ export function labelPages(document: PanelDocument, context: DrawingContext): Dr
     { title: 'סימון', width: 70 },
     { title: 'טקסט', width: 360 },
   ];
-  const rows = board.devices.map((device) => [device.tag, device.rating.description || '-']);
+  const rows = board.devices.map((device) => {
+    const circuit = board.circuits.find((item) => item.id === device.circuitId);
+    const number = circuit?.circuitNumber?.trim();
+    return [device.tag, [number, device.rating.description || '-'].filter(Boolean).join(' ')];
+  });
   return tablePages(document, context, 'שילוט', columns, rows, 'אין שילוט.');
 }
 

@@ -13,7 +13,7 @@ export interface CabinetInput {
   readonly projectName?: string | null;
 }
 
-const KINDS: readonly BoardKind[] = ['apartment', 'floor', 'main', 'public', 'parking', 'pumps', 'lighting', 'custom'];
+const KINDS: readonly BoardKind[] = ['apartment', 'floor', 'main', 'public', 'parking', 'pumps', 'lighting', 'commercial', 'industrial', 'office', 'hvac', 'custom'];
 
 export function boardKinds(): readonly BoardKind[] {
   return KINDS;
@@ -28,6 +28,10 @@ export function boardKindLabel(kind: BoardKind): string {
     parking: 'חניון',
     pumps: 'משאבות',
     lighting: 'תאורה',
+    commercial: 'מסחרי',
+    industrial: 'תעשייתי',
+    office: 'משרד',
+    hvac: 'מיזוג',
     custom: 'מותאם',
   };
   return labels[kind];
@@ -71,6 +75,36 @@ export function emptyBoard(input: { name: string; kind: BoardKind; rows: number;
     fedFromBoardId: null,
     sheets: [],
   };
+}
+
+const STRUCTURAL_SECTIONS: Partial<Record<BoardKind, readonly string[]>> = {
+  lighting: ['תאורה', 'פיקוד'],
+  pumps: ['משאבות', 'פיקוד'],
+  industrial: ['כוח', 'פיקוד', 'תאורה'],
+  commercial: ['כוח', 'פיקוד', 'תאורה'],
+  office: ['כוח', 'תאורה'],
+  hvac: ['מיזוג', 'פיקוד'],
+  public: ['כוח', 'תאורה'],
+  parking: ['חניון', 'תאורה'],
+  main: ['הזנה', 'חלוקה'],
+  floor: ['דירות', 'שירותים'],
+};
+
+/** A whole-panel starting cabinet: named sections and rails, no invented circuits. */
+export function structuralPanelTemplate(kind: BoardKind): PanelDocument {
+  const names = STRUCTURAL_SECTIONS[kind] ?? ['כוח', 'פיקוד'];
+  const document = emptyPanelDocument({
+    name: `תבנית ${boardKindLabel(kind)}`,
+    kind,
+    rows: 4,
+    modules: 18,
+    fields: names.length,
+    sourceName: 'הזנה',
+  });
+  const board = document.boards[0];
+  if (!board) return document;
+  const sections = board.sections.map((section, index) => ({ ...section, name: names[index] ?? section.name }));
+  return { ...document, boards: [{ ...board, sections }] };
 }
 
 /** A new board has an empty cabinet. No sample devices or circuits. */
@@ -168,7 +202,23 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
         railId: railMap.get(device.railId) ?? device.railId,
         circuitId: device.circuitId ? circuitMap.get(device.circuitId) ?? null : null,
       })),
-      circuits: board.circuits.map((circuit) => ({ ...circuit, id: circuitMap.get(circuit.id)! })),
+      circuits: board.circuits.map((circuit) => ({
+        ...circuit,
+        id: circuitMap.get(circuit.id)!,
+        sectionId: circuit.sectionId ? sectionMap.get(circuit.sectionId) ?? circuit.sectionId : circuit.sectionId,
+        parentCircuitId: circuit.parentCircuitId ? circuitMap.get(circuit.parentCircuitId) ?? null : circuit.parentCircuitId,
+        sharedControlDeviceId: circuit.sharedControlDeviceId ? deviceMap.get(circuit.sharedControlDeviceId) ?? null : circuit.sharedControlDeviceId,
+        bindings: (circuit.bindings ?? []).map((binding) => ({
+          ...binding,
+          bindingId: newId('bind'),
+          deviceId: deviceMap.get(binding.deviceId) ?? binding.deviceId,
+        })),
+      })),
+      sheets: (board.sheets ?? []).map((sheet) => ({
+        ...sheet,
+        id: newId('sheet'),
+        circuitId: circuitMap.get(sheet.circuitId) ?? sheet.circuitId,
+      })),
       links: board.links.map((link) => ({
         ...link,
         id: newId('link'),
@@ -183,6 +233,6 @@ export function duplicatePanelDocument(document: PanelDocument, name?: string): 
     id: newId('board'),
     name: title,
     activeBoardId: raw.activeBoardId ? boardMap.get(raw.activeBoardId) ?? null : raw.activeBoardId,
-    boards: boards.map((board) => ({ ...board, name: title })),
+    boards: boards.map((board) => ({ ...board, name: raw.boards.length === 1 ? title : board.name })),
   };
 }

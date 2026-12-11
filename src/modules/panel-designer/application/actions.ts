@@ -9,6 +9,7 @@ import { listPanelBoards, loadPanelBoard, savePanelBoard } from './boards';
 import { parsePanelDocument } from '../domain/document';
 import { renderPanelBoqXlsx } from './boq-xlsx';
 import { renderPanelPdf, type PanelPdfKind } from './pdf';
+import type { ScheduleQuery } from '../domain/schedule-lists';
 import { resolveDocumentBrand } from '@/modules/branding/application/resolve-document-brand';
 import { listProjectsForOrg } from '@/modules/projects/application/list-projects';
 import type { PanelBoardSummary } from './boards';
@@ -58,7 +59,7 @@ export async function loadPanelBoardAction(id: string): Promise<PanelActionResul
   }
 }
 
-export async function exportPanelPdfAction(raw: unknown, kind: PanelPdfKind = 'set'): Promise<PanelActionResult<string>> {
+export async function exportPanelPdfAction(raw: unknown, kind: PanelPdfKind = 'set', schedule?: ScheduleQuery | null): Promise<PanelActionResult<string>> {
   try {
     const value = await withOrgContext(async (context) => {
       if (!canOpenPanelDesigner(context)) throw new AuthorizationError('panel');
@@ -70,7 +71,7 @@ export async function exportPanelPdfAction(raw: unknown, kind: PanelPdfKind = 's
       } catch {
         // Keep the organization name already on the session.
       }
-      const bytes = await renderPanelPdf(document, kind, { companyName });
+      const bytes = await renderPanelPdf(document, kind, { companyName, schedule: schedule ?? undefined });
       return Buffer.from(bytes).toString('base64');
     });
     return { ok: true, value };

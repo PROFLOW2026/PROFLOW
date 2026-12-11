@@ -15,9 +15,11 @@ import { controlPages } from './control-templates';
 import { assemblyPages, doorPage, platePage } from './industrial';
 import { schematicPages } from './schematic';
 import { boardsInOrder } from './document';
+import { scheduleListPages } from './schedule-pages';
+import type { ScheduleQuery } from './schedule-lists';
 import type { PanelDocument } from './types';
 
-export type PanelDxfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set';
+export type PanelDxfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls';
 
 interface Xy {
   readonly x: number;
@@ -164,10 +166,13 @@ function shift(segment: Segment, origin: Xy): Segment {
   return { ...segment, c: move(segment.c) };
 }
 
-function pagesFor(document: PanelDocument, kind: Exclude<PanelDxfKind, 'set'>, context: DrawingContext): DrawnPage[] {
+function pagesFor(document: PanelDocument, kind: Exclude<PanelDxfKind, 'set'>, context: DrawingContext, scope?: ScheduleQuery): DrawnPage[] {
   if (kind === 'front') return frontPages(document, context);
   if (kind === 'sld') return singleLinePages(document, context);
   if (kind === 'boq') return boqPages(document, context);
+  if (kind === 'cables' || kind === 'terminals' || kind === 'feeds' || kind === 'controls' || (scope?.asScheduleList && kind === 'circuits')) {
+    return scheduleListPages(document, context, kind, scope);
+  }
   if (kind === 'circuits') return circuitPages(document, context);
   return labelPages(document, context);
 }
@@ -249,7 +254,7 @@ function collect(page: DrawnPage, blocks: Map<string, BlockDef>): { model: Segme
 export function renderPanelDxf(
   document: PanelDocument,
   kind: PanelDxfKind = 'set',
-  options?: { companyName?: string; date?: string },
+  options?: { companyName?: string; date?: string; schedule?: ScheduleQuery },
 ): string {
   const context = drawingContext(options?.companyName ?? 'הארגון', options?.date);
   const pages: DrawnPage[] = [];
@@ -264,7 +269,7 @@ export function renderPanelDxf(
     }
     pages.push(...pagesFor(document, 'boq', context));
   } else {
-    pages.push(...pagesFor(document, kind, context));
+    pages.push(...pagesFor(document, kind, context, options?.schedule));
   }
   const blocks = new Map<string, BlockDef>();
   const sheets = pages.map((page) => collect(page, blocks));

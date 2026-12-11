@@ -31,6 +31,7 @@ import {
   type DeviceFamily,
 } from '../domain/catalog';
 import { boardKindLabel, boardKinds, cabinetSize, resizeCabinet } from '../domain/cabinet';
+import { drawingContext, drawingGaps, pageToSvg, previewPages } from '../domain/drawing';
 import { renderPanelDxf } from '../domain/dxf';
 import { controlSheetViews, updateDraftNote, type TemplatePart } from '../domain/control-templates';
 import type { FrontFit } from './front-fit';
@@ -43,7 +44,6 @@ import {
   deleteDevice,
   duplicateDevice,
   duplicateDevices,
-  updateDevices,
   historyFrom,
   parsePanelDocument,
   moveDevice,
@@ -55,6 +55,7 @@ import {
   setPowerFeeds,
   setSupplySource,
   setSupplyCable,
+  setSupplyVoltage,
   clearPowerFeeds,
   suggestPowerFeeds,
   devicesWithoutSupply,
@@ -64,7 +65,7 @@ import {
   updateDevice,
   type HistoryState,
 } from '../domain/document';
-import { drawingContext, drawingGaps, pageToSvg, previewPages } from '../domain/drawing';
+import { preservePlacement, reflectDeviceRating, reflectDeviceRatings } from '../domain/schedule';
 import { candidateSymbols } from '../domain/candidate-symbols';
 import { extractedSymbols, geometryGroups, symbolStatus } from '../domain/library';
 import type { PanelDocument } from '../domain/types';
@@ -72,11 +73,12 @@ import { ReadyCircuits } from './panel-ready-circuits';
 import { PanelFront } from './panel-front';
 import { PanelPlate } from './panel-plate';
 import { FitSheet, PanelBoq, PanelCircuits, PanelLabels, PanelSingleLine } from './panel-projections';
+import { PanelSchedule } from './panel-schedule';
 import { PanelSchematic } from './panel-schematic';
 import { DeviceFace } from './device-glyph';
 
-type View = 'front' | 'sld' | 'split' | 'circuits' | 'boq' | 'labels' | 'library' | 'plate' | 'control' | 'ready';
-export type PanelExportKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set';
+type View = 'front' | 'sld' | 'split' | 'circuits' | 'schedule' | 'boq' | 'labels' | 'library' | 'plate' | 'control' | 'ready';
+export type PanelExportKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls';
 
 const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'front', label: 'חזית' },
@@ -85,6 +87,7 @@ const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'plate', label: 'פלטת הרכבה' },
   { id: 'control', label: 'פיקוד' },
   { id: 'ready', label: 'מעגלים מוכנים' },
+  { id: 'schedule', label: 'רשימת מעגלים' },
   { id: 'circuits', label: 'מעגלים' },
   { id: 'boq', label: 'כמויות' },
   { id: 'labels', label: 'שילוט' },
@@ -374,16 +377,16 @@ export function PanelDesignerScreen({
     const device = board.devices.find((item) => item.id === deviceId);
     if (!device) return;
     const group = selectedIds.includes(deviceId) ? board.devices.filter((item) => selectedIds.includes(item.id)) : [device];
-    if (group.length < 2) {
-      apply(moveDevice(document, deviceId, railId, moduleIndex));
-      return;
-    }
     const delta = moduleIndex - device.moduleIndex;
-    apply(moveDevices(document, group.map((item) => ({
-      id: item.id,
-      railId: item.railId === device.railId ? railId : item.railId,
-      moduleIndex: item.railId === device.railId ? item.moduleIndex + delta : item.moduleIndex,
-    }))));
+    const moved = group.length < 2
+      ? moveDevice(document, deviceId, railId, moduleIndex)
+      : moveDevices(document, group.map((item) => ({
+        id: item.id,
+        railId: item.railId === device.railId ? railId : item.railId,
+        moduleIndex: item.railId === device.railId ? item.moduleIndex + delta : item.moduleIndex,
+      })));
+    if (!moved.ok) { apply(moved); return; }
+    apply(preservePlacement(moved.document, group.map((item) => item.id)));
   }
 
   async function save() {
@@ -552,6 +555,10 @@ export function PanelDesignerScreen({
               <DropdownMenuItem onSelect={() => setExportKind('front')}>חזית הלוח</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('sld')}>סכמה חד־קווית</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('circuits')}>טבלת מעגלים</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('controls')}>רשימת פיקודים</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('cables')}>רשימת כבלים</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('terminals')}>רשימת מהדקים</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('feeds')}>רשימת הזנות</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('labels')}>שילוט</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('set')}>סט תוכניות</DropdownMenuItem>
             </DropdownMenuGroup>
@@ -633,6 +640,16 @@ export function PanelDesignerScreen({
             defaultValue={document.sources[0]?.cable ?? ''}
             key={`${document.sources[0]?.id ?? 'none'}-${document.sources[0]?.cable ?? ''}`}
             onBlur={(event) => apply(setSupplyCable(document, event.target.value))}
+          />
+        </label>
+        <label className="flex items-center gap-1">מתח
+          <input
+            aria-label="מתח הזנה"
+            className="w-24 rounded border border-[var(--pf-border)] px-2 py-1"
+            placeholder="כטקסט"
+            defaultValue={document.sources[0]?.voltage ?? ''}
+            key={`${document.sources[0]?.id ?? 'none'}-voltage`}
+            onBlur={(event) => apply(setSupplyVoltage(document, event.target.value))}
           />
         </label>
         <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedIds(unfed.map((device) => device.id))} disabled={unfed.length === 0}>סמן ללא הזנה</Button>
@@ -834,6 +851,7 @@ export function PanelDesignerScreen({
             />
           ) : null}
           {view === 'circuits' ? <PanelCircuits document={document} selectedId={selectedId} onSelect={setSelectedId} /> : null}
+          {view === 'schedule' ? <PanelSchedule document={document} onApply={apply} onNotice={setNotice} /> : null}
           {view === 'boq' ? <PanelBoq document={document} onSelect={setSelectedId} /> : null}
           {view === 'labels' ? <PanelLabels document={document} /> : null}
           {view === 'library' ? <LibraryAdmin document={document} onChange={(next) => setHistory((state) => commitHistory(state, next))} /> : null}
@@ -890,13 +908,13 @@ export function PanelDesignerScreen({
               <label className="flex flex-col gap-1 text-xs">זרם משותף
                 <input className="rounded border border-[var(--pf-border)] px-2 py-1" onBlur={(event) => {
                   if (event.target.value === '') return;
-                  apply(updateDevices(document, selectedIds, { rating: { amps: Number(event.target.value) } }));
+                  apply(reflectDeviceRatings(document, selectedIds, { amps: Number(event.target.value) }));
                 }} />
               </label>
               <label className="flex flex-col gap-1 text-xs">אופיין משותף
                 <input className="rounded border border-[var(--pf-border)] px-2 py-1" onBlur={(event) => {
                   if (!event.target.value) return;
-                  apply(updateDevices(document, selectedIds, { rating: { curve: event.target.value } }));
+                  apply(reflectDeviceRatings(document, selectedIds, { curve: event.target.value }));
                 }} />
               </label>
               <Button type="button" variant="secondary" size="sm" onClick={() => apply(duplicateDevices(document, selectedIds))}>שכפול הסימון</Button>
@@ -909,21 +927,21 @@ export function PanelDesignerScreen({
                 <input data-testid="device-tag" className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.tag} onChange={(event) => apply(updateDevice(document, selected.id, { tag: event.target.value }))} />
               </label>
               <label className="flex flex-col gap-1">תיאור
-                <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.rating.description} onChange={(event) => apply(updateDevice(document, selected.id, { rating: { ...selected.rating, description: event.target.value } }))} />
+                <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.rating.description} onChange={(event) => apply(reflectDeviceRating(document, selected.id, { ...selected.rating, description: event.target.value }))} />
               </label>
               {fields.amps ? (
                 <label className="flex flex-col gap-1">זרם
-                  <input data-testid="device-amps" className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.rating.amps ?? ''} onChange={(event) => apply(updateDevice(document, selected.id, { rating: { ...selected.rating, amps: event.target.value === '' ? null : Number(event.target.value) } }))} />
+                  <input data-testid="device-amps" className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.rating.amps ?? ''} onChange={(event) => apply(reflectDeviceRating(document, selected.id, { ...selected.rating, amps: event.target.value === '' ? null : Number(event.target.value) }))} />
                 </label>
               ) : null}
               {fields.curve ? (
                 <label className="flex flex-col gap-1">אופיין
-                  <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.rating.curve ?? ''} onChange={(event) => apply(updateDevice(document, selected.id, { rating: { ...selected.rating, curve: event.target.value || null } }))} />
+                  <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.rating.curve ?? ''} onChange={(event) => apply(reflectDeviceRating(document, selected.id, { ...selected.rating, curve: event.target.value || null }))} />
                 </label>
               ) : null}
               {fields.breaking ? (
                 <label className="flex flex-col gap-1">כושר ניתוק kA
-                  <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.rating.kiloAmps ?? ''} onChange={(event) => apply(updateDevice(document, selected.id, { rating: { ...selected.rating, kiloAmps: event.target.value === '' ? null : Number(event.target.value) } }))} />
+                  <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={selected.rating.kiloAmps ?? ''} onChange={(event) => apply(reflectDeviceRating(document, selected.id, { ...selected.rating, kiloAmps: event.target.value === '' ? null : Number(event.target.value) }))} />
                 </label>
               ) : null}
               {fields.residual ? (
@@ -1241,6 +1259,10 @@ function ExportDialog({
     front: 'חזית הלוח',
     sld: 'סכמה חד־קווית',
     circuits: 'טבלת מעגלים',
+    controls: 'רשימת פיקודים',
+    cables: 'רשימת כבלים',
+    terminals: 'רשימת מהדקים',
+    feeds: 'רשימת הזנות',
     boq: 'כתב כמויות',
     labels: 'שילוט',
     set: 'סט תוכניות',

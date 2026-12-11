@@ -721,7 +721,8 @@ export function railFreeModules(document: PanelDocument, railId: string | null):
   const rail = railId ? board.rails.find((item) => item.id === railId) : board.rails[0];
   if (!rail) return 0;
   const used = board.devices.filter((device) => device.railId === rail.id && device.layout?.host !== 'plate').reduce((sum, device) => sum + device.widthModules, 0);
-  return Math.max(0, rail.modules - used);
+  const reserved = (rail.reservedRanges ?? []).reduce((sum, item) => sum + item.width, 0);
+  return Math.max(0, rail.modules - used - reserved);
 }
 
 const STARTER_SECTIONS: Record<number, readonly number[]> = {
@@ -929,6 +930,18 @@ export function applyReadyCircuit(
     if (!once.ok) return { ok: false, document, message: once.message };
     current = once.document;
     if (share && !sharedId && once.controlDeviceId) sharedId = once.controlDeviceId;
+  }
+  if (sharedId) {
+    const marked = updateDevice(current, sharedId, { shared: true });
+    if (marked.ok) current = marked.document;
+    const board = activeBoard(current);
+    for (const circuit of board.circuits) {
+      const owns = board.devices.some((device) => device.id === sharedId && device.circuitId === circuit.id);
+      const feeds = board.links.some((link) => link.fromId === sharedId && link.role === 'control' && board.devices.some((device) => device.id === link.toDeviceId && device.circuitId === circuit.id));
+      if (!owns && !feeds && circuit.sharedControlDeviceId !== sharedId) continue;
+      const noted = updateCircuit(current, circuit.id, { sharedControlDeviceId: sharedId });
+      if (noted.ok) current = noted.document;
+    }
   }
   return { ok: true, document: current };
 }

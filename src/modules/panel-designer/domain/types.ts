@@ -11,6 +11,10 @@ export type BoardKind =
   | 'parking'
   | 'pumps'
   | 'lighting'
+  | 'commercial'
+  | 'industrial'
+  | 'office'
+  | 'hvac'
   | 'custom';
 export type CircuitKind = 'power' | 'control' | 'motor';
 export type LinkRole = 'power' | 'control';
@@ -25,6 +29,8 @@ export interface PanelSource {
   readonly name: string;
   /** Incoming cable the user typed. Empty means the sheet draws no cable. */
   readonly cable?: string | null;
+  /** Supply voltage the user typed. It is not a calculated value. */
+  readonly voltage?: string | null;
 }
 
 export interface PanelSection {
@@ -33,11 +39,19 @@ export interface PanelSection {
   readonly order: number;
 }
 
+export interface RailReserve {
+  readonly start: number;
+  readonly width: number;
+  readonly note?: string | null;
+}
+
 export interface PanelRail {
   readonly id: string;
   readonly sectionId: string;
   readonly order: number;
   readonly modules: number;
+  /** Empty module spans. They are not devices and they stay out of the quantities. */
+  readonly reservedRanges?: readonly RailReserve[];
 }
 
 export interface PanelBusbar {
@@ -133,6 +147,26 @@ export interface PanelDevice {
   readonly circuitId: string | null;
   /** Missing on a modular device. Plate host does not occupy a DIN slot. */
   readonly layout?: DeviceLayout;
+  /** Role label from the circuit recipe. Several devices may share one role. */
+  readonly scheduleRole?: string | null;
+  /** Used by more than one circuit. Deleting one circuit must not remove it. */
+  readonly shared?: boolean | null;
+}
+
+export type CircuitOrigin = 'manual' | 'template' | 'excel' | 'paste' | 'dwg' | 'pdf';
+export type ScheduleListKind = 'circuit' | 'control';
+
+export interface CircuitBinding {
+  readonly bindingId: string;
+  readonly role: string;
+  readonly deviceId: string;
+}
+
+export interface CircuitRawValue {
+  readonly field: string;
+  readonly raw: string;
+  readonly parsed: string;
+  readonly source: string;
 }
 
 export interface PanelCircuit {
@@ -146,6 +180,31 @@ export interface PanelCircuit {
   readonly phase?: CircuitPhase | null;
   /** User-chosen control supply voltage. Not a verified coil rating. */
   readonly controlVoltage?: string | null;
+  /** Display number. Independent of the internal id. Sorting never rewrites it. */
+  readonly circuitNumber?: string | null;
+  readonly templateId?: string | null;
+  readonly values?: Readonly<Record<string, string>> | null;
+  readonly sectionId?: string | null;
+  readonly sourceId?: string | null;
+  readonly rcdGroupKey?: string | null;
+  readonly poles?: number | null;
+  readonly amps?: number | null;
+  readonly curve?: string | null;
+  readonly kiloAmps?: number | null;
+  readonly loadAmps?: number | null;
+  readonly powerKw?: number | null;
+  readonly outletCount?: number | null;
+  readonly copies?: number | null;
+  readonly reserve?: boolean | null;
+  readonly parentCircuitId?: string | null;
+  readonly origin?: CircuitOrigin | null;
+  readonly missingKeys?: readonly string[] | null;
+  readonly raw?: readonly CircuitRawValue[] | null;
+  readonly manualOverride?: boolean | null;
+  readonly bindings?: readonly CircuitBinding[] | null;
+  readonly sharedControlDeviceId?: string | null;
+  readonly listKind?: ScheduleListKind | null;
+  readonly linkedCircuitNumber?: string | null;
 }
 
 export interface FeedLink {
@@ -240,6 +299,7 @@ export interface PanelDocument {
   readonly showCircuitIndex?: boolean | null;
   /** Missing on older documents. Those keep editing the first board. */
   readonly activeBoardId?: string | null;
+  readonly importMapName?: string | null;
 }
 
 export interface StructuralIssue {

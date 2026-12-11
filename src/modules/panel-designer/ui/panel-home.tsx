@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { apartmentBoardDocument } from '../domain/apartment';
-import { boardKindLabel, boardKinds, duplicatePanelDocument, emptyPanelDocument } from '../domain/cabinet';
+import { boardKindLabel, boardKinds, emptyPanelDocument } from '../domain/cabinet';
 import { parsePanelDocument } from '../domain/document';
 import type { BoardKind, PanelDocument } from '../domain/types';
 import type { PanelBoardSummary } from '../application/boards';
+import { PanelScheduleWizard, type WizardMode } from './panel-wizard';
 
 export function PanelHome({
   boards,
@@ -27,6 +27,7 @@ export function PanelHome({
 }) {
   const [query, setQuery] = useState('');
   const [setup, setSetup] = useState(false);
+  const [wizard, setWizard] = useState<WizardMode | null>(null);
   const [name, setName] = useState('לוח חדש');
   const [kind, setKind] = useState<BoardKind>('apartment');
   const [rows, setRows] = useState(3);
@@ -58,11 +59,14 @@ export function PanelHome({
       <header className="flex min-w-0 flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">לוחות חשמל</h1>
-          <p className="text-sm text-[var(--pf-text-secondary)]">לוח חדש נפתח ריק. תבנית הדירה היא דוגמה בלבד.</p>
+          <p className="text-sm text-[var(--pf-text-secondary)]">חמש דרכים לאותו מעצב: לוח ריק, רשימה, תבנית לוח, ייבוא, או כמה לוחות מרשימה אחת.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={() => setSetup(true)}>לוח חדש</Button>
-          <Button type="button" variant="secondary" onClick={() => onCreate(duplicatePanelDocument(apartmentBoardDocument(), 'תבנית לוח דירה'))}>יצירה מתבנית</Button>
+          <Button type="button" onClick={() => { setWizard(null); setSetup(true); }}>לוח ריק</Button>
+          <Button type="button" variant="secondary" onClick={() => { setSetup(false); setWizard('schedule'); }}>מרשימת מעגלים</Button>
+          <Button type="button" variant="secondary" onClick={() => { setSetup(false); setWizard('template'); }}>תבנית לוח</Button>
+          <Button type="button" variant="secondary" onClick={() => { setSetup(false); setWizard('import'); }}>ייבוא קובץ</Button>
+          <Button type="button" variant="secondary" onClick={() => { setSetup(false); setWizard('multi'); }}>כמה לוחות מרשימה</Button>
           <label className="inline-flex min-h-11 cursor-pointer items-center rounded border border-[var(--pf-border)] px-3 text-sm">
             ייבוא JSON
             <input
@@ -81,6 +85,7 @@ export function PanelHome({
         </div>
       </header>
       {notice ? <p className="text-sm" role="status">{notice}</p> : null}
+      {wizard ? <PanelScheduleWizard mode={wizard} projects={projects} onCreate={onCreate} onCancel={() => setWizard(null)} /> : null}
       {setup ? (
         <form
           className="grid gap-3 rounded-lg border border-[var(--pf-border)] p-3 lg:grid-cols-[minmax(0,1fr)_220px]"
