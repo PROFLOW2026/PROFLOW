@@ -19,7 +19,8 @@ export interface GeometryReport {
 const NOTICE = 'בדיקת חפיפה גיאומטרית. זו אינה התאמה לתקן.';
 
 export function occupiesDin(device: Pick<PanelDevice, 'layout'>): boolean {
-  return device.layout?.host !== 'plate';
+  const host = device.layout?.host;
+  return host !== 'plate' && host !== 'door';
 }
 
 export function axisBox(box: { xMm: number; yMm: number; wMm: number; hMm: number; rotation?: QuarterTurn }): { x: number; y: number; w: number; h: number } {
@@ -60,32 +61,33 @@ function replaceDevice(board: PanelBoard, deviceId: string, next: PanelDevice): 
   return { ...board, devices: board.devices.map((device) => (device.id === deviceId ? next : device)) };
 }
 
-/** Puts a catalog device on the plate without taking a DIN slot. */
-export function addPlateDevice(
+function addOffRailDevice(
   document: PanelDocument,
   input: {
     libraryItemId: string;
     poles: number;
     widthModules: number;
     label: string;
+    sectionId?: string | null;
     xMm: number;
     yMm: number;
     wMm: number;
     hMm: number;
     dMm: number;
     amps?: number | null;
+    host: 'plate' | 'door';
+    doorId?: string | null;
   },
 ): CommandResult {
   const board = activeBoard(document);
-  const railId = board.rails[0]?.id;
-  if (!railId) return { ok: false, document, message: 'אין ארון להצבה' };
+  if (board.sections.length === 0) return { ok: false, document, message: 'אין ארון להצבה' };
   const numbers = board.devices.map((device) => Number(/^Q(\d+)$/.exec(device.tag)?.[1] ?? 0));
   const device: PanelDevice = {
     id: newId('dev'),
     libraryItemId: input.libraryItemId,
     tag: `Q${Math.max(0, ...numbers) + 1}`,
-    sectionId: board.sections[0]?.id ?? 'section',
-    railId,
+    sectionId: input.sectionId && board.sections.some((section) => section.id === input.sectionId) ? input.sectionId : (board.sections[0]?.id ?? 'section'),
+    railId: '',
     moduleIndex: 0,
     widthModules: input.widthModules,
     widthSource: 'estimated',
@@ -98,8 +100,9 @@ export function addPlateDevice(
       description: input.label,
     },
     circuitId: null,
+    doorId: input.host === 'door' ? (input.doorId ?? null) : null,
     layout: {
-      host: 'plate',
+      host: input.host,
       xMm: input.xMm,
       yMm: input.yMm,
       wMm: input.wMm,
@@ -110,6 +113,47 @@ export function addPlateDevice(
     },
   };
   return { ok: true, document: withBoard(document, { ...board, devices: [...board.devices, device] }) };
+}
+
+/** Puts a catalog device on the plate. It does not take a DIN slot. */
+export function addPlateDevice(
+  document: PanelDocument,
+  input: {
+    libraryItemId: string;
+    poles: number;
+    widthModules: number;
+    label: string;
+    sectionId?: string | null;
+    xMm: number;
+    yMm: number;
+    wMm: number;
+    hMm: number;
+    dMm: number;
+    amps?: number | null;
+  },
+): CommandResult {
+  return addOffRailDevice(document, { ...input, host: 'plate' });
+}
+
+/** Puts a catalog device on a door of its field. It does not take a DIN slot. */
+export function addDoorDevice(
+  document: PanelDocument,
+  input: {
+    libraryItemId: string;
+    poles: number;
+    widthModules: number;
+    label: string;
+    sectionId?: string | null;
+    doorId?: string | null;
+    xMm: number;
+    yMm: number;
+    wMm: number;
+    hMm: number;
+    dMm: number;
+    amps?: number | null;
+  },
+): CommandResult {
+  return addOffRailDevice(document, { ...input, host: 'door' });
 }
 
 export function movePlateDevice(document: PanelDocument, deviceId: string, xMm: number, yMm: number): CommandResult {
@@ -140,12 +184,17 @@ export function rotatePlateDevice(document: PanelDocument, deviceId: string): Co
   return { ok: true, document: withBoard(document, replaceDevice(board, deviceId, { ...device, layout: layoutOf(device, { rotation }) })) };
 }
 
-/** Keeps the DIN slot and records a millimetre box, or leaves the rail and sits only on the plate. */
-export function setDeviceHost(document: PanelDocument, deviceId: string, host: 'din' | 'plate'): CommandResult {
+/** DIN keeps its rail. Plate and door leave the rail so one host is the location. */
+export function setDeviceHost(document: PanelDocument, deviceId: string, host: 'din' | 'plate' | 'door', doorId?: string | null): CommandResult {
   const board = activeBoard(document);
   const device = board.devices.find((item) => item.id === deviceId);
   if (!device) return { ok: false, document, message: 'האביזר לא נמצא' };
-  const next = withBoard(document, replaceDevice(board, deviceId, { ...device, layout: layoutOf(device, { host }) }));
+  const next = withBoard(document, replaceDevice(board, deviceId, {
+    ...device,
+    railId: host === 'din' ? device.railId : '',
+    doorId: host === 'door' ? (doorId ?? device.doorId ?? null) : null,
+    layout: layoutOf(device, { host }),
+  }));
   if (host === 'din') {
     const issue = structuralIssues(next)[0];
     if (issue) return { ok: false, document, message: issue.message };

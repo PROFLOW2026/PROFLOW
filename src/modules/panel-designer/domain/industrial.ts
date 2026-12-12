@@ -1,6 +1,8 @@
 import { activeBoard } from './document';
 import { openRuns, titledSheet, type DrawingContext, type DrawMark, type DrawnPage } from './drawing';
-import { plateBoxes } from './layout';
+import { axisBox } from './layout';
+import { lineupAssemblyPages } from './physical-draw';
+import { fieldFrames, sectionIsPhysical } from './physical';
 import type { BoardEnvelope, DoorDevice, PanelDocument } from './types';
 
 /** Modular pitch from IEC 60715. Cabinet depth and body depth are not taken from it. */
@@ -136,6 +138,8 @@ export function railFits(envelope: BoardEnvelope, modules: number, ductMmEachSid
 
 /** Estimated assembly sheets. Every rail is drawn; a tall cabinet continues on the next sheet. */
 export function assemblyPages(document: PanelDocument, context?: DrawingContext): DrawnPage[] {
+  const lineup = lineupAssemblyPages(document, context);
+  if (lineup.length > 0) return lineup;
   const board = activeBoard(document);
   const envelope = board.envelope;
   if (!envelope) return [];
@@ -216,13 +220,26 @@ export function doorPage(document: PanelDocument, context?: DrawingContext): Dra
 /** Mounting plate in millimetres. Overlap text is a geometry check, not a standard. */
 export function platePage(document: PanelDocument, context?: DrawingContext): DrawnPage | null {
   const board = activeBoard(document);
-  const boxes = plateBoxes(board);
+  const frames = fieldFrames(board);
+  const boxes = [
+    ...board.devices.flatMap((device) => {
+      if (!device.layout) return [];
+      const box = axisBox(device.layout);
+      const section = board.sections.find((item) => item.id === device.sectionId);
+      const frame = section && sectionIsPhysical(section) ? frames.find((item) => item.sectionId === section.id) : undefined;
+      return [{ ...box, x: box.x + (frame?.xMm ?? 0), y: box.y + (frame?.yMm ?? 0), label: device.tag }];
+    }),
+    ...(board.industrial?.ducts ?? []).map((duct) => ({ x: duct.xMm, y: duct.yMm, w: duct.wMm, h: duct.hMm, label: 'תעלה' })),
+    ...board.busbars.flatMap((bar) => (bar.xMm == null || bar.yMm == null || bar.wMm == null || bar.hMm == null
+      ? []
+      : [{ x: bar.xMm, y: bar.yMm, w: bar.wMm, h: bar.hMm, label: bar.name }])),
+  ];
   if (boxes.length === 0) return null;
   const width = 1191;
   const height = 842;
   const envelope = board.envelope;
-  const spanW = envelope?.widthMm ?? Math.max(400, ...boxes.map((box) => box.x + box.w), 400);
-  const spanH = envelope?.heightMm ?? Math.max(400, ...boxes.map((box) => box.y + box.h), 400);
+  const spanW = board.lineup?.widthMm ?? envelope?.widthMm ?? Math.max(400, ...boxes.map((box) => box.x + box.w), 400);
+  const spanH = board.lineup?.heightMm ?? envelope?.heightMm ?? Math.max(400, ...boxes.map((box) => box.y + box.h), 400);
   const scale = Math.min((width - 140) / spanW, (height - 180) / spanH);
   const originX = 70;
   const originY = 110;

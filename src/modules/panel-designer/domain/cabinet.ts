@@ -169,6 +169,9 @@ export function resizeCabinet(
 ): { ok: true; document: PanelDocument } | { ok: false; document: PanelDocument; message: string } {
   const board = activeBoard(document);
   if (!board) return { ok: false, document, message: 'אין לוח' };
+  if (board.sections.some((section) => (section.widthMm ?? 0) > 0)) {
+    return { ok: false, document, message: 'בלוח יש שדות עם מידות. שנו כל שדה בנפרד, בלי לאחד את המסילות.' };
+  }
   const nextFields = clamp(fields, 1, 8);
   const nextRows = clamp(rows, 1, 24);
   const nextModules = clamp(modules, 4, 36);

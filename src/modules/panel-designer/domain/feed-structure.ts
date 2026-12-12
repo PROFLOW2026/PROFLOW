@@ -1,5 +1,6 @@
 import { familyOf, type DeviceFamily } from './catalog';
 import { activeBoard, newId, structuralIssues, type CommandResult } from './document';
+import { reconcileBusFeed } from './scenarios';
 import type { PanelBoard, PanelCircuit, PanelDevice, PanelDocument, RcdGroup } from './types';
 
 const METER_TEMPLATES = new Set(['energy', 'multimeter', 'ct', 'voltmeter', 'ammeter', 'phase-lamps', 'phase-loss', 'phase-sequence', 'voltage-relay']);
@@ -134,7 +135,7 @@ export function connectDefinedSupply(document: PanelDocument): PanelDocument {
     if (source) return { ...bar, role, fedFromId: source.id, fedFromKind: 'source' as const };
     return { ...bar, role };
   });
-  const nextBoard: PanelBoard = { ...linkedBoard, links, rcdGroups: groups, busbars };
+  const nextBoard: PanelBoard = reconcileBusFeed({ ...linkedBoard, links, rcdGroups: groups, busbars });
   const next = { ...document, boards: document.boards.map((item) => (item.id === board.id ? nextBoard : item)) };
   if (structuralIssues(next).length > 0) return document;
   return next;

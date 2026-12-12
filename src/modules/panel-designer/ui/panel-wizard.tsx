@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { boardKindLabel, boardKinds, duplicatePanelDocument, emptyPanelDocument } from '../domain/cabinet';
 import { examplePanelDocument, EXAMPLE_PANELS } from '../domain/panel-templates';
 import { applyWizardStructure, type WizardDeviceFamily, type WizardGear } from '../domain/wizard-structure';
+import { applyFieldSizeLines } from '../domain/physical';
 import { parsePanelDocument, setSupplyCable, setSupplySource } from '../domain/document';
 import { feedTree, setBoardFeed, updateActiveBoard } from '../domain/multi-board';
 import { commitScheduleBuild, importAcrossBoards, rowsFromImport, applyReserve } from '../domain/schedule';
@@ -83,6 +84,7 @@ export function PanelScheduleWizard({
   const [essentialBoard, setEssentialBoard] = useState(false);
   const [subfeedOn, setSubfeedOn] = useState(false);
   const [subfeedAmps, setSubfeedAmps] = useState('');
+  const [fieldSizes, setFieldSizes] = useState('');
   const [document, setDocument] = useState<PanelDocument | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [paste, setPaste] = useState('');
@@ -143,7 +145,10 @@ export function PanelScheduleWizard({
       essentialBoard,
       subfeed: subfeedOn ? { description: 'הזנה ללוח משנה', family: 'mccb', poles: 3, amps: subfeedAmps === '' ? null : Number(subfeedAmps) } : null,
     });
-    return structured.ok ? structured.document : next;
+    const built = structured.ok ? structured.document : next;
+    if (kind === 'apartment' || kind === 'floor' || !fieldSizes.trim()) return built;
+    const sized = applyFieldSizeLines(built, fieldSizes);
+    return sized.ok ? sized.document : built;
   }
 
   function adopt(rowsIn: readonly ImportedScheduleRow[], warnings: readonly string[]) {
@@ -307,6 +312,11 @@ export function PanelScheduleWizard({
           <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" checked={essentialBoard} onChange={(event) => setEssentialBoard(event.target.checked)} />לוח חיוני נוסף, עם הזנה טיוטה מהלוח הזה. אין כאן חלוקה מחושבת לחיוני וללא חיוני.</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={subfeedOn} onChange={(event) => setSubfeedOn(event.target.checked)} />הזנה ללוח משנה</label>
           {subfeedOn ? <label className="flex flex-col gap-1">זרם ההזנה<input className="rounded border border-[var(--pf-border)] px-2 py-1" value={subfeedAmps} onChange={(event) => setSubfeedAmps(event.target.value)} placeholder="ריק = לא הוגדר" /></label> : null}
+          {kind !== 'apartment' && kind !== 'floor' ? (
+            <label className="flex flex-col gap-1 sm:col-span-2">מידות שדות, אפשר לדלג. שורה: שם, רוחב, גובה, עומק
+              <textarea className="min-h-16 rounded border border-[var(--pf-border)] px-2 py-1" value={fieldSizes} onChange={(event) => setFieldSizes(event.target.value)} placeholder="הזנת רשת, 800, 2000, 600" />
+            </label>
+          ) : null}
           <div className="flex gap-2 sm:col-span-2">
             <Button type="button" onClick={startTable}>המשך לטבלה</Button>
             <Button type="button" variant="secondary" onClick={() => setStep('details')}>חזרה</Button>

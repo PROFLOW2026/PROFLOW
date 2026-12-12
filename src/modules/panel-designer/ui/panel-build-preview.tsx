@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { drawingContext, frontPages, pageToSvg, singleLinePages } from '../domain/drawing';
+import { drawingContext, pageToSvg, singleLinePages } from '../domain/drawing';
+import { chooseFrontPages } from '../domain/physical-draw';
 import { feedTree } from '../domain/multi-board';
 import { commitScheduleBuild, previewScheduleBuild, suggestEnlarge } from '../domain/schedule';
 import type { PanelDocument } from '../domain/types';
@@ -18,7 +19,7 @@ export function PanelBuildPreview({ document }: { document: PanelDocument }) {
       preview,
       suggestion,
       built,
-      front: source ? frontPages(source, context)[0] ?? null : null,
+      front: source ? chooseFrontPages(source, context)[0] ?? null : null,
       sld: source ? singleLinePages(source, context)[0] ?? null : null,
       feeds: feedTree(document),
     };

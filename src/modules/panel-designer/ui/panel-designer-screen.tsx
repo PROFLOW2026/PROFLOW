@@ -31,12 +31,16 @@ import {
   type DeviceFamily,
 } from '../domain/catalog';
 import { boardKindLabel, boardKinds, cabinetSize, resizeCabinet } from '../domain/cabinet';
-import { drawingContext, drawingGaps, pageToSvg, previewPages } from '../domain/drawing';
+import { drawingContext, drawingGaps, pageToSvg, singleLinePages } from '../domain/drawing';
+import { chooseFrontPages } from '../domain/physical-draw';
 import { renderPanelDxf } from '../domain/dxf';
 import { controlSheetViews, updateDraftNote, type TemplatePart } from '../domain/control-templates';
 import type { FrontFit } from './front-fit';
 import { addEmptyBoard, deleteBoard, duplicateBoard, duplicateTypical, feedTree, renameActiveBoard, selectBoard, setBoardFeed, updateActiveBoard } from '../domain/multi-board';
 import { PanelAids } from './panel-aids';
+import { PanelFeedPlan } from './panel-feed-plan';
+import { PanelLineup } from './panel-lineup';
+import { PanelStructure } from './panel-structure';
 import {
   activeBoard,
   addCircuit,
@@ -79,7 +83,7 @@ import { PanelSchematic } from './panel-schematic';
 import { DeviceFace } from './device-glyph';
 
 type View = 'front' | 'sld' | 'split' | 'circuits' | 'schedule' | 'boq' | 'labels' | 'library' | 'plate' | 'control' | 'ready';
-export type PanelExportKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door';
+export type PanelExportKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door' | 'fields' | 'interior' | 'side' | 'top' | 'section' | 'architecture';
 
 const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'front', label: 'חזית' },
@@ -150,6 +154,7 @@ export function PanelDesignerScreen({
 }) {
   const [history, setHistory] = useState<HistoryState>(() => historyFrom(initial));
   const [view, setView] = useState<View>(() => (initialView === 'front' ? readPrefs().view ?? 'front' : initialView));
+  const [fieldFocus, setFieldFocus] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [selectedIds, setSelectedIds] = useState<string[]>(() => (initialSelectedId ? [initialSelectedId] : []));
   const [pickFeed, setPickFeed] = useState(false);
@@ -431,10 +436,18 @@ export function PanelDesignerScreen({
   const rcdDevices = board.devices.filter((device) => familyOf(device) === 'rcd' || familyOf(device) === 'rcbo');
   const rcdTargets = rcdFeed ? selectedDevices.filter((device) => device.id !== rcdFeed.id) : [];
 
+  const focusRails = fieldFocus ? board.rails.filter((rail) => rail.sectionId === fieldFocus) : board.rails;
+  const focusRailIds = new Set(focusRails.map((rail) => rail.id));
+  const focusDevices = fieldFocus
+    ? board.devices.filter((device) => device.sectionId === fieldFocus || focusRailIds.has(device.railId))
+    : board.devices;
   const frontPane = (
-    <PanelFront
-      devices={board.devices}
-      rails={[...board.rails].sort((a, b) => a.order - b.order)}
+    <div className="flex min-w-0 flex-col gap-2">
+      <PanelLineup board={board} activeId={fieldFocus} onSelect={setFieldFocus} />
+      {fieldFocus ? <p className="text-xs" data-testid="field-front-label">חזית שדה {board.sections.find((section) => section.id === fieldFocus)?.name ?? ''}</p> : null}
+      <PanelFront
+      devices={focusDevices}
+      rails={[...focusRails].sort((a, b) => a.order - b.order)}
       selectedId={selectedId}
       selectedIds={selectedIds}
       zoom={frontZoom}
@@ -453,6 +466,7 @@ export function PanelDesignerScreen({
         if (armed) place(armed, railId, moduleIndex);
       }}
     />
+    </div>
   );
   const sldPane = (
     <PanelSingleLine
@@ -510,6 +524,7 @@ export function PanelDesignerScreen({
               <option value="A4">A4</option>
               <option value="A3">A3</option>
               <option value="A2">A2</option>
+              <option value="A1">A1</option>
             </select>
           </label>
         </div>
@@ -560,6 +575,12 @@ export function PanelDesignerScreen({
               <DropdownMenuItem onSelect={() => setExportKind('assembly')}>שרטוט הרכבה</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('plate')}>פלטת הרכבה</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('door')}>דלת הלוח</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('fields')}>חזית שדה</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('interior')}>פנים שדה</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('side')}>מבט צד</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('top')}>מבט על</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('section')}>חתך</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExportKind('architecture')}>ארכיטקטורת הזנות</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('cables')}>רשימת כבלים</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('terminals')}>רשימת מהדקים</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setExportKind('feeds')}>רשימת הזנות</DropdownMenuItem>
@@ -729,6 +750,18 @@ export function PanelDesignerScreen({
           <PanelAids document={document} mode="calculators" onEnvelope={(envelope) => setHistory((state) => commitHistory(state, updateActiveBoard(state.present, { envelope })))} />
         </div>
       ) : null}
+      <details className="text-xs">
+        <summary className="cursor-pointer list-none rounded border border-[var(--pf-border)] px-2 py-1 [&::-webkit-details-marker]:hidden">מבנה פיזי</summary>
+        <div className="mt-1 rounded border border-[var(--pf-border)] p-2">
+          <PanelStructure document={document} onApply={apply} />
+        </div>
+      </details>
+      <details className="text-xs">
+        <summary className="cursor-pointer list-none rounded border border-[var(--pf-border)] px-2 py-1 [&::-webkit-details-marker]:hidden">מערך הזנות</summary>
+        <div className="mt-1 rounded border border-[var(--pf-border)] p-2">
+          <PanelFeedPlan document={document} onApply={apply} />
+        </div>
+      </details>
       <div className="flex min-w-0 flex-col items-stretch gap-3 overflow-x-hidden lg:flex-row lg:items-start">
         {catalogOpen ? (
         <>
@@ -1096,8 +1129,7 @@ function startResize(
 }
 
 function SheetPreview({ document, companyName, onClose }: { document: PanelDocument; companyName: string; onClose: () => void }) {
-  const sheets = previewPages(document, drawingContext(companyName));
-  const pages = [...sheets.front, ...sheets.sld];
+  const pages = [...chooseFrontPages(document, drawingContext(companyName)), ...singleLinePages(document, drawingContext(companyName))];
   return (
     <div className="fixed inset-0 overflow-auto bg-white p-4 text-black" style={{ zIndex: 100 }} data-testid="panel-preview">
       <Button type="button" variant="secondary" size="sm" onClick={onClose}>סגירה</Button>
@@ -1281,6 +1313,12 @@ function ExportDialog({
     plate: 'פלטת הרכבה',
     assembly: 'שרטוט הרכבה',
     door: 'דלת הלוח',
+    fields: 'חזית שדה',
+    interior: 'פנים שדה',
+    side: 'מבט צד',
+    top: 'מבט על',
+    section: 'חתך',
+    architecture: 'ארכיטקטורת הזנות',
   };
   return (
     <div className="fixed inset-0 flex items-start justify-center overflow-auto bg-black/40 p-4" style={{ zIndex: 90 }} data-testid="export-dialog">
@@ -1306,6 +1344,7 @@ function ExportDialog({
               <option value="A4">A4</option>
               <option value="A3">A3</option>
               <option value="A2">A2</option>
+              <option value="A1">A1</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">כיוון
@@ -1318,6 +1357,38 @@ function ExportDialog({
             <input className="w-20 rounded border border-[var(--pf-border)] px-2 py-1" value={draft.revision ?? ''} onChange={(event) => patch({ revision: event.target.value })} />
           </label>
         </div>
+        {kind === 'front' || kind === 'fields' || kind === 'assembly' || kind === 'plate' || kind === 'door' || kind === 'interior' ? (
+          <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1">חזית
+              <select className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.frontLayout ?? 'both'} onChange={(event) => patch({ frontLayout: event.target.value as PanelDocument['frontLayout'] })}>
+                <option value="both">כללית לרוחב ואחר כך שדה לאורך</option>
+                <option value="overview">חזית כללית</option>
+                <option value="fields">חזית לכל שדה</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">שדה בודד
+              <select className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.frontFieldId ?? ''} onChange={(event) => patch({ frontFieldId: event.target.value || null })}>
+                <option value="">כל השדות</option>
+                {activeBoard(draft).sections.filter((section) => (section.widthMm ?? 0) > 0).map((section) => (
+                  <option key={section.id} value={section.id}>{section.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">כיוון הגיליון המפורט
+              <select className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.frontDetailOrientation ?? 'portrait'} onChange={(event) => patch({ frontDetailOrientation: event.target.value as PanelDocument['frontDetailOrientation'] })}>
+                <option value="portrait">לאורך</option>
+                <option value="landscape">לרוחב</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">פריסת שדה
+              <select className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.frontBands ? 'bands' : 'full'} onChange={(event) => patch({ frontBands: event.target.value === 'bands' })}>
+                <option value="full">שדה מלא בגיליון אחד</option>
+                <option value="bands">רצועות גובה</option>
+              </select>
+            </label>
+            <p className="text-xs text-[var(--pf-text-secondary)]">לוח ציבורי או תעשייתי נפתח בחזית כללית לרוחב ואחר כך גיליון לאורך לכל שדה, בגובה מלא. רצועות גובה הן בחירה נפרדת. המידות הפיזיות לא משתנות.</p>
+          </div>
+        ) : null}
         <p className="text-xs text-[var(--pf-text-secondary)]">בלי מידות יצרן השרטוט מותאם לגיליון. קנה מידה הנדסי לא מוצג.</p>
         <label className="flex flex-col gap-1">מספר תוכנית לחזית
           <input className="rounded border border-[var(--pf-border)] px-2 py-1" value={draft.drawingNumberFront ?? ''} onChange={(event) => patch({ drawingNumberFront: event.target.value })} />

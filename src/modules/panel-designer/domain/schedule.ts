@@ -16,6 +16,7 @@ import {
   type OccupiedSpan,
 } from './document';
 import { assignNamedBoardFeeds, collectFeedGaps, connectDefinedSupply, feedGapPrefix, isFeedGapKey, isMeterTemplate, sharedControlDeviceId, supplyParentFor, type FeedGap } from './feed-structure';
+import { settleInstallation } from './installation';
 import { addEmptyBoard, renameActiveBoard, selectBoard, setBoardFeed } from './multi-board';
 import type { ImportedScheduleRow } from './schedule-import';
 import type { PanelBoard, PanelCircuit, PanelDevice, PanelDocument } from './types';
@@ -455,7 +456,8 @@ export function commitScheduleBuild(
     applied += 1;
   }
   if (applied === 0 && targets.length > 0) return { ok: false, document, message: 'אף מעגל לא נבנה', preview: { ...previewScheduleBuild(current, input.mode), capacityNote } };
-  const linked = stampFeedGaps(assignNamedBoardFeeds(current));
+  const settled = { ...current, boards: current.boards.map((board) => settleInstallation(board)) };
+  const linked = stampFeedGaps(assignNamedBoardFeeds(settled));
   return { ok: true, document: linked, preview: { ...previewScheduleBuild(linked, input.mode), capacityNote } };
 }
 
@@ -493,8 +495,8 @@ function rearrange(document: PanelDocument): CommandResult {
   for (const section of board.sections) {
     const rails = board.rails.filter((rail) => rail.sectionId === section.id).sort((a, b) => a.order - b.order);
     const manual = new Set(board.circuits.filter((circuit) => circuit.manualOverride).map((circuit) => circuit.id));
-    const moving = devices.filter((device) => device.sectionId === section.id && device.shared !== true && device.layout?.host !== 'plate' && !manual.has(device.circuitId ?? '')).sort((a, b) => (order.get(a.circuitId ?? '') ?? 0) - (order.get(b.circuitId ?? '') ?? 0));
-    const fixed = devices.filter((device) => device.sectionId === section.id && (device.shared === true || device.layout?.host === 'plate' || manual.has(device.circuitId ?? '')));
+    const moving = devices.filter((device) => device.sectionId === section.id && device.shared !== true && device.layout?.host !== 'plate' && device.layout?.host !== 'door' && !manual.has(device.circuitId ?? '')).sort((a, b) => (order.get(a.circuitId ?? '') ?? 0) - (order.get(b.circuitId ?? '') ?? 0));
+    const fixed = devices.filter((device) => device.sectionId === section.id && (device.shared === true || device.layout?.host === 'plate' || device.layout?.host === 'door' || manual.has(device.circuitId ?? '')));
     const ltr = board.mountDirection === 'ltr';
     let cursorRail = 0;
     let cursor = ltr ? (rails[0]?.modules ?? 0) : 0;

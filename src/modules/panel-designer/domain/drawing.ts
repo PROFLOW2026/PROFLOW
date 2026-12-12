@@ -1,6 +1,7 @@
 import { catalogFields, familyName, familyOf, type DeviceFamily } from './catalog';
 import { activeBoard, boqLines, draftFeedDocument, enclosureNotes, singleLine, supplyReach } from './document';
 import { incomingFeed, isMainDevice, isMeterTemplate } from './feed-structure';
+import { linkClosed } from './scenarios';
 import { symbolByName } from './library';
 import { CONTROL_CIRCUITS_PER_SHEET, type PanelDevice, type PanelDocument } from './types';
 
@@ -52,6 +53,7 @@ const SHEET_POINTS = {
   A4: [595, 842],
   A3: [842, 1191],
   A2: [1191, 1684],
+  A1: [1684, 2384],
 } as const;
 
 /** Breaks a long sheet note so a single PDF line does not cross the frame. */
@@ -79,7 +81,7 @@ function countDevices(count: number, many: string, one: string): string {
 }
 
 export function sheetBox(document: PanelDocument): { width: number; height: number } {
-  const size = document.sheetSize === 'A4' || document.sheetSize === 'A2' ? document.sheetSize : 'A3';
+  const size = document.sheetSize === 'A4' || document.sheetSize === 'A2' || document.sheetSize === 'A1' ? document.sheetSize : 'A3';
   const [short, long] = SHEET_POINTS[size];
   return document.sheetOrientation === 'portrait'
     ? { width: short, height: long }
@@ -164,6 +166,20 @@ const GENERIC_SYMBOL: Partial<Record<DeviceFamily, string>> = {
   phasemonitor: 'פאזה',
   ats: 'החלפה',
   buzzer: 'זמזם',
+  acb: 'אוויר',
+  loadbreak: 'עומס',
+  coupler: 'מקשר',
+  ups: 'אל־פסק',
+  bypass: 'מעקף',
+  ctrlxf: 'שנאי',
+  psu: 'ספק',
+  plc: 'בקר',
+  comms: 'תקשורת',
+  fuse: 'נתיך',
+  powercontactor: 'מגען',
+  fan: 'מאוורר',
+  busstrip: 'פס',
+  doorgear: 'דלת',
 };
 
 export function genericSymbolLabel(family: DeviceFamily): string | null {
@@ -708,8 +724,12 @@ function deviceRank(document: PanelDocument, id: string): number {
 }
 
 function visualFrom(document: PanelDocument, fromId: string): string {
-  const bus = activeBoard(document).busbars.find((bar) => bar.id === fromId);
-  return bus?.fedFromId || fromId;
+  const board = activeBoard(document);
+  const bus = board.busbars.find((bar) => bar.id === fromId);
+  if (!bus) return fromId;
+  if (bus.fedFromId) return bus.fedFromId;
+  const incoming = board.links.filter((link) => link.role === 'power' && link.targetKind === 'busbar' && link.toBusbarId === bus.id && link.fromKind === 'device' && linkClosed(link, board.activeScenarioId ?? null));
+  return incoming.length === 1 ? incoming[0]!.fromId : fromId;
 }
 
 function powerChildren(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<string>, document: PanelDocument): Map<string, string[]> {
@@ -1068,19 +1088,18 @@ function drawSldPage(
     const xs = columns.map((col) => axisX(col));
     return Math.min(frameRight - 56, Math.max(frameLeft + 56, (Math.min(...xs) + Math.max(...xs)) / 2));
   };
-  const BUS_Y = 176;
-  const LEAF_TOP = BUS_Y + 16;
+  const busY = 176;
   const STUB = 22;
   const topY = new Map<string, number>();
   const deepestFeeder = nodes.reduce((max, node) => (leafNode(node.id) ? max : Math.max(max, node.depth)), 0);
   for (const node of nodes) {
     if (leafNode(node.id)) {
-      topY.set(node.id, LEAF_TOP);
+      topY.set(node.id, busY + 16);
       continue;
     }
     const above = (deepestFeeder - node.depth) * 46;
     const body = node.kind === 'source' ? 16 : symH;
-    topY.set(node.id, Math.max(frameTop, BUS_Y - 14 - body - above));
+    topY.set(node.id, Math.max(frameTop, busY - 14 - body - above));
   }
   const sourceNode = nodes.find((node) => node.kind === 'source');
   const fedBySource = sourceNode
@@ -1097,6 +1116,63 @@ function drawSldPage(
       const clearTop = lifted + sourceBody + gap;
       if (fedTop < clearTop) topY.set(fedBySource, clearTop);
     }
+  }
+  const feeders = nodes.filter((node) => !leafNode(node.id));
+  for (let pass = 0; pass < 8; pass += 1) {
+    let moved = false;
+    for (const upper of feeders) {
+      for (const lower of feeders) {
+        if (upper.id === lower.id) continue;
+        if (Math.abs(centerX(upper) - centerX(lower)) > symW + 4) continue;
+        const upperY = topY.get(upper.id) ?? frameTop;
+        const lowerY = topY.get(lower.id) ?? frameTop;
+        if (upperY > lowerY) continue;
+        const upperBody = upper.kind === 'source' ? 16 : symH;
+        const lowerBody = lower.kind === 'source' ? 16 : symH;
+        const need = upperY + upperBody + 8;
+        if (lowerY >= need) continue;
+        const limit = busY - 12 - lowerBody;
+        if (need <= limit) {
+          topY.set(lower.id, need);
+          moved = true;
+          continue;
+        }
+        const nextUpper = Math.max(frameTop, upperY - (need - Math.max(lowerY, limit)));
+        if (nextUpper < upperY) {
+          topY.set(upper.id, nextUpper);
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  for (let pass = 0; pass < 6; pass += 1) {
+    let moved = false;
+    for (const edge of graph.edges) {
+      if (edge.role !== 'power' || !topY.has(edge.fromId) || !topY.has(edge.toId) || leafNode(edge.toId)) continue;
+      const fromNode = nodes.find((node) => node.id === edge.fromId);
+      const toNode = nodes.find((node) => node.id === edge.toId);
+      if (!fromNode || !toNode) continue;
+      const fromBody = fromNode.kind === 'source' ? 16 : symH;
+      const toBody = toNode.kind === 'source' ? 16 : symH;
+      const fromY = topY.get(edge.fromId) ?? frameTop;
+      const need = fromY + fromBody + 10;
+      const toY = topY.get(edge.toId) ?? frameTop;
+      if (toY >= need) continue;
+      const limit = busY - 12 - toBody;
+      if (need <= limit) {
+        topY.set(edge.toId, need);
+        moved = true;
+        continue;
+      }
+      const lifted = Math.max(frameTop, fromY - (need - Math.max(toY, limit)));
+      if (lifted < fromY) {
+        topY.set(edge.fromId, lifted);
+        topY.set(edge.toId, Math.min(limit, lifted + fromBody + 10));
+        moved = true;
+      }
+    }
+    if (!moved) break;
   }
   const marks: DrawMark[] = [...sheetFrame(pageWidth, pageHeight, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets, draft || linkedDraft ? 'טיוטה' : null))];
   marks.push({ t: 'line', x1: frameLeft, y1: frameTop, x2: frameRight, y2: frameTop, sw: 0 });
@@ -1130,19 +1206,33 @@ function drawSldPage(
     const incoming = flow.continuations.find((item) => item.parentId === parentId);
     if (outgoing) {
       marks.push({ t: 'line', x1: right, y1: yBus, x2: right, y2: yBus - 8, sw: 1.2 });
-      inkText(right, yBus - 40, `המשך ${outgoing.label} בגיליון ${outgoing.toSheet}`, 8, 'end');
+      aside(`המשך ${outgoing.label} בגיליון ${outgoing.toSheet}`);
     }
     if (incoming) {
       marks.push({ t: 'line', x1: left, y1: yBus, x2: left, y2: yBus - 8, sw: 1.2 });
-      inkText(left, yBus - 26, `המשך ${incoming.label} מגיליון ${incoming.fromSheet}`, 8, 'start');
+      aside(`המשך ${incoming.label} מגיליון ${incoming.fromSheet}`);
     }
   };
-  [...new Set(flow.feedNotes)].forEach((note, index) => {
+  let asideY = frameTop + 26;
+  const aside = (text: string) => {
+    inkText(frameRight - 12, asideY, text, 8, 'end');
+    asideY += 11;
+  };
+  const feedNotes = [...new Set(flow.feedNotes)];
+  feedNotes.forEach((note, index) => {
     inkText(frameRight - 16, frameTop + 14 + index * 12, note, 8, 'end');
   });
+  if (feedNotes.length > 0) asideY = Math.max(asideY, frameTop + 14 + feedNotes.length * 12 + 4);
+  if (sheet === 1 && board.devices.some((device) => {
+    const family = familyOf(device);
+    return family === 'ats' || family === 'ups' || family === 'coupler' || family === 'bypass';
+  })) {
+    inkText(frameLeft + 8, frameTop + 14, 'מערך ההזנות בגיליון נפרד', 8, 'start');
+  }
   const hits: SheetHit[] = [];
   const anchor = new Map<string, { top: DrawPoint; bottom: DrawPoint }>();
-  const symbolBounds = new Map<string, { right: number; bottom: number }>();
+  const symbolBounds = new Map<string, { x: number; y: number; right: number; bottom: number }>();
+  const feedCaptions: { x: number; y: number; w: number; h: number; lines: readonly string[] }[] = [];
   const sectionNameOf = (id: string) => {
     const owner = board.devices.find((item) => item.id === id);
     return board.sections.find((item) => item.id === owner?.sectionId)?.name ?? null;
@@ -1187,7 +1277,7 @@ function drawSldPage(
     return out;
   };
   for (const node of nodes) {
-    const y = topY.get(node.id) ?? LEAF_TOP;
+    const y = topY.get(node.id) ?? busY + 16;
     const cx = centerX(node);
     const device = board.devices.find((item) => item.id === node.id);
     const labelNode = graph.nodes.find((item) => item.id === node.id);
@@ -1253,20 +1343,14 @@ function drawSldPage(
     const circuit = board.circuits.find((item) => item.id === device.circuitId);
     const leaf = (children.get(node.id) ?? []).filter((id) => ids.has(id)).length === 0;
     const rating = deviceRatingText(device);
-    const named = family === 'mcb' || family === 'main' || family === 'rcd' || family === 'rcbo' ? '' : deviceCaption(family, device);
-    const head = [named, `${device.poles}P`, device.tag, rating].filter(Boolean).join(' ');
-    const side = [head];
-    if (document.showBreaking && device.rating.kiloAmps != null) side.push(`${device.rating.kiloAmps}kA`);
     if (!leaf) {
-      const labelX = symbolBox.x - 6;
-      side.forEach((line, lineIndex) => {
-        inkText(labelX, symbolBox.y + 12 + lineIndex * 11, line, 8, 'end');
-      });
+      const lines = [device.tag, [`${device.poles}P`, rating].filter(Boolean).join(' '), document.showBreaking && device.rating.kiloAmps != null ? `${device.rating.kiloAmps}kA` : ''].filter(Boolean);
+      feedCaptions.push({ x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h, lines });
     } else {
       const followers = chainAfter(node.id);
       let foot = bottom;
       for (const follower of followers) {
-        const nextY = foot.y + 6;
+        const nextY = foot.y + 16;
         const followerBox = { x: symbolBox.x, y: nextY, w: symbolBox.w, h: symH };
         const followerFamily = familyOf(follower);
         if (followerFamily === 'contactor') drawPowerContactor(marks, followerBox);
@@ -1397,7 +1481,31 @@ function drawSldPage(
       });
     }
     hits.push({ id: node.id, x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h });
-    symbolBounds.set(node.id, { right: symbolBox.x + symbolBox.w, bottom: symbolBox.y + symbolBox.h });
+    symbolBounds.set(node.id, { x: symbolBox.x, y: symbolBox.y, right: symbolBox.x + symbolBox.w, bottom: symbolBox.y + symbolBox.h });
+  }
+  const captionBoxes: { x: number; y: number; right: number; bottom: number }[] = [];
+  for (const caption of feedCaptions) {
+    const width = Math.max(8, ...caption.lines.map((line) => line.length * 7 * 0.62));
+    const height = Math.max(10, caption.lines.length * 10);
+    const busBand = { x: frameLeft, y: busY - 8, right: frameRight, bottom: busY + 8 };
+    const clearOf = (left: number, top: number) => {
+      const right = left + width;
+      const bottom = top + height;
+      return [busBand, ...symbolBounds.values(), ...captionBoxes].every((box) => right <= box.x + 1 || left >= box.right - 1 || bottom <= box.y + 1 || top >= box.bottom - 1);
+    };
+    const options = [
+      { left: caption.x + caption.w + 4, anchor: 'start' as const },
+      { left: caption.x - 4 - width, anchor: 'end' as const },
+    ];
+    let chosen = options[0]!;
+    let labelTop = Math.min(caption.y + 2, busY - 8 - height);
+    const found = options.flatMap((option) => [caption.y + 2, caption.y - height, caption.y + caption.h + 2].map((top) => ({ ...option, top }))).find((option) => option.top >= frameTop && clearOf(option.left, option.top));
+    if (found) {
+      chosen = found;
+      labelTop = found.top;
+    }
+    caption.lines.forEach((line, lineIndex) => inkText(chosen.anchor === 'end' ? chosen.left + width : chosen.left, labelTop + lineIndex * 10, line, 7, chosen.anchor));
+    captionBoxes.push({ x: chosen.left, y: labelTop, right: chosen.left + width, bottom: labelTop + height });
   }
   const hasMain = board.devices.some((device) => ids.has(device.id) && isMainDevice(device));
   if (sourceNode && !hasMain) {
@@ -1417,7 +1525,7 @@ function drawSldPage(
     if (distributes && leafNode(edge.toId)) {
       if (!busDrawn.has(edge.fromId)) {
         const xs = leafKids.map((id) => anchor.get(id)!.top.x);
-        const yBus = BUS_Y;
+        const yBus = busY;
         const span = busSpan(xs, from.bottom.x, edge.fromId);
         const dropDash = kids.some((id) => dashed(edge.fromId, id));
         marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBus, sw: 1.8, dash: dropDash });
@@ -1437,7 +1545,7 @@ function drawSldPage(
         markContinuation(edge.fromId, span.left, span.right, yBus);
         busDrawn.add(edge.fromId);
       }
-      const yBus = BUS_Y;
+      const yBus = busY;
       marks.push({ t: 'circle', cx: to.top.x, cy: yBus, r: 2.1, fill: INK, stroke: INK, sw: 0.5 });
       marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: to.top.y, sw: 1.15, dash: dashed(edge.fromId, edge.toId) });
     } else if (Math.abs(from.bottom.x - to.top.x) < 1.5) {
@@ -1455,7 +1563,7 @@ function drawSldPage(
     const leaves = item.leafIds.filter((id) => anchor.has(id));
     if (leaves.length === 0) continue;
     const points = leaves.map((id) => ({ id, top: anchor.get(id)!.top }));
-    const yBus = BUS_Y;
+    const yBus = busY;
     const span = busSpan(points.map((point) => point.top.x), points[0]!.top.x, item.parentId);
     const busDash = draft || points.some((point) => dashed(item.parentId, point.id));
     marks.push({ t: 'line', x1: span.left, y1: yBus, x2: span.right, y2: yBus, sw: 2.4, dash: busDash });
@@ -1477,14 +1585,8 @@ function drawSldPage(
   for (const [fromId, feeds] of downByPoint) {
     const point = anchor.get(fromId);
     if (!point) continue;
-    const bounds = symbolBounds.get(fromId);
-    const textX = Math.max(point.bottom.x + 28, (bounds?.right ?? point.bottom.x) + 16);
-    const firstY = Math.max(point.bottom.y + 16, (bounds?.bottom ?? point.bottom.y) + 14);
     marks.push({ t: 'circle', cx: point.bottom.x, cy: point.bottom.y, r: 2.2, fill: INK, stroke: INK, sw: 0.6 });
-    marks.push({ t: 'line', x1: point.bottom.x, y1: point.bottom.y, x2: textX - 16, y2: firstY - 12, sw: 1.1 });
-    feeds.forEach((feed, index) => {
-      inkText(textX, firstY + index * 12, `הזנה ${feed.toLabel} בגיליון ${feed.toSheet}`, 8, 'start');
-    });
+    for (const feed of feeds) aside(`הזנה ${feed.toLabel} בגיליון ${feed.toSheet}`);
   }
   for (const feed of flow.upfeeds) {
     const point = anchor.get(feed.deviceId);
@@ -1492,20 +1594,15 @@ function drawSldPage(
     const y = Math.max(frameTop + 16, point.top.y - 26);
     marks.push({ t: 'line', x1: point.top.x, y1: y, x2: point.top.x, y2: point.top.y, sw: 1.35, dash: dashed(feed.fromId, feed.deviceId) });
     marks.push({ t: 'circle', cx: point.top.x, cy: y, r: 2.2, fill: INK, stroke: INK, sw: 0.6 });
-    inkText(point.top.x + 8, y - 2, `הזנה ${feed.fromLabel} מגיליון ${feed.fromSheet}`, 8, 'start');
+    aside(`הזנה ${feed.fromLabel} מגיליון ${feed.fromSheet}`);
   }
   const fedBoards = document.boards.filter((item) => item.fedFromBoardId === board.id);
-  const host = nodes.find((node) => {
-    const device = board.devices.find((item) => item.id === node.id);
-    return device != null && isMainDevice(device);
-  }) ?? sourceNode;
-  const hostPoint = host ? anchor.get(host.id) : undefined;
   fedBoards.forEach((child, index) => {
     const circuit = board.circuits.find((item) => item.id === child.fedFromCircuitId);
     const outlet = circuit
       ? board.devices.find((item) => item.circuitId === circuit.id && !CONTROL_ACCESSORY.has(familyOf(item)))
       : null;
-    const point = (outlet ? anchor.get(outlet.id) : undefined) ?? hostPoint;
+    const point = outlet ? anchor.get(outlet.id) : undefined;
     const number = circuit?.circuitNumber?.trim();
     const text = number ? `יציאה אל ${child.name}, מעגל ${number}` : `יציאה אל ${child.name}`;
     if (!point) return;
@@ -1863,6 +1960,19 @@ export function boqPages(document: PanelDocument, context: DrawingContext): Draw
     rows.push([String(rows.length + 1), note.label, '-', '-', '-', '-', String(note.quantity), '-']);
   }
   return tablePages(document, context, 'כתב כמויות', columns, rows, 'אין אביזרים בכתב הכמויות.');
+}
+
+const EMPTY_SHEET = /הלוח ריק|אין מעגלים מוגדרים|אין שילוט|אין סכמה|אין שורות ברשימה|אין תוכן/;
+
+/** Drops a sheet that only says a list is empty. A drawn cabinet, even a spare one, stays. */
+export function omitEmptySheets(pages: readonly DrawnPage[]): DrawnPage[] {
+  return pages.filter((page) => {
+    const body = page.marks.filter((mark) => !mark.chrome);
+    if (body.some((mark) => mark.t !== 'text')) return true;
+    const text = body.flatMap((mark) => (mark.t === 'text' ? [mark.text] : [])).join('\n');
+    if (EMPTY_SHEET.test(text)) return false;
+    return text.trim().length > 0;
+  });
 }
 
 export function circuitPages(document: PanelDocument, context: DrawingContext): DrawnPage[] {

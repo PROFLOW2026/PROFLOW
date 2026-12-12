@@ -1,4 +1,5 @@
 import { equipmentLabel, familyOf } from './catalog';
+import { feedEdges, linkClosed, linkTargetKnown, linkToId, reconcileBusFeed, scenarioGraphIssues } from './scenarios';
 import type {
   BoqLine,
   FeedLink,
@@ -7,8 +8,10 @@ import type {
   PanelDevice,
   PanelDocument,
   PanelRail,
+  PanelSource,
   SingleLineGraph,
   SingleLineNode,
+  SourceKind,
   StructuralIssue,
 } from './types';
 import { PANEL_SCHEMA_VERSION } from './types';
@@ -62,7 +65,7 @@ export function structuralIssues(document: PanelDocument): StructuralIssue[] {
     const devices = new Map(board.devices.map((device) => [device.id, device]));
     const sources = new Set(document.sources.map((source) => source.id));
     for (const device of board.devices) {
-      if (device.layout?.host === 'plate') continue;
+      if (device.layout?.host === 'plate' || device.layout?.host === 'door') continue;
       const rail = rails.get(device.railId);
       if (!rail || device.moduleIndex < 0 || device.moduleIndex + device.widthModules > rail.modules) {
         issues.push({ code: 'off-rail', message: `${device.tag} יוצא ממסילת ה־DIN` });
@@ -72,13 +75,12 @@ export function structuralIssues(document: PanelDocument): StructuralIssue[] {
       for (let j = i + 1; j < board.devices.length; j += 1) {
         const a = board.devices[i]!;
         const b = board.devices[j]!;
-        if (a.layout?.host === 'plate' || b.layout?.host === 'plate') continue;
+        if (a.layout?.host === 'plate' || b.layout?.host === 'plate' || a.layout?.host === 'door' || b.layout?.host === 'door') continue;
         if (a.railId === b.railId && rangesOverlap(a.moduleIndex, a.widthModules, b.moduleIndex, b.widthModules)) {
           issues.push({ code: 'overlap', message: `${a.tag} ו־${b.tag} חופפים על המסילה` });
         }
       }
     }
-    const outgoing = new Map<string, string[]>();
     const buses = new Set(board.busbars.map((bar) => bar.id));
     for (const link of board.links) {
       if (link.fromKind === 'device' && link.fromId === link.toDeviceId) {
@@ -89,33 +91,49 @@ export function structuralIssues(document: PanelDocument): StructuralIssue[] {
         : link.fromKind === 'busbar'
           ? buses.has(link.fromId)
           : devices.has(link.fromId);
-      if (!fromKnown || !devices.has(link.toDeviceId)) {
+      const toId = link.targetKind === 'busbar' ? link.toBusbarId : link.toDeviceId;
+      if (!fromKnown || !toId || !linkTargetKnown(board, link, new Set(devices.keys()), buses)) {
         issues.push({ code: 'dangling-link', message: 'קישור הזנה מצביע על פריט חסר' });
       }
-      const next = outgoing.get(link.fromId) ?? [];
-      next.push(link.toDeviceId);
-      outgoing.set(link.fromId, next);
-    }
-    const visiting = new Set<string>();
-    const visited = new Set<string>();
-    const walk = (id: string): boolean => {
-      if (visiting.has(id)) return true;
-      if (visited.has(id)) return false;
-      visiting.add(id);
-      for (const next of outgoing.get(id) ?? []) {
-        if (walk(next)) return true;
+      if (link.fromKind === 'device' && link.targetKind === 'busbar' && link.fromId === link.toBusbarId) {
+        issues.push({ code: 'self-feed', message: 'אביזר לא יכול להזין את עצמו' });
       }
-      visiting.delete(id);
-      visited.add(id);
-      return false;
-    };
-    for (const id of outgoing.keys()) {
-      if (walk(id)) {
-        issues.push({ code: 'cycle', message: 'קישורי ההזנה יוצרים לולאה' });
-        break;
-      }
+      if (!toId) continue;
     }
+    const views = [null, ...(board.scenarios ?? []).map((scenario) => scenario.id)];
+    let cyclic = false;
+    for (const scenarioId of views) {
+      const outgoing = new Map<string, string[]>();
+      for (const edge of feedEdges(board)) {
+        if (!linkClosed(edge, scenarioId)) continue;
+        const next = outgoing.get(edge.fromId) ?? [];
+        next.push(edge.toId);
+        outgoing.set(edge.fromId, next);
+      }
+      const visiting = new Set<string>();
+      const visited = new Set<string>();
+      const walk = (id: string): boolean => {
+        if (visiting.has(id)) return true;
+        if (visited.has(id)) return false;
+        visiting.add(id);
+        for (const next of outgoing.get(id) ?? []) {
+          if (walk(next)) return true;
+        }
+        visiting.delete(id);
+        visited.add(id);
+        return false;
+      };
+      for (const id of outgoing.keys()) {
+        if (walk(id)) {
+          cyclic = true;
+          break;
+        }
+      }
+      if (cyclic) break;
+    }
+    if (cyclic) issues.push({ code: 'cycle', message: 'קישורי ההזנה יוצרים לולאה' });
   }
+  issues.push(...scenarioGraphIssues(document));
   return issues;
 }
 
@@ -200,16 +218,21 @@ export function singleLine(document: PanelDocument): SingleLineGraph {
       }
     }
     for (const link of board.links) {
+      if (!linkClosed(link, board.activeScenarioId ?? null)) continue;
+      const toId = linkToId(link);
+      if (!toId) continue;
       const from = depth.get(link.fromId);
       if (from == null) continue;
       const next = from + 1;
-      const current = depth.get(link.toDeviceId);
+      const current = depth.get(toId);
       if (current == null || next > current) {
-        depth.set(link.toDeviceId, next);
+        depth.set(toId, next);
         changed = true;
       }
     }
   }
+  const scenarioId = board.activeScenarioId ?? null;
+  const busNodes = board.busbars.filter((bar) => bar.fedFromId || board.links.some((link) => linkClosed(link, scenarioId) && (link.toBusbarId === bar.id || link.fromId === bar.id)));
   const nodes: SingleLineNode[] = [
     ...document.sources.map((source) => ({
       id: source.id,
@@ -217,6 +240,13 @@ export function singleLine(document: PanelDocument): SingleLineGraph {
       label: source.name,
       depth: depth.get(source.id) ?? 0,
       kind: 'source' as const,
+    })),
+    ...busNodes.map((bar) => ({
+      id: bar.id,
+      tag: bar.name,
+      label: bar.name,
+      depth: depth.get(bar.id) ?? 1,
+      kind: 'device' as const,
     })),
     ...board.devices.map((device) => ({
       id: device.id,
@@ -228,7 +258,11 @@ export function singleLine(document: PanelDocument): SingleLineGraph {
   ];
   return {
     nodes,
-    edges: board.links.map((link) => ({ fromId: link.fromId, toId: link.toDeviceId, role: link.role })),
+    edges: board.links.filter((link) => linkClosed(link, scenarioId) && linkToId(link)).map((link) => ({
+      fromId: link.fromId,
+      toId: linkToId(link),
+      role: link.role,
+    })),
   };
 }
 
@@ -256,6 +290,8 @@ export function moveDevice(
   moduleIndex: number,
 ): CommandResult {
   const board = activeBoard(document);
+  const current = board.devices.find((device) => device.id === deviceId);
+  if (current?.placementLocked) return { ok: false, document, message: `${current.tag} נעול. שחררו את הנעילה לפני הזזה.` };
   const devices = board.devices.map((device) =>
     device.id === deviceId ? { ...device, railId, moduleIndex } : device,
   );
@@ -308,7 +344,7 @@ export interface OccupiedSpan {
 function slotOnRail(board: PanelBoard, railId: string, width: number, extra: readonly OccupiedSpan[]): number | null {
   const rail = board.rails.find((item) => item.id === railId);
   if (!rail || width <= 0) return null;
-  const taken = board.devices.filter((device) => device.railId === railId && device.layout?.host !== 'plate');
+  const taken = board.devices.filter((device) => device.railId === railId && device.layout?.host !== 'plate' && device.layout?.host !== 'door');
   const blocked = (index: number) => taken.some((device) => rangesOverlap(index, width, device.moduleIndex, device.widthModules))
     || (rail.reservedRanges ?? []).some((reserve) => rangesOverlap(index, width, reserve.start, reserve.width))
     || extra.some((span) => span.railId === railId && rangesOverlap(index, width, span.start, span.width));
@@ -404,7 +440,7 @@ export function railsInField(board: PanelBoard, sectionId: string | null): Panel
 export function railFreeModulesOf(board: PanelBoard, railId: string): number {
   const rail = board.rails.find((item) => item.id === railId);
   if (!rail) return 0;
-  const used = board.devices.filter((device) => device.railId === rail.id && device.layout?.host !== 'plate').reduce((sum, device) => sum + device.widthModules, 0);
+  const used = board.devices.filter((device) => device.railId === rail.id && device.layout?.host !== 'plate' && device.layout?.host !== 'door').reduce((sum, device) => sum + device.widthModules, 0);
   const reserved = (rail.reservedRanges ?? []).reduce((sum, item) => sum + item.width, 0);
   return Math.max(0, rail.modules - used - reserved);
 }
@@ -643,14 +679,15 @@ export function deleteCircuit(document: PanelDocument, circuitId: string): Comma
     devices,
     rcdGroups: (board.rcdGroups ?? []).map((group) => (group.deviceId && removedIds.has(group.deviceId) ? { ...group, deviceId: null } : group)),
     links: board.links.filter((link) => {
-      if (removedIds.has(link.toDeviceId) || removedIds.has(link.fromId)) return false;
+      if (removedIds.has(link.toDeviceId) || removedIds.has(link.fromId) || (link.toBusbarId != null && removedIds.has(link.toBusbarId))) return false;
       const buses = new Set(board.busbars.map((bar) => bar.id));
       const fromKnown = link.fromKind === 'source'
         ? sources.has(link.fromId)
         : link.fromKind === 'busbar'
           ? buses.has(link.fromId)
           : deviceIds.has(link.fromId);
-      return fromKnown && deviceIds.has(link.toDeviceId);
+      const toKnown = link.targetKind === 'busbar' ? buses.has(link.toBusbarId ?? '') : deviceIds.has(link.toDeviceId);
+      return fromKnown && toKnown;
     }),
     sheets: (board.sheets ?? []).filter((sheet) => sheet.circuitId !== circuitId),
     schematic: board.schematic ? {
@@ -720,9 +757,11 @@ export function supplyReach(document: PanelDocument): Set<string> {
     children.set(bar.fedFromId, list);
   }
   for (const link of board.links) {
-    if (link.role !== 'power') continue;
+    if (link.role !== 'power' || !linkClosed(link, board.activeScenarioId ?? null)) continue;
+    const toId = linkToId(link);
+    if (!toId) continue;
     const list = children.get(link.fromId) ?? [];
-    list.push(link.toDeviceId);
+    list.push(toId);
     children.set(link.fromId, list);
   }
   const seen = new Set<string>();
@@ -875,6 +914,15 @@ export function enclosureNotes(document: PanelDocument): { label: string; quanti
     for (const duct of board.industrial?.ducts ?? []) {
       push(`${prefix}תעלת חיווט ${duct.wMm}×${duct.hMm} מ״מ, מידה משוערת`);
     }
+    for (const section of board.sections) {
+      if ((section.widthMm ?? 0) <= 0 || (section.heightMm ?? 0) <= 0) continue;
+      push(`${prefix}שדה ${section.name} ${section.widthMm}×${section.heightMm}×${section.depthMm ?? 0} מ״מ. מידה שהוגדרה, לא דגם יצרן.`);
+      for (const door of section.doors ?? []) push(`${prefix}דלת ${section.name} ${door.name}`);
+      for (const duct of section.ducts ?? []) push(`${prefix}תעלת שדה ${section.name} ${duct.wMm}×${duct.hMm} מ״מ, מידה משוערת`);
+    }
+    if (board.lineup) {
+      push(`${prefix}חזית לוח ${board.lineup.widthMm}×${board.lineup.heightMm}×${board.lineup.depthMm} מ״מ, מחושב ממידות השדות`);
+    }
   }
   return [...grouped].map(([label, quantity]) => ({ label, quantity }));
 }
@@ -959,4 +1007,80 @@ export function redoHistory(state: HistoryState): HistoryState {
   const next = state.future[0];
   if (!next) return state;
   return { past: [...state.past, state.present], present: next, future: state.future.slice(1) };
+}
+
+export function addSource(document: PanelDocument, input: { name: string; kind: SourceKind; role?: PanelSource['role'] }): CommandResult {
+  const name = input.name.trim();
+  if (!name) return { ok: false, document, message: 'חסר שם למקור' };
+  const role = input.role ?? (input.kind === 'ups' ? 'downstream' : 'independent');
+  const source: PanelSource = { id: newId('src'), kind: input.kind, name, role };
+  return { ok: true, document: { ...document, sources: [...document.sources, source] } };
+}
+
+export function updateSource(document: PanelDocument, sourceId: string, patch: Partial<Pick<PanelSource, 'name' | 'kind' | 'role' | 'voltage' | 'cable' | 'phases' | 'ratedAmps'>>): CommandResult {
+  if (!document.sources.some((source) => source.id === sourceId)) return { ok: false, document, message: 'המקור לא נמצא' };
+  return {
+    ok: true,
+    document: {
+      ...document,
+      sources: document.sources.map((source) => (source.id === sourceId ? { ...source, ...patch, name: patch.name?.trim() || source.name } : source)),
+    },
+  };
+}
+
+export function addOperatingScenario(document: PanelDocument, name: string): CommandResult {
+  const board = activeBoard(document);
+  const scenario = { id: newId('scenario'), name: name.trim() || 'תרחיש', paralleling: false as const };
+  return commitBoard(document, {
+    ...board,
+    scenarios: [...(board.scenarios ?? []), scenario],
+    activeScenarioId: board.activeScenarioId ?? scenario.id,
+  });
+}
+
+export function setActiveScenario(document: PanelDocument, scenarioId: string | null): CommandResult {
+  const board = activeBoard(document);
+  if (scenarioId && !(board.scenarios ?? []).some((scenario) => scenario.id === scenarioId)) {
+    return { ok: false, document, message: 'התרחיש לא נמצא' };
+  }
+  return commitBoard(document, { ...board, activeScenarioId: scenarioId });
+}
+
+/**
+ * Adds one power link. The link is the feed record.
+ * fedFromId is then mirrored or cleared so it cannot disagree with the links.
+ */
+export function addPowerLink(document: PanelDocument, input: {
+  fromId: string;
+  fromKind: FeedLink['fromKind'];
+  toId: string;
+  targetKind: 'device' | 'busbar';
+  scenarioIds?: readonly string[] | null;
+  port?: FeedLink['port'];
+}): CommandResult {
+  const board = activeBoard(document);
+  if (input.targetKind === 'device' && !board.devices.some((device) => device.id === input.toId)) {
+    return { ok: false, document, message: 'אביזר היעד לא נמצא' };
+  }
+  if (input.targetKind === 'busbar' && !board.busbars.some((bar) => bar.id === input.toId)) {
+    return { ok: false, document, message: 'פס היעד לא נמצא' };
+  }
+  const link: FeedLink = {
+    id: newId('link'),
+    fromId: input.fromId,
+    fromKind: input.fromKind,
+    toDeviceId: input.targetKind === 'device' ? input.toId : '',
+    targetKind: input.targetKind,
+    toBusbarId: input.targetKind === 'busbar' ? input.toId : null,
+    role: 'power',
+    scenarioIds: input.scenarioIds && input.scenarioIds.length > 0 ? input.scenarioIds : null,
+    port: input.port ?? null,
+  };
+  return commitBoard(document, reconcileBusFeed({ ...board, links: [...board.links, link] }));
+}
+
+/** Replaces the power-link list and reconciles the legacy bus mirror. */
+export function replacePowerLinks(document: PanelDocument, links: PanelBoard['links']): CommandResult {
+  const board = activeBoard(document);
+  return commitBoard(document, reconcileBusFeed({ ...board, links }));
 }

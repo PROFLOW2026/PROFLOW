@@ -32,7 +32,21 @@ export type DeviceFamily =
   | 'ats'
   | 'buzzer'
   | 'spd'
-  | 'terminal';
+  | 'terminal'
+  | 'acb'
+  | 'loadbreak'
+  | 'coupler'
+  | 'ups'
+  | 'bypass'
+  | 'ctrlxf'
+  | 'psu'
+  | 'plc'
+  | 'comms'
+  | 'fuse'
+  | 'powercontactor'
+  | 'fan'
+  | 'busstrip'
+  | 'doorgear';
 
 export interface CatalogItem {
   readonly id: string;
@@ -62,6 +76,7 @@ const FAMILIES: readonly DeviceFamily[] = [
   'mcb', 'main', 'isolator', 'mccb', 'rcd', 'rcbo', 'contactor', 'relay', 'step', 'timer', 'selector', 'indicator',
   'pushbutton', 'estop', 'float', 'photocell', 'presence', 'delay', 'overload', 'softstarter', 'vfd', 'meter', 'ct', 'phasemonitor', 'ats', 'buzzer',
   'spd', 'terminal',
+  'acb', 'loadbreak', 'coupler', 'ups', 'bypass', 'ctrlxf', 'psu', 'plc', 'comms', 'fuse', 'powercontactor', 'fan', 'busstrip', 'doorgear',
 ];
 
 const FIELDS: Record<DeviceFamily, CatalogFields> = {
@@ -93,6 +108,20 @@ const FIELDS: Record<DeviceFamily, CatalogFields> = {
   buzzer: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
   spd: { amps: false, poles: true, curve: false, breaking: false, residual: false, circuit: false },
   terminal: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: false },
+  acb: { amps: true, poles: true, curve: false, breaking: true, residual: false, circuit: true },
+  loadbreak: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  coupler: { amps: true, poles: true, curve: false, breaking: true, residual: false, circuit: false },
+  ups: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  bypass: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: false },
+  ctrlxf: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  psu: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  plc: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
+  comms: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: true },
+  fuse: { amps: true, poles: true, curve: false, breaking: true, residual: false, circuit: true },
+  powercontactor: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: true },
+  fan: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: false },
+  busstrip: { amps: true, poles: true, curve: false, breaking: false, residual: false, circuit: false },
+  doorgear: { amps: false, poles: false, curve: false, breaking: false, residual: false, circuit: false },
 };
 
 const FAMILY_NAME: Record<DeviceFamily, string> = {
@@ -124,6 +153,20 @@ const FAMILY_NAME: Record<DeviceFamily, string> = {
   buzzer: 'זמזם',
   spd: 'מגן מתח יתר',
   terminal: 'מהדק',
+  acb: 'מפסק אוויר',
+  loadbreak: 'מפסק עומס',
+  coupler: 'מפסק מקשר',
+  ups: 'אל־פסק',
+  bypass: 'מעקף',
+  ctrlxf: 'שנאי פיקוד',
+  psu: 'ספק כוח',
+  plc: 'בקר',
+  comms: 'ציוד תקשורת',
+  fuse: 'נתיך',
+  powercontactor: 'מגען תעשייתי',
+  fan: 'מאוורר',
+  busstrip: 'פס צבירה',
+  doorgear: 'ציוד דלת',
 };
 
 const CATEGORY: Record<DeviceFamily, string> = {
@@ -155,6 +198,20 @@ const CATEGORY: Record<DeviceFamily, string> = {
   buzzer: 'אביזרי פיקוד והגנה',
   spd: 'אביזרי פיקוד והגנה',
   terminal: 'מהדקים ופסי צבירה',
+  acb: 'מפסקים יצוקים',
+  loadbreak: 'מפסקים יצוקים',
+  coupler: 'הזנות',
+  ups: 'הזנות',
+  bypass: 'הזנות',
+  ctrlxf: 'אביזרי פיקוד והגנה',
+  psu: 'אביזרי פיקוד והגנה',
+  plc: 'אביזרי פיקוד והגנה',
+  comms: 'אביזרי פיקוד והגנה',
+  fuse: 'אביזרי פיקוד והגנה',
+  powercontactor: 'מגענים',
+  fan: 'אביזרי פיקוד והגנה',
+  busstrip: 'מהדקים ופסי צבירה',
+  doorgear: 'אביזרי פיקוד והגנה',
 };
 
 /** Common modular ratings. Not a manufacturer range and not a certified selection table. */
@@ -187,6 +244,20 @@ export const CATALOG_AMPS: Record<DeviceFamily, readonly number[]> = {
   buzzer: [],
   spd: [],
   terminal: [32, 63, 125],
+  acb: [800, 1000, 1600, 2000, 2500, 3200],
+  loadbreak: [63, 100, 160, 250, 400, 630],
+  coupler: [250, 400, 630, 800, 1000],
+  ups: [20, 40, 63, 100],
+  bypass: [40, 63, 100, 160],
+  ctrlxf: [1, 2, 4, 6],
+  psu: [2, 5, 10, 20],
+  plc: [],
+  comms: [],
+  fuse: [10, 16, 25, 32, 63, 100, 160, 250],
+  powercontactor: [40, 95, 150, 250, 400],
+  fan: [],
+  busstrip: [250, 400, 630, 800, 1000, 1600],
+  doorgear: [],
 };
 
 export const CATALOG_POLES: Record<DeviceFamily, readonly number[]> = {
@@ -218,6 +289,20 @@ export const CATALOG_POLES: Record<DeviceFamily, readonly number[]> = {
   buzzer: [1],
   spd: [1, 2, 3, 4],
   terminal: [1],
+  acb: [3, 4],
+  loadbreak: [3, 4],
+  coupler: [3, 4],
+  ups: [1, 3],
+  bypass: [3, 4],
+  ctrlxf: [1, 2],
+  psu: [1],
+  plc: [1],
+  comms: [1],
+  fuse: [1, 3],
+  powercontactor: [3, 4],
+  fan: [1],
+  busstrip: [3, 4],
+  doorgear: [1],
 };
 
 export const CATALOG_CURVES: Record<DeviceFamily, readonly string[]> = {
@@ -249,6 +334,20 @@ export const CATALOG_CURVES: Record<DeviceFamily, readonly string[]> = {
   buzzer: [],
   spd: [],
   terminal: [],
+  acb: [],
+  loadbreak: [],
+  coupler: [],
+  ups: [],
+  bypass: [],
+  ctrlxf: [],
+  psu: [],
+  plc: [],
+  comms: [],
+  fuse: [],
+  powercontactor: [],
+  fan: [],
+  busstrip: [],
+  doorgear: [],
 };
 
 export const CATALOG_RESIDUAL: Record<DeviceFamily, readonly number[]> = {
@@ -280,6 +379,20 @@ export const CATALOG_RESIDUAL: Record<DeviceFamily, readonly number[]> = {
   buzzer: [],
   spd: [],
   terminal: [],
+  acb: [],
+  loadbreak: [],
+  coupler: [],
+  ups: [],
+  bypass: [],
+  ctrlxf: [],
+  psu: [],
+  plc: [],
+  comms: [],
+  fuse: [],
+  powercontactor: [],
+  fan: [],
+  busstrip: [],
+  doorgear: [],
 };
 
 export const CATALOG_KA: Record<DeviceFamily, readonly number[]> = {
@@ -311,6 +424,20 @@ export const CATALOG_KA: Record<DeviceFamily, readonly number[]> = {
   buzzer: [],
   spd: [],
   terminal: [],
+  acb: [50, 65, 85],
+  loadbreak: [],
+  coupler: [25, 36, 50],
+  ups: [],
+  bypass: [],
+  ctrlxf: [],
+  psu: [],
+  plc: [],
+  comms: [],
+  fuse: [50, 80, 100],
+  powercontactor: [],
+  fan: [],
+  busstrip: [],
+  doorgear: [],
 };
 
 export function catalogFields(family: DeviceFamily): CatalogFields {
@@ -474,6 +601,20 @@ export const CATALOG: readonly CatalogItem[] = [
   preset('buzzer', 1),
   preset('spd', 4),
   preset('terminal', 1, 63),
+  preset('acb', 3, 800),
+  preset('loadbreak', 3, 160),
+  preset('coupler', 3, 400),
+  preset('ups', 3, 40),
+  preset('bypass', 3, 63),
+  preset('ctrlxf', 1, 2),
+  preset('psu', 1, 5),
+  preset('plc', 1),
+  preset('comms', 1),
+  preset('fuse', 3, 63),
+  preset('powercontactor', 3, 95),
+  preset('fan', 1),
+  preset('busstrip', 3, 630),
+  preset('doorgear', 1),
 ];
 
 export function catalogById(id: string): CatalogItem | undefined {
@@ -489,6 +630,20 @@ export function familyOf(device: Pick<PanelDevice, 'libraryItemId' | 'poles' | '
   if (id.includes('mccb') || id.includes('mould') || id.includes('mold')) return 'mccb';
   if (id.includes('isolat') || id.includes('2psw')) return 'isolator';
   if (id.includes('spd') || id.includes('surge')) return 'spd';
+  if (id.includes('powercontactor')) return 'powercontactor';
+  if (id.includes('loadbreak')) return 'loadbreak';
+  if (id.includes('coupler')) return 'coupler';
+  if (id.includes('bypass')) return 'bypass';
+  if (id.includes('ctrlxf')) return 'ctrlxf';
+  if (id.includes('psu')) return 'psu';
+  if (id.includes('plc')) return 'plc';
+  if (id.includes('comms')) return 'comms';
+  if (id.includes('fuse')) return 'fuse';
+  if (id.includes('busstrip')) return 'busstrip';
+  if (id.includes('doorgear')) return 'doorgear';
+  if (id.startsWith('acb') || id.includes('-acb')) return 'acb';
+  if (id.startsWith('ups') || id.includes('-ups')) return 'ups';
+  if (id.includes('fan')) return 'fan';
   if (id.includes('contactor') || id.includes('contctor')) return 'contactor';
   if (id.includes('pushbutton') || id.includes('startstop')) return 'pushbutton';
   if (id.includes('estop') || id.includes('emergency')) return 'estop';
@@ -524,4 +679,41 @@ export function equipmentLabel(device: Pick<PanelDevice, 'libraryItemId' | 'pole
   if (device.rating.residualMa != null) parts.push(`${device.rating.residualMa}mA`);
   if (device.rating.kiloAmps != null) parts.push(`${device.rating.kiloAmps}kA`);
   return parts.join(' ');
+}
+
+const GENERIC_PLATE: Partial<Record<DeviceFamily, { w: number; h: number; d: number }>> = {
+  mccb: { w: 140, h: 220, d: 110 },
+  acb: { w: 400, h: 450, d: 300 },
+  ats: { w: 280, h: 320, d: 180 },
+  loadbreak: { w: 140, h: 200, d: 110 },
+  coupler: { w: 220, h: 280, d: 140 },
+  ups: { w: 400, h: 600, d: 250 },
+  bypass: { w: 220, h: 280, d: 140 },
+  ctrlxf: { w: 120, h: 140, d: 110 },
+  psu: { w: 80, h: 130, d: 90 },
+  plc: { w: 140, h: 110, d: 80 },
+  comms: { w: 80, h: 90, d: 60 },
+  fuse: { w: 50, h: 120, d: 70 },
+  powercontactor: { w: 160, h: 180, d: 140 },
+  vfd: { w: 180, h: 300, d: 200 },
+  softstarter: { w: 160, h: 260, d: 180 },
+  meter: { w: 96, h: 96, d: 70 },
+  ct: { w: 60, h: 80, d: 40 },
+  fan: { w: 120, h: 120, d: 40 },
+  terminal: { w: 8, h: 50, d: 40 },
+  busstrip: { w: 400, h: 40, d: 30 },
+  doorgear: { w: 50, h: 50, d: 30 },
+};
+
+/** A labeled generic body. The numbers are not a manufacturer model and not terminal numbers. */
+export function genericPlateBody(family: DeviceFamily): { wMm: number; hMm: number; dMm: number; estimated: true; note: string } | null {
+  const box = GENERIC_PLATE[family];
+  if (!box) return null;
+  return {
+    wMm: box.w,
+    hMm: box.h,
+    dMm: box.d,
+    estimated: true,
+    note: 'מידה גנרית משוערת. אין דגם יצרן ואין מספרי הדקים.',
+  };
 }

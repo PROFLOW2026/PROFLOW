@@ -11,11 +11,11 @@ import {
   boqPages,
   circuitPages,
   drawingContext,
-  frontPages,
   labelPages,
   mapSymbolPath,
   singleLinePages,
   symbolGeometry,
+  omitEmptySheets,
   titledSheet,
   type DrawingContext,
   type DrawMark,
@@ -27,9 +27,20 @@ import { controlPages } from '../domain/control-templates';
 import { scheduleListPages } from '../domain/schedule-pages';
 import type { ScheduleQuery } from '../domain/schedule-lists';
 import { schematicPages } from '../domain/schematic';
+import {
+  architecturePages,
+  fieldPlatePages,
+  chooseFrontPages,
+  fieldFrontPages,
+  interiorPages,
+  physicalSheetPages,
+  sectionPages,
+  sidePages,
+  topPages,
+} from '../domain/physical-draw';
 import type { PanelDocument } from '../domain/types';
 
-export type PanelPdfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door';
+export type PanelPdfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door' | 'fields' | 'interior' | 'side' | 'top' | 'section' | 'architecture';
 
 const BLACK = rgb(0, 0, 0);
 
@@ -170,7 +181,13 @@ function paintPage(paint: Paint, marks: readonly DrawMark[]) {
 }
 
 function pagesFor(document: PanelDocument, kind: Exclude<PanelPdfKind, 'set'>, context: DrawingContext, scope?: ScheduleQuery): DrawnPage[] {
-  if (kind === 'front') return frontPages(document, context);
+  if (kind === 'front') return chooseFrontPages(document, context);
+  if (kind === 'fields') return fieldFrontPages(document, context);
+  if (kind === 'interior') return interiorPages(document, context);
+  if (kind === 'side') return sidePages(document, context);
+  if (kind === 'top') return topPages(document, context);
+  if (kind === 'section') return sectionPages(document, context);
+  if (kind === 'architecture') return architecturePages(document, context);
   if (kind === 'sld') return singleLinePages(document, context);
   if (kind === 'boq') return boqPages(document, context);
   if (kind === 'cables' || kind === 'terminals' || kind === 'feeds' || kind === 'controls' || (scope?.asScheduleList && kind === 'circuits')) {
@@ -178,6 +195,8 @@ function pagesFor(document: PanelDocument, kind: Exclude<PanelPdfKind, 'set'>, c
   }
   if (kind === 'circuits') return circuitPages(document, context);
   if (kind === 'plate') {
+    const plates = fieldPlatePages(document, context);
+    if (plates.length > 0) return plates;
     const plate = platePage(document, context);
     return plate ? [plate] : [];
   }
@@ -220,8 +239,11 @@ export async function renderPanelPdf(
     for (const view of boardsInOrder(document)) {
       for (const item of ['front', 'sld', 'circuits', 'labels'] as const) drawnPages.push(...pagesFor(view, item, context));
       drawnPages.push(...controlPages(view, context), ...schematicPages(view, context), ...assemblyPages(view, context));
-      const plate = platePage(view, context);
+      drawnPages.push(...physicalSheetPages(view, context));
+      const plates = fieldPlatePages(view, context);
+      const plate = plates.length > 0 ? null : platePage(view, context);
       const door = doorPage(view, context);
+      drawnPages.push(...plates);
       if (plate) drawnPages.push(plate);
       if (door) drawnPages.push(door);
     }
@@ -229,7 +251,8 @@ export async function renderPanelPdf(
   } else {
     drawnPages.push(...pagesFor(document, kind, context, options?.schedule));
   }
-  for (const drawn of drawnPages) {
+  const printable = kind === 'set' ? omitEmptySheets(drawnPages) : drawnPages;
+  for (const drawn of printable) {
     const page = pdf.addPage([drawn.width, drawn.height]);
     paintPage({ page, hebrew, latin, height: drawn.height }, drawn.marks);
   }

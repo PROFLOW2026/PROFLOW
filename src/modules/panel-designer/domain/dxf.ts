@@ -2,8 +2,8 @@ import {
   boqPages,
   circuitPages,
   drawingContext,
-  frontPages,
   labelPages,
+  omitEmptySheets,
   mapSymbolPath,
   singleLinePages,
   symbolGeometry,
@@ -13,13 +13,24 @@ import {
 } from './drawing';
 import { controlPages } from './control-templates';
 import { assemblyPages, doorPage, platePage } from './industrial';
+import {
+  architecturePages,
+  fieldPlatePages,
+  chooseFrontPages,
+  fieldFrontPages,
+  interiorPages,
+  physicalSheetPages,
+  sectionPages,
+  sidePages,
+  topPages,
+} from './physical-draw';
 import { schematicPages } from './schematic';
 import { boardsInOrder } from './document';
 import { scheduleListPages } from './schedule-pages';
 import type { ScheduleQuery } from './schedule-lists';
 import type { PanelDocument } from './types';
 
-export type PanelDxfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door';
+export type PanelDxfKind = 'front' | 'sld' | 'circuits' | 'boq' | 'labels' | 'set' | 'cables' | 'terminals' | 'feeds' | 'controls' | 'plate' | 'assembly' | 'door' | 'fields' | 'interior' | 'side' | 'top' | 'section' | 'architecture';
 
 interface Xy {
   readonly x: number;
@@ -167,7 +178,13 @@ function shift(segment: Segment, origin: Xy): Segment {
 }
 
 function pagesFor(document: PanelDocument, kind: Exclude<PanelDxfKind, 'set'>, context: DrawingContext, scope?: ScheduleQuery): DrawnPage[] {
-  if (kind === 'front') return frontPages(document, context);
+  if (kind === 'front') return chooseFrontPages(document, context);
+  if (kind === 'fields') return fieldFrontPages(document, context);
+  if (kind === 'interior') return interiorPages(document, context);
+  if (kind === 'side') return sidePages(document, context);
+  if (kind === 'top') return topPages(document, context);
+  if (kind === 'section') return sectionPages(document, context);
+  if (kind === 'architecture') return architecturePages(document, context);
   if (kind === 'sld') return singleLinePages(document, context);
   if (kind === 'boq') return boqPages(document, context);
   if (kind === 'cables' || kind === 'terminals' || kind === 'feeds' || kind === 'controls' || (scope?.asScheduleList && kind === 'circuits')) {
@@ -175,6 +192,8 @@ function pagesFor(document: PanelDocument, kind: Exclude<PanelDxfKind, 'set'>, c
   }
   if (kind === 'circuits') return circuitPages(document, context);
   if (kind === 'plate') {
+    const plates = fieldPlatePages(document, context);
+    if (plates.length > 0) return plates;
     const plate = platePage(document, context);
     return plate ? [plate] : [];
   }
@@ -272,6 +291,7 @@ export function renderPanelDxf(
     for (const view of boardsInOrder(document)) {
       for (const item of ['front', 'sld', 'circuits', 'labels'] as const) pages.push(...pagesFor(view, item, context));
       pages.push(...controlPages(view, context), ...schematicPages(view, context), ...assemblyPages(view, context));
+      pages.push(...physicalSheetPages(view, context));
       const plate = platePage(view, context);
       const door = doorPage(view, context);
       if (plate) pages.push(plate);
@@ -281,8 +301,9 @@ export function renderPanelDxf(
   } else {
     pages.push(...pagesFor(document, kind, context, options?.schedule));
   }
+  const printable = kind === 'set' ? omitEmptySheets(pages) : pages;
   const blocks = new Map<string, BlockDef>();
-  const sheets = pages.map((page) => collect(page, blocks));
+  const sheets = printable.map((page) => collect(page, blocks));
   const layers = ['0', 'FRAME', 'DEVICE', 'WIRE', 'TEXT', 'SYMBOL', 'GAP'];
   let body = '';
   body += '0\nSECTION\n2\nHEADER\n';

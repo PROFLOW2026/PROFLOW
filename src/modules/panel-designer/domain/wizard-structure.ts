@@ -2,7 +2,17 @@ import { activeBoard, newId, placeDevice, setSupplySource, toggleBusbar, type Co
 import { connectDefinedSupply } from './feed-structure';
 import { addEmptyBoard, selectBoard, setBoardFeed } from './multi-board';
 import { addScheduleRow, ensureNamedSection } from './schedule';
-import type { PanelDocument } from './types';
+import type { PanelDocument, SourceKind } from './types';
+
+export function sourceKindFromName(name: string): SourceKind {
+  const text = name.trim().toLowerCase();
+  if (text.includes('גנרטור') || text.includes('generator')) return 'generator';
+  if (text.includes('סולאר') || text.includes('שמש') || text.includes('solar')) return 'solar';
+  if (text.includes('אל-פסק') || text.includes('אל פסק') || text.includes('ups')) return 'ups';
+  if (text.includes('שנאי') || text.includes('transformer')) return 'transformer';
+  if (text.includes('אגירה') || text.includes('storage')) return 'storage';
+  return 'grid';
+}
 
 export type WizardDeviceFamily = 'mcb' | 'mccb' | 'isolator' | 'rcd' | 'rcbo' | 'main';
 
@@ -90,7 +100,7 @@ export function applyWizardStructure(document: PanelDocument, spec: WizardStruct
     const [first, ...rest] = sources;
     const set = setSupplySource(current, first!);
     if (!set.ok) return set;
-    const extra = rest.map((name) => ({ id: newId('src'), kind: 'grid' as const, name }));
+    const extra = rest.map((name) => ({ id: newId('src'), kind: sourceKindFromName(name), name, role: sourceKindFromName(name) === 'ups' ? 'downstream' as const : 'independent' as const }));
     current = { ...set.document, sources: [...set.document.sources, ...extra] };
   }
   const typedVoltage = spec.supplyVoltage?.trim();

@@ -1,5 +1,8 @@
-import { composeCatalogItem, type DeviceFamily } from './catalog';
-import { activeBoard, findPlacementRail, newId, placeDevice, structuralIssues, type CommandResult } from './document';
+import { composeCatalogItem, genericPlateBody, type DeviceFamily } from './catalog';
+import { activeBoard, findPlacementRail, newId, placeDevice, structuralIssues, updateDevice, type CommandResult } from './document';
+import { DOOR_FAMILIES, nextDoorOrigin, nextPlateOrigin, PLATE_FAMILIES } from './installation';
+import { addDoorDevice, addPlateDevice } from './layout';
+import { sectionIsPhysical } from './physical';
 import type { CircuitKind, PanelDocument } from './types';
 export { controlPages, controlRouteFaults, linesCrossSymbols } from './control-schematic';
 
@@ -265,6 +268,64 @@ export function templateModuleCount(parts: readonly TemplatePart[]): number {
   return parts.reduce((sum, part) => sum + composeCatalogItem(part).widthModules, 0);
 }
 
+function placeMounted(
+  document: PanelDocument,
+  family: DeviceFamily,
+  label: string,
+  item: { id: string; poles: number; widthModules: number; amps: number | null },
+  circuitId: string,
+  sectionId: string | null,
+  physical: boolean,
+): CommandResult | null {
+  if (!physical) return null;
+  const board = activeBoard(document);
+  if (DOOR_FAMILIES.has(family)) {
+    const body = genericPlateBody(family) ?? { wMm: 50, hMm: 50, dMm: 30 };
+    const origin = nextDoorOrigin(board, sectionId, body);
+    if (!origin) return null;
+    const placed = addDoorDevice(document, {
+        libraryItemId: item.id,
+        poles: item.poles,
+        widthModules: item.widthModules,
+        label,
+        sectionId,
+        doorId: origin.doorId,
+        xMm: origin.xMm,
+        yMm: origin.yMm,
+        wMm: body.wMm,
+        hMm: body.hMm,
+        dMm: body.dMm,
+        amps: item.amps,
+      });
+      if (!placed.ok) return placed;
+      const device = activeBoard(placed.document).devices.at(-1);
+    if (!device) return { ok: false, document, message: 'האביזר לא הוצב' };
+    return updateDevice(placed.document, device.id, { circuitId, scheduleRole: label });
+  }
+  if (!PLATE_FAMILIES.has(family)) return null;
+  const body = genericPlateBody(family);
+  if (!body) return { ok: false, document, message: 'אין גוף פלטה למשפחה' };
+  const origin = nextPlateOrigin(board, sectionId, body);
+  if (!origin) return { ok: false, document, message: `${label} לא נכנס בשדה בלי לחפוף ציוד קיים` };
+  const placed = addPlateDevice(document, {
+    libraryItemId: item.id,
+    poles: item.poles,
+    widthModules: item.widthModules,
+    label,
+    sectionId,
+    xMm: origin.xMm,
+    yMm: origin.yMm,
+    wMm: body.wMm,
+    hMm: body.hMm,
+    dMm: body.dMm,
+    amps: item.amps,
+  });
+  if (!placed.ok) return placed;
+  const device = activeBoard(placed.document).devices.at(-1);
+  if (!device) return { ok: false, document, message: 'האביזר לא הוצב' };
+  return updateDevice(placed.document, device.id, { circuitId, scheduleRole: label });
+}
+
 export function applyComposition(
   document: PanelDocument,
   input: {
@@ -285,7 +346,10 @@ export function applyComposition(
   const circuitId = newId('cir');
   const board = activeBoard(document);
   const sectionId = input.sectionId ?? (input.railId ? board.rails.find((rail) => rail.id === input.railId)?.sectionId ?? null : null);
-  const total = templateModuleCount(input.parts);
+  const section = board.sections.find((item) => item.id === sectionId) ?? null;
+  const physical = section != null && sectionIsPhysical(section);
+  const dinParts = input.parts.filter((part) => !(physical && PLATE_FAMILIES.has(part.family)));
+  const total = templateModuleCount(dinParts);
   const preferredFits = input.railId ? findPlacementRail({ ...board, rails: board.rails.filter((rail) => rail.id === input.railId) }, null, total) : null;
   const together = preferredFits ?? findPlacementRail(board, sectionId, total);
   const sheet = input.controlSheet === false ? [] : [{
@@ -311,6 +375,12 @@ export function applyComposition(
     let next = start;
     for (const part of input.parts) {
       const item = composeCatalogItem(part);
+      const mounted = placeMounted(next, part.family, part.roleLabel, item, circuitId, sectionId, physical);
+      if (mounted) {
+        if (!mounted.ok) return mounted;
+        next = mounted.document;
+        continue;
+      }
       const placed = placeDevice(next, {
         libraryItemId: item.id,
         poles: item.poles,

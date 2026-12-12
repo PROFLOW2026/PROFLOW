@@ -159,6 +159,28 @@ export function setBoardFeed(document: PanelDocument, boardId: string, fromBoard
   return { ok: true, document: withBoard(document, { ...board, fedFromBoardId: fromBoardId }) };
 }
 
+/** A scenario feed between boards. It is not a second copy of fedFromBoardId. */
+export function addBoardScenarioFeed(
+  document: PanelDocument,
+  boardId: string,
+  fromBoardId: string,
+  scenarioIds: readonly string[] | null,
+): CommandResult {
+  const board = document.boards.find((item) => item.id === boardId);
+  if (!board) return { ok: false, document, message: 'הלוח לא נמצא' };
+  if (!document.boards.some((item) => item.id === fromBoardId)) return { ok: false, document, message: 'לוח ההזנה לא נמצא' };
+  if (fromBoardId === boardId || wouldCycle(document, boardId, fromBoardId)) {
+    return { ok: false, document, message: 'הזנה זו יוצרת מעגל בין לוחות' };
+  }
+  return {
+    ok: true,
+    document: withBoard(document, {
+      ...board,
+      boardFeeds: [...(board.boardFeeds ?? []), { id: newId('bfeed'), fromBoardId, scenarioIds }],
+    }),
+  };
+}
+
 export interface FeedTreeNode {
   readonly id: string;
   readonly name: string;
