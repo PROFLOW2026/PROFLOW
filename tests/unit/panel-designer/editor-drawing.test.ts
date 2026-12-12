@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyPanelDocument } from '@/modules/panel-designer/domain/cabinet';
 import { activeBoard, addCircuit, placeCopies, placeDevice, setPowerFeed, setSupplySource, updateCircuit, updateDevice } from '@/modules/panel-designer/domain/document';
-import { drawingContext, focusDrawing, pageToSvg, singleLinePages } from '@/modules/panel-designer/domain/drawing';
+import { COLUMN_PITCH, columnsPerSheet, drawingContext, focusDrawing, pageToSvg, singleLinePages } from '@/modules/panel-designer/domain/drawing';
 import { extractedSymbols } from '@/modules/panel-designer/domain/library';
 import type { PanelDocument } from '@/modules/panel-designer/domain/types';
 
@@ -41,7 +41,7 @@ function fedBoard(circuits: number): PanelDocument {
 
 describe('editor drawing', () => {
   it('keeps the sheet frame on the printed page and drops it from the working drawing', () => {
-    for (const count of [12, 18, 24]) {
+    for (const count of [8, 12, 18, 24]) {
       const document = fedBoard(count);
       const printed = singleLinePages(document, drawingContext('חברה לדוגמה', '10.12.2026'));
       const printSvg = printed.map(pageToSvg).join('\n');
@@ -52,7 +52,8 @@ describe('editor drawing', () => {
       const workSvg = working.map(pageToSvg).join('\n');
       expect(workSvg).not.toContain('מספר תוכנית');
       expect(workSvg).not.toContain('תאריך');
-      if (count <= 14) expect(workSvg).not.toContain('גיליון');
+      const perPage = columnsPerSheet(printed[0]!.width);
+      if (count <= perPage) expect(workSvg).not.toContain('גיליון');
       else {
         expect(workSvg).toContain('המשך');
         const second = pageToSvg(printed[1]!);
@@ -81,12 +82,14 @@ describe('editor drawing', () => {
       const width = Math.abs(bus.x2 - bus.x1);
       const left = Math.min(bus.x1, bus.x2);
       const right = Math.max(bus.x1, bus.x2);
-      const leftover = count - 14;
+      const perPage = columnsPerSheet(pages[0]!.width);
+      const leftover = count % perPage;
+      expect(leftover).toBeGreaterThan(0);
       expect(width).toBeGreaterThan(40);
-      expect(width).toBeLessThan(78 * Math.max(leftover - 1, 0) + 80);
+      expect(width).toBeLessThan(COLUMN_PITCH * Math.max(leftover - 1, 0) + 80);
       expect(left).toBeGreaterThan(28);
       expect(left).toBeLessThan(160);
-      expect(right).toBeLessThan(900);
+      expect(right).toBeLessThan(left + COLUMN_PITCH * leftover + 40);
       const firstBuses = [...pageToSvg(pages[0]!).matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)" stroke="[^"]+" stroke-width="2.4"/g)]
         .map((match) => ({ y1: Number(match[2]), y2: Number(match[4]) }))
         .filter((line) => line.y1 === line.y2);

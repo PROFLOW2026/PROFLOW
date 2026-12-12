@@ -708,10 +708,10 @@ function withSources(graph: ReturnType<typeof singleLine>, allowed: ReadonlySet<
   return next;
 }
 
-const COLUMN_PITCH = 108;
+export const COLUMN_PITCH = 108;
 const SHEET_MARGIN = 44;
 
-function columnsPerSheet(width: number): number {
+export function columnsPerSheet(width: number): number {
   return Math.max(1, Math.floor((width - SHEET_MARGIN * 2) / COLUMN_PITCH));
 }
 

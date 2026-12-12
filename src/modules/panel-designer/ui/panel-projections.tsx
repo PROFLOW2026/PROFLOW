@@ -29,7 +29,11 @@ export function PanelSingleLine({
     [document, companyName],
   );
   const [sheet, setSheet] = useState(0);
-  useEffect(() => { setSheet(0); }, [pages]);
+  const [trackedPages, setTrackedPages] = useState(pages);
+  if (trackedPages !== pages) {
+    setTrackedPages(pages);
+    setSheet(0);
+  }
   const safeSheet = Math.min(sheet, Math.max(0, pages.length - 1));
   const board = activeBoard(document);
   const chosen = new Set(selectedIds ?? (selectedId ? [selectedId] : []));

@@ -64,8 +64,9 @@ describe('release drawings', () => {
     const tall = emptyPanelDocument({ name: 'ארון גבוה', kind: 'custom', rows: 20, modules: 12, fields: 1 });
     const front = frontPages(tall, drawingContext('חברה לדוגמה', '10.12.2026'));
     expect(front.length).toBeGreaterThan(1);
-    const railLabels = front.flatMap((page) => page.marks.filter((mark) => mark.t === 'text' && mark.text.startsWith('מסילה ')).map((mark) => mark.t === 'text' ? mark.text : ''));
+    const railLabels = front.flatMap((page) => page.marks.filter((mark) => mark.t === 'text' && mark.text.includes('מסילה ')).map((mark) => mark.t === 'text' ? mark.text : ''));
     expect(railLabels).toHaveLength(20);
+    expect(new Set(railLabels).size).toBe(20);
     const withEnvelope = updateActiveBoard(tall, { envelope: customEnvelope({ widthMm: 600, heightMm: 2200, depthMm: 300 }) });
     const assembly = assemblyPages(withEnvelope);
     const railLines = assembly.reduce((sum, page) => sum + page.marks.filter((mark) => mark.t === 'line' && mark.sw === 2).length, 0);

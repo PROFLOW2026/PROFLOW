@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyPanelDocument } from '@/modules/panel-designer/domain/cabinet';
-import { activeBoard, placeDevice, structuralIssues, toggleBusbar } from '@/modules/panel-designer/domain/document';
+import { activeBoard, moveDevice, placeDevice, structuralIssues, toggleBusbar } from '@/modules/panel-designer/domain/document';
 import { platePage } from '@/modules/panel-designer/domain/industrial';
 import {
   addDuct,
@@ -42,7 +42,10 @@ describe('industrial placement stays estimated and off the DIN slot', () => {
     expect(plate.ok).toBe(true);
     if (!plate.ok) return;
     expect(structuralIssues(plate.document)).toHaveLength(0);
-    const din = placeDevice(plate.document, { libraryItemId: 'mcb-1', poles: 1, widthModules: 1, moduleIndex: 0 });
+    const railId = activeBoard(plate.document).rails[0]?.id;
+    expect(railId).toBeTruthy();
+    if (!railId) return;
+    const din = placeDevice(plate.document, { libraryItemId: 'mcb-1', poles: 1, widthModules: 1, moduleIndex: 0, railId });
     expect(din.ok).toBe(true);
     if (!din.ok) return;
     expect(activeBoard(din.document).devices).toHaveLength(2);
@@ -81,7 +84,11 @@ describe('industrial placement stays estimated and off the DIN slot', () => {
     expect(boxed.ok).toBe(true);
     if (!boxed.ok) return;
     const ducted = addDuct(boxed.document, { xMm: 10, yMm: 10, wMm: 40, hMm: 300 });
-    const back = setDeviceHost(ducted.document, activeBoard(ducted.document).devices[0]!.id, 'din');
+    const plateId = activeBoard(ducted.document).devices[0]!.id;
+    const seated = moveDevice(ducted.document, plateId, railId, 0);
+    expect(seated.ok).toBe(true);
+    if (!seated.ok) return;
+    const back = setDeviceHost(seated.document, plateId, 'din');
     expect(back.ok).toBe(false);
     if (back.ok) return;
     expect(back.message).toContain('חופפים');

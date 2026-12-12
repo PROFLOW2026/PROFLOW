@@ -12,6 +12,10 @@ function renderUi(ui: ReactElement) {
   return render(<NextIntlClientProvider locale="he-IL" messages={{}}>{ui}</NextIntlClientProvider>);
 }
 
+function deviceButton(tag: string): HTMLButtonElement | undefined {
+  return screen.getAllByRole('button').find((button) => button.getAttribute('data-testid')?.startsWith('device-') && button.textContent?.includes(tag)) as HTMLButtonElement | undefined;
+}
+
 describe('panel designer screen', () => {
   beforeEach(() => window.localStorage.clear());
 
@@ -48,7 +52,7 @@ describe('panel designer screen', () => {
       />,
     );
     expect(screen.getByTestId('panel-home')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'לוח חדש' }));
+    fireEvent.click(screen.getByRole('button', { name: 'לוח ריק' }));
     fireEvent.click(screen.getByRole('button', { name: 'יצירה' }));
     const document = created.mock.calls[0]?.[0];
     expect(document.boards[0].devices).toHaveLength(0);
@@ -59,7 +63,7 @@ describe('panel designer screen', () => {
     expect(screen.queryByTestId('device-dev-q1')).toBeNull();
     fireEvent.click(screen.getByTestId('catalog-main-3-40'));
     fireEvent.click(screen.getByRole('button', { name: 'הצב במקום פנוי' }));
-    expect(screen.getByText('Q1')).toBeTruthy();
+    expect(deviceButton('Q1')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'חד־קווי' }));
     expect(screen.getByTestId('panel-sld')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'כמויות' }));
@@ -121,7 +125,9 @@ describe('panel designer screen', () => {
     expect(sld.textContent).toContain('תאורה כללית');
     expect(sld.textContent).toContain('מעגל כללי');
     expect(sld.innerHTML).not.toContain('מספר תוכנית');
-    expect(sld.innerHTML).not.toContain('גיליון');
+    expect(sld.querySelector('svg')?.innerHTML ?? '').not.toContain('תאריך');
+    expect(sld.textContent).toContain('גיליון 1 מתוך 2');
+    expect(sld.innerHTML).toContain('המשך');
     expect(sld.getAttribute('data-zoom')).toBe('1');
     expect(screen.getByTestId('panel-front').getAttribute('data-zoom')).toBe('1');
     await user.click(screen.getByTestId('documents-menu'));
@@ -134,7 +140,7 @@ describe('panel designer screen', () => {
     renderUi(<PanelDesignerScreen initial={emptyPanelDocument({ name: 'כיוון', kind: 'apartment', rows: 1, modules: 12, fields: 1 })} />);
     fireEvent.click(screen.getByTestId('catalog-mcb-1-c16'));
     fireEvent.click(screen.getByTestId('catalog-add'));
-    const first = screen.getByText('Q1').closest('button');
+    const first = deviceButton('Q1');
     expect(first).toBeTruthy();
     const rightBefore = first?.style.right;
     fireEvent.click(screen.getByText('ניהול לוחות'));
@@ -142,10 +148,10 @@ describe('panel designer screen', () => {
     expect((direction as HTMLSelectElement).value).toBe('rtl');
     fireEvent.change(direction, { target: { value: 'ltr' } });
     expect((screen.getByLabelText('כיוון סידור האביזרים') as HTMLSelectElement).value).toBe('ltr');
-    expect(screen.getByText('Q1').closest('button')?.style.right).toBe(rightBefore);
+    expect(deviceButton('Q1')?.style.right).toBe(rightBefore);
     fireEvent.click(screen.getByTestId('catalog-mcb-1-c16'));
     fireEvent.click(screen.getByTestId('catalog-add'));
-    const added = Number.parseFloat(screen.getByText('Q2').closest('button')?.style.right ?? '0');
+    const added = Number.parseFloat(deviceButton('Q2')?.style.right ?? '0');
     expect(added).toBeGreaterThan(Number.parseFloat(rightBefore ?? '0'));
   });
 

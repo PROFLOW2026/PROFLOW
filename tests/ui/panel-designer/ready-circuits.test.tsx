@@ -119,6 +119,6 @@ describe('ready circuit add from the panel', () => {
     add();
     expect(last(onApply).ok).toBe(false);
     expect(activeBoard(last(onApply).document).circuits).toHaveLength(0);
-    expect(screen.getByRole('status').textContent).toContain('אין מספיק מקום');
+    expect(screen.getByRole('status').textContent).toContain('אין רצף פנוי');
   });
 });
