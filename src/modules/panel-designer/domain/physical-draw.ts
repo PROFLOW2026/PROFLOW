@@ -102,7 +102,7 @@ function moveMark(mark: DrawMark, sx: number, sy: number, ox: number, oy: number
   return mark;
 }
 
-function paintFace(marks: DrawMark[], device: PanelDevice, x: number, y: number, w: number, h: number, detail: boolean, deferTag = false): boolean {
+function paintFace(marks: DrawMark[], device: PanelDevice, x: number, y: number, w: number, h: number, detail: boolean, deferTag = false, hideIdentityText = false): boolean {
   if (w < 3 || h < 3) return false;
   if (!detail) {
     marks.push({ t: 'rect', x, y, w, h, stroke: '#111111', sw: 0.7 });
@@ -115,8 +115,16 @@ function paintFace(marks: DrawMark[], device: PanelDevice, x: number, y: number,
   const face = deviceFace(device);
   const sx = w / face.width;
   const sy = h / face.height;
-  for (const mark of face.marks) marks.push(moveMark(mark, sx, sy, x, y));
-  if (deferTag || w < 22) return true;
+  const drawn = Math.min(Math.abs(sx), Math.abs(sy));
+  let keptText = false;
+  for (const mark of face.marks) {
+    if (mark.t === 'text' && mark.size * drawn < 6) continue;
+    if (hideIdentityText && mark.t === 'text' && mark.y >= 48 && mark.y <= face.height - 28) continue;
+    if (mark.t === 'text') keptText = true;
+    marks.push(moveMark(mark, sx, sy, x, y));
+  }
+  if (keptText) return false;
+  if (deferTag || w < 22 || drawn < 0.55) return true;
   marks.push({ t: 'text', x: x + w / 2, y: Math.max(8, y - 1), text: device.tag, size: Math.max(7, Math.min(10, h * 0.22)), anchor: 'middle' });
   return false;
 }
@@ -173,15 +181,15 @@ function drawField(
       if (!seen(zone.yMm, zone.hMm)) continue;
       const box = clampH(zone.yMm, zone.hMm);
       marks.push({ t: 'rect', x: px(zone.xMm + zone.wMm), y: box.y, w: zone.wMm * scale, h: box.h, stroke: '#111111', sw: 0.6, dash: true });
-      if (detail && zone.wMm * scale > 40 && box.h > 14) {
-        marks.push({ t: 'text', x: px(zone.xMm + zone.wMm) + 3, y: box.y + 10, text: zone.name, size: 8, anchor: 'start' });
+      if (!zone.id.startsWith('zone-auto-') && zone.wMm * scale > 40 && box.h > 14 && box.y > originY + 16) {
+        marks.push({ t: 'text', x: px(zone.xMm + zone.wMm) + 3, y: box.y + 10, text: zone.name, size: detail ? 8 : 7, anchor: 'start' });
       }
     }
     for (const duct of section?.ducts ?? []) {
       if (!seen(duct.yMm, duct.hMm)) continue;
       const box = clampH(duct.yMm, duct.hMm);
       marks.push({ t: 'rect', x: px(duct.xMm + duct.wMm), y: box.y, w: duct.wMm * scale, h: box.h, stroke: '#111111', sw: 0.8 });
-      if (detail && duct.wMm * scale > 24 && box.h > 10) marks.push({ t: 'text', x: px(duct.xMm + duct.wMm) + 2, y: box.y + 10, text: 'תעלה', size: 7, anchor: 'start' });
+      if (detail && duct.wMm * scale > 24 && box.h > 10 && box.y > originY + 16) marks.push({ t: 'text', x: px(duct.xMm + duct.wMm) + 2, y: box.y + 10, text: 'תעלה', size: 7, anchor: 'start' });
     }
     for (const part of section?.partitions ?? []) {
       if (!seen(part.yMm, part.hMm)) continue;
@@ -213,16 +221,23 @@ function drawField(
     }
     return;
   }
+  const plateBoxes = board.devices.filter((item) => item.sectionId === frame.sectionId && item.layout?.host === 'plate' && !onDoor(item)).map((item) => {
+    const layout = item.layout!;
+    return { x: px(layout.xMm + layout.wMm), y: py(layout.yMm), w: layout.wMm * scale, h: layout.hMm * scale };
+  });
   const rails = board.rails.filter((rail) => rail.sectionId === frame.sectionId).sort((a, b) => a.order - b.order);
   const positioned = rails.length > 0 && rails.every((rail) => rail.xMm != null && rail.yMm != null && rail.lengthMm != null);
   const band = rails.length > 0 ? Math.min(140, Math.max(28, (frame.hMm - 80) / rails.length)) : 0;
   const rtl = board.mountDirection !== 'ltr';
   let previousFaceBottom = originY + 16;
+  const railNotes: { y: number; faceTop: number; items: { x: number; w: number; text: string }[] }[] = [];
   rails.forEach((rail, railIndex) => {
     const yMm = positioned ? (rail.yMm ?? 0) : 48 + railIndex * band;
     const xMm = positioned ? (rail.xMm ?? 12) : 12;
     const railMm = positioned ? (rail.lengthMm ?? rail.modules * 18) : Math.min(frame.wMm - 24, rail.modules * 18);
-    if (yMm > frame.hMm - 16 || yMm < fromMm || yMm >= toMm) return;
+    const faceTopMm = yMm - (positioned ? DIN_ABOVE_RAIL_MM : 0);
+    const faceBottomMm = yMm + (positioned ? DIN_BELOW_RAIL_MM : 8);
+    if (faceBottomMm <= fromMm || faceTopMm >= toMm || yMm > frame.hMm + DIN_BELOW_RAIL_MM) return;
     const y = py(yMm);
     const xRight = px(xMm);
     const xLeft = px(xMm + railMm);
@@ -239,8 +254,12 @@ function drawField(
       faceTop = py(yMm - DIN_ABOVE_RAIL_MM);
       if (paintFace(marks, device, x, faceTop, faceW, faceH, detail, detail)) pending.push({ x, w: faceW, text: device.tag });
     }
-    if (detail && pending.length > 0) placeRailTags(marks, pending, faceTop, previousFaceBottom, originY + height - 8, originX - 4);
-    previousFaceBottom = y + 6;
+    const faceBottom = faceTop + (positioned ? DIN_ABOVE_RAIL_MM + DIN_BELOW_RAIL_MM : 28) * scale;
+    if (detail && pending.length > 0) {
+      const missed = placeRailTags(marks, pending, faceTop, previousFaceBottom, originY + height - 8, plateBoxes);
+      if (missed.length > 0) railNotes.push({ y: (faceTop + faceBottom) / 2, faceTop, items: missed });
+    }
+    previousFaceBottom = Math.max(previousFaceBottom, faceBottom);
   });
   if (mode === 'front' || mode === 'interior' || mode === 'assembly') {
     for (const device of board.devices.filter((item) => item.sectionId === frame.sectionId && item.layout?.host === 'plate' && !onDoor(item))) {
@@ -249,30 +268,124 @@ function drawField(
       const top = Math.max(originY + 14, py(layout.yMm));
       const boxH = Math.min(layout.hMm * scale - (top - py(layout.yMm)), originY + height - 4 - top);
       if (boxH < 8) continue;
-      paintFace(marks, device, px(layout.xMm + layout.wMm), top, layout.wMm * scale, boxH, detail);
+      const left = px(layout.xMm + layout.wMm);
+      const plateW = layout.wMm * scale;
+      const needsTag = paintFace(marks, device, left, top, plateW, boxH, detail, false, detail);
+      if (detail) paintPlateIdentity(marks, device, left, top, plateW, boxH);
+      if (needsTag) {
+        const tagX = left + (layout.wMm * scale) / 2;
+        const above = top - 3;
+        if (above > originY + 16) {
+          marks.push({ t: 'line', x1: tagX, y1: top, x2: tagX, y2: above - 8, sw: 0.45 });
+          marks.push({ t: 'text', x: tagX, y: above, text: device.tag, size: 8, anchor: 'middle' });
+        } else {
+          marks.push({ t: 'text', x: left + layout.wMm * scale + 4, y: top + 12, text: device.tag, size: 8, anchor: 'start' });
+        }
+      }
     }
+  }
+  if (detail && railNotes.length > 0) layRailNotes(marks, railNotes, originX + width + 10, originY + 16, originY + height - 8);
+}
+
+function boxHits(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean {
+  return a.x < b.x + b.w - 0.8 && b.x < a.x + a.w - 0.8 && a.y < b.y + b.h - 0.8 && b.y < a.y + a.h - 0.8;
+}
+
+function tagBox(x: number, y: number, text: string, size: number): { x: number; y: number; w: number; h: number } {
+  const w = text.length * size * 0.56;
+  return { x: x - w / 2, y: y - size, w, h: size + 1 };
+}
+
+function placeRailTags(
+  marks: DrawMark[],
+  tags: { x: number; w: number; text: string }[],
+  faceTop: number,
+  ceiling: number,
+  floor: number,
+  obstacles: readonly { x: number; y: number; w: number; h: number }[],
+): { x: number; w: number; text: string }[] {
+  const placed: { x: number; y: number; w: number; h: number }[] = [];
+  const missed: { x: number; w: number; text: string }[] = [];
+  const clear = (box: { x: number; y: number; w: number; h: number }) =>
+    !obstacles.some((item) => boxHits(box, item)) && !placed.some((item) => boxHits(box, item));
+  for (const tag of [...tags].sort((a, b) => a.x - b.x)) {
+    const size = Math.min(8, Math.max(6, tag.w * 0.34));
+    const y = faceTop - 1;
+    const box = tagBox(tag.x + tag.w / 2, y, tag.text, size);
+    const fitsDevice = box.w <= tag.w - 0.6 && box.x >= tag.x - 0.4 && box.x + box.w <= tag.x + tag.w + 0.4;
+    if (fitsDevice && y - size >= ceiling + 0.5 && y <= floor && clear(box)) {
+      placed.push(box);
+      marks.push({ t: 'text', x: tag.x + tag.w / 2, y, text: tag.text, size, anchor: 'middle' });
+    } else missed.push(tag);
+  }
+  return missed;
+}
+
+function layRailNotes(
+  marks: DrawMark[],
+  notes: readonly { y: number; faceTop: number; items: readonly { x: number; w: number; text: string }[] }[],
+  gutterX: number,
+  top: number,
+  bottom: number,
+): void {
+  const size = 6.5;
+  const colW = 36;
+  const rowH = 8;
+  const cols = 2;
+  let cursor = top;
+  for (const note of notes) {
+    const ordered = [...note.items].sort((a, b) => a.x - b.x);
+    const rows = Math.ceil(ordered.length / cols);
+    const blockH = rows * rowH;
+    let y0 = Math.max(cursor, note.y - blockH / 2);
+    if (y0 + blockH > bottom) y0 = Math.max(top, bottom - blockH);
+    ordered.forEach((item, index) => {
+      const n = String(index + 1);
+      const markSize = 6;
+      const markY = note.faceTop - 1;
+      if (markY - markSize >= top && n.length * markSize * 0.55 <= item.w) {
+        marks.push({ t: 'text', x: item.x + item.w / 2, y: markY, text: n, size: markSize, anchor: 'middle' });
+      }
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      marks.push({ t: 'text', x: gutterX + col * colW, y: y0 + row * rowH + size, text: `${n} ${item.text}`, size, anchor: 'start' });
+    });
+    cursor = y0 + blockH + 2;
   }
 }
 
-function placeRailTags(marks: DrawMark[], tags: { x: number; w: number; text: string }[], faceTop: number, ceiling: number, floor: number, marginX: number): void {
-  const pitch = Math.min(...tags.map((tag) => tag.w));
-  const size = Math.max(5.5, Math.min(8, pitch * 0.5));
-  const widest = Math.max(...tags.map((tag) => tag.text.length * size * 0.55));
-  const staggered = widest <= pitch * 2.1;
-  const top = faceTop - (staggered ? 8 + size + 3 : 9);
-  if (!staggered || top < ceiling + 1 || top > floor) {
-    const first = tags[0]?.text;
-    const last = tags[tags.length - 1]?.text;
-    if (!first) return;
-    const label = first === last ? first : `${first}–${last}`;
-    const y = Math.min(floor, Math.max(ceiling + 8, faceTop - 2));
-    marks.push({ t: 'text', x: marginX, y, text: label, size: 6, anchor: 'end' });
-    return;
+function paintPlateIdentity(marks: DrawMark[], device: PanelDevice, x: number, y: number, w: number, h: number): void {
+  if (w < 42 || h < 58) return;
+  const type = genericSymbolLabel(familyOf(device)) ?? '';
+  const rating = [`${device.poles}P`, device.rating.amps != null ? `${device.rating.amps}A` : ''].filter(Boolean).join(' ');
+  const lines = [type, rating].filter((line) => line.length > 0);
+  if (lines.length === 0) return;
+  const face = deviceFace(device);
+  const sx = w / face.width;
+  const sy = h / face.height;
+  const window = face.marks.reduce<{ x: number; y: number; w: number; h: number } | null>((best, mark) => {
+    if (mark.t !== 'rect' || mark.y < 40 || mark.y > 60 || mark.h < 28 || mark.h > 50) return best;
+    return !best || mark.w > best.w ? { x: mark.x, y: mark.y, w: mark.w, h: mark.h } : best;
+  }, null);
+  if (!window) return;
+  const box = { x: x + window.x * sx, y: y + window.y * sy, w: window.w * sx, h: window.h * sy };
+  const pad = 4;
+  if (box.w <= pad * 2 + 8 || box.h <= pad * 2 + 8) return;
+  const innerH = box.h - pad * 2;
+  const widest = Math.max(...lines.map((line) => line.length));
+  let size = Math.min(8, innerH / (lines.length + 0.8), (box.w - pad * 2) / (widest * 0.56));
+  if (size < 6) return;
+  let step = size + 1.5;
+  let block = size + (lines.length - 1) * step;
+  if (block > innerH) {
+    size = Math.min(size, (innerH - (lines.length - 1)) / lines.length);
+    step = size + 1;
+    block = size + (lines.length - 1) * step;
   }
-  tags.forEach((tag, index) => {
-    const y = faceTop - 2 - (index % 2) * (size + 2);
-    if (y < ceiling + 1 || y > floor) return;
-    marks.push({ t: 'text', x: tag.x + tag.w / 2, y, text: tag.text, size, anchor: 'middle' });
+  if (size < 6 || block > innerH) return;
+  const firstBaseline = box.y + pad + (innerH - block) / 2 + size;
+  lines.forEach((line, index) => {
+    marks.push({ t: 'text', x: box.x + box.w / 2, y: firstBaseline + index * step, text: line, size, anchor: 'middle' });
   });
 }
 
@@ -297,7 +410,13 @@ function fitOn(sheet: { width: number; height: number }, spanW: number, spanH: n
   const top = 48;
   const bottom = sheet.height - 128 - reserveBottom;
   const scale = Math.min((right - left) / Math.max(spanW, 1), Math.max(40, bottom - top) / Math.max(spanH, 1));
-  return { scale, x: left, y: top };
+  const usedW = spanW * scale;
+  const usedH = spanH * scale;
+  return {
+    scale,
+    x: left + Math.max(0, (right - left - usedW) / 2),
+    y: top + Math.max(0, (bottom - top - usedH) / 2),
+  };
 }
 
 function pageOn(document: PanelDocument, context: DrawingContext | undefined, title: string, sheet: number, sheets: number, marks: DrawMark[], paper: { width: number; height: number }): DrawnPage {
@@ -364,7 +483,69 @@ function fieldBands(paper: { width: number; height: number }, frame: FieldFrame)
   }));
 }
 
+function enlargementSheets(document: PanelDocument, frame: FieldFrame): { paper: { width: number; height: number }; fromMm: number; toMm: number; scale: number }[] {
+  if (document.frontEnlargement !== true) return [];
+  const paper = paperOf(document, detailOrientation(document));
+  const fitted = fitOn(paper, frame.wMm, frame.hMm, 48, 80, 36);
+  const scale = Math.min(16 / 18, (paper.width - 116) / Math.max(frame.wMm, 1));
+  if (scale <= fitted.scale + 0.02) return [];
+  const zoom = paper;
+  const windowMm = Math.max(DIN_ABOVE_RAIL_MM + DIN_BELOW_RAIL_MM + 40, (zoom.height - 230) / scale);
+  const board = boardOf(document);
+  const blocks = [
+    ...board.rails.filter((rail) => rail.sectionId === frame.sectionId && rail.yMm != null && board.devices.some((device) => device.railId === rail.id)).map((rail) => ({ top: (rail.yMm ?? 0) - DIN_ABOVE_RAIL_MM, bottom: (rail.yMm ?? 0) + DIN_BELOW_RAIL_MM })),
+    ...board.devices.filter((device) => device.sectionId === frame.sectionId && device.layout && (device.layout.host === 'plate' || device.layout.host === 'door')).map((device) => ({ top: device.layout!.yMm, bottom: device.layout!.yMm + device.layout!.hMm })),
+  ].sort((a, b) => a.top - b.top);
+  const windows: { fromMm: number; toMm: number }[] = [];
+  let cursor = 0;
+  while (cursor < frame.hMm - 1) {
+    let end = Math.min(frame.hMm, cursor + windowMm);
+    for (const block of blocks) {
+      if (block.bottom <= cursor + 1 || block.top >= end) continue;
+      if (block.top > cursor + 24 && block.bottom - cursor > windowMm) end = Math.min(end, block.top);
+      else end = Math.max(end, Math.min(frame.hMm, block.bottom));
+    }
+    if (end <= cursor + 1) end = Math.min(frame.hMm, cursor + windowMm);
+    windows.push({ fromMm: cursor, toMm: end });
+    cursor = end;
+  }
+  return windows
+    .filter((window) => blocks.some((block) => block.bottom > window.fromMm + 1 && block.top < window.toMm - 1))
+    .map((window) => ({ paper: zoom, fromMm: window.fromMm, toMm: window.toMm, scale }));
+}
+
+function trueFrontSheets(document: PanelDocument, context: DrawingContext | undefined, frames: readonly FieldFrame[], title: (frame: FieldFrame) => string): DrawnPage[] {
+  const paper = paperOf(document, detailOrientation(document));
+  const slices = frames.flatMap((frame) => {
+    const fitted = fitOn(paper, frame.wMm, frame.hMm, 48, 80, 36);
+    const full = [{ frame, paper, fromMm: 0, toMm: frame.hMm, scale: fitted.scale, originX: fitted.x, originY: fitted.y, zoom: false }];
+    const extra = enlargementSheets(document, frame).map((window) => ({
+      frame,
+      paper: window.paper,
+      fromMm: window.fromMm,
+      toMm: window.toMm,
+      scale: window.scale,
+      originX: 80,
+      originY: 56,
+      zoom: true,
+    }));
+    return [...full, ...extra];
+  });
+  return slices.map((slice, index) => {
+    const marks: DrawMark[] = [];
+    const view = slice.zoom ? { fromMm: slice.fromMm, toMm: slice.toMm } : undefined;
+    drawField(marks, boardOf(document), slice.frame, slice.originX, slice.originY, slice.scale, 'front', true, view);
+    const drawnH = (slice.toMm - slice.fromMm) * slice.scale;
+    const dimY = Math.min(slice.originY + drawnH + 16, slice.paper.height - 132);
+    const span = slice.zoom ? `${Math.round(slice.fromMm)}–${Math.round(slice.toMm)} מ״מ · ` : '';
+    dimension(marks, slice.originX, slice.originX + slice.frame.wMm * slice.scale, dimY, `${span}${slice.frame.wMm}×${slice.frame.hMm}×${slice.frame.dMm}`);
+    const heading = slice.zoom ? `${title(slice.frame)} · הגדלה ${Math.round(slice.fromMm)}–${Math.round(slice.toMm)}` : title(slice.frame);
+    return pageOn(document, context, heading, index + 1, slices.length, marks, slice.paper);
+  });
+}
+
 function fieldSheets(document: PanelDocument, context: DrawingContext | undefined, mode: 'front' | 'interior' | 'door' | 'assembly', title: (frame: FieldFrame) => string, frames: readonly FieldFrame[]): DrawnPage[] {
+  if (mode === 'front') return trueFrontSheets(document, context, frames, title);
   const paper = paperOf(document, detailOrientation(document));
   const slices = frames.flatMap((frame) => {
     const bands = document.frontBands === true
@@ -566,7 +747,7 @@ function paintTransfer(marks: DrawMark[], x: number, y: number, w: number, h: nu
   marks.push({ t: 'line', x1: left, y1: pivot, x2: mid, y2: y + h, sw: 1.35, dash: !closed.left });
   marks.push({ t: 'line', x1: right, y1: pivot, x2: mid, y2: y + h, sw: 1.35, dash: !closed.right });
   marks.push({ t: 'circle', cx: mid, cy: y + h, r: 1.7, fill: '#111111', stroke: '#111111', sw: 0.3 });
-  marks.push({ t: 'text', x: mid, y: y - 2, text: caption, size: 7, anchor: 'middle' });
+  if (caption) marks.push({ t: 'text', x: x + w + 4, y: y + 12, text: caption, size: 7, anchor: 'start' });
 }
 
 function paintCoupler(marks: DrawMark[], x: number, y: number, w: number, h: number, closed: boolean, caption: string): void {
@@ -880,8 +1061,10 @@ function drawFeedArray(document: PanelDocument, context: DrawingContext | undefi
       const symbol = symbolNameFor(family, device.poles);
       const geom = symbol && !symbol.startsWith('generic-') ? symbolGeometry(symbol) : null;
       if (symbol && geom) marks.push({ t: 'symbol', name: symbol, x: pos.x, y: pos.y, w, h });
-      else paintBlade(marks, pos.x, pos.y, w, h, genericSymbolLabel(family) ?? '');
-      marks.push({ t: 'text', x: pos.x + w + 2, y: pos.y + 14, text: device.tag, size: 8, anchor: 'start' });
+      else paintBlade(marks, pos.x, pos.y, w, h, '');
+      marks.push({ t: 'text', x: pos.x + w + 4, y: pos.y + 11, text: device.tag, size: 8, anchor: 'start' });
+      const beside = genericSymbolLabel(family);
+      if (beside && beside !== device.tag) marks.push({ t: 'text', x: pos.x + w + 4, y: pos.y + 21, text: beside, size: 7, anchor: 'start' });
       const atPoint = (point: { x: number; y: number } | undefined, fallbackX: number, fallbackY: number) => point
         ? { x: pos.x + (point.x / 100) * w, y: pos.y + (point.y / 100) * h }
         : { x: fallbackX, y: fallbackY };
@@ -948,10 +1131,20 @@ function drawFeedArray(document: PanelDocument, context: DrawingContext | undefi
   }
   const busSegs: FeedSeg[] = [...busLine.values()].map((line) => ({ x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, dash: false, note: '' }));
   const busSegSet = new Set(busSegs);
+  const noted = new Set<string>();
+  const textBusy = (x: number, y: number) => marks.some((mark) => mark.t === 'text' && Math.abs(mark.x - x) < 28 && Math.abs(mark.y - y) < 9);
   for (const segment of hopCrossings([...segments, ...busSegs])) {
     if (busSegSet.has(segment)) continue;
     marks.push({ t: 'line', x1: segment.x1, y1: segment.y1, x2: segment.x2, y2: segment.y2, sw: 1.15, dash: segment.dash });
-    if (segment.note) marks.push({ t: 'text', x: (segment.x1 + segment.x2) / 2, y: Math.min(segment.y1, segment.y2) - 3, text: segment.note, size: 7, anchor: 'middle' });
+    if (!segment.note || Math.hypot(segment.x2 - segment.x1, segment.y2 - segment.y1) < 16) continue;
+    const key = `${segment.note}:${Math.round(((segment.x1 + segment.x2) / 2) / 12)}:${Math.round(((segment.y1 + segment.y2) / 2) / 12)}`;
+    if (noted.has(key)) continue;
+    const midX = (segment.x1 + segment.x2) / 2;
+    const midY = (segment.y1 + segment.y2) / 2;
+    const spot = [{ x: midX + 10, y: midY }, { x: midX - 28, y: midY }, { x: midX + 10, y: midY - 10 }].find((item) => !textBusy(item.x, item.y));
+    if (!spot) continue;
+    noted.add(key);
+    marks.push({ t: 'text', x: spot.x, y: spot.y, text: segment.note, size: 7, anchor: 'start' });
   }
   return page(document, context, scenarioName ? `מערך הזנות · ${scenarioName}` : 'מערך הזנות', sheet, sheets, marks);
 }

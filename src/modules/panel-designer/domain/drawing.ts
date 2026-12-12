@@ -1,7 +1,7 @@
 import { catalogFields, familyName, familyOf, type DeviceFamily } from './catalog';
 import { activeBoard, boqLines, draftFeedDocument, enclosureNotes, singleLine, supplyReach } from './document';
 import { incomingFeed, isMainDevice, isMeterTemplate } from './feed-structure';
-import { linkClosed } from './scenarios';
+import { linkClosed, linkToId } from './scenarios';
 import { symbolByName } from './library';
 import { CONTROL_CIRCUITS_PER_SHEET, type PanelDevice, type PanelDocument } from './types';
 
@@ -723,6 +723,41 @@ function deviceRank(document: PanelDocument, id: string): number {
   return (rail?.order ?? 0) * 10_000 + device.moduleIndex;
 }
 
+/** A device whose only onward power links are open in the active scenario. The links stay as stored. */
+function openTarget(document: PanelDocument): Map<string, { label: string; toId: string }> {
+  const board = activeBoard(document);
+  const scenarioId = board.activeScenarioId ?? null;
+  const closedOut = new Set(board.links.filter((link) => link.role === 'power' && link.fromKind === 'device' && linkClosed(link, scenarioId)).map((link) => link.fromId));
+  const targets = new Map<string, { label: string; toId: string }>();
+  for (const link of board.links) {
+    if (link.role !== 'power' || link.fromKind !== 'device' || linkClosed(link, scenarioId) || closedOut.has(link.fromId) || targets.has(link.fromId)) continue;
+    const toId = linkToId(link);
+    const bus = link.targetKind === 'busbar' ? board.busbars.find((bar) => bar.id === toId) : null;
+    const device = board.devices.find((item) => item.id === toId);
+    const label = bus?.name ?? (device?.rating.description?.trim() || device?.tag || '');
+    if (label && toId) targets.set(link.fromId, { label, toId });
+  }
+  return targets;
+}
+
+function destinationSheet(document: PanelDocument, plans: readonly PlannedSheet[], sheetStart: number, targetId: string): number | null {
+  for (let index = 0; index < plans.length; index += 1) {
+    if (plans[index]!.ids.has(targetId)) return sheetStart + index;
+  }
+  const board = activeBoard(document);
+  const scenarioId = board.activeScenarioId ?? null;
+  for (let index = 0; index < plans.length; index += 1) {
+    const ids = plans[index]!.ids;
+    const linked = board.links.some((link) => {
+      if (link.role !== 'power' || !linkClosed(link, scenarioId)) return false;
+      const toId = linkToId(link);
+      return (toId === targetId && ids.has(link.fromId)) || (link.fromId === targetId && ids.has(toId));
+    });
+    if (linked) return sheetStart + index;
+  }
+  return null;
+}
+
 function visualFrom(document: PanelDocument, fromId: string): string {
   const board = activeBoard(document);
   const bus = board.busbars.find((bar) => bar.id === fromId);
@@ -801,6 +836,18 @@ interface SheetFlow {
   readonly feedNotes: readonly string[];
   readonly upfeeds: readonly { deviceId: string; fromId: string; fromLabel: string; fromSheet: number }[];
   readonly downfeeds: readonly { fromId: string; toId: string; toLabel: string; toSheet: number }[];
+  /** Upstream gear only. Circuit sheets then continue from this sheet instead of repeating it. */
+  readonly feedOnly?: boolean;
+}
+
+function complexFeed(document: PanelDocument): boolean {
+  const board = activeBoard(document);
+  if (board.devices.some((device) => {
+    const family = familyOf(device);
+    return family === 'ats' || family === 'ups' || family === 'coupler' || family === 'bypass';
+  })) return true;
+  const linked = new Set(board.links.filter((link) => link.role === 'power' && link.fromKind === 'source').map((link) => link.fromId));
+  return linked.size > 1;
 }
 
 interface PlannedSheet {
@@ -858,6 +905,42 @@ function planTreeSheets(
   }
   const shown = new Map<string, number>();
   const plans: PlannedSheet[] = [];
+  const feedIds = new Set<string>();
+  if (complexFeed(document)) {
+    const heads = new Set<string>();
+    for (const leaf of leaves) {
+      const parent = parentOf.get(leaf.id);
+      if (parent) heads.add(parent);
+    }
+    for (const head of heads) {
+      feedIds.add(head);
+      let cursor = parentOf.get(head);
+      const seen = new Set<string>();
+      while (cursor && !seen.has(cursor)) {
+        seen.add(cursor);
+        feedIds.add(cursor);
+        cursor = parentOf.get(cursor);
+      }
+    }
+    for (const [deviceId] of openTarget(document)) feedIds.add(deviceId);
+    for (const edge of graph.edges) {
+      if (edge.role !== 'power') continue;
+      const from = visualFrom(document, edge.fromId);
+      if (feedIds.has(edge.toId)) feedIds.add(from);
+      if (feedIds.has(from)) feedIds.add(edge.fromId);
+    }
+    for (const id of [...feedIds]) {
+      if (!allowed.has(id) && !document.sources.some((source) => source.id === id)) feedIds.delete(id);
+    }
+  }
+  const feedOffset = feedIds.size > 1 ? 1 : 0;
+  if (feedOffset === 1) {
+    for (const id of feedIds) shown.set(id, sheetStart);
+    plans.push({
+      ids: feedIds,
+      flow: { continuations: [], outgoing: [], feedNotes: ['מערך הזנות'], upfeeds: [], downfeeds: [], feedOnly: true },
+    });
+  }
   for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
     const slice = leaves.slice(pageIndex * perPage, (pageIndex + 1) * perPage);
     const ids = new Set(slice.map((node) => node.id));
@@ -871,7 +954,7 @@ function planTreeSheets(
     const feedNotes: string[] = [];
     const upfeeds: SheetFlow['upfeeds'][number][] = [];
     const downfeeds: SheetFlow['downfeeds'][number][] = [];
-    const sheet = sheetStart + pageIndex;
+    const sheet = sheetStart + feedOffset + pageIndex;
     for (const parent of parents) {
       const owned = leaves.filter((node) => parentOf.get(node.id) === parent);
       const firstPage = Math.floor(leaves.indexOf(owned[0]!) / perPage);
@@ -893,6 +976,14 @@ function planTreeSheets(
         }
         for (const id of chain) ids.add(id);
         const fedDevice = chain[chain.length - 1];
+        if (feedFrom != null && chain.length === 0 && cursor) {
+          continuations.push({ parentId: parent, label, leafIds: pageLeaves, fromSheet: feedFrom });
+          const earlier = plans[feedFrom - sheetStart];
+          if (earlier) {
+            const list = earlier.flow.downfeeds as SheetFlow['downfeeds'][number][];
+            list.push({ fromId: cursor, toId: parent, toLabel: label, toSheet: sheet });
+          }
+        }
         if (feedFrom != null && fedDevice && cursor) {
           upfeeds.push({ deviceId: fedDevice, fromId: cursor, fromLabel: busLabel(document, cursor, 1), fromSheet: feedFrom });
           const earlier = plans[feedFrom - sheetStart];
@@ -930,11 +1021,16 @@ function layoutTree(
 ): DrawnPage[] {
   const children = powerChildren(graph, allowed, document);
   const plans = planTreeSheets(document, graph, allowed, box.width, sheetStart);
+  const destSheets = new Map<string, number>();
+  for (const [deviceId, target] of openTarget(document)) {
+    const dest = destinationSheet(document, plans, sheetStart, target.toId);
+    if (dest != null) destSheets.set(deviceId, dest);
+  }
   const pages: DrawnPage[] = [];
   plans.forEach((plan, pageIndex) => {
     const visible = placeTree(document, graph, plan.ids);
     if (visible.length === 0) return;
-    pages.push(drawSldPage(document, context, visible, plan.ids, children, sheetStart + pageIndex, sheets, box, draft, plan.flow));
+    pages.push(drawSldPage(document, context, visible, plan.ids, children, sheetStart + pageIndex, sheets, box, draft, plan.flow, destSheets));
   });
   return pages;
 }
@@ -1049,6 +1145,7 @@ function drawSldPage(
   box: { width: number; height: number } = { width: A3W, height: A3H },
   draft = false,
   flow: SheetFlow = { continuations: [], outgoing: [], feedNotes: [], upfeeds: [], downfeeds: [] },
+  destSheets: ReadonlyMap<string, number> = new Map(),
 ): DrawnPage {
   const board = activeBoard(document);
   const pageWidth = box.width;
@@ -1058,6 +1155,15 @@ function drawSldPage(
     ...stored,
     edges: stored.edges.map((edge) => ({ ...edge, fromId: visualFrom(document, edge.fromId) })),
   };
+  const viaBus = new Map<string, { id: string; name: string }>();
+  for (const edge of stored.edges) {
+    if (edge.role !== 'power') continue;
+    const visual = visualFrom(document, edge.fromId);
+    if (visual === edge.fromId) continue;
+    const bus = board.busbars.find((bar) => bar.id === edge.fromId);
+    if (!bus) continue;
+    viaBus.set(`${visual}|${edge.toId}`, { id: bus.id, name: bus.name });
+  }
   const linkedDraft = board.links.some((link) => link.role === 'power' && link.draft === true && ids.has(link.toDeviceId) && (
     ids.has(link.fromId) || ids.has(visualFrom(document, link.fromId)) || link.fromKind === 'source' || link.fromKind === 'busbar' || flow.continuations.some((item) => item.parentId === link.fromId)
   ));
@@ -1071,8 +1177,10 @@ function drawSldPage(
   const leftAxis = frameLeft + 56;
   const minCol = Math.min(...nodes.map((node) => node.col));
   const axisX = (col: number) => leftAxis + (col - minCol) * COLUMN_PITCH;
+  const xNudge = new Map<string, number>();
   const onPageKids = (id: string) => (children.get(id) ?? []).filter((kid) => ids.has(kid));
-  const leafNode = (id: string) => onPageKids(id).length === 0;
+  const openFeed = openTarget(document);
+  const leafNode = (id: string) => !flow.feedOnly && onPageKids(id).length === 0 && !openFeed.has(id);
   const leafColumns = (id: string): number[] => {
     const kids = onPageKids(id);
     if (kids.length === 0) {
@@ -1082,24 +1190,30 @@ function drawSldPage(
     return kids.flatMap((kid) => leafColumns(kid));
   };
   const centerX = (node: PlacedNode) => {
-    if (leafNode(node.id)) return axisX(node.col);
+    if (leafNode(node.id)) return axisX(node.col) + (xNudge.get(node.id) ?? 0);
     const columns = leafColumns(node.id);
     if (columns.length === 0) return axisX(node.col);
     const xs = columns.map((col) => axisX(col));
-    return Math.min(frameRight - 56, Math.max(frameLeft + 56, (Math.min(...xs) + Math.max(...xs)) / 2));
+    return Math.min(frameRight - 56, Math.max(frameLeft + 56, (Math.min(...xs) + Math.max(...xs)) / 2)) + (xNudge.get(node.id) ?? 0);
   };
-  const busY = 176;
+  const tableSlots = 8;
+  const tableRow = 10;
+  const tableTop = frameBottom - 6 - tableSlots * tableRow;
+  const leafTop = Math.max(frameTop + 150, tableTop - 120);
+  const busY = Math.max(frameTop + 88, leafTop - 140);
   const STUB = 22;
   const topY = new Map<string, number>();
   const deepestFeeder = nodes.reduce((max, node) => (leafNode(node.id) ? max : Math.max(max, node.depth)), 0);
+  const feedRoom = Math.max(58, busY - 20 - symH - frameTop);
+  const feedPitch = Math.min(92, Math.max(58, feedRoom / Math.max(1, deepestFeeder || 1)));
   for (const node of nodes) {
     if (leafNode(node.id)) {
-      topY.set(node.id, busY + 16);
+      topY.set(node.id, leafTop);
       continue;
     }
-    const above = (deepestFeeder - node.depth) * 46;
+    const above = (deepestFeeder - node.depth) * feedPitch;
     const body = node.kind === 'source' ? 16 : symH;
-    topY.set(node.id, Math.max(frameTop, busY - 14 - body - above));
+    topY.set(node.id, Math.max(frameTop, busY - 18 - body - above));
   }
   const sourceNode = nodes.find((node) => node.kind === 'source');
   const fedBySource = sourceNode
@@ -1174,6 +1288,158 @@ function drawSldPage(
     }
     if (!moved) break;
   }
+  const bodyOf = (node: PlacedNode) => (node.kind === 'source' ? 16 : symH);
+  const parentId = new Map<string, string>();
+  for (const edge of graph.edges) {
+    if (edge.role === 'power' && !parentId.has(edge.toId)) parentId.set(edge.toId, edge.fromId);
+  }
+  const isAncestor = (maybe: string, id: string) => {
+    let cursor = parentId.get(id);
+    const seen = new Set<string>();
+    while (cursor && !seen.has(cursor)) {
+      if (cursor === maybe) return true;
+      seen.add(cursor);
+      cursor = parentId.get(cursor);
+    }
+    return false;
+  };
+  for (let pass = 0; pass < 8; pass += 1) {
+    let moved = false;
+    for (const left of nodes) {
+      for (const right of nodes) {
+        if (left.id >= right.id) continue;
+        const leftX = centerX(left);
+        const rightX = centerX(right);
+        const leftY = topY.get(left.id) ?? frameTop;
+        const rightY = topY.get(right.id) ?? frameTop;
+        const leftH = bodyOf(left);
+        const rightH = bodyOf(right);
+        const closeX = Math.abs(leftX - rightX) < symW + 10;
+        const closeY = leftY < rightY + rightH + 4 && rightY < leftY + leftH + 4;
+        const related = isAncestor(left.id, right.id) || isAncestor(right.id, left.id);
+        if (!closeX || (related && !closeY)) continue;
+        const downstream = left.depth >= right.depth ? left : right;
+        const other = downstream.id === left.id ? right : left;
+        const direction = centerX(downstream) >= centerX(other) ? 1 : -1;
+        const next = (xNudge.get(downstream.id) ?? 0) + direction * (related ? symW + 14 : COLUMN_PITCH);
+        const base = centerX(downstream) - (xNudge.get(downstream.id) ?? 0);
+        const abs = base + next;
+        if (abs < frameLeft + 48 || abs > frameRight - 48) continue;
+        xNudge.set(downstream.id, next);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  // A collapsed bus with one feeder child is a series link. Stack that pair above the
+  // distribution bus so the wire enters the child from above instead of joining its output.
+  const baseX = (node: PlacedNode) => centerX(node) - (xNudge.get(node.id) ?? 0);
+  const viaPairs = graph.edges.filter((edge) => edge.role === 'power' && viaBus.has(`${edge.fromId}|${edge.toId}`) && topY.has(edge.fromId) && topY.has(edge.toId) && !leafNode(edge.fromId) && !leafNode(edge.toId));
+  const viaKids = new Map<string, string[]>();
+  for (const edge of viaPairs) {
+    const list = viaKids.get(edge.fromId) ?? [];
+    list.push(edge.toId);
+    viaKids.set(edge.fromId, list);
+  }
+  const series = viaPairs.filter((edge) => (viaKids.get(edge.fromId) ?? []).length === 1);
+  const seriesChild = new Set(series.map((edge) => edge.toId));
+  const stacked = new Set<string>();
+  const seriesGap = 40;
+  for (const edge of series) {
+    if (seriesChild.has(edge.fromId)) continue;
+    const chain = [edge.fromId];
+    const seen = new Set(chain);
+    let cursor: string | undefined = edge.toId;
+    while (cursor && !seen.has(cursor)) {
+      chain.push(cursor);
+      seen.add(cursor);
+      const next = series.find((item) => item.fromId === cursor);
+      cursor = next ? next.toId : undefined;
+    }
+    const headY = topY.get(chain[0]!) ?? frameTop;
+    const tailY = topY.get(chain[chain.length - 1]!) ?? frameTop;
+    if (headY + symH + 36 <= tailY) continue;
+    const slots: { id: string; y: number }[] = [];
+    let slotY = busY - 16 - symH;
+    for (let index = chain.length - 1; index >= 0 && slotY >= frameTop; index -= 1) {
+      slots.push({ id: chain[index]!, y: slotY });
+      slotY -= seriesGap + symH;
+    }
+    if (slots.length < 2) continue;
+    const tail = nodes.find((node) => node.id === slots[0]!.id);
+    const target = tail ? baseX(tail) : 0;
+    for (const slot of slots) {
+      const node = nodes.find((item) => item.id === slot.id);
+      if (!node) continue;
+      topY.set(slot.id, slot.y);
+      xNudge.set(slot.id, target - baseX(node));
+      stacked.add(slot.id);
+    }
+  }
+  const shiftOff = (node: PlacedNode, direction: number): boolean => {
+    const dx = direction * (symW + 14);
+    const oldX = centerX(node);
+    const moves: [string, number][] = [];
+    const next = (xNudge.get(node.id) ?? 0) + dx;
+    if (baseX(node) + next < frameLeft + 48 || baseX(node) + next > frameRight - 48) return false;
+    moves.push([node.id, next]);
+    let cursor = parentId.get(node.id);
+    let guard = 0;
+    while (cursor && guard < 6) {
+      guard += 1;
+      if (stacked.has(cursor) || !topY.has(cursor) || leafNode(cursor)) break;
+      const parentNode = nodes.find((item) => item.id === cursor);
+      if (!parentNode || Math.abs(centerX(parentNode) - oldX) > symW + 4) break;
+      const parentNext = (xNudge.get(cursor) ?? 0) + dx;
+      if (baseX(parentNode) + parentNext < frameLeft + 48 || baseX(parentNode) + parentNext > frameRight - 48) return false;
+      moves.push([cursor, parentNext]);
+      cursor = parentId.get(cursor);
+    }
+    for (const [id, value] of moves) xNudge.set(id, value);
+    return true;
+  };
+  for (const node of feeders) {
+    if (stacked.has(node.id) || leafNode(node.id)) continue;
+    const y = topY.get(node.id) ?? frameTop;
+    const height = bodyOf(node);
+    const blocked = [...stacked].some((id) => {
+      const other = nodes.find((item) => item.id === id);
+      if (!other) return false;
+      const otherY = topY.get(id) ?? frameTop;
+      const otherH = bodyOf(other);
+      const closeY = y < otherY + otherH + 4 && otherY < y + height + 4;
+      return closeY && Math.abs(centerX(node) - centerX(other)) < symW + 6;
+    });
+    if (!blocked) continue;
+    if (!shiftOff(node, 1)) shiftOff(node, -1);
+  }
+  for (const edge of graph.edges) {
+    if (edge.role !== 'power' || stacked.has(edge.fromId) || stacked.has(edge.toId) || !topY.has(edge.fromId) || !topY.has(edge.toId)) continue;
+    const fromNode = nodes.find((node) => node.id === edge.fromId);
+    const toNode = nodes.find((node) => node.id === edge.toId);
+    if (!fromNode || !toNode || leafNode(fromNode.id) || Math.abs(centerX(fromNode) - centerX(toNode)) < 1.5) continue;
+    const fromY = topY.get(fromNode.id) ?? frameTop;
+    const toY = topY.get(toNode.id) ?? frameTop;
+    const low = Math.min(fromY + bodyOf(fromNode), toY);
+    const high = Math.max(fromY + bodyOf(fromNode), toY + bodyOf(toNode));
+    const crosses = [...stacked].some((id) => {
+      const other = nodes.find((node) => node.id === id);
+      if (!other || Math.abs(centerX(fromNode) - centerX(other)) > symW) return false;
+      const otherY = topY.get(id) ?? frameTop;
+      return otherY < high && otherY + bodyOf(other) > low;
+    });
+    if (!crosses) continue;
+    xNudge.set(fromNode.id, (xNudge.get(fromNode.id) ?? 0) + (centerX(toNode) - centerX(fromNode)));
+  }
+  if (flow.feedOnly) {
+    const depths = [...new Set(nodes.map((node) => node.depth))].sort((a, b) => a - b);
+    const step = Math.min(110, (frameBottom - 36 - frameTop) / Math.max(1, depths.length));
+    for (const node of nodes) {
+      const row = Math.max(0, depths.indexOf(node.depth));
+      topY.set(node.id, frameTop + 16 + row * step);
+      xNudge.set(node.id, 0);
+    }
+  }
   const marks: DrawMark[] = [...sheetFrame(pageWidth, pageHeight, metaOf(document, context, 'סכמה חד־קווית', sheet, sheets, draft || linkedDraft ? 'טיוטה' : null))];
   marks.push({ t: 'line', x1: frameLeft, y1: frameTop, x2: frameRight, y2: frameTop, sw: 0 });
   const inkText = (x: number, y: number, text: string, size: number, anchor: 'start' | 'middle' | 'end') => {
@@ -1223,13 +1489,11 @@ function drawSldPage(
     inkText(frameRight - 16, frameTop + 14 + index * 12, note, 8, 'end');
   });
   if (feedNotes.length > 0) asideY = Math.max(asideY, frameTop + 14 + feedNotes.length * 12 + 4);
-  if (sheet === 1 && board.devices.some((device) => {
-    const family = familyOf(device);
-    return family === 'ats' || family === 'ups' || family === 'coupler' || family === 'bypass';
-  })) {
-    inkText(frameLeft + 8, frameTop + 14, 'מערך ההזנות בגיליון נפרד', 8, 'start');
+  if (!flow.feedOnly && complexFeed(document)) {
+    inkText(frameLeft + 8, frameTop + 14, 'מערך ההזנות בגיליון 1', 8, 'start');
   }
   const hits: SheetHit[] = [];
+  const schedule: { x: number; lines: string[] }[] = [];
   const anchor = new Map<string, { top: DrawPoint; bottom: DrawPoint }>();
   const symbolBounds = new Map<string, { x: number; y: number; right: number; bottom: number }>();
   const feedCaptions: { x: number; y: number; w: number; h: number; lines: readonly string[] }[] = [];
@@ -1341,7 +1605,7 @@ function drawSldPage(
     }
     anchor.set(node.id, { top, bottom });
     const circuit = board.circuits.find((item) => item.id === device.circuitId);
-    const leaf = (children.get(node.id) ?? []).filter((id) => ids.has(id)).length === 0;
+    const leaf = leafNode(node.id);
     const rating = deviceRatingText(device);
     if (!leaf) {
       const lines = [device.tag, [`${device.poles}P`, rating].filter(Boolean).join(' '), document.showBreaking && device.rating.kiloAmps != null ? `${device.rating.kiloAmps}kA` : ''].filter(Boolean);
@@ -1365,37 +1629,50 @@ function drawSldPage(
         hits.push({ id: follower.id, x: followerBox.x, y: followerBox.y, w: followerBox.w, h: followerBox.h });
         foot = { x: cx, y: nextY + symH };
       }
-      const endY = foot.y + STUB;
+      const endY = Math.min(foot.y + STUB, tableTop - 8);
       const ownDraft = board.links.some((link) => link.role === 'power' && link.draft === true && link.toDeviceId === node.id);
       marks.push({ t: 'line', x1: foot.x, y1: foot.y, x2: foot.x, y2: endY, sw: 1.15, dash: draft || ownDraft });
       marks.push({ t: 'line', x1: foot.x - 5, y1: endY, x2: foot.x + 5, y2: endY, sw: 1.3 });
       marks.push({ t: 'circle', cx: foot.x, cy: endY, r: 1.6, fill: INK, stroke: INK, sw: 0.4 });
       const controlSupply = (device.rating.description ?? '').includes('פיקוד');
-      const lines: string[] = [outletIdentity(document, device), ...followers.map((item) => outletIdentity(document, item))];
+      inkText(symbolBox.x + symbolBox.w + 3, symbolBox.y + 11, outletIdentity(document, device), 6.5, 'start');
+      followers.forEach((item, index) => {
+        if (item.tag.trim()) inkText(symbolBox.x - 3, symbolBox.y + symH + 18 + index * (symH + 16), item.tag, 6.5, 'end');
+      });
+      const notes: string[] = [];
+      const column: string[] = [];
       if (controlSupply) {
-        lines.push('מא״ז פיקוד');
+        notes.push('מא״ז פיקוד');
       } else if (circuit) {
         const circuitName = circuit.name?.trim() ?? '';
         if (document.showCircuitIndex !== false) {
           const number = circuit.circuitNumber?.trim();
           const index = board.circuits.findIndex((item) => item.id === circuit.id);
           const shown = number || (index >= 0 ? String(index + 1) : '');
-          if (shown && circuitName !== shown && !circuitName.endsWith(` ${shown}`)) lines.push(shown);
+          if (shown && circuitName !== shown && !circuitName.endsWith(` ${shown}`)) column.push(shown);
         }
-        if (document.showCircuitLabels !== false && circuitName) lines.push(...wrapLabel(circuitName, 14));
-        if (document.showCircuitLabels !== false && circuit.description?.trim() && !draftDisclaimer(circuit.description) && circuit.description.trim() !== circuit.name?.trim()) {
-          lines.push(...wrapLabel(circuit.description, 14));
+        if (document.showCircuitLabels !== false) {
+          const destination = [
+            circuit.feedsBoardName?.trim() ? `אל ${circuit.feedsBoardName.trim()}` : '',
+            circuit.description?.trim() && !draftDisclaimer(circuit.description) && circuit.description.trim() !== circuitName ? circuit.description.trim() : '',
+          ].filter(Boolean).join(' · ');
+          const title = [circuitName, destination].filter(Boolean).join(' · ');
+          column.push(...wrapLabel(title, 16).slice(0, 2));
         }
-        if (circuit.cable?.trim()) lines.push(...wrapLabel(circuit.cable.trim(), 18));
-        if (circuit.feedsBoardName?.trim()) lines.push(`אל ${circuit.feedsBoardName.trim()}`);
-        if (document.showPhases && circuit.phase) lines.push(phaseText(circuit.phase));
+        if (circuit.cable?.trim()) column.push(circuit.cable.trim());
+        if (document.showPhases && circuit.phase) column.push(phaseText(circuit.phase));
+        const terminals = board.devices.filter((item) => item.circuitId === circuit.id && familyOf(item) === 'terminal');
+        for (const item of terminals) {
+          const caption = terminalCaption(item.rating.description ?? '');
+          if (!column.includes(caption)) column.push(caption);
+        }
         const parentLink = board.links.find((link) => link.role === 'power' && link.toDeviceId === device.id);
         const grouped = parentLink ? busGroups.has(parentLink.fromId) : false;
         const groupSection = parentLink ? oneSection(kidsOf.get(parentLink.fromId) ?? []) : null;
         const section = sectionNameOf(device.id);
-        if (section && board.sections.length > 1 && !(grouped && groupSection === section)) lines.push(section);
+        if (section && board.sections.length > 1 && !(grouped && groupSection === section)) notes.push(section);
         const feeder = parentLink ? board.devices.find((item) => item.id === parentLink.fromId) : undefined;
-        if (feeder?.tag.trim() && !grouped) lines.push(`הזנה ${feeder.tag.trim()}`);
+        if (feeder?.tag.trim() && !grouped) notes.push(`הזנה ${feeder.tag.trim()}`);
         const sheetIndex = (board.sheets ?? []).findIndex((item) => item.circuitId === circuit.id);
         const controlPage = sheetIndex >= 0 ? Math.floor(sheetIndex / CONTROL_CIRCUITS_PER_SHEET) + 1 : -1;
         const localBreaker = board.devices.find((item) => item.circuitId === circuit.id && (item.rating.description ?? '').includes('פיקוד'));
@@ -1409,79 +1686,26 @@ function drawSldPage(
           const number = circuit.circuitNumber?.trim();
           const index = board.circuits.findIndex((item) => item.id === circuit.id);
           const shown = number || (index >= 0 ? String(index + 1) : '');
-          if (shown) lines.push(`פיקוד ${shown}`);
-          if (controlPage > 0) lines.push(`גיליון ${controlPage}`);
-          if (breaker?.tag) lines.push(breaker.tag);
-          if (contactor?.tag && contactor.tag !== breaker?.tag) lines.push(contactor.tag);
+          if (shown) notes.push(`פיקוד ${shown}`);
+          if (controlPage > 0) notes.push(`גיליון ${controlPage}`);
+          if (breaker?.tag) notes.push(breaker.tag);
+          if (contactor?.tag && contactor.tag !== breaker?.tag && !followers.some((item) => item.tag === contactor.tag)) notes.push(contactor.tag);
         }
       }
-      const visibleLines = lines.filter(Boolean);
-      let captionY = endY + 12;
-      if (circuit && !controlSupply) {
-        const columnIds = new Set([node.id, ...followers.map((item) => item.id)]);
-        const terminals = board.devices.filter((item) => item.circuitId === circuit.id && familyOf(item) === 'terminal');
-        const fromOf = (id: string) => board.links.find((link) => link.role === 'power' && link.toDeviceId === id)?.fromId ?? null;
-        const described = (item: PanelDevice) => item.rating.description ?? '';
-        const atHead = terminals.filter((item) => fromOf(item.id) === node.id && described(item).includes('קבוע'));
-        const atOutput = terminals.filter((item) => {
-          const from = fromOf(item.id);
-          return from != null && columnIds.has(from) && !described(item).includes('קבוע');
-        });
-        const unlinked = terminals.filter((item) => fromOf(item.id) == null);
-        const paintTerm = (item: PanelDevice, cy: number) => {
-          marks.push({ t: 'circle', cx: foot.x, cy, r: 3.2, fill: PAPER, stroke: INK, sw: 1 });
-          inkText(foot.x, cy + 12, terminalCaption(described(item)), 8, 'middle');
-        };
-        let cursor = endY;
-        if (atOutput.length > 0) {
-          const rail = foot.x + 30;
-          atOutput.forEach((item, index) => {
-            const cy = endY + 16 + index * 28;
-            const from = fromOf(item.id);
-            const wire = from ? dashed(from, item.id) : draft;
-            if (index === 0) {
-              marks.push({ t: 'line', x1: foot.x, y1: endY, x2: foot.x, y2: cy, sw: 1.05, dash: wire });
-            } else {
-              const prev = endY + 16 + (index - 1) * 28;
-              marks.push({ t: 'line', x1: foot.x, y1: prev, x2: rail, y2: prev, sw: 1.05, dash: wire });
-              marks.push({ t: 'line', x1: rail, y1: prev, x2: rail, y2: cy, sw: 1.05, dash: wire });
-              marks.push({ t: 'line', x1: rail, y1: cy, x2: foot.x, y2: cy, sw: 1.05, dash: wire });
-            }
-            paintTerm(item, cy);
-            cursor = cy + 14;
-          });
-        }
-        if (atHead.length > 0) {
-          const side = foot.x - 30;
-          const tapY = bottom.y;
-          const rows = atHead.map((_, index) => Math.max(cursor, endY) + 18 + index * 28);
-          const last = rows[rows.length - 1] ?? endY + 18;
-          marks.push({ t: 'circle', cx: bottom.x, cy: tapY, r: 2.2, fill: INK, stroke: INK, sw: 0.6 });
-          marks.push({ t: 'line', x1: bottom.x, y1: tapY, x2: side, y2: tapY, sw: 1.05, dash: dashed(node.id, atHead[0]!.id) });
-          marks.push({ t: 'line', x1: side, y1: tapY, x2: side, y2: last, sw: 1.05, dash: dashed(node.id, atHead[0]!.id) });
-          atHead.forEach((item, index) => {
-            const cy = rows[index] ?? last;
-            marks.push({ t: 'line', x1: side, y1: cy, x2: foot.x, y2: cy, sw: 1.05, dash: dashed(node.id, item.id) });
-            paintTerm(item, cy);
-          });
-          cursor = last + 14;
-        }
-        if (unlinked.length > 0) {
-          let openY = cursor + 18;
-          for (const item of unlinked) {
-            paintTerm(item, openY);
-            openY += 26;
-          }
-          cursor = openY;
-        }
-        if (terminals.length > 0) captionY = cursor + 2;
-      }
-      visibleLines.forEach((line, lineIndex) => {
-        inkText(cx, captionY + lineIndex * 10, line, 8, 'middle');
-      });
+      notes.slice(0, 4).forEach((line, index) => inkText(symbolBox.x + symbolBox.w + 3, symbolBox.y + 22 + index * 9, line, 6.5, 'start'));
+      if (column.length > 0) schedule.push({ x: cx, lines: column.slice(0, tableSlots) });
     }
     hits.push({ id: node.id, x: symbolBox.x, y: symbolBox.y, w: symbolBox.w, h: symbolBox.h });
     symbolBounds.set(node.id, { x: symbolBox.x, y: symbolBox.y, right: symbolBox.x + symbolBox.w, bottom: symbolBox.y + symbolBox.h });
+  }
+  if (!flow.feedOnly && schedule.length > 0) {
+    const left = Math.max(frameLeft + 8, Math.min(...schedule.map((column) => column.x)) - 28);
+    const right = Math.min(frameRight - 8, Math.max(...schedule.map((column) => column.x)) + 28);
+    marks.push({ t: 'line', x1: left, y1: tableTop, x2: right, y2: tableTop, sw: 0.7 });
+    for (const column of schedule) {
+      marks.push({ t: 'line', x1: column.x, y1: tableTop, x2: column.x, y2: tableTop + 4, sw: 0.4 });
+      column.lines.forEach((line, index) => inkText(column.x, tableTop + 11 + index * tableRow, line, 6.5, 'middle'));
+    }
   }
   const captionBoxes: { x: number; y: number; right: number; bottom: number }[] = [];
   for (const caption of feedCaptions) {
@@ -1508,11 +1732,24 @@ function drawSldPage(
     captionBoxes.push({ x: chosen.left, y: labelTop, right: chosen.left + width, bottom: labelTop + height });
   }
   const hasMain = board.devices.some((device) => ids.has(device.id) && isMainDevice(device));
-  if (sourceNode && !hasMain) {
+  const sourceFeedsDevice = sourceNode != null && board.links.some((link) => link.role === 'power' && link.fromId === sourceNode.id && ids.has(link.toDeviceId));
+  if (sourceNode && !hasMain && !sourceFeedsDevice) {
     const from = anchor.get(sourceNode.id);
     if (from) inkText(from.bottom.x + 18, from.bottom.y, 'אין מפסק ראשי', 9, 'start');
   }
+  for (const [deviceId, target] of openFeed) {
+    if (!ids.has(deviceId)) continue;
+    const point = anchor.get(deviceId);
+    if (!point) continue;
+    const dest = destSheets.get(deviceId);
+    const label = dest != null ? `${target.label}, גיליון ${dest}` : target.label;
+    const x2 = Math.min(frameRight - 40, point.bottom.x + 16);
+    marks.push({ t: 'line', x1: point.bottom.x, y1: point.bottom.y, x2: x2, y2: point.bottom.y, sw: 1.15, dash: true });
+    marks.push({ t: 'circle', cx: point.bottom.x, cy: point.bottom.y, r: 1.8, fill: INK, stroke: INK, sw: 0.4 });
+    inkText(x2 + 3, point.bottom.y + 3, label, 7, 'start');
+  }
   const busDrawn = new Set<string>();
+  const viaShown = new Set<string>();
   for (const edge of graph.edges) {
     if (edge.role !== 'power' || !ids.has(edge.fromId) || !ids.has(edge.toId)) continue;
     const from = anchor.get(edge.fromId);
@@ -1549,13 +1786,42 @@ function drawSldPage(
       marks.push({ t: 'circle', cx: to.top.x, cy: yBus, r: 2.1, fill: INK, stroke: INK, sw: 0.5 });
       marks.push({ t: 'line', x1: to.top.x, y1: yBus, x2: to.top.x, y2: to.top.y, sw: 1.15, dash: dashed(edge.fromId, edge.toId) });
     } else if (Math.abs(from.bottom.x - to.top.x) < 1.5) {
-      marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: to.top.x, y2: to.top.y, sw: 1.35, dash: dashed(edge.fromId, edge.toId) });
-    } else {
-      const yMid = from.bottom.y + Math.max(6, (to.top.y - from.bottom.y) * 0.45);
+      const via = viaBus.get(`${edge.fromId}|${edge.toId}`);
+      const gap = to.top.y - from.bottom.y;
       const edgeDash = dashed(edge.fromId, edge.toId);
-      marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yMid, sw: 1.35, dash: edgeDash });
-      marks.push({ t: 'line', x1: from.bottom.x, y1: yMid, x2: to.top.x, y2: yMid, sw: 1.35, dash: edgeDash });
-      marks.push({ t: 'line', x1: to.top.x, y1: yMid, x2: to.top.x, y2: to.top.y, sw: 1.35, dash: edgeDash });
+      if (via && !viaShown.has(via.id) && !leafNode(edge.toId) && gap >= 20) {
+        viaShown.add(via.id);
+        const yBar = from.bottom.y + gap / 2;
+        const half = 18;
+        const intoBus = draft || board.links.some((link) => link.role === 'power' && link.draft === true && link.toBusbarId === via.id && link.fromId === edge.fromId);
+        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yBar, sw: 1.35, dash: intoBus });
+        marks.push({ t: 'line', x1: from.bottom.x - half, y1: yBar, x2: from.bottom.x + half, y2: yBar, sw: 1.7, dash: intoBus });
+        marks.push({ t: 'circle', cx: from.bottom.x, cy: yBar, r: 2.1, fill: INK, stroke: INK, sw: 0.5 });
+        inkText(from.bottom.x + half + 4, yBar - 2, via.name, 7, 'start');
+        marks.push({ t: 'line', x1: to.top.x, y1: yBar, x2: to.top.x, y2: to.top.y, sw: 1.35, dash: edgeDash });
+      } else {
+        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: to.top.x, y2: to.top.y, sw: 1.35, dash: edgeDash });
+      }
+    } else {
+      const via = viaBus.get(`${edge.fromId}|${edge.toId}`);
+      const edgeDash = dashed(edge.fromId, edge.toId);
+      const parentAbove = from.bottom.y + 8 < to.top.y;
+      if (!leafNode(edge.toId) && !parentAbove) {
+        const toward = to.top.x >= from.bottom.x ? 1 : -1;
+        const sideX = Math.min(frameRight - 20, Math.max(frameLeft + 20, to.top.x - toward * (symW / 2 + 10)));
+        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: sideX, y2: from.bottom.y, sw: 1.35, dash: edgeDash });
+        marks.push({ t: 'line', x1: sideX, y1: from.bottom.y, x2: sideX, y2: to.top.y, sw: 1.35, dash: edgeDash });
+        marks.push({ t: 'line', x1: sideX, y1: to.top.y, x2: to.top.x, y2: to.top.y, sw: 1.35, dash: edgeDash });
+        if (via && !viaShown.has(via.id)) {
+          viaShown.add(via.id);
+          inkText(toward > 0 ? sideX - 4 : sideX + 4, (from.bottom.y + to.top.y) / 2, via.name, 7, toward > 0 ? 'end' : 'start');
+        }
+      } else {
+        const yMid = from.bottom.y + Math.max(6, (to.top.y - from.bottom.y) * 0.45);
+        marks.push({ t: 'line', x1: from.bottom.x, y1: from.bottom.y, x2: from.bottom.x, y2: yMid, sw: 1.35, dash: edgeDash });
+        marks.push({ t: 'line', x1: from.bottom.x, y1: yMid, x2: to.top.x, y2: yMid, sw: 1.35, dash: edgeDash });
+        marks.push({ t: 'line', x1: to.top.x, y1: yMid, x2: to.top.x, y2: to.top.y, sw: 1.35, dash: edgeDash });
+      }
     }
   }
   for (const item of flow.continuations) {
@@ -1597,18 +1863,17 @@ function drawSldPage(
     aside(`הזנה ${feed.fromLabel} מגיליון ${feed.fromSheet}`);
   }
   const fedBoards = document.boards.filter((item) => item.fedFromBoardId === board.id);
-  fedBoards.forEach((child, index) => {
+  fedBoards.forEach((child) => {
     const circuit = board.circuits.find((item) => item.id === child.fedFromCircuitId);
     const outlet = circuit
       ? board.devices.find((item) => item.circuitId === circuit.id && !CONTROL_ACCESSORY.has(familyOf(item)))
       : null;
     const point = outlet ? anchor.get(outlet.id) : undefined;
+    const bounds = outlet ? symbolBounds.get(outlet.id) : undefined;
     const number = circuit?.circuitNumber?.trim();
     const text = number ? `יציאה אל ${child.name}, מעגל ${number}` : `יציאה אל ${child.name}`;
-    if (!point) return;
-    const y = point.bottom.y + 8 + index * 12;
-    marks.push({ t: 'line', x1: point.bottom.x, y1: point.bottom.y, x2: point.bottom.x + 18, y2: y, sw: 1.1, dash: draft });
-    inkText(point.bottom.x + 22, y, text, 9, 'start');
+    if (!point || !bounds) return;
+    aside(text);
   });
   return { width: pageWidth, height: pageHeight, marks, hits };
 }
@@ -1734,25 +1999,29 @@ function unfedPages(
   sheets: number,
   reach: ReadonlySet<string>,
 ): DrawnPage[] {
-  const columns = 6;
-  const colW = (box.width - 72) / columns;
   return packUnfed(document, devices, box, reach).map((cards, pageIndex) => {
+    const columns = cards.length <= 2 ? 1 : cards.length <= 4 ? 2 : 6;
+    const symW = columns === 1 ? 150 : columns === 2 ? 96 : 48;
+    const symH = columns === 1 ? 190 : columns === 2 ? 120 : 64;
+    const colW = columns === 6 ? (box.width - 72) / columns : Math.min(320, (box.width - 140) / columns);
+    const originX = (box.width - columns * colW) / 2;
     const marks: DrawMark[] = [...sheetFrame(box.width, box.height, metaOf(document, context, 'אביזרים ללא הזנה', sheetStart + pageIndex, sheets))];
     const hits: SheetHit[] = [];
-    let y = 70;
+    let y = columns === 6 ? 70 : 150;
     for (let index = 0; index < cards.length; index += columns) {
       const row = cards.slice(index, index + columns);
-      const height = Math.max(...row.map(unfedCardHeight));
+      const step = symH + 18;
+      const height = Math.max(...row.map((card) => 16 + card.devices.length * step + card.lines.length * 14 + 18));
       row.forEach((card, column) => {
-        const x = 40 + column * colW;
+        const x = originX + column * colW;
         card.devices.forEach((device, deviceIndex) => {
-          const sym = { x: x + 8, y: y + deviceIndex * 70, w: 48, h: 64 };
+          const sym = { x: x + (colW - symW) / 2, y: y + deviceIndex * step, w: symW, h: symH };
           paintUnfedSymbol(marks, device, sym);
           hits.push({ id: device.id, x: sym.x, y: sym.y, w: sym.w, h: sym.h });
         });
-        const textY = y + card.devices.length * 70 + 4;
+        const textY = y + card.devices.length * step + 8;
         card.lines.forEach((line, lineIndex) => {
-          marks.push({ t: 'text', x: x + colW / 2, y: textY + lineIndex * 12, text: line, size: 8, anchor: 'middle' });
+          marks.push({ t: 'text', x: x + colW / 2, y: textY + lineIndex * 14, text: line, size: 9, anchor: 'middle' });
         });
       });
       y += height;

@@ -1386,7 +1386,11 @@ function ExportDialog({
                 <option value="bands">רצועות גובה</option>
               </select>
             </label>
-            <p className="text-xs text-[var(--pf-text-secondary)]">לוח ציבורי או תעשייתי נפתח בחזית כללית לרוחב ואחר כך גיליון לאורך לכל שדה, בגובה מלא. רצועות גובה הן בחירה נפרדת. המידות הפיזיות לא משתנות.</p>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={draft.frontEnlargement === true} onChange={(event) => patch({ frontEnlargement: event.target.checked })} />
+              גיליון הגדלה נוסף, באותו גודל דף
+            </label>
+            <p className="text-xs text-[var(--pf-text-secondary)]">ברירת המחדל היא חזית כללית לרוחב וחזית מלאה לכל שדה לאורך, בלי גיליון הגדלה ובלי החלפת גודל הדף. ההגדלה נוספת רק אם סומנה כאן.</p>
           </div>
         ) : null}
         <p className="text-xs text-[var(--pf-text-secondary)]">בלי מידות יצרן השרטוט מותאם לגיליון. קנה מידה הנדסי לא מוצג.</p>

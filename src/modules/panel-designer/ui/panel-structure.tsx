@@ -9,6 +9,7 @@ import {
   parseFieldTemplates,
   type FieldTemplate,
 } from '../domain/field-templates';
+import { arrangeBoard } from '../domain/installation';
 import {
   addField,
   addFieldDoor,
@@ -21,6 +22,7 @@ import {
   setFieldSize,
   setLineupGaps,
 } from '../domain/physical';
+import type { ArrangementMethod } from '../domain/types';
 import type { PanelDocument } from '../domain/types';
 
 export function PanelStructure({
@@ -61,6 +63,27 @@ export function PanelStructure({
   return (
     <div className="flex min-w-0 flex-col gap-2 text-xs" data-testid="field-structure">
       <p className="text-[var(--pf-text-secondary)]">כל שדה שומר את המידות שלו. שינוי מידה לא מזיז ציוד. אם הציוד יוצא מהשדה, השינוי נדחה.</p>
+      <div className="flex flex-wrap items-end gap-1">
+        <label>סידור
+          <select id="arrangement-method" className="rounded border border-[var(--pf-border)] px-1" defaultValue={current.arrangementMethod ?? 'compact'}>
+            <option value="compact">קומפקטי</option>
+            <option value="balanced">מאוזן בשדה</option>
+            <option value="groups">לפי קבוצות מעגלים</option>
+            <option value="manual">ידני</option>
+          </select>
+        </label>
+        <label>מרווח אזורים מ״מ
+          <input id="zone-gap" className="w-14 rounded border border-[var(--pf-border)] px-1" type="number" defaultValue={current.zoneGapMm ?? 24} />
+        </label>
+        <Button type="button" size="sm" variant="secondary" onClick={() => {
+          const method = (window.document.getElementById('arrangement-method') as HTMLSelectElement | null)?.value as ArrangementMethod | undefined;
+          const gap = Number((window.document.getElementById('zone-gap') as HTMLInputElement | null)?.value);
+          if (!method) return;
+          const next = arrangeBoard({ ...current, zoneGapMm: Number.isFinite(gap) ? gap : 24 }, method);
+          onApply({ ok: true, document: { ...document, boards: document.boards.map((item) => item.id === current.id ? next : item) } });
+        }}>החלת סידור</Button>
+      </div>
+      <p className="text-[var(--pf-text-secondary)]">הסידור רץ רק בלחיצה. ציוד נעול, מעגל ידני ושדה נעול נשארים במקומם. ציוד לא עובר לשדה אחר. מסילות שהוגדרו נשארות. המרווח הוא העדפת סידור בין אזורים, לא אישור תקני.</p>
       {board.sections.map((section) => (
         <fieldset key={section.id} className="flex min-w-0 flex-wrap items-end gap-1 border border-[var(--pf-border)] p-2">
           <legend className="px-1">{section.name}</legend>

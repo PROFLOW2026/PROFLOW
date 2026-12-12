@@ -277,6 +277,7 @@ export interface PanelDevice {
   readonly placementLocked?: boolean | null;
 }
 
+export type ArrangementMethod = 'compact' | 'balanced' | 'groups' | 'manual';
 export type CircuitOrigin = 'manual' | 'template' | 'excel' | 'paste' | 'dwg' | 'pdf';
 export type ScheduleListKind = 'circuit' | 'control';
 
@@ -414,6 +415,17 @@ export interface PanelBoard {
    * Missing means right to left. Changing it does not move devices already placed.
    */
   readonly mountDirection?: 'rtl' | 'ltr';
+  /**
+   * Explicit arrangement. Missing means the compact first-free placement.
+   * Manual leaves every coordinate where it is.
+   */
+  readonly arrangementMethod?: ArrangementMethod | null;
+  /**
+   * Layout gap, in millimetres, between plate bodies and DIN envelopes.
+   * Missing means 24. Zero means the user accepts them touching.
+   * This is a placement preference, not a verified clearance.
+   */
+  readonly zoneGapMm?: number | null;
   /** Free plate geometry. Older documents simply have no field. */
   readonly industrial?: IndustrialLayout;
   /** Hand-drawn control sheet. It is not a verified diagram. */
@@ -503,6 +515,8 @@ export interface PanelDocument {
   readonly frontFieldId?: string | null;
   /** Height strips of one field. Missing means the whole field is one sheet. */
   readonly frontBands?: boolean | null;
+  /** Extra windows of the same sheet size. Missing means they are not added. */
+  readonly frontEnlargement?: boolean | null;
   readonly showCircuitLabels?: boolean | null;
   /** Phase marks are drawn only for circuits whose phase was chosen. */
   readonly showPhases?: boolean | null;

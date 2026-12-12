@@ -1,7 +1,7 @@
 import { axisBox, boxesOverlap } from './layout';
 import { sectionIsPhysical } from './physical';
 import type { DeviceFamily } from './catalog';
-import type { FieldZone, PanelBoard, PanelDevice, PanelRail, PanelSection } from './types';
+import type { ArrangementMethod, FieldZone, PanelBoard, PanelDevice, PanelDocument, PanelRail, PanelSection } from './types';
 
 /** Families that sit on a mounting plate when the field has millimetres. */
 export const PLATE_FAMILIES = new Set<DeviceFamily>(['vfd', 'softstarter', 'acb', 'ats', 'ups', 'bypass', 'coupler']);
@@ -74,6 +74,17 @@ function railLocked(board: PanelBoard, rail: PanelRail): boolean {
   return board.devices.some((device) => device.railId === rail.id && device.placementLocked === true);
 }
 
+/** Layout preference. Missing means 24 mm. It is not a verified clearance. */
+export function zoneGapOf(board: PanelBoard): number {
+  if (board.zoneGapMm == null) return 24;
+  return Math.max(0, board.zoneGapMm);
+}
+
+function inflate(box: Rect, gap: number): Rect {
+  if (gap <= 0) return box;
+  return { x: box.x - gap, y: box.y - gap, w: box.w + gap * 2, h: box.h + gap * 2 };
+}
+
 function findRailSpot(section: PanelSection, rail: PanelRail, blocked: readonly Rect[]): { x: number; y: number; length: number; rect: Rect } | null {
   const width = section.widthMm ?? 0;
   const height = section.heightMm ?? 0;
@@ -118,14 +129,15 @@ export function settleInstallation(board: PanelBoard): PanelBoard {
       continue;
     }
     const rails = board.rails.filter((rail) => rail.sectionId === section.id).sort((a, b) => a.order - b.order);
-    const blocked = [...obstaclesOf(section, board)];
+    const gap = zoneGapOf(board);
+    const blocked = obstaclesOf(section, board).map((box) => inflate(box, gap));
     const placed: Rect[] = [];
     for (const rail of rails) {
       if (railLocked(board, rail) && rail.yMm != null && rail.xMm != null && rail.lengthMm != null) {
         placed.push(railEnvelope(rail.xMm, rail.yMm, rail.lengthMm));
         continue;
       }
-      const spot = findRailSpot(section, rail, [...blocked, ...placed]);
+      const spot = findRailSpot(section, rail, [...blocked, ...placed.map((box) => inflate(box, gap))]);
       if (!spot) continue;
       placed.push(spot.rect);
       railUpdates.set(rail.id, { xMm: spot.x, yMm: spot.y, lengthMm: spot.length });
@@ -152,6 +164,163 @@ export function settleInstallation(board: PanelBoard): PanelBoard {
       return next ? { ...rail, ...next } : rail;
     }),
   };
+}
+
+function staysPut(device: PanelDevice, sectionId: string, manual: ReadonlySet<string>): boolean {
+  return device.sectionId !== sectionId
+    || device.placementLocked === true
+    || device.shared === true
+    || device.layout?.host === 'plate'
+    || device.layout?.host === 'door'
+    || manual.has(device.circuitId ?? '')
+    || device.railId === '';
+}
+
+function takenOf(rail: PanelRail, devices: readonly PanelDevice[], sectionId: string, manual: ReadonlySet<string>): boolean[] {
+  const taken = new Array(rail.modules).fill(false);
+  for (const range of rail.reservedRanges ?? []) {
+    for (let index = 0; index < range.width; index += 1) {
+      if (range.start + index < taken.length) taken[range.start + index] = true;
+    }
+  }
+  for (const device of devices) {
+    if (device.railId !== rail.id || !staysPut(device, sectionId, manual)) continue;
+    for (let index = 0; index < device.widthModules; index += 1) {
+      if (device.moduleIndex + index < taken.length) taken[device.moduleIndex + index] = true;
+    }
+  }
+  return taken;
+}
+
+function freeSlots(taken: readonly boolean[]): number {
+  return taken.filter((slot) => !slot).length;
+}
+
+function placeRun(taken: boolean[], width: number, ltr: boolean): number | null {
+  if (width <= 0 || width > taken.length) return null;
+  const starts = ltr
+    ? Array.from({ length: taken.length - width + 1 }, (_, index) => taken.length - width - index)
+    : Array.from({ length: taken.length - width + 1 }, (_, index) => index);
+  for (const start of starts) {
+    if (taken.slice(start, start + width).some(Boolean)) continue;
+    for (let step = 0; step < width; step += 1) taken[start + step] = true;
+    return start;
+  }
+  return null;
+}
+
+function circuitBlocks(board: PanelBoard, sectionId: string, devices: readonly PanelDevice[], manual: ReadonlySet<string>): PanelDevice[][] {
+  const order = new Map(board.circuits.map((circuit, index) => [circuit.id, index]));
+  const groups = new Map<string, PanelDevice[]>();
+  for (const device of devices) {
+    if (device.sectionId !== sectionId || staysPut(device, sectionId, manual)) continue;
+    const key = device.circuitId ?? device.id;
+    const list = groups.get(key) ?? [];
+    list.push(device);
+    groups.set(key, list);
+  }
+  return [...groups.entries()]
+    .sort((a, b) => (order.get(a[0]) ?? 9999) - (order.get(b[0]) ?? 9999) || (a[1][0]?.tag ?? '').localeCompare(b[1][0]?.tag ?? '', 'en'))
+    .map(([, list]) => [...list].sort((a, b) => a.moduleIndex - b.moduleIndex || a.tag.localeCompare(b.tag, 'en')));
+}
+
+function placeBlock(
+  block: readonly PanelDevice[],
+  pool: readonly PanelRail[],
+  slots: Map<string, boolean[]>,
+  ltr: boolean,
+  room: boolean,
+): Map<string, { railId: string; moduleIndex: number }> | null {
+  const width = block.reduce((sum, device) => sum + device.widthModules, 0);
+  const ordered = room
+    ? [...pool].sort((a, b) => freeSlots(slots.get(b.id) ?? []) - freeSlots(slots.get(a.id) ?? []))
+    : pool;
+  for (const rail of ordered) {
+    const taken = slots.get(rail.id);
+    if (!taken) continue;
+    const start = placeRun(taken, width, ltr);
+    if (start == null) continue;
+    const parked = new Map<string, { railId: string; moduleIndex: number }>();
+    let cursor = start;
+    for (const device of block) {
+      parked.set(device.id, { railId: rail.id, moduleIndex: cursor });
+      cursor += device.widthModules;
+    }
+    return parked;
+  }
+  return null;
+}
+
+/** Keeps each circuit together and fills the rails the field already has, in order. Defined rails stay. */
+function packGroups(board: PanelBoard): PanelBoard {
+  return repack(board, 'groups');
+}
+
+/**
+ * Uses only as many rails as the modules need at about half a rail.
+ * A circuit stays together. Extra defined rails stay empty. Nothing is stretched to fill the field.
+ */
+function packBalanced(board: PanelBoard): PanelBoard {
+  return repack(board, 'balanced');
+}
+
+function repack(board: PanelBoard, mode: 'groups' | 'balanced'): PanelBoard {
+  let devices = [...board.devices];
+  const manual = new Set(board.circuits.filter((circuit) => circuit.manualOverride).map((circuit) => circuit.id));
+  const ltr = board.mountDirection === 'ltr';
+  for (const section of board.sections) {
+    if (section.locked) continue;
+    const rails = board.rails.filter((rail) => rail.sectionId === section.id).sort((a, b) => a.order - b.order);
+    if (rails.length === 0) continue;
+    const blocks = circuitBlocks(board, section.id, devices, manual);
+    if (blocks.length === 0) continue;
+    const slots = new Map(rails.map((rail) => [rail.id, takenOf(rail, devices, section.id, manual)] as const));
+    const total = blocks.reduce((sum, block) => sum + block.reduce((inner, device) => inner + device.widthModules, 0), 0);
+    let prefer = rails;
+    if (mode === 'balanced') {
+      const usable = rails.map((rail) => freeSlots(slots.get(rail.id) ?? []));
+      let count = 1;
+      while (count < rails.length && total > usable.slice(0, count).reduce((sum, item) => sum + item, 0) * 0.5) count += 1;
+      while (count < rails.length && total > usable.slice(0, count).reduce((sum, item) => sum + item, 0)) count += 1;
+      prefer = rails.slice(0, Math.max(1, count));
+    }
+    const parked = new Map<string, { railId: string; moduleIndex: number }>();
+    let failed = false;
+    for (const block of blocks) {
+      const whole = placeBlock(block, prefer, slots, ltr, mode === 'balanced')
+        ?? (prefer.length === rails.length ? null : placeBlock(block, rails, slots, ltr, false));
+      if (whole) {
+        for (const [id, next] of whole) parked.set(id, next);
+        continue;
+      }
+      for (const device of block) {
+        const one = placeBlock([device], rails, slots, ltr, false);
+        if (!one) {
+          failed = true;
+          break;
+        }
+        for (const [id, next] of one) parked.set(id, next);
+      }
+      if (failed) break;
+    }
+    if (failed || parked.size !== blocks.reduce((sum, block) => sum + block.length, 0)) continue;
+    devices = devices.map((device) => {
+      const next = parked.get(device.id);
+      return next ? { ...device, railId: next.railId, moduleIndex: next.moduleIndex } : device;
+    });
+  }
+  return { ...board, devices };
+}
+
+/** Runs only when asked. Locked fields, locked devices and manual circuits stay. Nothing moves to another field. */
+export function arrangeBoard(board: PanelBoard, method: ArrangementMethod): PanelBoard {
+  if (method === 'manual') return { ...board, arrangementMethod: method };
+  const packed = method === 'groups' ? packGroups(board) : method === 'balanced' ? packBalanced(board) : board;
+  return { ...settleInstallation(packed), arrangementMethod: method };
+}
+
+export function arrangeDocument(document: PanelDocument, method: ArrangementMethod): PanelDocument {
+  return { ...document, boards: document.boards.map((board) => arrangeBoard(board, method)) };
 }
 
 /** Next free plate origin. Rails are settled afterwards around whatever bodies were placed. */
