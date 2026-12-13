@@ -31,6 +31,7 @@ import {
   warrantyIssues,
   tasks,
   taskComments,
+  privateWorks,
 } from '@drizzle/schema';
 import type { DbExecutor } from '@/shared/db/types';
 import type { DocumentOwnerType } from '../domain/types';
@@ -92,6 +93,7 @@ export async function documentOwnerExistsInOrganization(
     calendar_event: calendarEvents,
     task: tasks,
     task_comment: taskComments,
+    private_work: privateWorks,
   } as const;
 
   const table = tableByOwnerType[ownerType];

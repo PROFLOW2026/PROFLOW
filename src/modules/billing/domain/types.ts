@@ -151,6 +151,9 @@ export interface BillingRecordDetail extends BillingRecordSummary {
   readonly collectionNote: string | null;
   readonly lines: readonly BillingLineRecord[];
   readonly payments: readonly PaymentSummary[];
+  /** Present when the row was loaded with its source. Private bills stay off the project client. */
+  readonly sourceKind?: string | null;
+  readonly sourceId?: string | null;
 }
 
 export interface UnbilledChangeOrder {

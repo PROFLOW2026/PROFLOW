@@ -27,6 +27,8 @@ import {
 } from '../data/billing.repository';
 import { createAdjustmentSchema, type CreateAdjustmentInput } from '../validation/schemas';
 import { issueStatutoryCreditForBillingAdjustment } from '@/modules/invoicing-integration/application/credit-statutory-for-billing-adjustment';
+import { creditInheritsPrivateIdentity } from '@/modules/private-works/domain/money';
+import { canReadPrivateWorks, withPrivateBillingVisible } from './private-billing-session';
 import { getBillingRecord } from './get-billing-record';
 
 const BILLING_AUDIT_ADJUSTMENT = 'billing_record.adjustment_created';
@@ -46,6 +48,7 @@ export async function createBillingAdjustment(context: OrgContext, rawInput: Cre
   }
 
   const input = parsed.data;
+  return withPrivateBillingVisible(context.db, canReadPrivateWorks(context), async () => {
   const original = await findBillingRecordById(
     context.db,
     context.organizationId,
@@ -53,6 +56,8 @@ export async function createBillingAdjustment(context: OrgContext, rawInput: Cre
     context.organization.timezone,
   );
   if (!original || !original.projectId) throw new NotFoundError('Billing record');
+  const privateIdentity = creditInheritsPrivateIdentity(original);
+  if (privateIdentity) assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
   if (original.status !== 'finalized') {
     throw new ValidationError([{ path: 'billingRecordId', message: 'Only finalized records can be adjusted' }]);
   }
@@ -95,7 +100,13 @@ export async function createBillingAdjustment(context: OrgContext, rawInput: Cre
 
     creditNoteId = await insertBillingRecord(context.db, context.organizationId, {
       projectId: original.projectId,
-      clientId: original.clientId,
+      clientId: privateIdentity ? null : original.clientId,
+      contractId: privateIdentity ? null : original.contractId,
+      sourceKind: privateIdentity?.sourceKind,
+      sourceId: privateIdentity?.sourceId,
+      customerSnapshot: privateIdentity ? original.customerSnapshot : undefined,
+      retentionAmount: privateIdentity ? '0' : undefined,
+      retentionHeldRemaining: privateIdentity ? '0' : undefined,
       kind: 'credit_note',
       reference: original.reference ? `${original.reference}-ADJ` : null,
       issueDate,
@@ -159,11 +170,14 @@ export async function createBillingAdjustment(context: OrgContext, rawInput: Cre
     },
   });
 
-  await issueStatutoryCreditForBillingAdjustment(context, {
-    originalBillingRecordId: original.id,
-    creditNoteBillingRecordId: creditNoteId,
-  });
+  if (!privateIdentity) {
+    await issueStatutoryCreditForBillingAdjustment(context, {
+      originalBillingRecordId: original.id,
+      creditNoteBillingRecordId: creditNoteId,
+    });
+  }
 
   const created = await getBillingRecord(context, creditNoteId);
   return created;
+  });
 }

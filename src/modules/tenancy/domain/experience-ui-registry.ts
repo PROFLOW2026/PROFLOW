@@ -79,6 +79,7 @@ export const EXPERIENCE_UI_TOGGLES: readonly ExperienceUiToggleDefinition[] = [
   { id: 'projectTab.changes', group: 'projectTab' },
   { id: 'projectTab.boq', group: 'projectTab' },
   { id: 'projectTab.billing', group: 'projectTab' },
+  { id: 'projectTab.privateWorks', group: 'projectTab' },
   { id: 'projectTab.billingPlan', group: 'projectTab' },
   { id: 'projectTab.budgets', group: 'projectTab' },
   { id: 'projectTab.team', group: 'projectTab' },

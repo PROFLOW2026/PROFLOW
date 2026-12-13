@@ -76,6 +76,12 @@ export async function assertCanReadStoredDocument(
     await assertCanReadTaskCommentAttachment(context, primaryLink.ownerId);
     return;
   }
+  if (primaryLink?.ownerType === 'private_work') {
+    if (!hasPermission(context, PERMISSIONS.PRIVATE_WORKS_READ)) {
+      throw new NotFoundError('Document');
+    }
+    return;
+  }
 
   if (isEmployeeAppUser(context)) {
     await assertCanReadDocumentForEmployee(context, {
@@ -159,6 +165,12 @@ export async function assertDocumentManagePermission(
   context: OrgContext,
   input: { ownerType?: string; ownerId?: string; documentId?: string },
 ): Promise<void> {
+  if (input.ownerType === 'private_work') {
+    assertPermission(context, PERMISSIONS.DOCUMENTS_MANAGE);
+    assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
+    return;
+  }
+
   if (input.ownerType === 'task_comment' && input.ownerId) {
     await assertCanUploadTaskCommentAttachment(context, input.ownerId);
     return;
@@ -172,6 +184,11 @@ export async function assertDocumentManagePermission(
     );
     if (link?.ownerType === 'task_comment') {
       await assertCanUploadTaskCommentAttachment(context, link.ownerId);
+      return;
+    }
+    if (link?.ownerType === 'private_work') {
+      assertPermission(context, PERMISSIONS.DOCUMENTS_MANAGE);
+      assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
       return;
     }
     if (link?.ownerType === 'task') {
@@ -195,6 +212,11 @@ export async function assertDocumentReadPermission(
     await assertCanReadTaskCommentAttachment(context, link.ownerId);
     return;
   }
+  if (link?.ownerType === 'private_work') {
+    assertPermission(context, PERMISSIONS.DOCUMENTS_READ);
+    assertPermission(context, PERMISSIONS.PRIVATE_WORKS_READ);
+    return;
+  }
 
   assertPermission(context, PERMISSIONS.DOCUMENTS_READ);
 }
@@ -204,6 +226,11 @@ export async function assertCanListEntityDocuments(
   ownerType: string,
   ownerId: string,
 ): Promise<void> {
+  if (ownerType === 'private_work') {
+    assertPermission(context, PERMISSIONS.PRIVATE_WORKS_READ);
+    return;
+  }
+
   if (ownerType === 'task') {
     await assertCanAccessTask(context, ownerId);
     return;

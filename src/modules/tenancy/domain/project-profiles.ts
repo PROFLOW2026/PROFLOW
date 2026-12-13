@@ -29,6 +29,7 @@ export type ProjectTabCapability =
   | 'changes'
   | 'boq'
   | 'billing'
+  | 'privateWorks'
   | 'billingPlan'
   | 'budgets'
   | 'team'
@@ -45,11 +46,12 @@ export const PROJECT_PROFILE_TAB_ALLOWLIST: Readonly<
   Record<ProjectExperienceProfileKey, ReadonlySet<ProjectTabCapability>>
 > = {
   // Simple / small job: billing plan is a compact 3-payment surface only.
-  simple: new Set(['expenses', 'billing', 'billingPlan', 'team', 'documents']),
-  small_job: new Set(['expenses', 'billing', 'billingPlan', 'documents', 'team']),
+  simple: new Set(['expenses', 'billing', 'privateWorks', 'billingPlan', 'team', 'documents']),
+  small_job: new Set(['expenses', 'billing', 'privateWorks', 'billingPlan', 'documents', 'team']),
   consulting: new Set([
     'financials',
     'billing',
+    'privateWorks',
     'billingPlan',
     'team',
     'time',
@@ -60,6 +62,7 @@ export const PROJECT_PROFILE_TAB_ALLOWLIST: Readonly<
   service_installation: new Set([
     'expenses',
     'billing',
+    'privateWorks',
     'billingPlan',
     'team',
     'time',
@@ -73,6 +76,7 @@ export const PROJECT_PROFILE_TAB_ALLOWLIST: Readonly<
     'changes',
     'boq',
     'billing',
+    'privateWorks',
     'billingPlan',
     'budgets',
     'team',
@@ -90,6 +94,7 @@ export const PROJECT_PROFILE_TAB_ALLOWLIST: Readonly<
     'changes',
     'boq',
     'billing',
+    'privateWorks',
     'billingPlan',
     'budgets',
     'team',

@@ -13,6 +13,7 @@ import {
   listApBills,
 } from '@/modules/ap';
 import { loadCashFlowPayments } from '../data/billing.repository';
+import { appendPrivateCashFlowPayments } from './private-cash-flow';
 import {
   buildCashFlowOutlook,
   type ApBillCashInput,
@@ -98,7 +99,9 @@ export async function getOrganizationCashFlowOutlook(
       record.totalAmount.currency === currency && !isZeroMoney(record.outstandingAmount),
   );
 
-  const payments = paymentRows.filter((row) => row.amount.currency === currency);
+  const payments = (await appendPrivateCashFlowPayments(context, paymentRows)).filter(
+    (row) => row.amount.currency === currency,
+  );
 
   const openApBills = apBundle
     ? mapApBillsForCash(

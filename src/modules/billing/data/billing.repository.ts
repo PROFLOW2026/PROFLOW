@@ -86,6 +86,7 @@ export interface BillingRecordInsertRow {
   readonly notes: string | null;
   readonly voidsBillingRecordId: string | null;
   readonly createdByUserId: string | null;
+  readonly customerSnapshot?: CustomerSnapshot | null;
 }
 
 export interface BillingLineInsertRow {
@@ -519,6 +520,8 @@ export async function findBillingRecordById(
       voidsBillingRecordId: billingRecords.voidsBillingRecordId,
       externalDocumentId: billingRecords.externalDocumentId,
       notes: billingRecords.notes,
+      sourceKind: billingRecords.sourceKind,
+      sourceId: billingRecords.sourceId,
     })
     .from(billingRecords)
     .leftJoin(projects, eq(projects.id, billingRecords.projectId))
@@ -563,12 +566,15 @@ export async function findBillingRecordById(
     status: payment.status,
   }));
 
+  const privateBill = row.sourceKind === 'private_work';
+  const clientId = privateBill ? row.clientId : (row.clientId ?? row.projectClientId);
   const summary = buildSummary(
     {
       id: row.id,
       projectId: row.projectId,
       projectName: row.projectName,
-      clientId: row.clientId ?? row.projectClientId,
+      clientId,
+      customerSnapshot: row.customerSnapshot,
       contractId: row.contractId,
       contractName: row.contractName ?? row.contractNumber,
       reference: row.reference,
@@ -600,7 +606,9 @@ export async function findBillingRecordById(
 
   return {
     ...summary,
-    clientId: row.clientId ?? row.projectClientId,
+    clientId,
+    sourceKind: row.sourceKind,
+    sourceId: row.sourceId,
     subtotalAmount: mapMoney(row.subtotalAmount, row.currency),
     taxAmount: row.taxAmount ? mapMoney(row.taxAmount, row.currency) : null,
     vatMode: row.vatMode ?? null,
@@ -664,6 +672,7 @@ export async function listBillingRecords(
       and(
         eq(billingRecords.organizationId, organizationId),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
         filters.projectId ? eq(billingRecords.projectId, filters.projectId) : undefined,
         filters.contractId ? eq(billingRecords.contractId, filters.contractId) : undefined,
         filters.clientId
@@ -755,6 +764,7 @@ export async function listProjectBillingAmountRows(
         eq(billingRecords.organizationId, organizationId),
         eq(billingRecords.projectId, projectId),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
       ),
     );
 
@@ -1013,6 +1023,7 @@ export async function findSimilarBillingRecords(
 ): Promise<SimilarBillingRecordRow[]> {
   const filters = [
     eq(billingRecords.organizationId, organizationId),
+    ne(billingRecords.sourceKind, 'private_work'),
     ne(billingRecords.id, input.excludeBillingRecordId),
     eq(billingRecords.issueDate, input.issueDate),
     eq(billingRecords.subtotalAmount, input.subtotalAmount),

@@ -9,7 +9,9 @@ import { assertBusinessChangeAcknowledged } from '@/shared/business-change/asser
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { assertPaymentRestorable } from '../domain/lifecycle';
+import { isPrivateWorkBillingSource } from '@/modules/private-works/domain/money';
 import { findBillingRecordById } from '../data/billing.repository';
+import { canReadPrivateWorks, withPrivateBillingVisible } from './private-billing-session';
 import {
   findPaymentById,
   listBillingRecordIdsForPayment,
@@ -29,6 +31,9 @@ export async function restorePayment(
     );
   }
 
+  assertBusinessChangeAcknowledged(options?.changeAcknowledged, 'billing.errors.confirmRequired');
+
+  return withPrivateBillingVisible(context.db, canReadPrivateWorks(context), async () => {
   const payment = await findPaymentById(context.db, context.organizationId, paymentId);
   if (!payment) throw new NotFoundError('Payment');
   assertPaymentRestorable(payment.status);
@@ -38,13 +43,25 @@ export async function restorePayment(
     options?.changeAcknowledged,
     'billing.errors.confirmRequired',
   );
-  assertBusinessChangeAcknowledged(options?.changeAcknowledged, 'billing.errors.confirmRequired');
 
   const affectedBillingRecordIds = await listBillingRecordIdsForPayment(
     context.db,
     context.organizationId,
     paymentId,
   );
+  const linked = [];
+  for (const billingRecordId of affectedBillingRecordIds) {
+    const billingRecord = await findBillingRecordById(
+      context.db,
+      context.organizationId,
+      billingRecordId,
+      context.organization.timezone,
+    );
+    if (billingRecord) linked.push(billingRecord);
+  }
+  if (linked.some((record) => isPrivateWorkBillingSource(record.sourceKind))) {
+    assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
+  }
   await updatePaymentStatus(context.db, context.organizationId, paymentId, 'recorded', null);
 
   await recordAuditEvent(context, {
@@ -70,4 +87,5 @@ export async function restorePayment(
     billingRecords,
     primaryBillingRecord: billingRecords[0] ?? null,
   };
+  });
 }

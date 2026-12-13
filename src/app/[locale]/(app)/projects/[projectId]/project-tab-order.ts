@@ -8,6 +8,7 @@ export type ProjectTabKey =
   | 'changes'
   | 'boq'
   | 'billing'
+  | 'privateWorks'
   | 'billingPlan'
   | 'budgets'
   | 'work'
@@ -34,6 +35,7 @@ export const PROJECT_TAB_PRIORITY: readonly ProjectTabKey[] = [
   'boq',
   'changes',
   'billing',
+  'privateWorks',
   'billingPlan',
   'expenses',
   'usage',
@@ -61,6 +63,7 @@ export interface ProjectTabVisibility {
   readonly changes: boolean;
   readonly boq: boolean;
   readonly billing: boolean;
+  readonly privateWorks?: boolean;
   readonly billingPlan: boolean;
   readonly budgets: boolean;
   readonly team: boolean;
@@ -91,6 +94,8 @@ export function resolveProjectTabs(visibility: ProjectTabVisibility): ProjectTab
         return visibility.boq;
       case 'billing':
         return visibility.billing;
+      case 'privateWorks':
+        return visibility.privateWorks === true;
       case 'billingPlan':
         return visibility.billingPlan;
       case 'budgets':
@@ -130,6 +135,7 @@ export function applyProjectProfileToTabVisibility(
     changes: visibility.changes && projectProfileAllowsTab(profile, 'changes'),
     boq: visibility.boq && projectProfileAllowsTab(profile, 'boq'),
     billing: visibility.billing && projectProfileAllowsTab(profile, 'billing'),
+    privateWorks: (visibility.privateWorks ?? false) && projectProfileAllowsTab(profile, 'privateWorks'),
     billingPlan: visibility.billingPlan && projectProfileAllowsTab(profile, 'billingPlan'),
     budgets: visibility.budgets && projectProfileAllowsTab(profile, 'budgets'),
     team: visibility.team && projectProfileAllowsTab(profile, 'team'),

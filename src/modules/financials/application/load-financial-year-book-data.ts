@@ -21,9 +21,10 @@ import {
   type MoneyValue,
 } from '@/shared/money';
 import {
-  sumCollectionTripletsInDateRange,
+  sumCollectionTripletsFromFacts,
   sumInvoicedInDateRange,
 } from '../data/billing.repository';
+import { collectionFactsIncludingPrivate } from './private-cash-flow';
 import {
   listOrganizationRecognizedCostBreakdownInDateRange,
   sumOrganizationRecognizedCostPairInDateRange,
@@ -251,12 +252,8 @@ async function buildMonthData(
   const rangeTo = period.phase === 'partial' ? period.to : monthEnd;
 
   const collectionTriplet = canReadBilling
-    ? await sumCollectionTripletsInDateRange(
-        context.db,
-        context.organizationId,
-        currency,
-        period.from,
-        rangeTo,
+    ? await collectionFactsIncludingPrivate(context, currency, period.from, rangeTo).then((facts) =>
+        sumCollectionTripletsFromFacts(facts, currency, period.from, rangeTo),
       )
     : null;
 

@@ -6,7 +6,9 @@ import { yearMonthFromBusinessDate } from '@/modules/month-close';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { assertPaymentVoidable } from '../domain/lifecycle';
+import { isPrivateWorkBillingSource } from '@/modules/private-works/domain/money';
 import { findBillingRecordById } from '../data/billing.repository';
+import { canReadPrivateWorks, withPrivateBillingVisible } from './private-billing-session';
 import {
   findPaymentById,
   listBillingRecordIdsForPayment,
@@ -22,6 +24,7 @@ export async function voidPayment(
 ) {
   assertPermission(context, PERMISSIONS.BILLING_MANAGE);
 
+  return withPrivateBillingVisible(context.db, canReadPrivateWorks(context), async () => {
   const payment = await findPaymentById(context.db, context.organizationId, paymentId);
   if (!payment) throw new NotFoundError('Payment');
   assertPaymentVoidable(payment.status);
@@ -37,6 +40,20 @@ export async function voidPayment(
     context.organizationId,
     paymentId,
   );
+
+  const linkedBills = [];
+  for (const billingRecordId of affectedBillingRecordIds) {
+    const billingRecord = await findBillingRecordById(
+      context.db,
+      context.organizationId,
+      billingRecordId,
+      context.organization.timezone,
+    );
+    if (billingRecord) linkedBills.push(billingRecord);
+  }
+  if (linkedBills.some((record) => isPrivateWorkBillingSource(record.sourceKind))) {
+    assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
+  }
 
   const voidedAt = new Date();
   await updatePaymentStatus(context.db, context.organizationId, paymentId, 'void', voidedAt);
@@ -64,4 +81,5 @@ export async function voidPayment(
     billingRecords,
     primaryBillingRecord: billingRecords[0] ?? null,
   };
+  });
 }

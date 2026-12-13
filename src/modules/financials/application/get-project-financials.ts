@@ -9,6 +9,7 @@ import {
   resolveProjectKpiAvailability,
 } from '../domain/slice-availability';
 
+import { loadPrivateBillingNet, loadPrivateWorkAgreedNet } from '@/modules/private-works';
 import { composeProjectFinancials } from './compose-project-financials';
 
 import type { ProjectFinancials } from '@/modules/financials/domain/types';
@@ -65,6 +66,15 @@ async function getProjectFinancialsUncached(
 
   const mergedCommitted = mergeBundleCommitted(bundle);
 
+  const canReadPrivateWorks = hasPermission(context, PERMISSIONS.PRIVATE_WORKS_READ);
+  const privateWorksAgreedNet = canReadPrivateWorks
+    ? await loadPrivateWorkAgreedNet(context.db, context.organizationId, projectId)
+    : null;
+  const privateWorksBilling =
+    canReadPrivateWorks && canReadBilling
+      ? await loadPrivateBillingNet(context.db, context.organizationId, projectId)
+      : null;
+
   const sliceAvailabilityFinal = buildSliceAvailability({
     canReadCommercial,
     canReadBilling,
@@ -101,6 +111,8 @@ async function getProjectFinancialsUncached(
     futureGeneralAllocatedForecast: bundle.generalResolved.futureForecast,
     projectProfitabilityMode: bundle.projectProfitabilityMode,
     sliceAvailability: sliceAvailabilityFinal,
+    privateWorksAgreedNet,
+    privateWorksBilling,
   });
 
   return {

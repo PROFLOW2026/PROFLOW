@@ -73,6 +73,7 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
   const showChangesTab = Boolean(modules?.changes) && can(PERMISSIONS.CHANGES_READ);
   const showBoqTab = Boolean(modules?.boq) && can(PERMISSIONS.BOQ_READ);
   const showBillingTab = Boolean(modules?.billing) && can(PERMISSIONS.BILLING_READ);
+  const showPrivateWorksTab = Boolean(modules?.billing) && can(PERMISSIONS.PRIVATE_WORKS_READ);
   const showBillingPlanTab = showBillingTab;
   const showBudgetsTab = Boolean(modules?.budgets) && can(PERMISSIONS.BUDGETS_READ);
   const showTeamTab = resolveProjectTeamTabVisible(can);
@@ -150,6 +151,7 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
       changes: showChangesTab,
       boq: showBoqTab,
       billing: showBillingTab,
+      privateWorks: showPrivateWorksTab,
       billingPlan: showBillingPlanTab,
       budgets: showBudgetsTab,
       team: showTeamTab,

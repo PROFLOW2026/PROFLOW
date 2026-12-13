@@ -19,7 +19,8 @@ import {
 import { addMoney, fromNumericString, money, zeroMoney, type MoneyValue } from '@/shared/money';
 import { hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
-import { sumCollectionsInDateRange, sumInvoicedInDateRange } from '../data/billing.repository';
+import { sumCollectionTripletsFromFacts, sumInvoicedInDateRange } from '../data/billing.repository';
+import { collectionFactsIncludingPrivate } from './private-cash-flow';
 import { sumOrganizationRecognizedCostsInDateRange } from '../data/expenses.repository';
 import { getOrganizationProjectRollup } from './get-organization-project-rollup';
 import { aggregateOrgCost } from '../domain/aggregate-org-report';
@@ -122,12 +123,8 @@ export async function getFinancialsOverview(
         )
       : Promise.resolve(null),
     canReadBilling
-      ? sumCollectionsInDateRange(
-          context.db,
-          context.organizationId,
-          currency,
-          period.fromDate,
-          period.toDate,
+      ? collectionFactsIncludingPrivate(context, currency, period.fromDate, period.toDate).then(
+          (facts) => sumCollectionTripletsFromFacts(facts, currency, period.fromDate, period.toDate).gross,
         )
       : Promise.resolve(null),
     canReadBilling ? listBillingRecords(context) : Promise.resolve(null),

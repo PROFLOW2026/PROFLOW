@@ -13,6 +13,7 @@ export {
 } from './application/finalize-billing-record';
 export { voidBillingRecord } from './application/void-billing-record';
 export { createBillingAdjustment } from './application/create-billing-adjustment';
+export { insertPrivateWorkInvoiceDraft } from './application/create-private-work-invoice';
 export { listBillingRecords } from './application/list-billing-records';
 export { getBillingRecord } from './application/get-billing-record';
 export { recordPayment } from './application/record-payment';

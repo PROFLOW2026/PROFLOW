@@ -12,7 +12,9 @@ import {
 } from '@/modules/month-close';
 import { cancelIssuedStatutoryDocumentsForBillingVoid } from '@/modules/invoicing-integration/application/cancel-statutory-for-billing-void';
 import { assertVoidable } from '../domain/lifecycle';
+import { isPrivateWorkBillingSource } from '@/modules/private-works/domain/money';
 import { findBillingRecordById, updateBillingRecordRow } from '../data/billing.repository';
+import { canReadPrivateWorks, withPrivateBillingVisible } from './private-billing-session';
 import { voidPayment } from './void-payment';
 
 const BILLING_AUDIT_VOIDED = 'billing_record.voided';
@@ -28,6 +30,7 @@ export async function voidBillingRecord(
 ) {
   assertPermission(context, PERMISSIONS.BILLING_MANAGE);
 
+  return withPrivateBillingVisible(context.db, canReadPrivateWorks(context), async () => {
   const existing = await findBillingRecordById(
     context.db,
     context.organizationId,
@@ -35,6 +38,9 @@ export async function voidBillingRecord(
     context.organization.timezone,
   );
   if (!existing) throw new NotFoundError('Billing record');
+  if (isPrivateWorkBillingSource(existing.sourceKind)) {
+    assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
+  }
 
   const recordedPayments = existing.payments.filter((payment) => payment.status === 'recorded');
   if (recordedPayments.length > 0) {
@@ -105,4 +111,5 @@ export async function voidBillingRecord(
   );
   if (!voided) throw new NotFoundError('Billing record');
   return voided;
+  });
 }

@@ -21,6 +21,7 @@ export const LEGACY_TAB_TO_HUB: Readonly<
   expenses: { hub: 'money', section: 'expenses' },
   budgets: { hub: 'money', section: 'budgets' },
   billing: { hub: 'money', section: 'billing' },
+  privateWorks: { hub: 'money', section: 'privateWorks' },
   billingPlan: { hub: 'money', section: 'billingPlan' },
   changes: { hub: 'work', section: 'changes' },
   boq: { hub: 'work', section: 'boq' },
@@ -38,7 +39,7 @@ export const LEGACY_TAB_TO_HUB: Readonly<
 
 /** Inner sections per hub, in display order. */
 export const HUB_SECTION_PRIORITY: Readonly<Record<ProjectHubKey, readonly ProjectTabKey[]>> = {
-  money: ['financials', 'expenses', 'billing', 'billingPlan', 'budgets'],
+  money: ['financials', 'expenses', 'billing', 'privateWorks', 'billingPlan', 'budgets'],
   work: ['work', 'boq', 'changes', 'team', 'time', 'schedule', 'usage'],
   documents: ['documents'],
   infra: ['infra'],
@@ -116,6 +117,8 @@ function isSectionVisible(section: ProjectTabKey, visibility: ProjectTabVisibili
       return visibility.boq;
     case 'billing':
       return visibility.billing;
+    case 'privateWorks':
+      return visibility.privateWorks === true;
     case 'billingPlan':
       return visibility.billingPlan;
     case 'budgets':

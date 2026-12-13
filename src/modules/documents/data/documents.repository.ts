@@ -434,6 +434,17 @@ export async function listAllDocuments(
   );
   if (projectRestriction) conditions.push(projectRestriction);
 
+  if (filters.excludePrivateWorkLinks) {
+    conditions.push(
+      sql`not exists (
+        select 1 from document_links dl
+        where dl.document_id = ${documents.id}
+          and dl.organization_id = ${organizationId}
+          and dl.owner_type = 'private_work'
+      )`,
+    );
+  }
+
   if (filters.ownerType && filters.ownerType !== 'all') {
     conditions.push(
       sql`exists (

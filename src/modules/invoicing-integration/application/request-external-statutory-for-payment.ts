@@ -65,6 +65,12 @@ async function preparePaymentIssuanceLock(
   assertNotLocalStatutoryIssuance(resolvedProvider.id);
 
   const billing = await getBillingRecord(context, billingRecordId);
+  if (billing.sourceKind === 'private_work') {
+    throw new DomainRuleError(
+      'A private work bill is collected inside the project and is not issued to the original client',
+      'privateWorks.errors.notExternal',
+    );
+  }
   await assertBillingBridgeSameOrg(context, billingRecordId, context.organizationId);
   const { bridge: eligibilityBridge } = buildStatutoryBridgeFromBillingRecord(
     context,
@@ -208,6 +214,12 @@ export async function requestExternalStatutoryDocumentForPaymentCommitted(
 
   return runCommittedOrgPhase(userId, organizationId, async (context) => {
     const billing = await getBillingRecord(context, billingRecordId);
+    if (billing.sourceKind === 'private_work') {
+      throw new DomainRuleError(
+        'A private work bill is collected inside the project and is not issued to the original client',
+        'privateWorks.errors.notExternal',
+      );
+    }
     const { bridge } = buildStatutoryBridgeFromBillingRecord(context, billing, kind, paymentId);
     const reconciliation = reconcileExternalAmounts(bridge, result.value.providerAmounts ?? null);
 

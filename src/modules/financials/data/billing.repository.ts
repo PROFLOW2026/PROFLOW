@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { billingRecords, externalStatutoryDocuments, paymentApplications, payments } from '@drizzle/schema';
 import {
   aggregateBillingPositionInCurrency,
@@ -101,6 +101,7 @@ export async function loadProjectBillingRows(
         eq(billingRecords.organizationId, organizationId),
         eq(billingRecords.projectId, projectId),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
       ),
     );
 
@@ -136,6 +137,7 @@ async function queryOrganizationBillingRows(
       and(
         eq(billingRecords.organizationId, organizationId),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
         projectIds && projectIds.length > 0
           ? inArray(billingRecords.projectId, [...projectIds])
           : undefined,
@@ -273,6 +275,7 @@ export async function sumInvoicedInDateRange(
         eq(billingRecords.organizationId, organizationId),
         eq(billingRecords.currency, currency),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
         gte(billingRecords.issueDate, fromDate),
         lte(billingRecords.issueDate, toDate),
       ),
@@ -310,6 +313,7 @@ export async function sumGrossInvoicedInDateRange(
         eq(billingRecords.organizationId, organizationId),
         eq(billingRecords.currency, currency),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
         gte(billingRecords.issueDate, fromDate),
         lte(billingRecords.issueDate, toDate),
       ),
@@ -407,6 +411,7 @@ export async function loadCollectionFactsInDateRange(
       paymentDate: payments.paymentDate,
     })
     .from(payments)
+    .leftJoin(billingRecords, eq(billingRecords.id, payments.billingRecordId))
     .where(
       and(
         eq(payments.organizationId, organizationId),
@@ -414,6 +419,7 @@ export async function loadCollectionFactsInDateRange(
         sql`${payments.status} = 'recorded'`,
         gte(payments.paymentDate, fromDate),
         lte(payments.paymentDate, toDate),
+        or(isNull(payments.billingRecordId), ne(billingRecords.sourceKind, 'private_work')),
       ),
     );
 
@@ -436,6 +442,7 @@ export async function loadCollectionFactsInDateRange(
     .where(
       and(
         eq(paymentApplications.organizationId, organizationId),
+        ne(billingRecords.sourceKind, 'private_work'),
         inArray(
           paymentApplications.paymentId,
           paymentRows.map((row) => row.id),
@@ -661,6 +668,7 @@ export async function loadCashFlowPayments(
           eq(billingRecords.organizationId, organizationId),
           eq(billingRecords.projectId, options.projectId),
           isNull(billingRecords.archivedAt),
+          ne(billingRecords.sourceKind, 'private_work'),
         ),
       );
 
@@ -680,6 +688,7 @@ export async function loadCashFlowPayments(
           eq(billingRecords.organizationId, organizationId),
           eq(billingRecords.projectId, options.projectId),
           isNull(billingRecords.archivedAt),
+          ne(billingRecords.sourceKind, 'private_work'),
           sql`not exists (
             select 1 from payment_applications pa
             where pa.payment_id = ${payments.id}
@@ -698,7 +707,13 @@ export async function loadCashFlowPayments(
       status: payments.status,
     })
     .from(payments)
-    .where(eq(payments.organizationId, organizationId));
+    .leftJoin(billingRecords, eq(billingRecords.id, payments.billingRecordId))
+    .where(
+      and(
+        eq(payments.organizationId, organizationId),
+        or(isNull(payments.billingRecordId), ne(billingRecords.sourceKind, 'private_work')),
+      ),
+    );
 
   return mapCashFlowPaymentRows(
     rows.map((row) => ({

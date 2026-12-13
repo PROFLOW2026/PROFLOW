@@ -340,6 +340,7 @@ export async function listBillingForClientTimeline(
       and(
         eq(billingRecords.organizationId, organizationId),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
         or(eq(billingRecords.clientId, clientId), eq(projects.clientId, clientId)),
       ),
     )

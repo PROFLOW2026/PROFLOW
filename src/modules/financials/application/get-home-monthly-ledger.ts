@@ -12,9 +12,9 @@ import type { MonthPayrollCashSnapshot } from '../domain/month-cash-flow';
 import { listOrganizationRecognizedCostBreakdownInDateRange } from '../data/expenses.repository';
 import {
   sumCollectionTripletsFromFacts,
-  sumCollectionTripletsInDateRange,
   type CollectionFactSet,
 } from '../data/billing.repository';
+import { collectionFactsIncludingPrivate } from './private-cash-flow';
 import {
   composeHomeMonthlyLedger,
   monthAsOf,
@@ -122,9 +122,14 @@ export async function loadHomeMonthlyLedger(
       : await Promise.all(
           months.map(async (yearMonth) => {
             const asOf = monthAsOf(yearMonth, today);
-            const triplet = await sumCollectionTripletsInDateRange(
-              context.db,
-              context.organizationId,
+            const facts = await collectionFactsIncludingPrivate(
+              context,
+              currency,
+              businessDate(`${yearMonth}-01`),
+              asOf,
+            );
+            const triplet = sumCollectionTripletsFromFacts(
+              facts,
               currency,
               businessDate(`${yearMonth}-01`),
               asOf,

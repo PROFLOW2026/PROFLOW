@@ -9,6 +9,7 @@ import { computeRecordRevenuePosition } from '@/modules/billing/domain/revenue-p
 import type { BillingKind, BillingRecordStatus } from '@/modules/billing/domain/types';
 import { computeBillOutstanding, isRecognizedVendorBillStatus } from '@/modules/ap';
 import { loadCashFlowPayments } from '../data/billing.repository';
+import { appendPrivateCashFlowPayments } from './private-cash-flow';
 import {
   loadFinancialsBillingBundle,
   type FinancialsApFactsBundle,
@@ -164,7 +165,9 @@ export async function getProjectCashFlowOutlook(
     currency,
   );
 
-  const payments = paymentRows.filter((row) => row.amount.currency === currency);
+  const payments = (
+    await appendPrivateCashFlowPayments(context, paymentRows, { projectId })
+  ).filter((row) => row.amount.currency === currency);
   const openApBills = apFacts
     ? openApBillsFromSharedFacts(apFacts, projectId, currency)
     : undefined;

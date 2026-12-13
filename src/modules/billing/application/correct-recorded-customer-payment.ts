@@ -14,7 +14,9 @@ import {
   rethrowClosedPeriodRewrite,
   yearMonthFromBusinessDate,
 } from '@/modules/month-close';
+import { isPrivateWorkBillingSource } from '@/modules/private-works/domain/money';
 import { findBillingRecordById } from '../data/billing.repository';
+import { canReadPrivateWorks, withPrivateBillingVisible } from './private-billing-session';
 import {
   findPaymentById,
   listPaymentApplicationsForPayment,
@@ -95,6 +97,7 @@ export async function correctRecordedCustomerPayment(
   const input = parsed.data;
   assertBusinessChangeAcknowledged(input.changeAcknowledged, 'billing.errors.confirmRequired');
 
+  return withPrivateBillingVisible(context.db, canReadPrivateWorks(context), async () => {
   const existing = await findPaymentById(context.db, context.organizationId, input.paymentId);
   if (!existing) throw new NotFoundError('Payment');
   if (existing.status !== 'recorded') {
@@ -133,6 +136,17 @@ export async function correctRecordedCustomerPayment(
     applications.length === 1
       ? applications[0]!.billingRecordId
       : existing.billingRecordId;
+  if (targetBillingRecordId) {
+    const targetBill = await findBillingRecordById(
+      context.db,
+      context.organizationId,
+      targetBillingRecordId,
+      context.organization.timezone,
+    );
+    if (isPrivateWorkBillingSource(targetBill?.sourceKind)) {
+      assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
+    }
+  }
 
   if (touchesAmount && input.amount && targetBillingRecordId) {
     await assertCorrectedPaymentAmountFits(
@@ -193,4 +207,5 @@ export async function correctRecordedCustomerPayment(
   });
 
   return findPaymentById(context.db, context.organizationId, input.paymentId);
+  });
 }

@@ -265,6 +265,7 @@ async function fetchDocumentHits(
     query,
     scope.accessibleProjectIds,
     hasPermission(context, PERMISSIONS.WORKFORCE_COST_READ),
+    hasPermission(context, PERMISSIONS.PRIVATE_WORKS_READ),
     limit,
   );
   return hits.map((hit) => ({

@@ -28,6 +28,7 @@ export * from './expenses';
 export * from './workforce';
 export * from './employee-app';
 export * from './billing';
+export * from './private-works';
 export * from './billing-plans';
 export * from './tax';
 export * from './crm';

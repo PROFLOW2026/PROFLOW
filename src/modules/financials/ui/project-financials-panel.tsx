@@ -117,6 +117,42 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
                 className="items-end text-end"
               />
             </div>
+            {financials.privateWorks ? (
+              <>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--pf-text-secondary)]">{t('privateWorks.agreed')}</span>
+                  <MoneyText value={financials.privateWorks.agreedNet} />
+                </div>
+                {financials.privateWorks.internalValueNet ? (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--pf-text-secondary)]">{t('privateWorks.internalValue')}</span>
+                    <MoneyText value={financials.privateWorks.internalValueNet} />
+                  </div>
+                ) : (
+                  <p className="text-sm text-[var(--pf-text-secondary)]">{t('privateWorks.mainPriceUnknown')}</p>
+                )}
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--pf-text-secondary)]">{t('privateWorks.privateBilled')}</span>
+                  <MoneyText value={financials.privateWorks.netInvoiced} />
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--pf-text-secondary)]">{t('privateWorks.privateCollected')}</span>
+                  <MoneyText value={financials.privateWorks.netPaid} />
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--pf-text-secondary)]">{t('privateWorks.totalCollected')}</span>
+                  <MoneyText value={financials.privateWorks.totalNetPaid} />
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--pf-text-secondary)]">{t('privateWorks.totalBilled')}</span>
+                  <MoneyText value={financials.privateWorks.totalNetInvoiced} />
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--pf-text-secondary)]">{t('privateWorks.totalOpen')}</span>
+                  <MoneyText value={financials.privateWorks.totalNetOutstanding} />
+                </div>
+              </>
+            ) : null}
             <div className="flex justify-between gap-2">
               <span className="text-[var(--pf-text-secondary)]">{t('kpis.outstandingNet')}</span>
               <BillingNetPrimaryDisplay

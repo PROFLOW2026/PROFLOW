@@ -13,6 +13,8 @@ import { heldRemainingOnPost } from '@/modules/retention';
 import { resolveApplicableDefaultTax } from '@/modules/tax';
 import { money } from '@/shared/money';
 import { findBillingRecordById, updateBillingRecordRow } from '../data/billing.repository';
+import { isPrivateWorkBillingSource } from '@/modules/private-works/domain/money';
+import { canReadPrivateWorks, withPrivateBillingVisible } from './private-billing-session';
 import { captureCustomerSnapshot } from '../domain/customer-snapshot';
 import { assertFinalizeDueDateOrder } from '../domain/draft-rules';
 import { assertFinalizable } from '../domain/lifecycle';
@@ -94,7 +96,9 @@ export async function finalizeBillingRecordCore(
       status: 'finalized',
       finalizedAt,
       taxSnapshot,
-      customerSnapshot,
+      customerSnapshot: isPrivateWorkBillingSource(existing.sourceKind)
+        ? existing.customerSnapshot
+        : customerSnapshot,
       retentionHeldRemaining: heldRemainingOnPost(
         existing.retentionAmount ?? money('0', existing.totalAmount.currency),
       ),
@@ -132,7 +136,18 @@ export async function finalizeBillingRecordCore(
 /** Normal Billing UI entrypoint - requires billing.manage. */
 export async function finalizeBillingRecord(context: OrgContext, billingRecordId: string) {
   assertPermission(context, PERMISSIONS.BILLING_MANAGE);
-  return finalizeBillingRecordCore(context, billingRecordId);
+  return withPrivateBillingVisible(context.db, canReadPrivateWorks(context), async () => {
+    const existing = await findBillingRecordById(
+      context.db,
+      context.organizationId,
+      billingRecordId,
+      context.organization.timezone,
+    );
+    if (isPrivateWorkBillingSource(existing?.sourceKind)) {
+      assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
+    }
+    return finalizeBillingRecordCore(context, billingRecordId);
+  });
 }
 
 /**

@@ -28,6 +28,7 @@ interface ProjectPageProps {
   searchParams: Promise<{
     tab?: string | string[];
     contractId?: string | string[];
+    privateWork?: string | string[];
     cycleId?: string | string[];
     taskId?: string | string[];
     experienceShowHidden?: string | string[];
@@ -41,6 +42,7 @@ const MODULE_PANEL_TABS = new Set<ProjectTabKey>([
   'changes',
   'boq',
   'billing',
+  'privateWorks',
   'billingPlan',
   'budgets',
   'team',
@@ -94,6 +96,8 @@ export default async function ProjectPage({ params, searchParams }: ProjectPageP
       projectId,
       boqContractId:
         typeof search.contractId === 'string' ? search.contractId : search.contractId?.[0],
+      privateWorkId:
+        typeof search.privateWork === 'string' ? search.privateWork : search.privateWork?.[0],
       cycleId: typeof search.cycleId === 'string' ? search.cycleId : search.cycleId?.[0],
       infraTaskId: typeof search.taskId === 'string' ? search.taskId : search.taskId?.[0],
       experienceShowHidden: experienceShowHiddenFromSearchParams(search.experienceShowHidden),
@@ -147,6 +151,7 @@ function renderModuleTab(input: {
   boqContractId?: string;
   cycleId?: string;
   infraTaskId?: string;
+  privateWorkId?: string;
   experienceShowHidden?: boolean;
 }) {
   return (
@@ -164,6 +169,7 @@ async function ModuleTabWithHubNav(input: {
   boqContractId?: string;
   cycleId?: string;
   infraTaskId?: string;
+  privateWorkId?: string;
   experienceShowHidden?: boolean;
 }) {
   const { hub, section } = resolveHubFromTabParam(input.activeTab);
@@ -193,6 +199,7 @@ async function ModuleTabWithHubNav(input: {
         changes: Boolean(modules.changes) && can(PERMISSIONS.CHANGES_READ),
         boq: Boolean(modules.boq) && can(PERMISSIONS.BOQ_READ),
         billing: Boolean(modules.billing) && can(PERMISSIONS.BILLING_READ),
+        privateWorks: Boolean(modules.billing) && can(PERMISSIONS.PRIVATE_WORKS_READ),
         billingPlan: Boolean(modules.billing) && can(PERMISSIONS.BILLING_READ),
         budgets: Boolean(modules.budgets) && can(PERMISSIONS.BUDGETS_READ),
         team: can(PERMISSIONS.WORKFORCE_READ),
@@ -250,6 +257,7 @@ async function loadActiveModulePanel(input: {
   boqContractId?: string;
   cycleId?: string;
   infraTaskId?: string;
+  privateWorkId?: string;
 }) {
   const { activeTab, projectId } = input;
 
@@ -275,6 +283,10 @@ async function loadActiveModulePanel(input: {
     case 'billing': {
       const { ProjectBillingPanel } = await import('@/modules/billing/ui/project-billing-panel');
       return <ProjectBillingPanel projectId={projectId} contractId={input.boqContractId} />;
+    }
+    case 'privateWorks': {
+      const { PrivateWorksPanel } = await import('@/modules/private-works/ui/private-works-panel');
+      return <PrivateWorksPanel projectId={projectId} focusWorkId={input.privateWorkId ?? null} />;
     }
     case 'billingPlan': {
       const { ProjectBillingPlanPanel } = await import(

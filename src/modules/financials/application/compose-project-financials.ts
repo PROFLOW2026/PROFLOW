@@ -41,8 +41,10 @@ import {
   type FinancialSliceAvailability,
 } from '../domain/slice-availability';
 import { computeProfitPosition, roundProfitPosition } from '../domain/profit';
+import { composePrivateCollectionSplit } from '@/modules/private-works/domain/totals';
 import {
   hasRevenueBasisForProfitability,
+  isOpenPriceJob,
   normalizePricingMode,
   normalizeWorkKind,
 } from '../domain/work-pricing';
@@ -115,6 +117,17 @@ export interface ProjectFinancialsLoadedSlices {
   readonly sliceAvailability?: FinancialSliceAvailability;
   /** Org presentation mode — attached to output; does not alter economics. */
   readonly projectProfitabilityMode?: ProjectProfitabilityMode;
+  /**
+   * Agreed NET of private works still in internal value.
+   * Omitted or zero leaves profit on current contract value alone.
+   * Callers pass this only when the viewer may see private works.
+   */
+  readonly privateWorksAgreedNet?: MoneyValue | null;
+  /** Client-excluded private NET billing. Omitted means no private bills were loaded. */
+  readonly privateWorksBilling?: {
+    readonly netInvoiced: MoneyValue;
+    readonly netPaid: MoneyValue;
+  } | null;
 }
 
 export function composeProjectFinancials(
@@ -323,16 +336,45 @@ export function composeProjectFinancials(
   const forecastForProfit =
     mode === 'include_general' ? cost.fullForecastFinalCost : cost.directForecastFinalCost;
   const actualForProfit = mode === 'include_general' ? fullActual : directActual;
-  const profit =
-    input.canReadProfit && commercial && !priceNotSet
-      ? roundProfitPosition(
-          computeProfitPosition(
-            commercial.currentContractValue,
-            forecastForProfit,
-            actualForProfit,
-          ),
-        )
+  const privateAgreed = input.privateWorksAgreedNet ?? null;
+  const privateBilling = input.privateWorksBilling ?? null;
+  const hasPrivateActivity =
+    (privateAgreed != null && !isZeroMoney(privateAgreed)) ||
+    (privateBilling != null &&
+      (!isZeroMoney(privateBilling.netInvoiced) || !isZeroMoney(privateBilling.netPaid)));
+  const hasPrimaryContract = input.commercialData != null;
+  const mainPriceKnown = hasPrimaryContract && !priceNotSet && !isOpenPriceJob(workKind, pricingMode);
+  const privateCurrencyMatches =
+    privateAgreed != null &&
+    privateAgreed.currency.toUpperCase() === billing.netInvoiced.currency.toUpperCase() &&
+    (privateBilling == null ||
+      privateBilling.netInvoiced.currency.toUpperCase() === privateAgreed.currency.toUpperCase());
+  const privateSplit =
+    hasPrivateActivity && privateAgreed && privateCurrencyMatches
+      ? composePrivateCollectionSplit({
+          clientContractNet: hasPrimaryContract && commercial ? commercial.currentContractValue : null,
+          hasPrimaryContract,
+          mainPriceKnown,
+          privateAgreedNet: privateAgreed,
+          clientBilledNet: billing.netInvoiced,
+          privateBilledNet: privateBilling?.netInvoiced ?? zeroMoney(privateAgreed.currency),
+          clientCollectedNet: billing.netPaid,
+          privateCollectedNet: privateBilling?.netPaid ?? zeroMoney(privateAgreed.currency),
+          projectCostNet: actualForProfit,
+        })
       : null;
+  const privateRevenue =
+    privateSplit?.profitBasis === 'withheld' ? null : (privateSplit?.internalValueNet ?? null);
+  const profit =
+    input.canReadProfit && privateRevenue
+      ? roundProfitPosition(
+          computeProfitPosition(privateRevenue, forecastForProfit, actualForProfit),
+        )
+      : input.canReadProfit && commercial && !priceNotSet
+        ? roundProfitPosition(
+            computeProfitPosition(commercial.currentContractValue, forecastForProfit, actualForProfit),
+          )
+        : null;
 
   // Same Actual / Forecast / margin engine - confidence only labels incompleteness.
   const dataConfidence = dataConfidenceFromCoverage(coverage, {
@@ -367,5 +409,27 @@ export function composeProjectFinancials(
         laborLoaded: input.laborInput?.hasWorkforceData === true,
       }),
     perContract: input.commercialData?.perContract,
+    ...(privateSplit && privateAgreed
+      ? {
+          privateWorks: {
+            agreedNet: roundMoney(privateAgreed),
+            netInvoiced: roundMoney(privateSplit.privateBilledNet),
+            netPaid: roundMoney(privateSplit.privateCollectedNet),
+            netOutstanding: roundMoney(privateSplit.privateOpenNet),
+            unbilledNet: roundMoney(privateSplit.privateUnbilledNet),
+            totalNetInvoiced: roundMoney(privateSplit.totalBilledNet),
+            totalNetPaid: roundMoney(privateSplit.totalCollectedNet),
+            totalNetOutstanding: roundMoney(privateSplit.totalOpenNet),
+            internalValueNet: privateSplit.internalValueNet
+              ? roundMoney(privateSplit.internalValueNet)
+              : null,
+            internalMarginNet: privateSplit.internalMarginNet
+              ? roundMoney(privateSplit.internalMarginNet)
+              : null,
+            includedInInternalValue: privateSplit.profitBasis !== 'withheld',
+            profitBasis: privateSplit.profitBasis,
+          },
+        }
+      : {}),
   };
 }

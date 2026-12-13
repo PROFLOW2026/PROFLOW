@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AUDIT_ACTIONS, recordAuditEvent } from '@/shared/audit';
 import { DomainRuleError, NotFoundError, ServiceUnavailableError, ValidationError } from '@/shared/errors';
-import { assertPermission } from '@/shared/permissions/assert';
+import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import type { OrgContext } from '@/shared/auth/context';
 import { serverEnv } from '@/shared/env/server';
@@ -196,6 +196,7 @@ export async function listDocumentsForOrg(
     ...parsed.data,
     includeCompensation: canReadCompensationDocuments(context),
     accessibleProjectIds,
+    excludePrivateWorkLinks: !hasPermission(context, PERMISSIONS.PRIVATE_WORKS_READ),
   });
 }
 

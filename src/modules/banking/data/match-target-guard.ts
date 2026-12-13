@@ -14,7 +14,16 @@ export async function assertBankMatchTargetInOrganization(
   organizationId: string,
   targetKind: BankMatchTargetKind,
   targetId: string,
+  options?: { readonly includePrivateWorks?: boolean },
 ): Promise<void> {
+  if (options?.includePrivateWorks) {
+    const { withPrivateBillingVisible } = await import(
+      '@/modules/billing/application/private-billing-session'
+    );
+    return withPrivateBillingVisible(db, true, () =>
+      assertBankMatchTargetInOrganization(db, organizationId, targetKind, targetId),
+    );
+  }
   let found = false;
 
   switch (targetKind) {

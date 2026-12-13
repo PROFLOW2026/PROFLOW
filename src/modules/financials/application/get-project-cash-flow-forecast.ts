@@ -19,6 +19,7 @@ import {
 } from '@/modules/ap';
 import { listActiveClaimCashProjectionsForOrg } from '@/modules/connected-projects';
 import { loadCashFlowOpenBillingRows, loadCashFlowPayments } from '../data/billing.repository';
+import { appendPrivateCashFlowPayments } from './private-cash-flow';
 import type { CashFlowOpenBillingRow } from '../data/billing.repository';
 import {
   loadOpenCommitmentCashRows,
@@ -237,7 +238,9 @@ export async function getProjectCashFlowForecast(
     outstandingAmount: record.outstandingNet,
     dueDate: record.dueDate,
   }));
-  const payments = paymentRows.filter((row) => row.amount.currency === currency);
+  const payments = (
+    await appendPrivateCashFlowPayments(context, paymentRows, { projectId })
+  ).filter((row) => row.amount.currency === currency);
   const openApBills = apBundle
     ? mapApBillsForCash(
         apBundle.apRows,

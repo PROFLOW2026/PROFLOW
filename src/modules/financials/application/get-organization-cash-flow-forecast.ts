@@ -22,6 +22,7 @@ import {
   type RecurringFinancialDraftRecord,
 } from '@/modules/recurring-drafts';
 import { loadCashFlowOpenBillingRows, loadCashFlowPayments } from '../data/billing.repository';
+import { appendPrivateCashFlowPayments } from './private-cash-flow';
 import type { CashFlowOpenBillingRow } from '../data/billing.repository';
 import {
   loadOpenCommitmentCashRows,
@@ -397,7 +398,9 @@ export async function getOrganizationCashFlowForecast(
     outstandingAmount: record.outstandingNet,
     dueDate: record.dueDate,
   }));
-  const payments = paymentRows.filter((row) => row.amount.currency === currency);
+  const payments = (await appendPrivateCashFlowPayments(context, paymentRows)).filter(
+    (row) => row.amount.currency === currency,
+  );
   const openApBills = apBundle
     ? mapApBillsForCash(
         apBundle.apRows,

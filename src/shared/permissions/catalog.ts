@@ -74,6 +74,8 @@ export const PERMISSIONS = {
 
   BILLING_READ: 'billing.read',
   BILLING_MANAGE: 'billing.manage',
+  PRIVATE_WORKS_READ: 'private_works.read',
+  PRIVATE_WORKS_MANAGE: 'private_works.manage',
 
   DOCUMENTS_READ: 'documents.read',
   DOCUMENTS_MANAGE: 'documents.manage',
@@ -282,6 +284,16 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
 
   { key: PERMISSIONS.BILLING_READ, category: 'billing', description: 'View billing records and payments' },
   { key: PERMISSIONS.BILLING_MANAGE, category: 'billing', description: 'Create billing records and record payments' },
+  {
+    key: PERMISSIONS.PRIVATE_WORKS_READ,
+    category: 'billing',
+    description: 'View private works and their bills inside a project',
+  },
+  {
+    key: PERMISSIONS.PRIVATE_WORKS_MANAGE,
+    category: 'billing',
+    description: 'Open private works and record their bills, collections and internal links',
+  },
 
   { key: PERMISSIONS.DOCUMENTS_READ, category: 'documents', description: 'View and download documents' },
   { key: PERMISSIONS.DOCUMENTS_MANAGE, category: 'documents', description: 'Upload, link and remove documents' },
@@ -538,6 +550,8 @@ export const FINANCIAL_PERMISSIONS: readonly PermissionKey[] = [
   PERMISSIONS.PROJECT_PROFIT_READ,
   PERMISSIONS.BILLING_READ,
   PERMISSIONS.BILLING_MANAGE,
+  PERMISSIONS.PRIVATE_WORKS_READ,
+  PERMISSIONS.PRIVATE_WORKS_MANAGE,
   PERMISSIONS.WORKFORCE_COST_READ,
   PERMISSIONS.WORKFORCE_COST_MANAGE,
 ];

@@ -56,7 +56,9 @@
     ".next-exlfy-isolated-real/types/**/*.ts",
     ".next-exlfy-isolated-real/dev/types/**/*.ts",
     ".next-e2e-ds/types/**/*.ts",
-    ".next-e2e-ds/dev/types/**/*.ts"
+    ".next-e2e-ds/dev/types/**/*.ts",
+    ".next-e2e-private/types/**/*.ts",
+    ".next-e2e-private/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

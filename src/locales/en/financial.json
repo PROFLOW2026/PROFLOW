@@ -317,6 +317,16 @@
     "hint": "Recognized Actual = bills received and recorded as cost. Cash paid = payments made. Outstanding = open bills not yet paid.",
     "paymentsPending": "Payments: pending integration"
   },
+  "privateWorks": {
+    "agreed": "Private works value",
+    "internalValue": "Internal value",
+    "mainPriceUnknown": "The main price is not known. Private value, bills and receipts stay visible, without a certain contract margin.",
+    "privateBilled": "Billed to private works",
+    "privateCollected": "Collected from private customers",
+    "totalBilled": "Total billed",
+    "totalCollected": "Total collected",
+    "totalOpen": "Total open balance"
+  },
   "ownerStory": {
     "title": "Project snapshot",
     "currentContract": "Current contract",

@@ -12,6 +12,7 @@ const OPTIONAL_TABS: readonly Exclude<ProjectTabKey, 'overview' | 'details' | 'i
   'changes',
   'boq',
   'billing',
+  'privateWorks',
   'billingPlan',
   'budgets',
   'team',

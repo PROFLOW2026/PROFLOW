@@ -75,10 +75,10 @@ import {
   countReconciliationMismatches,
   hasAnyBillingUsage,
   invoicedAmountsFromLoadedRows,
-  loadCollectionFactsInDateRange,
   loadOrganizationBillingRows,
   sumCollectionTripletsFromFacts,
 } from '../data/billing.repository';
+import { collectionFactsIncludingPrivate } from './private-cash-flow';
 import {
   countPendingChanges,
   countUnbilledApprovedChanges,
@@ -614,13 +614,7 @@ export async function getHomeDashboard(
 
   const collectionFactsPromise =
     canReadBilling && canReadFinancials
-      ? loadCollectionFactsInDateRange(
-          context.db,
-          context.organizationId,
-          currency,
-          sharedFrom,
-          sharedTo,
-        )
+      ? collectionFactsIncludingPrivate(context, currency, sharedFrom, sharedTo)
       : Promise.resolve(null);
 
   const [

@@ -265,6 +265,24 @@ export interface ProjectFinancials {
    * Per-contract commercial slices when more than one live contract exists.
    * Project `commercial` remains the same-currency sum - not a second engine.
    */
+  /**
+   * Present when this viewer may see private works and there is agreed value or private billing.
+   * Client billing fields above stay the original client. Totals add the private side once.
+   */
+  privateWorks?: {
+    readonly agreedNet: MoneyValue;
+    readonly netInvoiced: MoneyValue;
+    readonly netPaid: MoneyValue;
+    readonly netOutstanding: MoneyValue;
+    readonly unbilledNet: MoneyValue;
+    readonly totalNetInvoiced: MoneyValue;
+    readonly totalNetPaid: MoneyValue;
+    readonly totalNetOutstanding: MoneyValue;
+    readonly internalValueNet: MoneyValue | null;
+    readonly internalMarginNet: MoneyValue | null;
+    readonly includedInInternalValue: boolean;
+    readonly profitBasis: 'contract_plus_private' | 'private_only' | 'withheld';
+  };
   perContract?: readonly {
     readonly contractId: string;
     readonly isPrimary: boolean;

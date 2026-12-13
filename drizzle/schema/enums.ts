@@ -156,6 +156,7 @@ export const documentOwnerTypeEnum = pgEnum('document_owner_type', [
   'calendar_event',
   'task',
   'task_comment',
+  'private_work',
 ]);
 
 export const taxMethodEnum = pgEnum('tax_method', ['percentage', 'exempt', 'zero_rated']);

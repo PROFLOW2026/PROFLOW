@@ -29,6 +29,7 @@ import { loadMonthCloseEconomicForProjects } from '../data/month-close-economic.
 import { sumGeneralAllocationsGroupedByProject } from '../data/general-cost-months.repository';
 import { actualRecognitionThroughYearMonth } from '../domain/general-cost-actual-recognition';
 import type { ProjectExpenseContribution } from '../domain/cost-aggregation';
+import { loadPrivateBillingNetByProject, loadPrivateWorkAgreedNetByProject } from '@/modules/private-works';
 import { composeProjectFinancials } from './compose-project-financials';
 
 export interface ProjectForecastMeta {
@@ -73,7 +74,16 @@ export async function loadProjectFinancialsBatch(
   const canReadAp = hasPermission(context, PERMISSIONS.AP_READ);
   const canReadExpenses = hasPermission(context, PERMISSIONS.EXPENSES_READ);
   const canReadWorkforce = hasPermission(context, PERMISSIONS.WORKFORCE_READ);
+  const canReadPrivateWorks = hasPermission(context, PERMISSIONS.PRIVATE_WORKS_READ);
   const monthCostsReady = canReadWorkforce && areEmployeeMonthCostsAvailable();
+
+  const privateByProject = canReadPrivateWorks
+    ? await loadPrivateWorkAgreedNetByProject(context.db, context.organizationId)
+    : new Map<string, ReturnType<typeof zeroMoney>>();
+  const privateBillingByProject =
+    canReadPrivateWorks && canReadBilling
+      ? await loadPrivateBillingNetByProject(context.db, context.organizationId)
+      : new Map<string, { netInvoiced: ReturnType<typeof zeroMoney>; netPaid: ReturnType<typeof zeroMoney> }>();
 
   const projectIdSet = new Set(projectIds);
   // Parallel set-based loads (postgres.js pipelines on one connection).
@@ -276,6 +286,8 @@ export async function loadProjectFinancialsBatch(
         : (fromNumericString(generalByProject.get(projectId) ?? '0', projectCurrency) ??
           zeroMoney(projectCurrency)),
       sliceAvailability: projectSliceAvailability,
+      privateWorksAgreedNet: privateByProject.get(projectId) ?? null,
+      privateWorksBilling: privateBillingByProject.get(projectId) ?? null,
     });
 
     result.set(projectId, {

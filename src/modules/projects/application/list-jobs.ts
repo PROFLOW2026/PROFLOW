@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { billingRecords, paymentApplications, payments } from '@drizzle/schema';
 import { loadProjectFinancialsBatch } from '@/modules/financials/application/load-project-financials-batch';
 import type { BillingPosition } from '@/modules/financials/domain/types';
@@ -143,6 +143,7 @@ export async function listJobsForOrg(
             and(
               eq(billingRecords.organizationId, context.organizationId),
               isNull(billingRecords.archivedAt),
+              ne(billingRecords.sourceKind, 'private_work'),
               inArray(billingRecords.projectId, jobIds),
             ),
           )
@@ -171,6 +172,7 @@ export async function listJobsForOrg(
               eq(paymentApplications.organizationId, context.organizationId),
               eq(payments.organizationId, context.organizationId),
               isNull(billingRecords.archivedAt),
+              ne(billingRecords.sourceKind, 'private_work'),
               inArray(billingRecords.projectId, jobIds),
             ),
           )

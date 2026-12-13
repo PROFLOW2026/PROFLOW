@@ -107,7 +107,7 @@ export const billingRecords = pgTable(
       .where(sql`${table.reference} is not null`),
     check(
       'billing_records_source_kind_known',
-      sql`${table.sourceKind} IN ('manual', 'boq_progress', 'work_order', 'retention_release', 'billing_plan')`,
+      sql`${table.sourceKind} IN ('manual', 'boq_progress', 'work_order', 'retention_release', 'billing_plan', 'private_work')`,
     ),
     check(
       'billing_records_retention_range',

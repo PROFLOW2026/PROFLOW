@@ -122,6 +122,11 @@ export const AUDIT_ACTIONS = {
   CHANGE_ORDER_CREATED: 'change_order.created',
   CHANGE_ORDER_REVERSED: 'change_order.reversed',
 
+  PRIVATE_WORK_RECORDED: 'private_work.recorded',
+  PRIVATE_WORK_ADJUSTED: 'private_work.adjusted',
+  PRIVATE_WORK_STATUS_CHANGED: 'private_work.status_changed',
+  PRIVATE_WORK_LINKED: 'private_work.linked',
+
   BILLING_RECORD_CREATED: 'billing_record.created',
   BILLING_RECORD_UPDATED: 'billing_record.updated',
   BILLING_RECORD_FINALIZED: 'billing_record.finalized',

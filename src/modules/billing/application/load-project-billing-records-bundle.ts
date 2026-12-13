@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne } from 'drizzle-orm';
 import { billingRecords, contracts, projects } from '@drizzle/schema';
 import type { ProjectBillingRows } from '@/modules/financials';
 import { businessDate, todayInTimeZone, type BusinessDate } from '@/shared/dates';
@@ -146,6 +146,7 @@ export async function loadProjectBillingRecordsBundle(
         eq(billingRecords.organizationId, organizationId),
         eq(billingRecords.projectId, projectId),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
         contractId ? eq(billingRecords.contractId, contractId) : undefined,
       ),
     )

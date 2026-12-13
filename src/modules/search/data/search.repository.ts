@@ -6,7 +6,7 @@
  * Task searches also enforce workspace membership and project-context access.
  */
 
-import { and, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   apBills,
   billingRecords,
@@ -357,6 +357,7 @@ export async function searchBillingRecords(
       and(
         eq(billingRecords.organizationId, organizationId),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
         or(eq(billingRecords.reference, exact), ilike(billingRecords.reference, ilikeContainsPattern(exact))),
       ),
     )
@@ -472,6 +473,7 @@ export async function searchDocuments(
   query: string,
   accessibleProjectIds: string[] | null,
   includeCompensation: boolean,
+  includePrivateWorks = false,
   limit = GLOBAL_SEARCH_KIND_CAP,
 ): Promise<DocumentSearchHit[]> {
   const exact = trimmed(query);
@@ -486,6 +488,14 @@ export async function searchDocuments(
 
   if (!includeCompensation) {
     conditions.push(sql`${documents.privacyClass} is distinct from 'compensation'`);
+  }
+  if (!includePrivateWorks) {
+    conditions.push(sql`not exists (
+      select 1 from document_links dl
+      where dl.document_id = ${documents.id}
+        and dl.organization_id = ${organizationId}
+        and dl.owner_type = 'private_work'
+    )`);
   }
 
   const projectRestriction = documentProjectRestriction(organizationId, accessibleProjectIds);

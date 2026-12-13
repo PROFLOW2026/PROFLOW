@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, isNotNull, ne, sql } from 'drizzle-orm';
 import {
   billingRecords,
   clients,
@@ -621,6 +621,7 @@ export async function listCustomerSafeBillingRows(
         eq(billingRecords.organizationId, organizationId),
         eq(billingRecords.projectId, projectId),
         isNull(billingRecords.archivedAt),
+        ne(billingRecords.sourceKind, 'private_work'),
         inArray(billingRecords.status, ['finalized']),
       ),
     )

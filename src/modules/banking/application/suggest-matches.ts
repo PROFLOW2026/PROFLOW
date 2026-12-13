@@ -1,6 +1,6 @@
 import type { OrgContext } from '@/shared/auth/context';
 import { DomainRuleError, NotFoundError } from '@/shared/errors';
-import { assertPermission } from '@/shared/permissions/assert';
+import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { getBankingRepository } from '../data/banking.repository';
 import { assertBankMatchTargetInOrganization } from '../data/match-target-guard';
@@ -56,6 +56,7 @@ export async function refreshBankMatchSuggestions(
         context.organizationId,
         candidate.kind,
         candidate.id,
+        { includePrivateWorks: hasPermission(context, PERMISSIONS.PRIVATE_WORKS_READ) },
       );
     }
   }

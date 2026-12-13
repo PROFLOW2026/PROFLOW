@@ -42,6 +42,7 @@ export const DOCUMENT_OWNER_TYPES = [
   'calendar_event',
   'task',
   'task_comment',
+  'private_work',
 ] as const;
 export type DocumentOwnerType = (typeof DOCUMENT_OWNER_TYPES)[number];
 
@@ -160,6 +161,8 @@ export interface DocumentListFilters {
    * Restricts documents linked to `project` / `work_order` owners.
    */
   readonly accessibleProjectIds?: string[] | null;
+  /** Application-only. Hide documents linked to a private work. */
+  readonly excludePrivateWorkLinks?: boolean;
   readonly limit?: number;
   readonly offset?: number;
 }

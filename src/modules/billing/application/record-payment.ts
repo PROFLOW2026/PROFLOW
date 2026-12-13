@@ -11,7 +11,9 @@ import {
   yearMonthFromBusinessDate,
 } from '@/modules/month-close';
 import { assertPaymentTarget } from '../domain/lifecycle';
+import { isPrivateWorkBillingSource } from '@/modules/private-works/domain/money';
 import { findBillingRecordById } from '../data/billing.repository';
+import { canReadPrivateWorks, withPrivateBillingVisible } from './private-billing-session';
 import { insertPayment } from '../data/payments.repository';
 import { scheduleStatutoryForAllocations } from './schedule-statutory-for-allocations';
 import { settleCollectionAlerts } from './settle-collection-alerts';
@@ -30,6 +32,7 @@ export async function recordPayment(context: OrgContext, rawInput: CreatePayment
   }
 
   const input = parsed.data;
+  return withPrivateBillingVisible(context.db, canReadPrivateWorks(context), async () => {
   const billingRecord = await findBillingRecordById(
     context.db,
     context.organizationId,
@@ -37,6 +40,9 @@ export async function recordPayment(context: OrgContext, rawInput: CreatePayment
     context.organization.timezone,
   );
   if (!billingRecord) throw new NotFoundError('Billing record');
+  if (isPrivateWorkBillingSource(billingRecord.sourceKind)) {
+    assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
+  }
   assertPaymentTarget(billingRecord.status, billingRecord.kind);
 
   const paymentAmount = money(input.amount, billingRecord.totalAmount.currency);
@@ -90,9 +96,12 @@ export async function recordPayment(context: OrgContext, rawInput: CreatePayment
     context.organization.timezone,
   );
   if (!updated) throw new NotFoundError('Billing record');
-  scheduleStatutoryForAllocations(context, paymentId, [
-    { billingRecordId: input.billingRecordId, amount: input.amount },
-  ]);
+  if (!isPrivateWorkBillingSource(updated.sourceKind)) {
+    scheduleStatutoryForAllocations(context, paymentId, [
+      { billingRecordId: input.billingRecordId, amount: input.amount },
+    ]);
+  }
   await settleCollectionAlerts(context, [updated]);
   return { paymentId, billingRecord: updated };
+  });
 }
