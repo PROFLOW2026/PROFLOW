@@ -677,7 +677,7 @@ export async function setPrivateWorkStatus(
 
 async function writePrivateBill(
   context: OrgContext,
-  input: { workId: string; amount: string; issueDate: BusinessDate },
+  input: { workId: string; amount: string; issueDate: BusinessDate; vatMode?: string },
 ): Promise<string> {
   assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
   assertPermission(context, PERMISSIONS.BILLING_MANAGE);
@@ -686,7 +686,7 @@ async function writePrivateBill(
     throw new DomainRuleError('A cancelled work is not billed', 'privateWorks.errors.cancelled');
   }
   const currency = work.currency.trim().toUpperCase();
-  const vatMode = asVat(work.vatMode);
+  const vatMode = input.vatMode ? asVat(input.vatMode) : asVat(work.vatMode);
   const resolved = vatMode === 'zero' ? null : (await resolveApplicableDefaultTax(context, input.issueDate)).resolved;
   const amounts = resolveTaxAmounts({ amount: input.amount, currency, vatMode, resolved });
   assertBillingVatExplicitForFinalize({
@@ -743,7 +743,7 @@ async function writePrivateCollection(
 
 export async function billPrivateWork(
   context: OrgContext,
-  input: { workId: string; amount: string; issueDate: BusinessDate; operationKey: string },
+  input: { workId: string; amount: string; issueDate: BusinessDate; operationKey: string; vatMode?: string },
 ) {
   const existing = await claimPrivateWorkOperation(context, {
     operationKey: input.operationKey,
@@ -777,7 +777,7 @@ export async function collectPrivateWork(
 /** One action: a distinct bill and a distinct receipt for money already received. */
 export async function recordPrivateReceipt(
   context: OrgContext,
-  input: { workId: string; amount: string; paymentDate: BusinessDate; operationKey: string },
+  input: { workId: string; amount: string; paymentDate: BusinessDate; operationKey: string; vatMode?: string },
 ) {
   const existing = await claimPrivateWorkOperation(context, {
     operationKey: input.operationKey,
@@ -791,6 +791,7 @@ export async function recordPrivateReceipt(
     workId: input.workId,
     amount: input.amount,
     issueDate: input.paymentDate,
+    vatMode: input.vatMode,
   });
   const [bill] = await withPrivateBillingVisible(context.db, true, async () =>
     context.db

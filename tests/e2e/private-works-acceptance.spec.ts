@@ -39,34 +39,39 @@ test.describe('private works browser acceptance', () => {
     await shot(page, '01-list-desktop');
     await noHorizontalScroll(page);
 
-    const create = page.locator('form').filter({ has: page.locator('input[name="label"]') });
+    await page.getByRole('button', { name: 'עבודה חדשה' }).click();
+    const create = page.getByRole('dialog').locator('form');
     await create.locator('input[name="label"]').fill('דירה 12');
     await create.locator('input[name="amount"]').fill('25000');
-    await create.locator('select[name="vatMode"]').selectOption('zero');
+    await create.getByRole('radio', { name: 'ללא מע״מ' }).click();
     await shot(page, '02-new-work');
     await create.getByRole('button', { name: 'שמירה' }).click();
-    await expect(page.getByText('דירה 12').first()).toBeVisible({ timeout: 60_000 });
-    await page.getByRole('link', { name: 'דירה 12' }).first().click();
-    await expect(page.getByText('תשלום שהתקבל')).toBeVisible({ timeout: 60_000 });
-    const bill = page.locator('form').filter({ has: page.getByRole('button', { name: 'חיוב', exact: true }) });
+    await expect(page.getByRole('heading', { name: 'דירה 12' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'חיוב חדש' })).toBeVisible();
+    await page.getByRole('button', { name: 'חיוב חדש' }).click();
+    const bill = page.getByRole('dialog').locator('form');
     await bill.locator('input[name="amount"]').fill('12000');
     await bill.locator('input[name="issueDate"]').fill('2026-12-02');
-    await bill.getByRole('button', { name: 'חיוב', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'קבלת תשלום' })).toBeVisible({ timeout: 60_000 });
+    await bill.getByRole('button', { name: 'חיוב חדש' }).click();
+    await expect(page.getByRole('button', { name: 'רישום תשלום' })).toBeVisible({ timeout: 60_000 });
 
-    const pay = page.locator('form').filter({ has: page.getByRole('button', { name: 'קבלת תשלום' }) });
+    await page.getByRole('button', { name: 'רישום תשלום' }).click();
+    const pay = page.getByRole('dialog').locator('form');
     await pay.locator('input[name="amount"]').fill('5000');
     await pay.locator('input[name="paymentDate"]').fill('2026-12-02');
     await shot(page, '04-record-payment');
-    await pay.getByRole('button', { name: 'קבלת תשלום' }).click();
-    await expect(page.getByRole('button', { name: 'קבלת תשלום' })).toBeEnabled({ timeout: 60_000 });
-    await pay.locator('input[name="amount"]').fill('3000');
-    await pay.locator('input[name="paymentDate"]').fill('2026-12-10');
-    await pay.getByRole('button', { name: 'קבלת תשלום' }).click();
+    await pay.getByRole('button', { name: 'רישום תשלום' }).click();
+    await expect(page.getByRole('button', { name: 'רישום תשלום' })).toBeEnabled({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'רישום תשלום' }).click();
+    const payAgain = page.getByRole('dialog').locator('form');
+    await payAgain.locator('input[name="amount"]').fill('3000');
+    await payAgain.locator('input[name="paymentDate"]').fill('2026-12-10');
+    await payAgain.getByRole('button', { name: 'רישום תשלום' }).click();
     await expect(page.getByText('8,000.00').first()).toBeVisible({ timeout: 60_000 });
     await shot(page, '03-work-with-money');
 
-    const links = page.locator('details').filter({ hasText: 'שיוך פנימי' });
+    await page.locator('[data-pf-private-fold="more"] > summary').click();
+    const links = page.locator('[data-pf-private-fold="links"]');
     await links.locator('summary').click();
     await shot(page, '05-labor-links');
     await shot(page, '06-expense-links');
@@ -102,10 +107,11 @@ test.describe('private works browser acceptance', () => {
       await expect(page.getByText('100,000.00').first()).toBeVisible({ timeout: 60_000 });
       await shot(page, '10-plain-project-financials');
       await page.goto(`/he-IL/projects/${seed.plainId}?tab=privateWorks`, { waitUntil: 'domcontentloaded' });
-      const extra = page.locator('form').filter({ has: page.locator('input[name="label"]') });
+      await page.getByRole('button', { name: 'עבודה חדשה' }).click();
+      const extra = page.getByRole('dialog').locator('form');
       await extra.locator('input[name="label"]').fill('מחסן');
       await extra.locator('input[name="amount"]').fill('1000');
-      await extra.locator('select[name="vatMode"]').selectOption('exclusive');
+      await extra.getByRole('radio', { name: 'לפני מע״מ' }).click();
       await extra.getByRole('button', { name: 'שמירה' }).click();
       await expect(page.getByText('מחסן').first()).toBeVisible({ timeout: 60_000 });
     }

@@ -27,6 +27,13 @@ describe('shouldHideQuickCreateForRoute', () => {
     expect(shouldHideQuickCreateForRoute('/he-IL/projects/abc', params)).toBe(true);
   });
 
+  it('hides quick-create on private works, where the plus covers the bill and payment actions', () => {
+    const params = new URLSearchParams('tab=privateWorks');
+    expect(shouldHideQuickCreateForRoute('/projects/abc', params)).toBe(true);
+    expect(shouldHideQuickCreateForRoute('/he-IL/projects/abc', params)).toBe(true);
+    expect(shouldHideQuickCreateForRoute('/employee/projects/abc/financials', null)).toBe(true);
+  });
+
   it('keeps quick-create on other project tabs and routes', () => {
     expect(shouldHideQuickCreateForRoute('/projects/abc', new URLSearchParams('tab=team'))).toBe(
       false,

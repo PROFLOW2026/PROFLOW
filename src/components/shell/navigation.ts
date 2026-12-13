@@ -937,14 +937,19 @@ function normalizeShellPath(pathname: string): string {
 }
 
 /**
- * Hide global quick-create when the surface already exposes a dedicated primary
- * time-entry action (project/job Time tab — "דיווח שעות").
+ * Hide global quick-create when the surface already has its own primary actions
+ * and the corner plus would cover them: the Time tab, and private works.
  */
 export function shouldHideQuickCreateForRoute(
   pathname: string,
   searchParams: Pick<URLSearchParams, 'get'> | null | undefined,
 ): boolean {
   const normalized = normalizeShellPath(pathname);
-  if (searchParams?.get('tab') !== 'time') return false;
-  return /^\/(projects|jobs)\/[^/]+$/.test(normalized);
+  const tab = searchParams?.get('tab');
+  const onWorkRecord = /^\/(projects|jobs)\/[^/]+$/.test(normalized);
+  if (tab === 'time' && onWorkRecord) return true;
+  if (tab === 'privateWorks' && (onWorkRecord || /^\/employee\/projects\/[^/]+$/.test(normalized))) {
+    return true;
+  }
+  return /^\/employee\/projects\/[^/]+\/financials$/.test(normalized);
 }

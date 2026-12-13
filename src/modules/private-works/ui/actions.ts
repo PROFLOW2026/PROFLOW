@@ -30,6 +30,12 @@ function text(formData: FormData, key: string): string {
   return String(formData.get(key) ?? '').trim();
 }
 
+function postedVatMode(formData: FormData): 'exclusive' | 'inclusive' | 'zero' | undefined {
+  const value = text(formData, 'vatMode');
+  if (value === 'inclusive' || value === 'exclusive' || value === 'zero') return value;
+  return undefined;
+}
+
 async function fail(error: unknown): Promise<PrivateWorkFormState> {
   if (isNextRedirectError(error)) throw error;
   const tErrors = await getTranslations('errors');
@@ -87,6 +93,7 @@ export async function billPrivateWorkAction(
         amount: text(formData, 'amount'),
         issueDate: businessDate(text(formData, 'issueDate')),
         operationKey: text(formData, 'operationKey'),
+        vatMode: postedVatMode(formData),
       }),
     );
     refresh(projectId);
@@ -129,6 +136,7 @@ export async function recordPrivateReceiptAction(
         amount: text(formData, 'amount'),
         paymentDate: businessDate(text(formData, 'paymentDate')),
         operationKey: text(formData, 'operationKey'),
+        vatMode: postedVatMode(formData),
       }),
     );
     refresh(projectId);
