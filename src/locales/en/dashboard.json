@@ -23,7 +23,14 @@
     "approvedChanges": "Approved additions",
     "total": "Total contracts incl. additions",
     "remaining": "Still to bill",
-    "remainingHint": "Total contracts incl. approved additions minus net billed"
+    "remainingHint": "Total contracts incl. approved additions minus net billed",
+    "privateWorks": "Private works",
+    "projectValue": "Total project value",
+    "privateUnbilled": "Private works not yet billed",
+    "totalUnbilled": "Total not yet billed",
+    "privateBilled": "Private works billed",
+    "privateCollected": "Private works collected",
+    "privateOpen": "Private works still to collect"
   },
   "kpiLabels": {
     "currentProfit": "Current profit",

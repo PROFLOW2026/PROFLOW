@@ -27,6 +27,8 @@
       "client": "العميل",
       "status": "الحالة",
       "contractValue": "قيمة العقد",
+      "privateWorks": "الأعمال الخاصة",
+      "projectValue": "القيمة الإجمالية",
       "noClient": "-"
     }
   },
@@ -209,6 +211,8 @@
     },
     "header": {
       "currentContractValue": "قيمة العقد الحالية",
+      "privateWorks": "الأعمال الخاصة",
+      "projectValue": "القيمة الإجمالية",
       "displayOriginalValue": "حسب العقد الأصلي",
       "managedOpeningValue": "ما تديره هنا"
     },
@@ -216,6 +220,13 @@
       "title": "ملخص المشروع",
       "commercial": "تجاري",
       "currentContractValue": "قيمة العقد الحالية",
+      "privateWorks": "الأعمال الخاصة",
+      "projectValue": "القيمة الإجمالية",
+      "privateUnbilled": "أعمال خاصة لم تُفوتر",
+      "totalUnbilled": "إجمالي لم يُفوتر",
+      "privateBilled": "أعمال خاصة مفوترة",
+      "privateCollected": "أعمال خاصة محصّلة",
+      "privateOpen": "أعمال خاصة لم تُحصّل",
       "approvedAdditions": "تغييرات معتمدة (إضافات)",
       "approvedReductions": "تغييرات معتمدة (تخفيضات)",
       "pendingChanges": "تغييرات معلّقة",

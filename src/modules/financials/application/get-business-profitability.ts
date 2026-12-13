@@ -7,6 +7,7 @@ import type { OrgContext } from '@/shared/auth/context';
 import { hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { fromNumericString, zeroMoney, type MoneyValue } from '@/shared/money';
+import { addPrivateComponent } from '../domain/dashboard-contract-summary';
 import { composeCompanyActual } from '../domain/company-actual';
 import { sumOrganizationGeneralPoolTotals } from '../data/general-cost-months.repository';
 import { getHomeDashboard } from './get-home-dashboard';
@@ -27,6 +28,10 @@ export interface BusinessProfitabilityData {
   readonly canReadAp: boolean;
   /** CCV — contractual revenue basis, not cash. */
   readonly currentContractValue: BusinessProfitabilityKpi;
+  /** Private agreed NET. Null when the organization has no private works. */
+  readonly privateWorks: BusinessProfitabilityKpi | null;
+  /** Client contract plus private agreed. Null when there are no private works. */
+  readonly projectValue: BusinessProfitabilityKpi | null;
   /** NET finalized billings — not revenue recognition in accounting sense. */
   readonly netBilled: BusinessProfitabilityKpi;
   /** Cash collected from clients — not revenue. */
@@ -102,9 +107,30 @@ export async function getBusinessProfitability(context: OrgContext): Promise<Bus
     canReadProfit,
     canReadAp,
     currentContractValue: kpi(dashboard.totalContractValue, '/reports?section=commercial'),
-    netBilled: kpi(dashboard.billing?.netInvoiced ?? null, '/billing'),
-    netCollected: kpi(dashboard.billing?.netPaid ?? null, '/billing?filter=paid'),
-    netOutstandingAr: kpi(dashboard.billing?.netOutstanding ?? null, '/billing?filter=open'),
+    privateWorks: dashboard.privateWorks
+      ? kpi(dashboard.privateWorks.agreedNet, '/reports?section=commercial')
+      : null,
+    projectValue: dashboard.privateWorks
+      ? kpi(dashboard.privateWorks.projectValueNet, '/reports?section=commercial')
+      : null,
+    netBilled: kpi(
+      dashboard.billing?.netInvoiced
+        ? addPrivateComponent(dashboard.billing.netInvoiced, dashboard.privateWorks?.billedNet)
+        : null,
+      '/billing',
+    ),
+    netCollected: kpi(
+      dashboard.billing?.netPaid
+        ? addPrivateComponent(dashboard.billing.netPaid, dashboard.privateWorks?.collectedNet)
+        : null,
+      '/billing?filter=paid',
+    ),
+    netOutstandingAr: kpi(
+      dashboard.billing?.netOutstanding
+        ? addPrivateComponent(dashboard.billing.netOutstanding, dashboard.privateWorks?.openNet)
+        : null,
+      '/billing?filter=open',
+    ),
     directProjectCost: kpi(dashboard.totalActualCost, '/reports?section=cost'),
     allocatedOverhead: kpi(forecast?.totalAllocatedOverhead ?? null, '/overhead'),
     companyOnlyCost: kpi(staysWithCompany, '/overhead'),

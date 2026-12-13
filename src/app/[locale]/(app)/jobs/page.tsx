@@ -9,6 +9,7 @@ import {
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { MoneyText } from '@/components/patterns/money-text';
+import { PrivateValueNote } from '@/modules/financials/ui/private-value-note';
 import { ResponsiveTable } from '@/components/patterns/responsive-table';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -225,6 +226,12 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
                             {t('pricing.priceNotSet')}
                           </span>
                         )}
+                        <PrivateValueNote
+                          contract={price}
+                          agreed={job.privateAgreedNet}
+                          privateLabel={t('list.columns.privateWorks')}
+                          totalLabel={t('list.columns.projectValue')}
+                        />
                       </TableCell>
                       <TableCell numeric>
                         {actual ? <MoneyText value={actual} /> : '-'}
@@ -296,6 +303,12 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
                   </span>
                   <span>{t(`list.billingStatus.${job.billingPaymentStatus}`)}</span>
                 </div>
+                <PrivateValueNote
+                  contract={price}
+                  agreed={job.privateAgreedNet}
+                  privateLabel={t('list.columns.privateWorks')}
+                  totalLabel={t('list.columns.projectValue')}
+                />
               </Link>
             );
           }}

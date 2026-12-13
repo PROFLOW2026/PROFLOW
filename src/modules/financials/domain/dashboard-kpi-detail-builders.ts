@@ -387,17 +387,21 @@ export function buildCurrentProfitDetail(
   actualCost: MoneyValue | null,
   title: string,
   copy: DashboardKpiDetailCopy,
+  privateWorks?: { readonly label: string; readonly money: MoneyValue } | null,
 ): DashboardKpiDetailContent {
   return {
     title,
     value: profit,
     whatIs: copy.currentProfitWhat,
     formula: copy.currentProfitFormula,
-    breakdown: lines(
-      { label: copy.labelContracts, money: contractTotal },
-      { label: copy.labelRecognizedCost, money: actualCost },
+    breakdown: moneyLines([
+      contractTotal ? { label: copy.labelContracts, money: contractTotal } : null,
+      privateWorks && !isZeroMoney(privateWorks.money)
+        ? { label: privateWorks.label, money: privateWorks.money }
+        : null,
+      actualCost ? { label: copy.labelRecognizedCost, money: actualCost } : null,
       { label: title, money: profit },
-    ),
+    ]),
     fullScreenHref: '/reports?section=profitability',
     fullScreenLabel: copy.reportsLink,
   };

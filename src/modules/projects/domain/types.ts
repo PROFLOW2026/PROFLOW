@@ -2,6 +2,8 @@
  * Projects domain types. Framework-free - no React, no Next.js, no persistence.
  */
 
+import type { MoneyValue } from '@/shared/money';
+
 export const PROJECT_STATUSES = [
   'draft',
   'active',
@@ -247,6 +249,8 @@ export interface ProjectListItem extends ProjectRecord {
   readonly workPackageCount: number;
   readonly currentContractValue: string | null;
   readonly contractCurrency: string | null;
+  /** Agreed private-works NET. Null when the viewer cannot see them or there are none. */
+  readonly privateAgreedNet?: MoneyValue | null;
   /** Manual forecast remaining (jobs list / batch financials). */
   readonly expectedRemainingCostAmount: string | null;
 }

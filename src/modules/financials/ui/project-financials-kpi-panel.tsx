@@ -294,8 +294,8 @@ export function ProjectFinancialsKpiPanel({
           basis={contractDrill?.basis}
           whyLabel={contractDrill?.whyLabel}
           emphasis
-          lines={
-            contractDrill?.lines ?? [
+          lines={[
+            ...(contractDrill?.lines ?? [
               {
                 label: t('originalContractValue'),
                 value: financials.commercial.originalContractValue,
@@ -315,8 +315,28 @@ export function ProjectFinancialsKpiPanel({
                 hint: t('kpis.pendingNotInContract'),
                 muted: true,
               },
-            ]
-          }
+            ]),
+            ...(financials.privateWorks
+              ? [
+                  {
+                    label: t('privateWorks.agreed'),
+                    value: financials.privateWorks.agreedNet,
+                  },
+                  ...(financials.privateWorks.internalValueNet
+                    ? [
+                        {
+                          label: t('privateWorks.internalValue'),
+                          value: financials.privateWorks.internalValueNet,
+                        },
+                      ]
+                    : []),
+                  {
+                    label: t('privateWorks.unbilled'),
+                    value: financials.privateWorks.unbilledNet,
+                  },
+                ]
+              : []),
+          ]}
           links={
             contractDrill?.links ?? [{ href: changesTab, label: t('drillLinks.viewChanges') }]
           }

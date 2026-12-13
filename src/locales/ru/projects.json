@@ -27,6 +27,8 @@
       "client": "Клиент",
       "status": "Статус",
       "contractValue": "Сумма договора",
+      "privateWorks": "Частные работы",
+      "projectValue": "Общая стоимость",
       "noClient": "-"
     }
   },
@@ -209,6 +211,8 @@
     },
     "header": {
       "currentContractValue": "Текущая сумма договора",
+      "privateWorks": "Частные работы",
+      "projectValue": "Общая стоимость",
       "displayOriginalValue": "По исходному договору",
       "managedOpeningValue": "Чем вы управляете здесь"
     },
@@ -216,6 +220,13 @@
       "title": "Сводка проекта",
       "commercial": "Коммерция",
       "currentContractValue": "Текущая стоимость договора",
+      "privateWorks": "Частные работы",
+      "projectValue": "Общая стоимость",
+      "privateUnbilled": "Частные работы без счетов",
+      "totalUnbilled": "Итого без счетов",
+      "privateBilled": "Выставлено по частным работам",
+      "privateCollected": "Получено по частным работам",
+      "privateOpen": "К получению по частным работам",
       "approvedAdditions": "Утверждённые изменения (добавления)",
       "approvedReductions": "Утверждённые изменения (уменьшения)",
       "pendingChanges": "Ожидающие изменения",

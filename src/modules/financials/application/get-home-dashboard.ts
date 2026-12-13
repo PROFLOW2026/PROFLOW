@@ -118,7 +118,12 @@ import {
   laborPoolForWorkKindFilter,
   scopeProjectPaidFactsToRollup,
 } from '../domain/work-kind-filter';
-import { buildOrgContractSummary, type OrgContractSummary } from '../domain/dashboard-contract-summary';
+import {
+  buildOrgContractSummary,
+  summarizeOrgPrivateWorks,
+  type OrgContractSummary,
+  type OrgPrivateWorksSummary,
+} from '../domain/dashboard-contract-summary';
 import { getDashboardQuickAccessShortcuts } from '@/modules/tenancy/application/dashboard-quick-access';
 import type { DashboardQuickAccessDefinition } from '@/modules/tenancy/domain/dashboard-quick-access';
 import {
@@ -184,6 +189,7 @@ export interface HomeDashboardProjectTableRow {
   readonly name: string;
   readonly clientName: string | null;
   readonly currentContract: MoneyValue | null;
+  readonly privateAgreedNet: MoneyValue | null;
   readonly actualCost: MoneyValue | null;
   readonly actualProfit: MoneyValue | null;
   readonly marginPercent: string | null;
@@ -293,6 +299,11 @@ export interface HomeDashboardData {
   readonly workKindFilter: string | null;
   /** Four-card organization contract breakdown (original / approved / total / remaining). */
   readonly contractSummary: OrgContractSummary | null;
+  /**
+   * Private works beside the client contract. Null when there is no private agreed value.
+   * Profit amounts already include this revenue. Do not add it again.
+   */
+  readonly privateWorks: OrgPrivateWorksSummary | null;
   /** Net billed used for contract «יתרה לחיוב» (includes owner slim path). */
   readonly contractNetInvoiced: MoneyValue | null;
   /** Resolved quick-access shortcuts for the signed-in user. */
@@ -538,6 +549,7 @@ export async function getHomeDashboard(
       activeProjectCount,
       recentProjects,
       contractSummary: null,
+      privateWorks: null,
       contractNetInvoiced: null,
       quickAccessShortcuts,
       projectTableRows: [],
@@ -939,6 +951,16 @@ export async function getHomeDashboard(
     contractSummary = buildOrgContractSummary(orgCommercial, contractNetInvoiced);
   }
 
+  const privateWorks =
+    rollup && rollup.totalEligibleProjectCount > 0
+      ? summarizeOrgPrivateWorks({
+          currency,
+          contractTotal: totalContractValue,
+          contractUnbilled: contractSummary?.remainingContract ?? null,
+          rows: rollup.eligibleRows,
+        })
+      : null;
+
   const dataConfidencePieces: DataConfidence[] = [];
   if (rollup?.dataConfidence) {
     dataConfidencePieces.push({
@@ -1045,6 +1067,7 @@ export async function getHomeDashboard(
       name: row.name,
       clientName: clientNames.get(row.projectId) ?? null,
       currentContract: row.currentContract,
+      privateAgreedNet: row.privateAgreedNet ?? null,
       actualCost: row.actualCost,
       actualProfit: row.actualProfit,
       marginPercent: row.actualMarginPercent,
@@ -1053,8 +1076,9 @@ export async function getHomeDashboard(
     projectTableShowing = rollup.showing;
     const profitTotals = aggregateOrgProfit(rollup.eligibleRows, currency);
     actualProfitTotal = profitTotals.actualProfit?.value ?? forecast?.totalActualMargin ?? null;
-    if (actualProfitTotal && totalContractValue && !isZeroMoney(totalContractValue)) {
-      profitabilityPercent = computeMarginPercent(actualProfitTotal, totalContractValue);
+    const marginRevenue = privateWorks?.marginRevenueNet ?? totalContractValue;
+    if (actualProfitTotal && marginRevenue && !isZeroMoney(marginRevenue)) {
+      profitabilityPercent = computeMarginPercent(actualProfitTotal, marginRevenue);
     }
   }
 
@@ -1078,7 +1102,14 @@ export async function getHomeDashboard(
   return {
     isBrandNew,
     activeProjectCount,
-    recentProjects,
+    recentProjects: privateWorks
+      ? recentProjects.map((project) => ({
+          ...project,
+          privateAgreedNet:
+            rollup?.eligibleRows.find((row) => row.projectId === project.id)?.privateAgreedNet ??
+            null,
+        }))
+      : recentProjects,
     projectTableRows,
     projectTableShowing,
     actualProfitTotal,
@@ -1121,6 +1152,7 @@ export async function getHomeDashboard(
     selectedMonth: effectiveSelectedMonth,
     workKindFilter: options.workKindFilter ?? null,
     contractSummary,
+    privateWorks,
     contractNetInvoiced,
     quickAccessShortcuts,
     kpiBreakdown,

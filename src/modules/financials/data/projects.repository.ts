@@ -1,6 +1,7 @@
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { projects } from '@drizzle/schema';
 import type { DbExecutor } from '@/shared/db/types';
+import type { MoneyValue } from '@/shared/money';
 import type { WorkKindFilter } from '../domain/work-pricing';
 import { sqlRows } from './sql-rows';
 
@@ -11,6 +12,7 @@ export interface ActiveProjectSummary {
   readonly clientName: string | null;
   readonly currentContractValue: string | null;
   readonly currency: string | null;
+  readonly privateAgreedNet?: MoneyValue | null;
 }
 
 export const RECENT_ACTIVE_PROJECTS_LIMIT = 6;

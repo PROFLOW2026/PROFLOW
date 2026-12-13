@@ -32,6 +32,7 @@ import { formatPayrollPeriodDocument } from '../domain/payroll-cash-display';
 import { MonthCashMonthPicker } from './month-cash-month-picker';
 import type { RevenueTriplet } from '@/modules/billing/domain/revenue-position';
 import { isZeroMoney, subtractMoney } from '@/shared/money';
+import { addPrivateComponent } from '../domain/dashboard-contract-summary';
 import {
   billingCollectedMonthHref,
   buildAllocatedOverheadDetail,
@@ -225,6 +226,7 @@ export async function HomeDashboardContent({ data }: HomeDashboardContentProps) 
               <DashboardContractSummaryRow
                 summary={data.contractSummary}
                 netInvoiced={data.contractNetInvoiced}
+                privateWorks={data.privateWorks}
               />
             </section>
           );
@@ -279,6 +281,9 @@ export async function HomeDashboardContent({ data }: HomeDashboardContentProps) 
                         data.forecast?.totalActualProjectCost ?? data.totalActualCost,
                         t('kpiLabels.expectedProfit'),
                         detailCopy,
+                        data.privateWorks
+                          ? { label: t('contractSummary.privateWorks'), money: data.privateWorks.agreedNet }
+                          : null,
                       )
                     : undefined
                 }
@@ -392,6 +397,12 @@ export async function HomeDashboardContent({ data }: HomeDashboardContentProps) 
                           data.forecast.totalActualProjectCost,
                           t('kpiLabels.currentProfit'),
                           detailCopy,
+                          data.privateWorks
+                            ? {
+                                label: t('contractSummary.privateWorks'),
+                                money: data.privateWorks.agreedNet,
+                              }
+                            : null,
                         )
                       : undefined
                   }
@@ -597,13 +608,19 @@ export async function HomeDashboardContent({ data }: HomeDashboardContentProps) 
             <div data-pf-slot="kpi-grid" className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
               <DashboardKpiCard
                 title={tFinancial('kpis.billed')}
-                money={data.billing.netInvoiced}
-                grossMoney={data.billing.invoiced}
+                money={addPrivateComponent(data.billing.netInvoiced, data.privateWorks?.billedNet)}
+                grossMoney={
+                  data.privateWorks && !isZeroMoney(data.privateWorks.billedNet)
+                    ? undefined
+                    : data.billing.invoiced
+                }
                 grossLabel={tFinancial('kpis.includingVat')}
                 hint={tFinancial('kpis.billedHint')}
                 detail={buildBillingInvoicedDetail(
-                  data.billing.netInvoiced,
-                  data.billing.invoiced,
+                  addPrivateComponent(data.billing.netInvoiced, data.privateWorks?.billedNet),
+                  data.privateWorks && !isZeroMoney(data.privateWorks.billedNet)
+                    ? addPrivateComponent(data.billing.netInvoiced, data.privateWorks.billedNet)
+                    : data.billing.invoiced,
                   tFinancial('kpis.billed'),
                   detailCopy,
                 )}
@@ -618,13 +635,19 @@ export async function HomeDashboardContent({ data }: HomeDashboardContentProps) 
               />
               <DashboardKpiCard
                 title={tFinancial('kpis.paid')}
-                money={data.billing.netPaid}
-                grossMoney={data.billing.paid}
+                money={addPrivateComponent(data.billing.netPaid, data.privateWorks?.collectedNet)}
+                grossMoney={
+                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
+                    ? undefined
+                    : data.billing.paid
+                }
                 grossLabel={tFinancial('kpis.includingVat')}
                 hint={tFinancial('kpis.paidHint')}
                 detail={buildBillingPaidDetail(
-                  data.billing.netPaid,
-                  data.billing.paid,
+                  addPrivateComponent(data.billing.netPaid, data.privateWorks?.collectedNet),
+                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
+                    ? addPrivateComponent(data.billing.netPaid, data.privateWorks.collectedNet)
+                    : data.billing.paid,
                   tFinancial('kpis.paid'),
                   detailCopy,
                 )}
@@ -644,15 +667,21 @@ export async function HomeDashboardContent({ data }: HomeDashboardContentProps) 
               {hasAr ? (
                 <DashboardKpiCard
                   title={tFinancial('kpis.outstandingNet')}
-                  money={data.billing!.netOutstanding}
-                  grossMoney={data.billing!.outstanding}
+                  money={addPrivateComponent(data.billing!.netOutstanding, data.privateWorks?.openNet)}
+                  grossMoney={
+                    data.privateWorks && !isZeroMoney(data.privateWorks.openNet)
+                      ? undefined
+                      : data.billing!.outstanding
+                  }
                   grossLabel={tFinancial('kpis.includingVat')}
                   hint={tFinancial('basis.outstandingNet')}
                   detail={buildBillingOutstandingDetail(
-                    data.billing!.netOutstanding,
-                    data.billing!.outstanding,
-                    data.billing!.netInvoiced,
-                    data.billing!.netPaid,
+                    addPrivateComponent(data.billing!.netOutstanding, data.privateWorks?.openNet),
+                    data.privateWorks && !isZeroMoney(data.privateWorks.openNet)
+                      ? addPrivateComponent(data.billing!.netOutstanding, data.privateWorks.openNet)
+                      : data.billing!.outstanding,
+                    addPrivateComponent(data.billing!.netInvoiced, data.privateWorks?.billedNet),
+                    addPrivateComponent(data.billing!.netPaid, data.privateWorks?.collectedNet),
                     tFinancial('kpis.outstandingNet'),
                     detailCopy,
                   )}

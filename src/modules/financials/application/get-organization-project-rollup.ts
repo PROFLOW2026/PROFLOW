@@ -74,6 +74,15 @@ export interface ProjectRollupRow {
   readonly actualMarginPercent: string | null;
   readonly progressPercent: string | null;
   readonly profitable: boolean | null;
+  /** Private agreed NET. Absent when the viewer cannot see private works or there is none. */
+  readonly privateAgreedNet?: MoneyValue | null;
+  readonly privateUnbilledNet?: MoneyValue | null;
+  readonly privateBilledNet?: MoneyValue | null;
+  readonly privateCollectedNet?: MoneyValue | null;
+  readonly privateOpenNet?: MoneyValue | null;
+  /** Portion of private agreed already inside estimated/actual profit. */
+  readonly privateIncludedNet?: MoneyValue | null;
+  readonly internalValueNet?: MoneyValue | null;
 }
 
 export interface OrganizationOpsSummary {
@@ -324,6 +333,7 @@ async function computeOrganizationProjectRollup(
       canCommercial && !priceNotSet
         ? (financials.commercial?.currentContractValue ?? null)
         : null;
+    const privateSlice = financials.privateWorks ?? null;
     const pendingChanges = canCommercial
       ? (financials.commercial?.pendingChanges ?? null)
       : null;
@@ -406,6 +416,13 @@ async function computeOrganizationProjectRollup(
           ? displayedPercentString(derivedProgress.get(projectId) ?? null)
           : meta.progressPercent,
       profitable,
+      privateAgreedNet: privateSlice?.agreedNet ?? null,
+      privateUnbilledNet: privateSlice?.unbilledNet ?? null,
+      privateBilledNet: privateSlice?.netInvoiced ?? null,
+      privateCollectedNet: privateSlice?.netPaid ?? null,
+      privateOpenNet: privateSlice?.netOutstanding ?? null,
+      privateIncludedNet: privateSlice?.includedInInternalValue ? privateSlice.agreedNet : null,
+      internalValueNet: privateSlice?.internalValueNet ?? null,
     });
   }
 

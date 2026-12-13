@@ -37,6 +37,14 @@ export interface DesignFinanceSnapshot {
   readonly marginHint: string | null;
   readonly rateLabel: string | null;
   readonly contractLabel: string | null;
+  readonly privateWorksLabel?: string | null;
+  readonly privateWorks?: string | null;
+  readonly projectValueLabel?: string | null;
+  readonly projectValue?: string | null;
+  readonly privateUnbilledLabel?: string | null;
+  readonly privateUnbilled?: string | null;
+  readonly totalUnbilledLabel?: string | null;
+  readonly totalUnbilled?: string | null;
   readonly collectedLabel: string | null;
   readonly receivableLabel: string | null;
   readonly urgent: readonly DesignUrgentItem[];
@@ -151,6 +159,10 @@ function LifetimeGroup({ snapshot }: { snapshot: DesignFinanceSnapshot }) {
       [snapshot.marginLabel ?? 'מרווח חוזי בפרויקטים', snapshot.margin, snapshot.marginHint],
       [snapshot.rateLabel ?? 'שיעור מרווח חוזי', snapshot.marginRate ? formatPercentDisplay(snapshot.marginRate) : null, null],
       [snapshot.contractLabel ?? 'שווי פרויקטים', snapshot.contract, null],
+      [snapshot.privateWorksLabel ?? '', snapshot.privateWorks ?? null, null],
+      [snapshot.projectValueLabel ?? '', snapshot.projectValue ?? null, null],
+      [snapshot.privateUnbilledLabel ?? '', snapshot.privateUnbilled ?? null, null],
+      [snapshot.totalUnbilledLabel ?? '', snapshot.totalUnbilled ?? null, null],
       [snapshot.collectedLabel ?? 'התקבל מלקוחות בפועל', snapshot.collected, null],
       [snapshot.receivableLabel ?? 'יתרה לגבייה מלקוחות', snapshot.receivable, null],
     ] as const

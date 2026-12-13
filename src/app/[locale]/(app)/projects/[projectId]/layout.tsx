@@ -291,6 +291,8 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
       />
 
       <ProjectHeaderMetrics
+        projectId={projectId}
+        canReadPrivateWorks={showPrivateWorksTab}
         currentContractValue={canReadFinancials ? detail.currentContractValue : null}
         displayOriginalValue={
           canReadFinancials && detail.contract && hasStoredOpeningReduction(detail.contract)

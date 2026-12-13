@@ -336,6 +336,8 @@ export default async function JobPage({ params, searchParams }: JobPageProps) {
         />
       ) : (
         <ProjectHeaderMetrics
+          projectId={jobId}
+          canReadPrivateWorks={Boolean(modules?.billing) && can(PERMISSIONS.PRIVATE_WORKS_READ)}
           currentContractValue={canReadFinancials ? detail.currentContractValue : null}
         />
       )}

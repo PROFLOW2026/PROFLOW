@@ -23,7 +23,14 @@
     "approvedChanges": "תוספות מאושרות",
     "total": "סה״כ חוזים כולל תוספות",
     "remaining": "יתרת חוזים שטרם חויבה",
-    "remainingHint": "סכום חוזים כולל תוספות מאושרות פחות חיובים שהופקו"
+    "remainingHint": "סכום חוזים כולל תוספות מאושרות פחות חיובים שהופקו",
+    "privateWorks": "עבודות פרטיות",
+    "projectValue": "שווי כולל של הפרויקטים",
+    "privateUnbilled": "עבודות פרטיות שטרם חויבו",
+    "totalUnbilled": "יתרה כוללת שטרם חויבה",
+    "privateBilled": "עבודות פרטיות שחויבו",
+    "privateCollected": "עבודות פרטיות שנגבו",
+    "privateOpen": "עבודות פרטיות שטרם נגבו"
   },
   "kpiLabels": {
     "currentProfit": "מרווח חוזי בפרויקטים",

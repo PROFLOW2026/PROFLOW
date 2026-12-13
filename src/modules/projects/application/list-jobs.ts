@@ -8,6 +8,7 @@ import { fromNumericString, subtractMoney, zeroMoney } from '@/shared/money';
 import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import type { JobBillingPaymentStatus, JobListItem } from '../domain/types';
+import { privateAgreedNetByProjectForViewer } from '@/modules/private-works/application/agreed-for-viewer';
 import { listProjects } from '../data/projects.repository';
 import { listJobsSchema } from '../validation/schemas';
 import { resolveAccessibleProjectIds } from './project-access';
@@ -228,6 +229,8 @@ export async function listJobsForOrg(
       .map((row) => [row.projectId, row.paid]),
   );
 
+  const agreedByProject = await privateAgreedNetByProjectForViewer(context);
+
   return rows.map((row) => {
     const currency =
       row.contractCurrency ?? row.currency ?? context.organization.baseCurrency;
@@ -270,6 +273,7 @@ export async function listJobsForOrg(
 
     return {
       ...row,
+      privateAgreedNet: agreedByProject?.get(row.id) ?? null,
       actualCostAmount,
       profitAmount,
       profitDefined,

@@ -325,7 +325,9 @@
     "privateCollected": "התקבל מלקוחות פרטיים",
     "totalBilled": "חיובים כוללים",
     "totalCollected": "גבייה כוללת",
-    "totalOpen": "יתרת חוב כוללת"
+    "totalOpen": "יתרת חוב כוללת",
+    "unbilled": "עבודות פרטיות שטרם חויבו",
+    "totalUnbilled": "יתרה כוללת שטרם חויבה"
   },
   "ownerStory": {
     "title": "תמונת הפרויקט",
@@ -630,6 +632,10 @@
     "kpis": {
       "currentContract": "שווי חוזים נוכחי",
       "currentContractHint": "סכום CCV של הפרויקטים לאחר שינויים מאושרים. בסיס חוזי, לא מזומן.",
+      "privateWorks": "עבודות פרטיות",
+      "privateWorksHint": "שווי מוסכם לפני מע״מ. אינו תקבול ואינו משנה את החוזה מול המזמין.",
+      "projectValue": "שווי כולל של הפרויקטים",
+      "projectValueHint": "חוזים כולל תוספות ועבודות פרטיות, לפני מע״מ.",
       "contractualCurrentProfit": "רווחיות חוזית נוכחית",
       "contractualCurrentProfitHint": "CCV פחות עלות פרויקט מוכרת עד היום.",
       "forecastProfit": "רווח צפוי",

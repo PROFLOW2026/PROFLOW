@@ -257,6 +257,12 @@ export async function buildBusinessProfitabilityPrintPayload(
 
   const commercial = [
     kpiRow(t('kpis.currentContract'), moneyCell(data.currentContractValue.value, locale), t('kpis.currentContractHint')),
+    ...(data.privateWorks
+      ? [kpiRow(t('kpis.privateWorks'), moneyCell(data.privateWorks.value, locale), t('kpis.privateWorksHint'))]
+      : []),
+    ...(data.projectValue
+      ? [kpiRow(t('kpis.projectValue'), moneyCell(data.projectValue.value, locale), t('kpis.projectValueHint'))]
+      : []),
     kpiRow(
       t('kpis.contractualCurrentProfit'),
       moneyCell(data.contractualCurrentProfit.value, locale),

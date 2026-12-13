@@ -27,6 +27,8 @@
       "client": "לקוח",
       "status": "סטטוס",
       "contractValue": "סכום חוזה",
+      "privateWorks": "עבודות פרטיות",
+      "projectValue": "שווי כולל",
       "noClient": "-"
     }
   },
@@ -209,6 +211,8 @@
     },
     "header": {
       "currentContractValue": "סכום החוזה הנוכחי",
+      "privateWorks": "עבודות פרטיות",
+      "projectValue": "שווי כולל",
       "displayOriginalValue": "לפי החוזה המקורי",
       "managedOpeningValue": "מה שמנהלים מכאן"
     },
@@ -216,6 +220,13 @@
       "title": "תמונת מצב",
       "commercial": "מסחרי",
       "currentContractValue": "שווי חוזה נוכחי",
+      "privateWorks": "עבודות פרטיות",
+      "projectValue": "שווי כולל",
+      "privateUnbilled": "עבודות פרטיות שטרם חויבו",
+      "totalUnbilled": "יתרה כוללת שטרם חויבה",
+      "privateBilled": "עבודות פרטיות שחויבו",
+      "privateCollected": "עבודות פרטיות שנגבו",
+      "privateOpen": "עבודות פרטיות שטרם נגבו",
       "approvedAdditions": "שינויים שאושרו (תוספות)",
       "approvedReductions": "שינויים שאושרו (הפחתות)",
       "pendingChanges": "שינויים ממתינים",

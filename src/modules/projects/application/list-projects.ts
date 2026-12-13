@@ -3,6 +3,7 @@ import { PERMISSIONS } from '@/shared/permissions/catalog';
 import type { OrgContext } from '@/shared/auth/context';
 import { ValidationError } from '@/shared/errors';
 import type { ProjectListFilters, ProjectListItem } from '../domain/types';
+import { privateAgreedNetByProjectForViewer } from '@/modules/private-works/application/agreed-for-viewer';
 import { countProjects, listProjects } from '../data/projects.repository';
 import { listProjectsSchema } from '../validation/schemas';
 import { resolveAccessibleProjectIds } from './project-access';
@@ -26,7 +27,15 @@ export async function listProjectsForOrg(
   assertPermission(context, PERMISSIONS.PROJECTS_READ);
 
   const { filters, restrictToProjectIds } = await resolveProjectListFilters(context, rawFilters);
-  return listProjects(context.db, context.organizationId, filters, { restrictToProjectIds });
+  const [rows, agreed] = await Promise.all([
+    listProjects(context.db, context.organizationId, filters, { restrictToProjectIds }),
+    privateAgreedNetByProjectForViewer(context),
+  ]);
+  if (!agreed) return rows;
+  return rows.map((row) => ({
+    ...row,
+    privateAgreedNet: agreed.get(row.id) ?? null,
+  }));
 }
 
 export async function countProjectsForOrg(

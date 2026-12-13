@@ -82,6 +82,22 @@ export async function BusinessProfitabilityView({
             unavailable={!data.canReadCommercial}
             unavailableLabel={t('unavailable')}
           />
+          {data.privateWorks ? (
+            <KpiCard
+              title={t('kpis.privateWorks')}
+              hint={t('kpis.privateWorksHint')}
+              kpi={data.privateWorks}
+              unavailableLabel={t('unavailable')}
+            />
+          ) : null}
+          {data.projectValue ? (
+            <KpiCard
+              title={t('kpis.projectValue')}
+              hint={t('kpis.projectValueHint')}
+              kpi={data.projectValue}
+              unavailableLabel={t('unavailable')}
+            />
+          ) : null}
           <KpiCard
             title={t('kpis.contractualCurrentProfit')}
             hint={t('kpis.contractualCurrentProfitHint')}

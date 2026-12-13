@@ -28,6 +28,8 @@
       "date": "Date",
       "status": "Status",
       "price": "Price",
+      "privateWorks": "Private works",
+      "projectValue": "Total value",
       "actualCost": "Actual cost net",
       "profit": "Profit net",
       "billing": "Billing / payment",

@@ -23,7 +23,14 @@
     "approvedChanges": "إضافات معتمدة",
     "total": "إجمالي العقود شامل الإضافات",
     "remaining": "متبقي للفوترة",
-    "remainingHint": "إجمالي العقود شامل الإضافات المعتمدة ناقص الفوترة الصافية"
+    "remainingHint": "إجمالي العقود شامل الإضافات المعتمدة ناقص الفوترة الصافية",
+    "privateWorks": "الأعمال الخاصة",
+    "projectValue": "القيمة الإجمالية للمشاريع",
+    "privateUnbilled": "أعمال خاصة لم تُفوتر",
+    "totalUnbilled": "إجمالي لم يُفوتر",
+    "privateBilled": "أعمال خاصة مفوترة",
+    "privateCollected": "أعمال خاصة محصّلة",
+    "privateOpen": "أعمال خاصة لم تُحصّل"
   },
   "kpiLabels": {
     "currentProfit": "ربح حالي",

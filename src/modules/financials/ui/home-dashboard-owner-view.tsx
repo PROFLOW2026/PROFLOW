@@ -13,7 +13,8 @@ import { pressableCardLinkClassName, textNavLinkClassName } from '@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 import { cn } from '@/shared/ui/cn';
-import { formatMoney, formatMoneyString, compareMoney, type MoneyValue } from '@/shared/money';
+import { formatMoney, formatMoneyString, compareMoney, isZeroMoney, type MoneyValue } from '@/shared/money';
+import { addPrivateComponent } from '../domain/dashboard-contract-summary';
 import { DesignFinanceSwitch } from '@/shared/theme/design/templates/design-finance-switch';
 import { listDashboardAttentionItems } from '../domain/dashboard-attention-routes';
 import { lifetimeCashDifference } from '../domain/lifetime-cash-difference';
@@ -42,6 +43,7 @@ import { mapDashboardMissingDataToView } from './map-dashboard-missing-data-view
 import { DashboardQuickAccessSection } from './dashboard-quick-access-section';
 import { DashboardAttentionCards } from './dashboard-attention-cards';
 import { DashboardContractSummaryRow } from './dashboard-contract-summary-row';
+import { PrivateValueNote } from './private-value-note';
 import { DashboardRecentProjectsSection } from './dashboard-recent-projects-section';
 import { DashboardKpiDetailTrigger } from './dashboard-kpi-detail-trigger';
 import { HomeDashboardCashForecast } from './home-dashboard-cash-forecast';
@@ -179,6 +181,9 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
           actualCostMoney ?? null,
           t('ownerHeadline.actualProfit'),
           detailCopy,
+          data.privateWorks
+            ? { label: t('contractSummary.privateWorks'), money: data.privateWorks.agreedNet }
+            : null,
         )
       : undefined;
   const apDetail = data.apOutstanding
@@ -214,11 +219,17 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
     data.businessCashPosition?.actualPaidNet ?? data.businessCashPosition?.actualPaid ?? null;
   const paidGross =
     data.businessCashPosition?.actualPaid ?? data.businessCashPosition?.actualPaidNet ?? null;
+  const receivedNet = data.billing?.netPaid
+    ? addPrivateComponent(data.billing.netPaid, data.privateWorks?.collectedNet)
+    : null;
+  const receivableNet = data.billing?.netOutstanding
+    ? addPrivateComponent(data.billing.netOutstanding, data.privateWorks?.openNet)
+    : null;
   const cashDifference =
-    data.billing?.netPaid && paidNet && paidGross
+    receivedNet && paidNet && paidGross
       ? lifetimeCashDifference({
-          receivedNet: data.billing.netPaid,
-          receivedGross: data.billing.paid,
+          receivedNet,
+          receivedGross: data.billing?.paid ?? receivedNet,
           paidNet,
           paidGross,
         })
@@ -248,9 +259,19 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
         contractLabel: data.totalContractValue ? t('ownerHeadline.workValue') : null,
         collectedLabel: data.billing?.netPaid ? t('ownerHeadline.cashReceived') : null,
         receivableLabel: data.billing?.netOutstanding ? t('ownerHeadline.customerReceivable') : null,
-        collected: data.billing?.netPaid ? formatMoney(data.billing.netPaid, locale) : null,
-        receivable: data.billing?.netOutstanding ? formatMoney(data.billing.netOutstanding, locale) : null,
+        collected: receivedNet ? formatMoney(receivedNet, locale) : null,
+        receivable: receivableNet ? formatMoney(receivableNet, locale) : null,
         contract: data.totalContractValue ? formatMoney(data.totalContractValue, locale) : null,
+        privateWorksLabel: data.privateWorks ? t('contractSummary.privateWorks') : null,
+        privateWorks: data.privateWorks ? formatMoney(data.privateWorks.agreedNet, locale) : null,
+        projectValueLabel: data.privateWorks ? t('contractSummary.projectValue') : null,
+        projectValue: data.privateWorks ? formatMoney(data.privateWorks.projectValueNet, locale) : null,
+        privateUnbilledLabel: data.privateWorks ? t('contractSummary.privateUnbilled') : null,
+        privateUnbilled: data.privateWorks ? formatMoney(data.privateWorks.unbilledNet, locale) : null,
+        totalUnbilledLabel: data.privateWorks?.totalUnbilledNet ? t('contractSummary.totalUnbilled') : null,
+        totalUnbilled: data.privateWorks?.totalUnbilledNet
+          ? formatMoney(data.privateWorks.totalUnbilledNet, locale)
+          : null,
         marginVat:
           data.organizationSummary?.grossCostsThisMonth
             ? formatMoney(data.organizationSummary.grossCostsThisMonth, locale)
@@ -317,13 +338,19 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
             <div data-pf-dashboard-metric="collections-lifetime">
               <KpiTile
                 title={t('ownerHeadline.cashReceived')}
-                money={data.billing.netPaid}
-                grossMoney={grossWhenVatExists(data.billing.netPaid, data.billing.paid)}
+                money={receivedNet ?? data.billing.netPaid}
+                grossMoney={
+                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
+                    ? undefined
+                    : grossWhenVatExists(data.billing.netPaid, data.billing.paid)
+                }
                 grossLabel={tFinancial('kpis.includingVat')}
                 hint={t('ownerHeadline.cashReceivedHint')}
                 detail={buildBillingPaidDetail(
-                  data.billing.netPaid,
-                  data.billing.paid,
+                  receivedNet ?? data.billing.netPaid,
+                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
+                    ? (receivedNet ?? data.billing.netPaid)
+                    : data.billing.paid,
                   t('ownerHeadline.cashReceived'),
                   detailCopy,
                 )}
@@ -365,8 +392,10 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
                 hint={t('ownerHeadline.cashDifferenceHint')}
                 colorizeResult
                 detail={buildCashDifferenceDetail(
-                  data.billing!.netPaid,
-                  data.billing!.paid,
+                  receivedNet ?? data.billing!.netPaid,
+                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
+                    ? (receivedNet ?? data.billing!.netPaid)
+                    : data.billing!.paid,
                   paidNet,
                   paidGross,
                   t('ownerHeadline.cashDifference'),
@@ -383,6 +412,7 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
         <DashboardContractSummaryRow
           summary={data.contractSummary}
           netInvoiced={data.contractNetInvoiced}
+          privateWorks={data.privateWorks}
         />
       ) : null}
 
@@ -517,14 +547,20 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
             <div data-pf-dashboard-metric="customer-receivable">
               <KpiTile
                 title={t('ownerHeadline.customerReceivable')}
-                money={data.billing.netOutstanding}
-                grossMoney={grossWhenVatExists(data.billing.netOutstanding, data.billing.outstanding)}
+                money={receivableNet ?? data.billing.netOutstanding}
+                grossMoney={
+                  data.privateWorks && !isZeroMoney(data.privateWorks.openNet)
+                    ? undefined
+                    : grossWhenVatExists(data.billing.netOutstanding, data.billing.outstanding)
+                }
                 grossLabel={tFinancial('kpis.includingVat')}
                 hint={t('ownerHeadline.customerReceivableHint')}
                 detail={buildCustomerReceivableDetail(
                   data.billing.openBills,
-                  data.billing.netOutstanding,
-                  data.billing.outstanding,
+                  receivableNet ?? data.billing.netOutstanding,
+                  data.privateWorks && !isZeroMoney(data.privateWorks.openNet)
+                    ? (receivableNet ?? data.billing.netOutstanding)
+                    : data.billing.outstanding,
                   t('ownerHeadline.customerReceivable'),
                   detailCopy,
                   locale,
@@ -651,6 +687,12 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
                         <TableCell className="hidden md:table-cell">{row.clientName ?? '—'}</TableCell>
                         <TableCell numeric>
                           {row.currentContract ? <MoneyText value={row.currentContract} /> : '—'}
+                          <PrivateValueNote
+                            contract={row.currentContract}
+                            agreed={row.privateAgreedNet}
+                            privateLabel={t('contractSummary.privateWorks')}
+                            totalLabel={t('contractSummary.projectValue')}
+                          />
                         </TableCell>
                         <TableCell numeric>
                           {row.actualCost ? <MoneyText value={row.actualCost} /> : '—'}
@@ -707,6 +749,12 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
                   <dt className="text-[var(--pf-text-muted)]">{t('ownerHeadline.colValue')}</dt>
                   <dd className="text-end">
                     {row.currentContract ? <MoneyText value={row.currentContract} /> : '—'}
+                    <PrivateValueNote
+                      contract={row.currentContract}
+                      agreed={row.privateAgreedNet}
+                      privateLabel={t('contractSummary.privateWorks')}
+                      totalLabel={t('contractSummary.projectValue')}
+                    />
                   </dd>
                   <dt className="text-[var(--pf-text-muted)]">{t('ownerHeadline.colActual')}</dt>
                   <dd className="text-end">

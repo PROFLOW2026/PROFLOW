@@ -28,6 +28,8 @@
       "date": "תאריך",
       "status": "סטטוס",
       "price": "מחיר",
+      "privateWorks": "עבודות פרטיות",
+      "projectValue": "שווי כולל",
       "actualCost": "עלות מוכרת נטו",
       "profit": "יתרת חוזה נטו",
       "billing": "חיוב / תשלום",

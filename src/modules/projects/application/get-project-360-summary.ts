@@ -3,6 +3,7 @@ import { projects, tasks } from '@drizzle/schema';
 import { captureCurrentMarginSnapshot } from '@/modules/financials/application/capture-margin-snapshot';
 import type { MarginTrendPoint } from '@/modules/financials/domain/margin-trend';
 import { computeUnbilledBacklog } from '@/modules/financials/domain/management-analytics';
+import { addMoney } from '@/shared/money';
 import { resolveForecastCostBasis } from '@/modules/financials/domain/resolve-forecast-cost-basis';
 import type { ProjectFinancials } from '@/modules/financials/domain/types';
 import { loadProjectProgressView } from './project-progress-mode';
@@ -52,10 +53,21 @@ export interface Project360Profit {
   readonly marginPercent: string | null;
 }
 
+export interface Project360PrivateWorks {
+  readonly agreedNet: MoneyValue;
+  readonly internalValueNet: MoneyValue | null;
+  readonly unbilledNet: MoneyValue;
+  readonly totalUnbilledNet: MoneyValue | null;
+  readonly billedNet: MoneyValue;
+  readonly collectedNet: MoneyValue;
+  readonly openNet: MoneyValue;
+}
+
 export interface Project360Money {
   readonly priceNotSet: boolean;
   readonly commercial: Project360Commercial | null;
   readonly billing: Project360Billing | null;
+  readonly privateWorks: Project360PrivateWorks | null;
   readonly cost: Project360Cost;
   readonly profit: Project360Profit | null;
 }
@@ -176,6 +188,15 @@ function assembleMoney(financials: ProjectFinancials): Project360Money {
       : financials.cost.actualCostToDate;
   const commercial = financials.commercial;
   const billingAvailable = financials.kpiAvailability?.billing !== 'unavailable';
+  const remainingToBill =
+    commercial && billingAvailable
+      ? computeUnbilledBacklog(
+          commercial.currentContractValue,
+          financials.billing.netInvoiced,
+          financials.billing.invoiced,
+        )
+      : null;
+  const privateSlice = financials.privateWorks ?? null;
 
   return {
     priceNotSet: financials.priceNotSet === true,
@@ -190,15 +211,23 @@ function assembleMoney(financials: ProjectFinancials): Project360Money {
     billing: billingAvailable
       ? {
           billed: financials.billing.netInvoiced,
-          remainingToBill: commercial
-            ? computeUnbilledBacklog(
-                commercial.currentContractValue,
-                financials.billing.netInvoiced,
-                financials.billing.invoiced,
-              )
-            : null,
+          remainingToBill,
           collected: financials.billing.netPaid,
           outstanding: financials.billing.netOutstanding,
+        }
+      : null,
+    privateWorks: privateSlice
+      ? {
+          agreedNet: privateSlice.agreedNet,
+          internalValueNet: privateSlice.internalValueNet,
+          unbilledNet: privateSlice.unbilledNet,
+          totalUnbilledNet:
+            remainingToBill && remainingToBill.currency === privateSlice.unbilledNet.currency
+              ? addMoney(remainingToBill, privateSlice.unbilledNet)
+              : null,
+          billedNet: privateSlice.netInvoiced,
+          collectedNet: privateSlice.netPaid,
+          openNet: privateSlice.netOutstanding,
         }
       : null,
     cost: {

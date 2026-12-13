@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { MoneyText } from '@/components/patterns/money-text';
 import { withOrgContext } from '@/shared/auth/session';
 import { businessDate, formatBusinessDate, isBusinessDate } from '@/shared/dates';
-import type { MoneyValue } from '@/shared/money';
+import { isZeroMoney, type MoneyValue } from '@/shared/money';
 import { formatPercentDisplay } from '@/shared/number/display';
 import { NotFoundError } from '@/shared/errors';
 import { MarginTrendList } from '@/modules/budgets/ui/margin-trend-list';
@@ -65,6 +65,12 @@ export async function Project360Summary({ projectId }: { projectId: string }) {
             value={money.commercial.pendingChanges}
             hint={t('pendingNotInContract')}
           />
+          {money.privateWorks ? (
+            <MoneyMetric label={t('privateWorks')} value={money.privateWorks.agreedNet} />
+          ) : null}
+          {money.privateWorks?.internalValueNet ? (
+            <MoneyMetric label={t('projectValue')} value={money.privateWorks.internalValueNet} />
+          ) : null}
         </Group>
       ) : null}
 
@@ -78,6 +84,21 @@ export async function Project360Summary({ projectId }: { projectId: string }) {
           />
           <MoneyMetric label={t('collected')} value={money.billing.collected} />
           <MoneyMetric label={t('outstanding')} value={money.billing.outstanding} />
+          {money.privateWorks ? (
+            <MoneyMetric label={t('privateUnbilled')} value={money.privateWorks.unbilledNet} />
+          ) : null}
+          {money.privateWorks?.totalUnbilledNet ? (
+            <MoneyMetric label={t('totalUnbilled')} value={money.privateWorks.totalUnbilledNet} />
+          ) : null}
+          {money.privateWorks && !isZeroMoney(money.privateWorks.billedNet) ? (
+            <MoneyMetric label={t('privateBilled')} value={money.privateWorks.billedNet} />
+          ) : null}
+          {money.privateWorks && !isZeroMoney(money.privateWorks.collectedNet) ? (
+            <MoneyMetric label={t('privateCollected')} value={money.privateWorks.collectedNet} />
+          ) : null}
+          {money.privateWorks && !isZeroMoney(money.privateWorks.openNet) ? (
+            <MoneyMetric label={t('privateOpen')} value={money.privateWorks.openNet} />
+          ) : null}
         </Group>
       ) : null}
 

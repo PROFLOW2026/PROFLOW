@@ -1,6 +1,10 @@
 import { getTranslations } from 'next-intl/server';
 import type { MoneyValue } from '@/shared/money';
-import type { OrgContractSummary } from '../domain/dashboard-contract-summary';
+import type {
+  OrgContractSummary,
+  OrgPrivateWorksSummary,
+} from '../domain/dashboard-contract-summary';
+import { PrivateWorksSummaryLines } from './private-value-note';
 import {
   buildContractApprovedDetail,
   buildContractOriginalDetail,
@@ -16,9 +20,11 @@ import { DashboardKpiCard } from './dashboard-kpi-card';
 export async function DashboardContractSummaryRow({
   summary,
   netInvoiced,
+  privateWorks = null,
 }: {
   summary: OrgContractSummary;
   netInvoiced?: MoneyValue | null;
+  privateWorks?: OrgPrivateWorksSummary | null;
 }) {
   const t = await getTranslations('dashboard');
   const detailCopy = mapDashboardKpiDetailCopy(t);
@@ -64,6 +70,20 @@ export async function DashboardContractSummaryRow({
           detailCopy={triggerCopy}
         />
       </div>
+      {privateWorks ? (
+        <PrivateWorksSummaryLines
+          summary={privateWorks}
+          labels={{
+            privateWorks: t('contractSummary.privateWorks'),
+            projectValue: t('contractSummary.projectValue'),
+            privateUnbilled: t('contractSummary.privateUnbilled'),
+            totalUnbilled: t('contractSummary.totalUnbilled'),
+            privateBilled: t('contractSummary.privateBilled'),
+            privateCollected: t('contractSummary.privateCollected'),
+            privateOpen: t('contractSummary.privateOpen'),
+          }}
+        />
+      ) : null}
     </section>
   );
 }

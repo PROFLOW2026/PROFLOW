@@ -325,7 +325,9 @@
     "privateCollected": "Collected from private customers",
     "totalBilled": "Total billed",
     "totalCollected": "Total collected",
-    "totalOpen": "Total open balance"
+    "totalOpen": "Total open balance",
+    "unbilled": "Private works not yet billed",
+    "totalUnbilled": "Total not yet billed"
   },
   "ownerStory": {
     "title": "Project snapshot",
@@ -630,6 +632,10 @@
     "kpis": {
       "currentContract": "Current contract value",
       "currentContractHint": "Sum of project CCV after approved changes — contractual basis, not cash.",
+      "privateWorks": "Private works",
+      "privateWorksHint": "Agreed value before VAT. Not a receipt, and it does not change the original client contract.",
+      "projectValue": "Total project value",
+      "projectValueHint": "Contracts including additions, plus private works, before VAT.",
       "contractualCurrentProfit": "Contractual current profit",
       "contractualCurrentProfitHint": "CCV minus recognized project cost to date.",
       "forecastProfit": "Forecast profit",

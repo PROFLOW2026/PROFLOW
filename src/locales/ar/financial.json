@@ -325,7 +325,9 @@
     "privateCollected": "مقبوض من عملاء خاصين",
     "totalBilled": "إجمالي المفوتر",
     "totalCollected": "إجمالي المقبوض",
-    "totalOpen": "إجمالي الرصيد المفتوح"
+    "totalOpen": "إجمالي الرصيد المفتوح",
+    "unbilled": "أعمال خاصة لم تُفوتر",
+    "totalUnbilled": "إجمالي لم يُفوتر"
   },
   "ownerStory": {
     "title": "لمحة عن المشروع",
@@ -630,6 +632,10 @@
     "kpis": {
       "currentContract": "قيمة العقود الحالية",
       "currentContractHint": "مجموع CCV للمشاريع بعد التغييرات المعتمدة. أساس تعاقدي وليس نقداً.",
+      "privateWorks": "الأعمال الخاصة",
+      "privateWorksHint": "قيمة متفق عليها قبل الضريبة. ليست قبضاً ولا تغيّر عقد صاحب المشروع.",
+      "projectValue": "القيمة الإجمالية للمشاريع",
+      "projectValueHint": "العقود مع الإضافات والأعمال الخاصة، قبل الضريبة.",
       "contractualCurrentProfit": "الربح التعاقدي الحالي",
       "contractualCurrentProfitHint": "CCV ناقص تكلفة المشروع المعترف بها حتى اليوم.",
       "forecastProfit": "الربح المتوقع",

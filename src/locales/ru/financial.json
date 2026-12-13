@@ -325,7 +325,9 @@
     "privateCollected": "Получено от частных заказчиков",
     "totalBilled": "Выставлено всего",
     "totalCollected": "Получено всего",
-    "totalOpen": "Общий остаток долга"
+    "totalOpen": "Общий остаток долга",
+    "unbilled": "Частные работы без счетов",
+    "totalUnbilled": "Итого без счетов"
   },
   "ownerStory": {
     "title": "Сводка проекта",
@@ -630,6 +632,10 @@
     "kpis": {
       "currentContract": "Текущая стоимость контрактов",
       "currentContractHint": "Сумма CCV проектов после утверждённых изменений. Договорная база, не деньги.",
+      "privateWorks": "Частные работы",
+      "privateWorksHint": "Согласованная сумма до НДС. Это не поступление и не меняет договор с заказчиком.",
+      "projectValue": "Общая стоимость проектов",
+      "projectValueHint": "Договоры с дополнениями и частные работы, до НДС.",
       "contractualCurrentProfit": "Текущая договорная прибыль",
       "contractualCurrentProfitHint": "CCV минус признанная стоимость проекта на дату.",
       "forecastProfit": "Прогноз прибыли",

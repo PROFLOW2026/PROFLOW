@@ -1,6 +1,7 @@
 import { resolveForecastCostBasis } from '@/modules/financials/domain/resolve-forecast-cost-basis';
 import type { ProjectFinancials } from '@/modules/financials/domain/types';
 import { DEFAULT_PROJECT_PROFITABILITY_MODE } from '@/modules/tenancy/domain/project-profitability-mode';
+import { isZeroMoney } from '@/shared/money';
 import { formatMoney, formatPercent } from '@/shared/money/format';
 import type { ReportsCopy } from './copy';
 import type { ReportOmitted, ReportSection } from './types';
@@ -47,6 +48,29 @@ export function presentProjectFinancialSummary(
         { label: copy.fields.approvedAdditions, value: formatMoney(c.approvedAdditions, locale), nature: 'commercial' },
         { label: copy.fields.approvedReductions, value: formatMoney(c.approvedReductions, locale), nature: 'commercial' },
         { label: copy.fields.currentContract, value: formatMoney(c.currentContractValue, locale), nature: 'commercial' },
+        ...(financials.privateWorks
+          ? [
+              {
+                label: copy.fields.privateWorks,
+                value: formatMoney(financials.privateWorks.agreedNet, locale),
+                nature: 'commercial' as const,
+              },
+              ...(financials.privateWorks.internalValueNet
+                ? [
+                    {
+                      label: copy.fields.projectValue,
+                      value: formatMoney(financials.privateWorks.internalValueNet, locale),
+                      nature: 'commercial' as const,
+                    },
+                  ]
+                : []),
+              {
+                label: copy.fields.privateUnbilled,
+                value: formatMoney(financials.privateWorks.unbilledNet, locale),
+                nature: 'commercial' as const,
+              },
+            ]
+          : []),
         {
           label: copy.fields.pendingChanges,
           value: formatMoney(c.pendingChanges, locale),
@@ -71,6 +95,34 @@ export function presentProjectFinancialSummary(
       },
       { label: copy.fields.paid, value: formatMoney(financials.billing.paid, locale), nature: 'cash' },
       { label: copy.fields.outstanding, value: formatMoney(financials.billing.outstanding, locale), nature: 'cash' },
+      ...(financials.privateWorks && !isZeroMoney(financials.privateWorks.netInvoiced)
+        ? [
+            {
+              label: copy.fields.privateBilled,
+              value: formatMoney(financials.privateWorks.netInvoiced, locale),
+              nature: 'cash' as const,
+            },
+            {
+              label: copy.fields.totalBilled,
+              value: formatMoney(financials.privateWorks.totalNetInvoiced, locale),
+              nature: 'cash' as const,
+            },
+          ]
+        : []),
+      ...(financials.privateWorks && !isZeroMoney(financials.privateWorks.netPaid)
+        ? [
+            {
+              label: copy.fields.privateCollected,
+              value: formatMoney(financials.privateWorks.netPaid, locale),
+              nature: 'cash' as const,
+            },
+            {
+              label: copy.fields.totalCollected,
+              value: formatMoney(financials.privateWorks.totalNetPaid, locale),
+              nature: 'cash' as const,
+            },
+          ]
+        : []),
     ],
   });
 

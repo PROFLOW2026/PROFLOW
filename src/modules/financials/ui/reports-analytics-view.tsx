@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ReceivablesAgingPanel } from '@/modules/billing/ui/receivables-aging-panel';
 import { Link } from '@/shared/i18n/navigation';
 import type { OrganizationReportsAnalytics } from '../application/get-organization-reports-analytics';
+import { summarizeOrgPrivateWorks } from '../domain/dashboard-contract-summary';
 import { formatPercentDisplay } from '@/shared/number/display';
 import type { ReportsSection } from '../domain/reports-section';
 import type { CountReportMetric, MoneyReportMetric, ReportMetricKind } from '../domain/report-metric';
@@ -20,6 +21,7 @@ import { CountReportMetricTile, MoneyReportMetricTile } from './report-metric-ti
 import { DataConfidenceBadge } from './data-confidence-badge';
 import { pressableCardLinkClassName, textNavLinkClassName } from '@/components/ui/pressable';
 import { cn } from '@/shared/ui/cn';
+import { PrivateValueNote, PrivateWorksSummaryLines } from './private-value-note';
 
 function natureKey(kind: ReportMetricKind | 'operational'): string {
   if (kind === 'commercial') return 'commercial';
@@ -36,8 +38,15 @@ export async function ReportsAnalyticsView({
   readonly focusSection?: ReportsSection | null;
 }) {
   const t = await getTranslations('dashboard.reports');
+  const tDashboard = await getTranslations('dashboard');
   const tFinancial = await getTranslations('financial');
   const tCommon = await getTranslations('common');
+  const privateWorks = summarizeOrgPrivateWorks({
+    currency: analytics.currency,
+    contractTotal: analytics.commercial?.current.value ?? null,
+    contractUnbilled: analytics.management.unbilledBacklog,
+    rows: analytics.rollup.eligibleRows,
+  });
   const { rollup, cashFlow } = analytics;
 
   const sectionAnchorClass = (id: ReportsSection) =>
@@ -161,6 +170,20 @@ export async function ReportsAnalyticsView({
               copy={moneyCopy(analytics.commercial.pending, tFinancial('pendingChanges'))}
             />
           </MainAppSummaryGrid>
+          {privateWorks ? (
+            <PrivateWorksSummaryLines
+              summary={privateWorks}
+              labels={{
+                privateWorks: tDashboard('contractSummary.privateWorks'),
+                projectValue: tDashboard('contractSummary.projectValue'),
+                privateUnbilled: tDashboard('contractSummary.privateUnbilled'),
+                totalUnbilled: tDashboard('contractSummary.totalUnbilled'),
+                privateBilled: tDashboard('contractSummary.privateBilled'),
+                privateCollected: tDashboard('contractSummary.privateCollected'),
+                privateOpen: tDashboard('contractSummary.privateOpen'),
+              }}
+            />
+          ) : null}
           </MainAppSection>
         </div>
       ) : null}
@@ -603,6 +626,12 @@ export async function ReportsAnalyticsView({
                     {rollup.canReadCommercial ? (
                       <TableCell>
                         {row.currentContract ? <MoneyText value={row.currentContract} /> : '-'}
+                        <PrivateValueNote
+                          contract={row.currentContract}
+                          agreed={row.privateAgreedNet}
+                          privateLabel={tDashboard('contractSummary.privateWorks')}
+                          totalLabel={tDashboard('contractSummary.projectValue')}
+                        />
                       </TableCell>
                     ) : null}
                     {rollup.canReadBilling ? (
@@ -656,6 +685,12 @@ export async function ReportsAnalyticsView({
                     </dt>
                     <dd className="min-w-0 max-w-full overflow-x-auto">
                       {row.currentContract ? <MoneyText value={row.currentContract} /> : '-'}
+                      <PrivateValueNote
+                        contract={row.currentContract}
+                        agreed={row.privateAgreedNet}
+                        privateLabel={tDashboard('contractSummary.privateWorks')}
+                        totalLabel={tDashboard('contractSummary.projectValue')}
+                      />
                     </dd>
                   </div>
                 ) : null}

@@ -27,6 +27,8 @@
       "client": "Client",
       "status": "Status",
       "contractValue": "Contract value",
+      "privateWorks": "Private works",
+      "projectValue": "Total value",
       "noClient": "-"
     }
   },
@@ -209,6 +211,8 @@
     },
     "header": {
       "currentContractValue": "Current contract value",
+      "privateWorks": "Private works",
+      "projectValue": "Total value",
       "displayOriginalValue": "Per original contract",
       "managedOpeningValue": "What you manage here"
     },
@@ -216,6 +220,13 @@
       "title": "Project summary",
       "commercial": "Commercial",
       "currentContractValue": "Current contract value",
+      "privateWorks": "Private works",
+      "projectValue": "Total value",
+      "privateUnbilled": "Private works not yet billed",
+      "totalUnbilled": "Total not yet billed",
+      "privateBilled": "Private works billed",
+      "privateCollected": "Private works collected",
+      "privateOpen": "Private works still to collect",
       "approvedAdditions": "Approved changes (additions)",
       "approvedReductions": "Approved changes (reductions)",
       "pendingChanges": "Pending changes",

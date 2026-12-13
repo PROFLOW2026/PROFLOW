@@ -1,6 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/shared/i18n/navigation';
 import { MoneyText } from '@/components/patterns/money-text';
+import { fromNumericString } from '@/shared/money';
+import { PrivateValueNote } from './private-value-note';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { textNavLinkClassName } from '@/components/ui/pressable';
@@ -70,6 +72,16 @@ export async function DashboardRecentProjectsSection({
                   />
                 </p>
               ) : null}
+              <PrivateValueNote
+                contract={
+                  project.currentContractValue && project.currency
+                    ? fromNumericString(project.currentContractValue, project.currency)
+                    : null
+                }
+                agreed={project.privateAgreedNet}
+                privateLabel={t('contractSummary.privateWorks')}
+                totalLabel={t('contractSummary.projectValue')}
+              />
             </CardContent>
           </Card>
         ))}
