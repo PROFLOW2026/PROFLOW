@@ -59,6 +59,7 @@ describe('job tab priority', () => {
         changes: true,
         boq: true,
         billing: true,
+        privateWorks: true,
         billingPlan: true,
         budgets: true,
         team: true,

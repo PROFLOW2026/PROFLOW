@@ -586,6 +586,12 @@
         "created": "יצירת שינוי מסחרי",
         "reversed": "ביטול הזמנת שינוי"
       },
+      "private_work": {
+        "recorded": "רישום עבודה פרטית",
+        "adjusted": "התאמת שווי עבודה פרטית",
+        "status_changed": "שינוי סטטוס עבודה פרטית",
+        "linked": "שיוך לעבודה פרטית"
+      },
       "billing_record": {
         "created": "יצירת חשבון",
         "updated": "עדכון חשבון",

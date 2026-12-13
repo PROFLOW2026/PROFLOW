@@ -33,6 +33,11 @@ describe('ci unit scope', () => {
     expect(decision.migration).toBe(false);
   });
 
+  it('leaves local isolated proofs out of the GitHub integration lane', () => {
+    const decision = classify('src/modules/private-works/application/service.ts');
+    expect(decision.integration).not.toContain('tests/integration/private-works');
+  });
+
   it('adds the billing suites when billing code changes', () => {
     const decision = classify('src/modules/billing/domain/invoice.ts');
     expect(decision.unit.mode).toBe('selected');

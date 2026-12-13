@@ -676,6 +676,12 @@
         "created": "Change order created",
         "reversed": "Change order reversed"
       },
+      "private_work": {
+        "recorded": "Private work recorded",
+        "adjusted": "Private work value adjusted",
+        "status_changed": "Private work status changed",
+        "linked": "Private work link recorded"
+      },
       "billing_record": {
         "created": "Billing record created",
         "updated": "Billing record updated",

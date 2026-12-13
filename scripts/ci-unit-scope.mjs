@@ -8,7 +8,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -145,6 +145,22 @@ export function selectUnitScope(changedPaths) {
   };
 }
 
+// Local proofs named *isolated* refuse every database except one owner container.
+// GitHub runners do not have that container, so they stay out of this lane.
+function hasCiIntegrationTests(dir) {
+  if (!existsSync(dir)) return false;
+  const pending = [dir];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) pending.push(full);
+      else if (entry.name.endsWith('.test.ts') && !entry.name.includes('isolated')) return true;
+    }
+  }
+  return false;
+}
+
 export function selectIntegrationPaths(changedPaths) {
   const files = changedPaths.map(normalizePath).filter(Boolean);
   const selected = new Set();
@@ -152,12 +168,12 @@ export function selectIntegrationPaths(changedPaths) {
     const moduleKey = moduleName(file);
     if (moduleKey) {
       const integrationDir = `tests/integration/${moduleKey}`;
-      if (existsSync(integrationDir)) selected.add(integrationDir);
+      if (hasCiIntegrationTests(integrationDir)) selected.add(integrationDir);
     }
     const direct = file.match(/^tests\/integration\/([^/]+)\//);
     if (direct && direct[1] !== 'migration') {
       const integrationDir = `tests/integration/${direct[1]}`;
-      if (existsSync(integrationDir)) selected.add(integrationDir);
+      if (hasCiIntegrationTests(integrationDir)) selected.add(integrationDir);
     }
   }
   return [...selected].sort();
