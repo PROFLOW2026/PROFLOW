@@ -108,7 +108,9 @@ export default defineConfig({
           name: 'integration',
           environment: 'node',
           include: ['tests/integration/**/*.test.ts'],
-          exclude: ['tests/integration/migration/**'],
+          // Private-works proofs refuse every database except one local container.
+          // They stay runnable via vitest.private-works-isolated.config.ts.
+          exclude: ['tests/integration/migration/**', 'tests/integration/private-works/**'],
           setupFiles: [...nodeTestSetup, pgliteLifecycle],
           testTimeout: 120_000,
           hookTimeout: 180_000,
