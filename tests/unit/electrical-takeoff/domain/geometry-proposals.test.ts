@@ -42,6 +42,26 @@ describe('buildGeometryProposals', () => {
     expect(proposals).toEqual([]);
   });
 
+  it('shows a conflict when the current legend disagrees with the one library meaning', () => {
+    const proposals = buildGeometryProposals(
+      [{
+        signature: 'block:LU24',
+        rawClass: 'LU24',
+        geometryHash: 'block:*geom:light',
+        classifiedBy: 'none',
+        typeKey: null,
+        reasons: ['geometry_same_conflict'],
+        geometryCandidates: [
+          { signature: 'block:1e', typeKey: 'light.point' },
+          { signature: 'legend', typeKey: 'light.pendant' },
+        ],
+      }],
+      library,
+    );
+    expect(proposals[0]?.kind).toBe('conflict');
+    expect(proposals[0]?.candidates.map((candidate) => candidate.typeKey).sort()).toEqual(['light.pendant', 'light.point']);
+  });
+
   it('does not treat a suggestion as an existing classification', () => {
     const [proposal] = buildGeometryProposals(
       [{ signature: 'block:LU24', rawClass: 'LU24', geometryHash: 'block:*geom:light', classifiedBy: 'none', typeKey: null }],

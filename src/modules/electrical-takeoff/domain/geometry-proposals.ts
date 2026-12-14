@@ -109,17 +109,30 @@ export function buildGeometryProposals(
     const legendConflict = members.some(
       (member) =>
         member.legendHoldReason === 'conflict' ||
-        (member.reasons ?? []).includes('library_legend_direct_conflict'),
+        (member.reasons ?? []).some((reason) =>
+          reason === 'library_legend_direct_conflict' ||
+          reason === 'geometry_same_conflict' ||
+          reason === 'geometry_similar_conflict',
+        ),
     );
     const same = byHash.get(geometryHash) ?? [];
     const sample = members[0];
     if (!sample) continue;
     if (same.length > 0) {
-      const candidates = uniqueCandidates(same.map((row) => ({
-        signature: row.signature,
-        typeKey: row.typeKey,
-        label: row.label?.trim() || null,
-      })));
+      const fromMembers = members.flatMap((member) => member.geometryCandidates ?? []).map((candidate) => ({
+        signature: candidate.signature,
+        typeKey: candidate.typeKey,
+        label: null,
+        ...(candidate.score != null ? { score: candidate.score } : {}),
+      }));
+      const candidates = uniqueCandidates([
+        ...same.map((row) => ({
+          signature: row.signature,
+          typeKey: row.typeKey,
+          label: row.label?.trim() || null,
+        })),
+        ...fromMembers,
+      ]);
       const types = new Set(candidates.map((candidate) => candidate.typeKey));
       proposals.push({
         signature,
