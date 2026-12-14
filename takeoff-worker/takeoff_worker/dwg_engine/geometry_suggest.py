@@ -62,6 +62,7 @@ def suggest_similar(
 def annotate_exact_hash_suggestions(
     detections: list[WorkerDetection],
     library: list[SymbolLibraryEntry],
+    legend_geometry: dict | None = None,
 ) -> None:
     rows: list[SymbolLibraryEntry] = []
     seen: set[str] = set()
@@ -89,9 +90,16 @@ def annotate_exact_hash_suggestions(
         if not same:
             continue
         types = {entry.typeKey for entry in same}
-        reason = "geometry_same_candidate" if len(types) == 1 else "geometry_same_conflict"
+        legend_hit = (legend_geometry or {}).get(digest)
+        legend_type = legend_hit[0] if isinstance(legend_hit, tuple) and legend_hit else None
+        contradicted = bool(legend_type) and legend_type not in types
+        reason = "geometry_same_candidate" if len(types) == 1 and not contradicted else "geometry_same_conflict"
         if reason not in detection.reasons:
             detection.reasons.append(reason)
         detection.geometryCandidates = [
             GeometryCandidate(signature=entry.signature, typeKey=entry.typeKey, score=1.0) for entry in same
         ]
+        if contradicted and legend_type:
+            detection.geometryCandidates.append(
+                GeometryCandidate(signature="legend", typeKey=legend_type, score=1.0)
+            )

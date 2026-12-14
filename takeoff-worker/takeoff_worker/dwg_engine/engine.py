@@ -609,17 +609,23 @@ class DwgEngine:
 
             linear = [WorkerLinear(**row) for row in collapse_linear_by_handle(linear_rows)]
             t_classify = time.perf_counter()
+            library_hash_types: dict[str, set[str]] = {}
+            for entry in library:
+                digest = (entry.geometryHash or "").strip()
+                if len(digest) >= 8 and entry.typeKey:
+                    library_hash_types.setdefault(digest, set()).add(entry.typeKey)
             det_seq, detections, block_counts = _emit_owned_detections(
                 placements,
                 file_id=file_id,
                 library_map=library_map,
                 legend_types=legend_types,
                 legend_geometry=legend_geometry,
+                library_hash_types=library_hash_types,
                 bank_sigs=bank_sigs,
                 block_counts=block_counts,
                 skip_library_signatures=legend_uncertain,
             )
-            annotate_exact_hash_suggestions(detections, library)
+            annotate_exact_hash_suggestions(detections, library, legend_geometry)
             stats["timing_classify_sec"] = round(time.perf_counter() - t_classify, 4)
             for sheet in sheets_out:
                 if any(d.sheetKey == sheet.sheetKey and "xref_missing" in d.reasons for d in detections):
@@ -818,9 +824,10 @@ def _emit_owned_detections(
     file_id: str,
     library_map: dict,
     legend_types: dict,
-    legend_geometry: dict | None = None,
     bank_sigs: set[str],
     block_counts: Counter,
+    legend_geometry: dict | None = None,
+    library_hash_types: dict[str, set[str]] | None = None,
     skip_library_signatures: set[str] | None = None,
 ) -> tuple[int, list[WorkerDetection], Counter]:
     groups: dict[tuple, list[dict]] = {}
@@ -861,6 +868,7 @@ def _emit_owned_detections(
             library_map=library_map,
             legend_types=legend_types,
             legend_geometry=legend_geometry,
+            library_hash_types=library_hash_types,
             skip_library_signatures=skip_library_signatures,
         )
         if decision.needs_review:

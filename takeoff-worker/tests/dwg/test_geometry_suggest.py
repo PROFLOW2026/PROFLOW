@@ -1,5 +1,5 @@
 from takeoff_worker.classify.library_match import planner_library_index, resolve_library_hit
-from takeoff_worker.dwg_engine.geometry_suggest import suggest_similar
+from takeoff_worker.dwg_engine.geometry_suggest import annotate_exact_hash_suggestions, suggest_similar
 from takeoff_worker.dwg_engine.legend_types import legend_geometry_type_map
 from takeoff_worker.models import SymbolLibraryEntry, WorkerDetection
 
@@ -60,3 +60,15 @@ def test_similar_score_alone_is_not_a_single_suggestion():
         ],
     )
     assert result is None or result[0] == "geometry_similar_conflict"
+
+
+def test_legend_disagreement_blocks_the_exact_hash_suggestion():
+    detection = _detection("block:LU24", "block:*geom:samehash")
+    annotate_exact_hash_suggestions(
+        [detection],
+        [_entry("block:1e", "light.point", "block:*geom:samehash")],
+        {"block:*geom:samehash": ("light.pendant", "low")},
+    )
+    assert detection.typeKey is None
+    assert "geometry_same_conflict" in detection.reasons
+    assert {item.typeKey for item in detection.geometryCandidates} == {"light.point", "light.pendant"}
