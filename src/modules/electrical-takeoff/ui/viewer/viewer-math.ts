@@ -145,6 +145,23 @@ export function symbolContextRect(mark: { x: number; y: number; w: number; h: nu
   return clampedSymbolWindow(mark, 4.2, 48, 260);
 }
 
+/** A group click shows the marks together, with enough plan around them to stay readable. */
+export function groupContextRect(
+  marks: readonly { x: number; y: number; w: number; h: number }[],
+): Rect {
+  const union = unionRects(
+    marks.map((mark) => ({
+      x: mark.x,
+      y: mark.y,
+      width: Math.max(mark.w, 12),
+      height: Math.max(mark.h, 12),
+    })),
+  );
+  if (!union) return { x: 0, y: 0, width: 640, height: 640 };
+  const span = Math.max(union.width, union.height, 640);
+  return { x: union.x, y: union.y, width: span, height: span };
+}
+
 export function fitSelection(
   view: Size,
   selection: Rect,

@@ -39,11 +39,13 @@ from .corpus_cache import ensure_dxf
 from .detections import collect_layout_symbols, collect_paper_space_inserts, dedupe, raw_to_worker
 from .doc_context import DocContext
 from .exploded import find_exploded_symbols
+from .geometry_suggest import annotate_exact_hash_suggestions
 from .legend import LEGEND_NAME_RX, collect_drawing_legend_rows, count_anchor_points, count_anchor_rows
 from .legend_types import (
     accepted_legend_rows,
     make_legend_row_id,
     socket_bank_signatures,
+    legend_geometry_type_map,
     type_map_from_legend_rows,
     uncertain_block_signatures,
 )
@@ -80,12 +82,28 @@ class DwgEngine:
         versions["libredwg"] = libredwg_engine_label(exe)
 
         library_map: dict[str, tuple[str, str]] = {}
+        alias_owner: dict[str, tuple[str, str]] = {}
+        alias_conflict: set[str] = set()
         for entry in library:
             if entry.signatureKind != "dwg-block" or not entry.signature:
                 continue
             pair = (entry.typeKey, (entry.geometryHash or "").strip())
             library_map[entry.signature] = pair
             library_map[entry.signature.lower()] = pair
+            for alias in entry.aliases or []:
+                key = alias.strip()
+                if not key:
+                    continue
+                previous = alias_owner.get(key.lower())
+                if previous is not None and previous != pair:
+                    alias_conflict.add(key.lower())
+                else:
+                    alias_owner[key.lower()] = pair
+        for key, pair in alias_owner.items():
+            if key in alias_conflict or key in library_map or key.lower() in library_map:
+                continue
+            library_map[key] = pair
+            library_map[key.lower()] = pair
 
         dxf_path = path
         cleanup_dxf = False
@@ -270,6 +288,7 @@ class DwgEngine:
                 )
             legend_rows = accepted_legend_rows(collected_rows, catalog)
             legend_types = type_map_from_legend_rows(legend_rows, catalog)
+            legend_geometry = legend_geometry_type_map(legend_rows, catalog)
             legend_uncertain = uncertain_block_signatures(legend_rows, catalog)
             warnings.append(
                 WorkerWarning(
@@ -595,10 +614,12 @@ class DwgEngine:
                 file_id=file_id,
                 library_map=library_map,
                 legend_types=legend_types,
+                legend_geometry=legend_geometry,
                 bank_sigs=bank_sigs,
                 block_counts=block_counts,
                 skip_library_signatures=legend_uncertain,
             )
+            annotate_exact_hash_suggestions(detections, library)
             stats["timing_classify_sec"] = round(time.perf_counter() - t_classify, 4)
             for sheet in sheets_out:
                 if any(d.sheetKey == sheet.sheetKey and "xref_missing" in d.reasons for d in detections):
@@ -797,6 +818,7 @@ def _emit_owned_detections(
     file_id: str,
     library_map: dict,
     legend_types: dict,
+    legend_geometry: dict | None = None,
     bank_sigs: set[str],
     block_counts: Counter,
     skip_library_signatures: set[str] | None = None,
@@ -838,6 +860,7 @@ def _emit_owned_detections(
             height_px=chosen["height_px"],
             library_map=library_map,
             legend_types=legend_types,
+            legend_geometry=legend_geometry,
             skip_library_signatures=skip_library_signatures,
         )
         if decision.needs_review:

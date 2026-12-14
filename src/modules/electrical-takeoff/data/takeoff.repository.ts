@@ -14,6 +14,7 @@ import {
   takeoffLegendEntries,
   takeoffLinear,
   takeoffPlannerSymbolLibrary,
+  takeoffPlannerSymbolLibraryAliases,
   takeoffPlannerSymbolLibraryHistory,
   takeoffBoqTemplates,
   takeoffRuleSets,
@@ -908,6 +909,69 @@ export async function setAnalysisRuleSetId(
     .update(takeoffAnalyses)
     .set({ ruleSetId, updatedAt: new Date() })
     .where(and(eq(takeoffAnalyses.organizationId, organizationId), eq(takeoffAnalyses.id, analysisId)));
+}
+
+export async function listActiveLibraryAliases(db: DbExecutor, organizationId: string, officeId: string) {
+  return db
+    .select({
+      libraryEntryId: takeoffPlannerSymbolLibraryAliases.libraryEntryId,
+      aliasKind: takeoffPlannerSymbolLibraryAliases.aliasKind,
+      aliasValue: takeoffPlannerSymbolLibraryAliases.aliasValue,
+    })
+    .from(takeoffPlannerSymbolLibraryAliases)
+    .where(
+      and(
+        eq(takeoffPlannerSymbolLibraryAliases.organizationId, organizationId),
+        eq(takeoffPlannerSymbolLibraryAliases.officeId, officeId),
+        eq(takeoffPlannerSymbolLibraryAliases.aliasKind, 'block_name'),
+        sql`${takeoffPlannerSymbolLibraryAliases.retiredAt} IS NULL`,
+      ),
+    );
+}
+
+export async function insertLibraryBlockAlias(
+  db: DbExecutor,
+  row: {
+    organizationId: string;
+    officeId: string;
+    libraryEntryId: string;
+    aliasValue: string;
+    userId: string;
+  },
+): Promise<'inserted' | 'exists' | 'conflict'> {
+  const existing = await db
+    .select({
+      libraryEntryId: takeoffPlannerSymbolLibraryAliases.libraryEntryId,
+    })
+    .from(takeoffPlannerSymbolLibraryAliases)
+    .where(
+      and(
+        eq(takeoffPlannerSymbolLibraryAliases.organizationId, row.organizationId),
+        eq(takeoffPlannerSymbolLibraryAliases.officeId, row.officeId),
+        eq(takeoffPlannerSymbolLibraryAliases.aliasKind, 'block_name'),
+        eq(takeoffPlannerSymbolLibraryAliases.aliasValue, row.aliasValue),
+        sql`${takeoffPlannerSymbolLibraryAliases.retiredAt} IS NULL`,
+      ),
+    );
+  if (existing.length > 0) {
+    return existing.every((item) => item.libraryEntryId === row.libraryEntryId) ? 'exists' : 'conflict';
+  }
+  await db.insert(takeoffPlannerSymbolLibraryAliases).values({
+    organizationId: row.organizationId,
+    officeId: row.officeId,
+    libraryEntryId: row.libraryEntryId,
+    aliasKind: 'block_name',
+    aliasValue: row.aliasValue,
+  });
+  await insertLibraryHistory(db, {
+    organizationId: row.organizationId,
+    officeId: row.officeId,
+    libraryEntryId: row.libraryEntryId,
+    action: 'alias',
+    payload: { aliasKind: 'block_name', aliasValue: row.aliasValue },
+    createdByUserId: row.userId,
+  });
+  return 'inserted';
 }
 
 export async function listLibrary(db: DbExecutor, organizationId: string, plannerKey: string) {

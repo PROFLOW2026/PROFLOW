@@ -579,6 +579,7 @@ def raw_to_worker(
     height_px: int,
     library_map: dict[str, tuple[str, str]],
     legend_types: dict[str, tuple[str, str]] | None = None,
+    legend_geometry: dict[str, tuple[str, str]] | None = None,
     skip_library_signatures: set[str] | None = None,
 ) -> dict:
     """typeKey comes from a library signature or from a legend row on this drawing.
@@ -612,6 +613,9 @@ def raw_to_worker(
             conf = "high" if not raw.reasons else "low"
         else:
             hit = _lookup_type(legend_types, signature)
+            if hit is None and not library_blocked:
+                current_hash = (raw.geometry_hash or "").strip()
+                hit = (legend_geometry or {}).get(current_hash) if len(current_hash) >= 8 else None
             if hit:
                 type_key, leg_conf = hit
                 classified = "legend_text"

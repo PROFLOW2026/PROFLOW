@@ -17,6 +17,7 @@ export interface StoredSymbolLibraryRow {
   readonly verificationStatus?: string | null;
   readonly retiredAt?: Date | null;
   readonly geometryHash?: string | null;
+  readonly aliases?: readonly string[];
 }
 
 /**
@@ -54,6 +55,7 @@ export function symbolLibraryForWorker(
       typeKey,
       ...(row.label?.trim() ? { label: row.label.trim() } : {}),
       createdAtIso: row.createdAt.toISOString(),
+      ...(row.aliases && row.aliases.length > 0 ? { aliases: [...row.aliases] } : {}),
     });
   }
   return out;

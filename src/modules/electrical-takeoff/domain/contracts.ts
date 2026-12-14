@@ -75,6 +75,14 @@ export const reviewReasonSchema = z.enum([
   'install_unknown',
   /** Model-space symbol that no issued layout viewport contains. Counted, not assigned as a floor. */
   'not_on_issued_sheet',
+  /** Same geometry hash as one library meaning. A suggestion only; it does not set the type. */
+  'geometry_same_candidate',
+  /** Same geometry hash as two or more professional meanings. No type is chosen. */
+  'geometry_same_conflict',
+  /** Similar geometry with one remaining library meaning. A suggestion only. */
+  'geometry_similar_candidate',
+  /** Similar geometry still matches more than one professional meaning. */
+  'geometry_similar_conflict',
 ]);
 export type TakeoffReviewReason = z.infer<typeof reviewReasonSchema>;
 
@@ -191,6 +199,8 @@ export const symbolLibraryEntrySchema = z.object({
   verificationStatus: z.enum(['unverified', 'proposed', 'verified']).optional(),
   /** Office library version after assign/verify; omitted on worker payloads. */
   version: z.number().int().positive().optional(),
+  /** Verified block-name aliases of this entry. A hit still requires the entry geometry hash. */
+  aliases: z.array(z.string().min(1)).optional(),
 });
 export type SymbolLibraryEntry = z.infer<typeof symbolLibraryEntrySchema>;
 
@@ -374,6 +384,10 @@ export const workerDetectionSchema = z.object({
   maskB64: z.string().optional(),
   /** Fingerprint of the DWG block definition. Rotation, scale and mirror of an insert do not change it. */
   geometryHash: z.string().min(8).optional(),
+  /** Library shapes the worker noticed. They do not set typeKey and do not change quantities. */
+  geometryCandidates: z
+    .array(z.object({ signature: z.string().min(1), typeKey: z.string().min(1), score: z.number().optional() }))
+    .optional(),
   /** Distinct inner INSERT names when the definition is a real multi-accessory group. Absent on older jobs. */
   innerLeafCount: z.number().int().nonnegative().optional(),
   attrPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
@@ -553,6 +567,9 @@ export const effectiveDetectionSchema = z.object({
   /** User-chosen bill-of-quantities name. Does not change the counted quantity. */
   userLabel: z.string().nullable().optional(),
   geometryHash: z.string().min(8).optional(),
+  geometryCandidates: z
+    .array(z.object({ signature: z.string().min(1), typeKey: z.string().min(1), score: z.number().optional() }))
+    .optional(),
   innerLeafCount: z.number().int().nonnegative().optional(),
   attrPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
   dynamicPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
@@ -691,6 +708,9 @@ export const takeoffEditSchema = z.discriminatedUnion('op', [
     saveToLibrary: z.boolean().default(false),
     /** Second, explicit step: verify the saved row for later plans. Does not change this plan's quantities. */
     verifyForFuture: z.boolean().optional(),
+    /** Save this block name as an alias of an existing library entry. Requires the same geometry and type. */
+    linkAsAlias: z.boolean().optional(),
+    aliasOfSignature: z.string().min(1).optional(),
   }),
   z.object({
     op: z.literal('assign_consultant'),

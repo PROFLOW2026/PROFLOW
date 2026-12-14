@@ -188,6 +188,36 @@ def type_map_from_legend_rows(
     return out
 
 
+def legend_geometry_type_map(
+    rows: list[dict],
+    catalog: list[CatalogType],
+) -> dict[str, tuple[str, str]]:
+    """Hash → type only when every device legend row of that hash agrees on one type.
+
+    A linear description is not copied onto counted inserts. Two meanings stay unmapped.
+    """
+    by_name = type_map_from_legend_rows(rows, catalog)
+    meanings: dict[str, set[str]] = {}
+    confidence: dict[str, str] = {}
+    for row in rows:
+        digest = str(row.get("geometryHash") or "").strip()
+        signature = str(row.get("signature") or "")
+        if len(digest) < 8 or not signature:
+            continue
+        if _row_kind(legend_match_text(row)) == "linear":
+            continue
+        mapped = by_name.get(signature) or by_name.get(signature.lower())
+        if mapped is None:
+            continue
+        meanings.setdefault(digest, set()).add(mapped[0])
+        confidence[digest] = mapped[1]
+    return {
+        digest: (next(iter(keys)), confidence[digest])
+        for digest, keys in meanings.items()
+        if len(keys) == 1
+    }
+
+
 def socket_bank_signatures(rows: list[dict]) -> set[str]:
     """Blocks whose legend is a socket bank. typeKey stays empty; quantity stays unknown.
 

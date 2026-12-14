@@ -8,6 +8,7 @@ import type { CatalogType, EffectiveDetection, SheetDto } from '../../domain/con
 import {
   fitSelection,
   fitToRect,
+  groupContextRect,
   hasReliableOccurrenceBounds,
   occurrenceFocusRect,
   panBy,
@@ -83,6 +84,11 @@ export function PlanViewer({
     const selected = selectedId ? sheetDetections.find((detection) => detection.id === selectedId) : undefined;
     return selected ?? sheetDetections.find((detection) => highlightedIds.has(detection.id));
   }, [highlightedIds, selectedId, sheetDetections]);
+  const focusRect = useMemo(() => {
+    const highlighted = sheetDetections.filter((detection) => highlightedIds.has(detection.id));
+    if (highlighted.length > 1) return groupContextRect(highlighted);
+    return focusTarget ? occurrenceFocusRect(focusTarget) : null;
+  }, [focusTarget, highlightedIds, sheetDetections]);
   const focusUnavailable = Boolean((selectedId || highlightedIds.size > 0) && (!focusTarget || !hasReliableOccurrenceBounds(focusTarget)));
   useEffect(() => {
     focusTargetRef.current = focusTarget;
@@ -119,7 +125,7 @@ export function PlanViewer({
         setViewport(
           fitSelection(
             { width: el.clientWidth, height: el.clientHeight },
-            occurrenceFocusRect(focusTarget),
+            focusRect ?? occurrenceFocusRect(focusTarget),
             72,
           ),
         );
@@ -134,7 +140,7 @@ export function PlanViewer({
       cancelAnimationFrame(frame);
       ro.disconnect();
     };
-  }, [applyFit, focusTarget]);
+  }, [applyFit, focusRect, focusTarget]);
 
   const focusTargetId = focusTarget?.id ?? null;
   useEffect(() => {
@@ -146,8 +152,10 @@ export function PlanViewer({
     }
     holdOccurrenceFocus.current = true;
     userAdjusted.current = true;
-    setViewport(fitSelection({ width: el.clientWidth, height: el.clientHeight }, occurrenceFocusRect(target), 72));
-  }, [focusNonce, focusTargetId]);
+    const highlighted = sheetDetections.filter((detection) => highlightedIds.has(detection.id));
+    const rect = highlighted.length > 1 ? groupContextRect(highlighted) : occurrenceFocusRect(target);
+    setViewport(fitSelection({ width: el.clientWidth, height: el.clientHeight }, rect, 72));
+  }, [focusNonce, focusTargetId, highlightedIds, sheetDetections]);
 
   const zoomAtCenter = useCallback((factor: number) => {
     const el = containerRef.current;
@@ -257,7 +265,10 @@ export function PlanViewer({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)]">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--pf-border-default)] px-2 py-1.5">
+      <div
+        data-pf-slot="viewer-toolbar"
+        className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--pf-border-default)] px-2 py-1.5"
+      >
         <p className="truncate text-xs text-[var(--pf-text-secondary)]">
           {formatTakeoffDisplayName(sheet.name)}
           {!sheet.previewUrl || previewBroken ? <span className="ms-2 text-[var(--pf-text-muted)]">{t('viewer.noPreview')}</span> : null}
@@ -282,6 +293,7 @@ export function PlanViewer({
       </div>
       <div
         ref={containerRef}
+        data-pf-engine-island="classic"
         className="relative min-h-0 min-w-0 flex-1 touch-pan-y overflow-hidden bg-[var(--pf-bg-page)]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

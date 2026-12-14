@@ -42,6 +42,8 @@ import {
   listDetectionsForJob,
   listLegendEntriesForJob,
   listLibrary,
+  listActiveLibraryAliases,
+  insertLibraryBlockAlias,
   listRuleSets,
   listFilesForAnalysis,
   updateFileUpload,
@@ -353,9 +355,19 @@ export async function startAnalysisUseCase(
   const origin = resolveTakeoffWorkerFileOrigin();
   const orgCatalog = await loadCatalogForOrg(context.db, context.organizationId);
   const catalog = catalogForWorker(orgCatalog);
+  const libraryRows = await listLibrary(context.db, context.organizationId, analysis.plannerKey);
+  const aliasRows = analysis.officeId
+    ? await listActiveLibraryAliases(context.db, context.organizationId, analysis.officeId)
+    : [];
+  const aliasesByEntry = new Map<string, string[]>();
+  for (const alias of aliasRows) {
+    const list = aliasesByEntry.get(alias.libraryEntryId) ?? [];
+    list.push(alias.aliasValue);
+    aliasesByEntry.set(alias.libraryEntryId, list);
+  }
   const symbolLibrary = symbolLibraryPayloadForAnalysis(
     analysis,
-    await listLibrary(context.db, context.organizationId, analysis.plannerKey),
+    libraryRows.map((row) => ({ ...row, aliases: aliasesByEntry.get(row.id) ?? [] })),
     archivedCatalogKeys(orgCatalog),
   );
   const request = workerJobRequestSchema.parse({
@@ -532,9 +544,38 @@ async function persistLibraryFromReclassify(
       });
     }
     const verifyIds: string[] = [];
+    const libraryRows = await listLibrary(context.db, context.organizationId, plannerKey);
     for (const op of saves) {
       if (op.op !== 'reclassify' || !op.typeKey) continue;
       const detection = detections.find((row) => row.id === op.detectionId);
+      const geometryHash = detection?.geometryHash?.trim() ?? '';
+      if (op.linkAsAlias && op.verifyForFuture && op.aliasOfSignature && detection?.signature && geometryHash.length >= 8 && analysisOfficeId) {
+        const target = libraryRows.find(
+          (row) =>
+            row.signature === op.aliasOfSignature &&
+            !row.retiredAt &&
+            row.typeKey === op.typeKey &&
+            (row.geometryHash ?? '').trim() === geometryHash,
+        );
+        const otherMeaning = libraryRows.some(
+          (row) =>
+            !row.retiredAt &&
+            (row.geometryHash ?? '').trim() === geometryHash &&
+            row.typeKey !== op.typeKey,
+        );
+        if (!target || otherMeaning || target.signature === detection.signature) {
+          throw new TakeoffError('library_meaning_conflict');
+        }
+        const linked = await insertLibraryBlockAlias(context.db, {
+          organizationId: context.organizationId,
+          officeId: analysisOfficeId,
+          libraryEntryId: target.id,
+          aliasValue: detection.signature,
+          userId: context.userId,
+        });
+        if (linked === 'conflict') throw new TakeoffError('library_meaning_conflict');
+        continue;
+      }
       if (!detection || (!detection.signature && !detection.legendKey)) continue;
       const entry = buildLibraryEntry({
         id: detection.id,

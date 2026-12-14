@@ -30,6 +30,10 @@ ReviewReason = Literal[
     "library_legend_direct_conflict",
     "overview_viewport",
     "not_on_issued_sheet",
+    "geometry_same_candidate",
+    "geometry_same_conflict",
+    "geometry_similar_candidate",
+    "geometry_similar_conflict",
 ]
 ElectricalCategory = Literal[
     "lighting", "emergency_lighting", "power", "communication", "low_voltage", "fire_detection",
@@ -70,6 +74,7 @@ class SymbolLibraryEntry(_M):
     signature: str
     template: Optional[SymbolTemplate] = None
     geometryHash: Optional[str] = None
+    aliases: list[str] = Field(default_factory=list)
     typeKey: str
     label: Optional[str] = None
     createdAtIso: Optional[str] = None
@@ -189,6 +194,12 @@ class WorkerSheet(_M):
     hiddenByLayers: int = 0
 
 
+class GeometryCandidate(_M):
+    signature: str
+    typeKey: str
+    score: Optional[float] = None
+
+
 class Native(_M):
     x: float
     y: float
@@ -221,6 +232,7 @@ class WorkerDetection(_M):
     twinId: Optional[str] = None
     maskB64: Optional[str] = None
     geometryHash: Optional[str] = None
+    geometryCandidates: list["GeometryCandidate"] = Field(default_factory=list)
     innerLeafCount: Optional[int] = None
     attrPresence: Optional[Literal["not_applicable", "absent", "unreadable", "present"]] = None
     dynamicPresence: Optional[Literal["not_applicable", "absent", "unreadable", "present"]] = None

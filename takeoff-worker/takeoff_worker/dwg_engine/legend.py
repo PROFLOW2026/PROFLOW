@@ -5,7 +5,7 @@ import re
 from collections import Counter, defaultdict
 
 from .blocks import is_xref_block
-from .detections import collect_sheet_inserts, signature_and_class
+from .detections import block_geometry_hash, collect_sheet_inserts, signature_and_class
 from .doc_context import DocContext
 from .hebrew import HEBREW_RE, decode_dwg_text
 from .viewport import ViewportRegion, pick_sheet_viewport, regions_for_layout
@@ -116,6 +116,7 @@ def pair_legend_rows(ctx: DocContext, reg: ViewportRegion) -> list[dict]:
                 resolved=resolved,
                 x=cx,
                 y=cy,
+                geometryHash=block_geometry_hash(ctx, resolved),
             )
         )
     return rows
@@ -423,7 +424,14 @@ def _legend_candidate_inserts(ctx: DocContext) -> list[dict]:
             continue
         cx, cy = ctx.insert_center(e)
         out.append(
-            dict(x=cx, y=cy, resolved=resolved, block_name=name, layer=str(e.dxf.layer or ""))
+            dict(
+                x=cx,
+                y=cy,
+                resolved=resolved,
+                block_name=name,
+                layer=str(e.dxf.layer or ""),
+                geometryHash=block_geometry_hash(ctx, resolved),
+            )
         )
     return out
 
@@ -541,6 +549,7 @@ def _row_from_insert(ins: dict, texts: list[dict], *, row_index: int) -> dict:
         x=ins["x"],
         y=ins["y"],
         layer=ins["layer"],
+        geometryHash=ins.get("geometryHash") or None,
     )
 
 
@@ -638,6 +647,7 @@ def _layout_inserts(ctx: DocContext, layout) -> list[dict]:
                 resolved=resolved,
                 block_name=name,
                 layer=str(entity.dxf.layer or ""),
+                geometryHash=block_geometry_hash(ctx, resolved),
             )
         )
     return out

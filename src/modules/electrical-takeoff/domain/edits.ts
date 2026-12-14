@@ -49,6 +49,7 @@ type MutableRow = {
   colorHex: string | undefined;
   userLabel: string | null;
   geometryHash: string | undefined;
+  geometryCandidates: { signature: string; typeKey: string; score?: number }[] | undefined;
   innerLeafCount: number | undefined;
   attrPresence: WorkerDetection['attrPresence'];
   dynamicPresence: WorkerDetection['dynamicPresence'];
@@ -161,6 +162,7 @@ function toRow(d: WorkerDetection): MutableRow {
     colorHex: d.colorHex,
     userLabel: null,
     geometryHash: d.geometryHash,
+    geometryCandidates: d.geometryCandidates,
     innerLeafCount: d.innerLeafCount,
     attrPresence: d.attrPresence,
     dynamicPresence: d.dynamicPresence,
@@ -285,6 +287,7 @@ export function applyEdits(
           colorHex: undefined,
           userLabel: null,
           geometryHash: undefined,
+          geometryCandidates: undefined,
           innerLeafCount: undefined,
           attrPresence: undefined,
           dynamicPresence: undefined,
@@ -437,6 +440,9 @@ function toEffective(
     ...(row.colorHex ? { colorHex: row.colorHex } : {}),
     ...(row.userLabel ? { userLabel: row.userLabel } : {}),
     ...(row.geometryHash ? { geometryHash: row.geometryHash } : {}),
+    ...(row.geometryCandidates && row.geometryCandidates.length > 0
+      ? { geometryCandidates: row.geometryCandidates }
+      : {}),
     ...(row.innerLeafCount != null ? { innerLeafCount: row.innerLeafCount } : {}),
     ...(row.attrPresence ? { attrPresence: row.attrPresence } : {}),
     ...(row.dynamicPresence ? { dynamicPresence: row.dynamicPresence } : {}),

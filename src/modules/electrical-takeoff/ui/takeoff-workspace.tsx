@@ -28,6 +28,11 @@ import { PlanViewer } from './viewer/plan-viewer';
 import { TakeoffDwgPlan, type ExternalPlanSource } from './viewer/takeoff-dwg-plan';
 import { formatTakeoffDisplayName } from '../domain/format-display-name';
 import { detectionCensus, detectionDisplayLabel } from './boq-display';
+import {
+  buildGeometryProposals,
+  classificationSource,
+  proposalForDetection,
+} from '../domain/geometry-proposals';
 import { isRevisionConflictError, takeoffErrorCode } from './takeoff-errors';
 import { TakeoffConflictBanner, TakeoffLibraryDialog, TakeoffRuleSetDialog } from './takeoff-workspace-panels';
 import { colorForDetection, initialWorkspaceState, type TypeFilterState } from './workspace/takeoff-workspace-state';
@@ -172,6 +177,10 @@ export function TakeoffWorkspace({
   const reviewGroups = useMemo(
     () => (state.view ? buildExceptionAwareReviewGroups(state.view) : []),
     [state.view],
+  );
+  const geometryProposals = useMemo(
+    () => (state.view ? buildGeometryProposals(state.view.detections, libraryEntries) : []),
+    [libraryEntries, state.view],
   );
   const activeGuide = reviewGroups[Math.min(guideIndex, Math.max(reviewGroups.length - 1, 0))] ?? null;
   const guidedFocusId = shownOccurrenceId ?? state.selectedDetectionId ?? activeGuide?.focusId ?? null;
@@ -382,7 +391,7 @@ export function TakeoffWorkspace({
 
   const focusGuide = (group: (typeof reviewGroups)[number] | null) => {
     if (!group) return;
-    focusOccurrence(group.focusId);
+    focusOccurrence(group.focusId, null, { detectionIds: group.detectionIds });
   };
 
   const advanceAfterExclude = (next: AnalysisView, excludedIds: readonly string[]) => {
@@ -1171,6 +1180,16 @@ export function TakeoffWorkspace({
                   const label = sample
                     ? detectionDisplayLabel(sample, view.catalog, t('detection.unclassified'))
                     : t('detection.unclassified');
+                  const proposal = sample ? proposalForDetection(sample, geometryProposals) : undefined;
+                  const source = sample ? classificationSource(sample, libraryEntries, proposal) : 'new';
+                  const sourceLabel =
+                    source === 'same_geometry' && proposal?.candidates[0]
+                      ? t('workspace.proposalSame', { name: proposal.candidates[0].label || proposal.candidates[0].signature })
+                      : source === 'similar' && proposal?.candidates[0]
+                        ? t('workspace.proposalSimilar', { name: proposal.candidates[0].signature })
+                        : source === 'conflict'
+                          ? t('workspace.proposalConflict')
+                          : t(`workspace.source.${source}`);
                   const status = sample ? t(`guide.plain.${reviewPlainKey(sample)}`) : t(`guide.kindShort.${group.kind}`);
                   const hostSheet = sample
                     ? view.sheets.find((item) => item.sheetKey === sample.sheetKey)
@@ -1205,9 +1224,54 @@ export function TakeoffWorkspace({
                         <span className="min-w-0 flex-1">
                           <span className="block break-words font-medium text-[var(--pf-text-primary)]">{label}</span>
                           <span className="block text-[11px] text-[var(--pf-status-warning-fg)]">{status}</span>
+                          <span className="block break-words text-[11px] text-[var(--pf-text-muted)]">{sourceLabel}</span>
                         </span>
                         <span className="shrink-0 tabular-nums font-semibold text-[var(--pf-text-brand)]">{group.occurrences}</span>
                       </button>
+                      {proposal?.kind === 'same_geometry' && proposal.candidates[0] && group.key === activeGuide?.key && sample ? (
+                        <form
+                          className="flex flex-wrap items-center gap-2 px-2 pb-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const candidate = proposal.candidates[0];
+                            if (!candidate) return;
+                            const saveAlias = new FormData(event.currentTarget).get('saveAlias') === 'on';
+                            const plan = resolveSaveReviewPlan({
+                              selected: sample,
+                              detections: view.detections,
+                              applyToGroup: true,
+                              candidateIds: group.detectionIds,
+                              typeKey: candidate.typeKey,
+                              confirm: true,
+                              saveToLibrary: saveAlias,
+                              explicitGroupConfirm: true,
+                            });
+                            const edits = buildSaveReviewEdits({ ...plan, ids: plan.ids }, view.detections).map((edit) =>
+                              edit.op === 'reclassify' && saveAlias
+                                ? {
+                                    ...edit,
+                                    verifyForFuture: true,
+                                    linkAsAlias: true,
+                                    aliasOfSignature: candidate.signature,
+                                  }
+                                : edit,
+                            );
+                            if (edits.length === 0) return;
+                            void commitEdits(edits).then((next) => {
+                              if (!next) return;
+                              announce('success', t('workspace.proposalAccepted', { count: plan.ids.length }));
+                            });
+                          }}
+                        >
+                          <button type="submit" className="min-h-11 rounded-md bg-[var(--pf-action-primary)] px-3 text-[11px] font-semibold text-white">
+                            {t('workspace.acceptProposal')}
+                          </button>
+                          <label className="flex min-h-11 items-center gap-1 text-[11px] text-[var(--pf-text-muted)]">
+                            <input name="saveAlias" type="checkbox" />
+                            {t('workspace.saveAlias')}
+                          </label>
+                        </form>
+                      ) : null}
                     </li>
                   );
                 })

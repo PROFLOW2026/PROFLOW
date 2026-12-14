@@ -23,6 +23,23 @@ def resolve_library_hit(
         current_hash = (d.geometryHash or "").strip()
         if not stored_hash or stored_hash != current_hash:
             lib_hit = None
+    if lib_hit is None and d.signatureKind == "dwg-block":
+        current_hash = (d.geometryHash or "").strip()
+        seen: set[str] = set()
+        matches: list[SymbolLibraryEntry] = []
+        for entry in lib.values():
+            if entry.id in seen:
+                continue
+            seen.add(entry.id)
+            aliases = {alias.strip().lower() for alias in (entry.aliases or []) if alias and alias.strip()}
+            if d.signature.lower() not in aliases:
+                continue
+            stored_hash = (entry.geometryHash or "").strip()
+            if stored_hash and current_hash and stored_hash == current_hash:
+                matches.append(entry)
+        meanings = {entry.typeKey for entry in matches}
+        if len(meanings) == 1 and matches:
+            lib_hit = matches[0]
     if lib_hit is None and d.legendKey:
         legend_sig = legend_key_signature(d.legendKey)
         lib_hit = lib.get(("legend-key", legend_sig)) or lib.get(("legend-key", legend_sig.lower()))
