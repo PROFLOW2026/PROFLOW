@@ -19,6 +19,7 @@ import {
   listWarningsForJob,
   findRuleSet,
   findApproval,
+  findDesignOffice,
   listLibrary,
 } from '../data/takeoff.repository';
 import { warningFromRow } from '../domain/worker-warnings';
@@ -190,6 +191,10 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     approvedAtIso: analysis.approvedAt?.toISOString() ?? null,
     persistenceMode: (analysis.persistenceMode ?? 'persistent') as AnalysisSummary['persistenceMode'],
     officeId: analysis.officeId ?? null,
+    useLibrary: analysis.useLibrary === true,
+    officeName: analysis.officeId
+      ? ((await findDesignOffice(db, orgId, analysis.officeId))?.name ?? null)
+      : null,
   };
 
   const warningRows = job ? await listWarningsForJob(db, orgId, job.id) : [];

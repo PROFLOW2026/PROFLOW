@@ -33,6 +33,7 @@ import {
   isTakeoffAnalysisArchived,
   takeoffArchivedDisplayName,
   upsertLibraryEntry,
+  verifyLibraryEntries,
   deleteLibraryEntry,
   findRuleSet,
   saveRuleSetRow,
@@ -78,7 +79,7 @@ import { ephemeralExpiryDate, purgeEphemeralTakeoffUseCase } from './purge-ephem
 import { isOrganizationStorageConfigured } from '@/modules/external-storage/application/org-storage-gate';
 import { ingestFakeWorkerResult } from './fake-worker-client';
 import { TAKEOFF_CONTRACT_VERSION, workerJobRequestSchema } from '../domain/contracts';
-import { libraryTemplateForStorage, splitStoredTemplate, symbolLibraryForWorker } from './symbol-library-request';
+import { libraryTemplateForStorage, splitStoredTemplate, symbolLibraryPayloadForAnalysis } from './symbol-library-request';
 import {
   archiveOrgCatalogTypeUseCase,
   createOrgCatalogTypeUseCase,
@@ -171,19 +172,22 @@ export async function getTakeoffInputCapabilitiesUseCase(
 export async function createAnalysisUseCase(
   context: OrgContext,
   projectId: string,
-  input: { name: string; plannerKey?: string; officeId?: string | null },
+  input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
 ): Promise<AnalysisSummary> {
   await authorizeTakeoffProject(internalActor(context), projectId, 'manage');
   let plannerKey = 'unknown';
   let officeId: string | null = null;
+  let useLibrary = false;
   if (input.officeId) {
     const office = await findDesignOffice(context.db, context.organizationId, input.officeId);
-    if (!office) throw new TakeoffError('not_found');
+    if (!office || isUnknownPlannerKey(office.slug)) throw new TakeoffError('office_required');
     officeId = office.id;
     plannerKey = office.slug;
+    useLibrary = input.useLibrary === true;
   } else if (input.plannerKey && !isUnknownPlannerKey(input.plannerKey)) {
     plannerKey = normalizePlannerKey(input.plannerKey);
     officeId = await findOfficeIdByPlannerKey(context.db, context.organizationId, plannerKey);
+    useLibrary = input.useLibrary === true;
   }
   const persistenceMode = await resolvePersistenceModeForNewAnalysis(context);
   const row = await insertAnalysis(context.db, {
@@ -192,6 +196,7 @@ export async function createAnalysisUseCase(
     name: input.name,
     plannerKey,
     officeId,
+    useLibrary,
     createdByUserId: context.userId,
     createdByActorType: 'internal',
     persistenceMode,
@@ -202,6 +207,7 @@ export async function createAnalysisUseCase(
     name: row.name,
     status: row.status as AnalysisSummary['status'],
     plannerKey: row.plannerKey,
+    useLibrary: row.useLibrary,
     revision: row.revision,
     updatedAtIso: row.updatedAt.toISOString(),
     fileCount: 0,
@@ -347,7 +353,8 @@ export async function startAnalysisUseCase(
   const origin = resolveTakeoffWorkerFileOrigin();
   const orgCatalog = await loadCatalogForOrg(context.db, context.organizationId);
   const catalog = catalogForWorker(orgCatalog);
-  const symbolLibrary = symbolLibraryForWorker(
+  const symbolLibrary = symbolLibraryPayloadForAnalysis(
+    analysis,
     await listLibrary(context.db, context.organizationId, analysis.plannerKey),
     archivedCatalogKeys(orgCatalog),
   );
@@ -524,6 +531,7 @@ async function persistLibraryFromReclassify(
         createdByUserId: context.userId,
       });
     }
+    const verifyIds: string[] = [];
     for (const op of saves) {
       if (op.op !== 'reclassify' || !op.typeKey) continue;
       const detection = detections.find((row) => row.id === op.detectionId);
@@ -535,7 +543,7 @@ async function persistLibraryFromReclassify(
         typeKey: op.typeKey,
         label: detection.tagText ?? undefined,
       });
-      await upsertLibraryEntry(context.db, {
+      const saved = await upsertLibraryEntry(context.db, {
         organizationId: context.organizationId,
         plannerKey,
         officeId: analysisOfficeId ?? undefined,
@@ -552,6 +560,16 @@ async function persistLibraryFromReclassify(
         learnedFromJobId: job?.id,
         createdByUserId: context.userId,
       });
+      if (op.verifyForFuture) verifyIds.push(saved.id);
+    }
+    for (const entryId of verifyIds) {
+      const verified = await verifyLibraryEntries(context.db, {
+        organizationId: context.organizationId,
+        entryId,
+        mode: 'verify',
+        userId: context.userId,
+      });
+      if (!verified) throw new TakeoffError('office_required');
     }
   });
 }

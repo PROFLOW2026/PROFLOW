@@ -37,6 +37,7 @@ function internalContext(perms: string[]): OrgContext {
     organizationId: ORG,
     userId: '00000000-0000-4000-8000-000000000002',
     permissions: new Set(perms),
+    roleKeys: [],
     db: {},
   } as unknown as OrgContext;
 }

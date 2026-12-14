@@ -20,6 +20,7 @@ export const TAKEOFF_MESSAGES_HE: Record<TakeoffErrorCode, string> = {
   planner_key_required: 'יש לבחור משרד תכנון לפני שמירה לספריית יועץ.',
   office_required: 'יש לבחור משרד תכנון לפני ייבוא או שמירה לספריית יועץ.',
   library_type_required: 'יש לשייך סוג אביזר מהקטלוג לפני אימות. לא מאמתים unknown.unclassified.',
+  library_meaning_conflict: 'כבר שמורה לספרייה משמעות מקצועית אחרת לאותה חתימה. השורה לא נדרסה.',
 };
 
 export class TakeoffError extends DomainRuleError {

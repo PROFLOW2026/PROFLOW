@@ -1,5 +1,6 @@
 import type { SymbolLibraryEntry } from '../domain/contracts';
 import { isCatalogAssignedTypeKey, isWorkerAutoMatchLibraryStatus } from '../domain/library';
+import { isUnknownPlannerKey } from '../domain/planner-key';
 
 const SIGNATURE_KINDS = new Set<SymbolLibraryEntry['signatureKind']>(['pdf-shape', 'dwg-block', 'legend-key']);
 
@@ -76,6 +77,16 @@ export function splitStoredTemplate(template: unknown): {
     },
     ...(geometryHash ? { geometryHash } : {}),
   };
+}
+
+/** Library use is independent of consultant identity. Unknown consultants never send a library. */
+export function symbolLibraryPayloadForAnalysis(
+  analysis: { readonly useLibrary?: boolean; readonly plannerKey: string },
+  rows: readonly StoredSymbolLibraryRow[],
+  archivedTypeKeys?: ReadonlySet<string>,
+): SymbolLibraryEntry[] {
+  if (analysis.useLibrary !== true || isUnknownPlannerKey(analysis.plannerKey)) return [];
+  return symbolLibraryForWorker(rows, archivedTypeKeys);
 }
 
 export function libraryTemplateForStorage(entry: Pick<SymbolLibraryEntry, 'template' | 'geometryHash'>): Record<string, unknown> | null {

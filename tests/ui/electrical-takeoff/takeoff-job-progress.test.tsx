@@ -19,6 +19,9 @@ function makeApi(
   return {
     listAnalyses: vi.fn(),
     createAnalysis: vi.fn(),
+    assignAnalysisConsultant: vi.fn(),
+    getLibraryRecovery: vi.fn(),
+    saveLibraryCandidates: vi.fn(),
     listDesignOffices: vi.fn(),
     createDesignOffice: vi.fn(),
     renameDesignOffice: vi.fn(),

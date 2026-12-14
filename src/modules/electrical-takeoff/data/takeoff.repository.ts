@@ -234,6 +234,34 @@ export async function deleteAnalysis(db: DbExecutor, organizationId: string, ana
     .where(and(eq(takeoffAnalyses.organizationId, organizationId), eq(takeoffAnalyses.id, analysisId)));
 }
 
+/** Binds a real office without touching detections, approvals, or quantities. */
+export async function assignAnalysisConsultantRow(
+  db: DbExecutor,
+  organizationId: string,
+  analysisId: string,
+  expectedRevision: number,
+  patch: { officeId: string; plannerKey: string; useLibrary: boolean },
+): Promise<number | null> {
+  const [row] = await db
+    .update(takeoffAnalyses)
+    .set({
+      officeId: patch.officeId,
+      plannerKey: patch.plannerKey,
+      useLibrary: patch.useLibrary,
+      revision: expectedRevision + 1,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(takeoffAnalyses.organizationId, organizationId),
+        eq(takeoffAnalyses.id, analysisId),
+        eq(takeoffAnalyses.revision, expectedRevision),
+      ),
+    )
+    .returning({ revision: takeoffAnalyses.revision });
+  return row?.revision ?? null;
+}
+
 export async function bumpAnalysisRevision(
   db: DbExecutor,
   organizationId: string,
@@ -761,6 +789,53 @@ export async function upsertLibraryEntry(
     .returning();
   if (!saved) throw new Error('upsertLibraryEntry failed');
   return saved;
+}
+
+/** Insert a library row. A conflicting signature is left untouched and reported as null. */
+export async function insertLibraryEntryIfAbsent(
+  db: DbExecutor,
+  row: typeof takeoffPlannerSymbolLibrary.$inferInsert,
+) {
+  const [saved] = await db
+    .insert(takeoffPlannerSymbolLibrary)
+    .values({
+      ...row,
+      geometryHash: row.geometryHash?.trim() || '',
+      verificationStatus: row.verificationStatus ?? 'unverified',
+    })
+    .onConflictDoNothing({
+      target: [
+        takeoffPlannerSymbolLibrary.organizationId,
+        takeoffPlannerSymbolLibrary.plannerKey,
+        takeoffPlannerSymbolLibrary.signatureKind,
+        takeoffPlannerSymbolLibrary.signature,
+      ],
+    })
+    .returning();
+  return saved ?? null;
+}
+
+export async function findLibraryEntryBySignature(
+  db: DbExecutor,
+  organizationId: string,
+  plannerKey: string,
+  signatureKind: string,
+  signature: string,
+) {
+  const [row] = await db
+    .select()
+    .from(takeoffPlannerSymbolLibrary)
+    .where(
+      and(
+        eq(takeoffPlannerSymbolLibrary.organizationId, organizationId),
+        eq(takeoffPlannerSymbolLibrary.plannerKey, plannerKey),
+        eq(takeoffPlannerSymbolLibrary.signatureKind, signatureKind as 'dwg-block'),
+        eq(takeoffPlannerSymbolLibrary.signature, signature),
+        sql`${takeoffPlannerSymbolLibrary.retiredAt} IS NULL`,
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }
 
 export async function deleteLibraryEntry(db: DbExecutor, organizationId: string, entryId: string): Promise<void> {

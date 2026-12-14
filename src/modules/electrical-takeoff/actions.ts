@@ -11,6 +11,12 @@ import {
 } from './application/library-import';
 import { listBoqTemplatesUseCase, saveBoqTemplateUseCase } from './application/boq-templates';
 import {
+  assignAnalysisConsultantUseCase,
+  getLibraryRecoveryUseCase,
+  saveLibraryCandidatesUseCase,
+} from './application/library-recovery';
+import type { LibraryCandidateSaveResult, LibraryRecoveryView } from './domain/library-candidates';
+import {
   createDesignOfficeUseCase,
   listDesignOfficesUseCase,
   renameDesignOfficeUseCase,
@@ -105,9 +111,31 @@ export async function deleteAnalysisAction(analysisId: string): Promise<void> {
 
 export async function createAnalysis(
   projectId: string,
-  input: { name: string; plannerKey?: string; officeId?: string | null },
+  input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
 ): Promise<AnalysisSummary> {
   return withOrg((ctx) => createAnalysisUseCase(ctx, projectId, input));
+}
+
+export async function assignAnalysisConsultant(
+  analysisId: string,
+  input: { officeId: string; useLibrary: boolean },
+  expectedRevision: number,
+): Promise<AnalysisView> {
+  return withOrg((ctx) => assignAnalysisConsultantUseCase(ctx, analysisId, input, expectedRevision));
+}
+
+export async function getLibraryRecovery(analysisId: string): Promise<LibraryRecoveryView> {
+  return withOrg((ctx) => getLibraryRecoveryUseCase(ctx, analysisId));
+}
+
+export async function saveLibraryCandidates(
+  analysisId: string,
+  input: {
+    groups: readonly { signature: string; geometryHash: string; typeKey: string }[];
+    verifyForFuture: boolean;
+  },
+): Promise<LibraryCandidateSaveResult> {
+  return withOrg((ctx) => saveLibraryCandidatesUseCase(ctx, analysisId, input));
 }
 
 export async function listDesignOffices(): Promise<TakeoffDesignOffice[]> {

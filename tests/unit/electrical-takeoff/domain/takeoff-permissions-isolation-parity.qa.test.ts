@@ -52,6 +52,7 @@ describe('same permission ⇒ same takeoff capability on all three surfaces', ()
       canReopen: true,
       canPickFromProjectCloud: true,
       canPurgeEphemeral: false,
+      canRecoverLibrary: false,
     });
   });
 

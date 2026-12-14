@@ -50,7 +50,8 @@ export function TakeoffUploadWizard({
   const [jobId, setJobId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [useOfficeLibrary, setUseOfficeLibrary] = useState(false);
+  const [consultantMode, setConsultantMode] = useState<'existing' | 'new' | 'unknown'>('unknown');
+  const [useLibrary, setUseLibrary] = useState(false);
   const [offices, setOffices] = useState<TakeoffDesignOffice[]>([]);
   const [officeId, setOfficeId] = useState('');
   const [plannerKey, setPlannerKey] = useState('');
@@ -85,9 +86,17 @@ export function TakeoffUploadWizard({
       setEphemeralMode(caps.persistenceDefault === 'ephemeral');
     });
     void api.listDesignOffices().then((rows) => {
-      setOffices(rows);
-      const current = rows.find((row) => row.isDefault) ?? rows[0];
-      if (current) setOfficeId(current.id);
+      const real = rows.filter((row) => row.name.trim().toLowerCase() !== 'unknown');
+      setOffices(real);
+      const current = real.find((row) => row.isDefault) ?? real[0];
+      if (current) {
+        setOfficeId(current.id);
+        setConsultantMode('existing');
+        setUseLibrary(true);
+      } else {
+        setConsultantMode('unknown');
+        setUseLibrary(false);
+      }
     }).catch(() => undefined);
   }, [api, projectId]);
 
@@ -96,8 +105,12 @@ export function TakeoffUploadWizard({
   }, [plannerKey]);
 
   const requirePlannerKey = useCallback((): boolean => {
-    if (!useOfficeLibrary) return true;
-    if (officeId) return true;
+    if (consultantMode === 'unknown') return true;
+    if (consultantMode === 'existing') {
+      if (officeId) return true;
+      setFormError(t('upload.errors.plannerKeyRequired'));
+      return false;
+    }
     const value = readPlannerKey();
     if (!value) {
       setFormError(t('upload.errors.plannerKeyRequired'));
@@ -105,12 +118,14 @@ export function TakeoffUploadWizard({
     }
     if (value !== plannerKey) setPlannerKey(value);
     return true;
-  }, [officeId, plannerKey, readPlannerKey, t, useOfficeLibrary]);
+  }, [consultantMode, officeId, plannerKey, readPlannerKey, t]);
 
   const ensureAnalysisId = useCallback(async (): Promise<string> => {
     if (analysisId) return analysisId;
-    let selectedOfficeId = useOfficeLibrary ? officeId : null;
-    if (useOfficeLibrary && !selectedOfficeId) {
+    let selectedOfficeId: string | null = null;
+    if (consultantMode === 'existing') {
+      selectedOfficeId = officeId || null;
+    } else if (consultantMode === 'new') {
       const name = readPlannerKey();
       if (!name) throw new Error('planner_key_required');
       const created = await api.createDesignOffice({ name });
@@ -120,11 +135,11 @@ export function TakeoffUploadWizard({
     }
     const summary = await api.createAnalysis(projectId, {
       name: t('list.defaultName'),
-      ...(selectedOfficeId ? { officeId: selectedOfficeId } : {}),
+      ...(selectedOfficeId ? { officeId: selectedOfficeId, useLibrary } : { useLibrary: false }),
     });
     setAnalysisId(summary.id);
     return summary.id;
-  }, [analysisId, api, officeId, projectId, readPlannerKey, t, useOfficeLibrary]);
+  }, [analysisId, api, consultantMode, officeId, projectId, readPlannerKey, t, useLibrary]);
 
   const addFiles = useCallback(
     (list: FileList | File[]) => {
@@ -341,7 +356,7 @@ export function TakeoffUploadWizard({
       aria-modal
       data-testid="takeoff-upload-wizard"
     >
-      <div className="flex max-h-[min(92dvh,100%)] w-full min-w-0 max-w-[min(32rem,100vw)] flex-col overflow-hidden rounded-t-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] sm:rounded-xl">
+      <div className="flex max-h-[92dvh] w-full min-w-0 max-w-lg flex-col overflow-x-hidden overflow-y-hidden rounded-t-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] sm:rounded-xl">
         <header className="flex min-w-0 items-center justify-between gap-2 border-b border-[var(--pf-border-default)] px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="min-w-0 truncate text-base font-semibold">{t('upload.title')}</h2>
@@ -435,60 +450,82 @@ export function TakeoffUploadWizard({
                   {formError}
                 </p>
               ) : null}
-              <fieldset className="flex flex-col gap-2 rounded-md border border-[var(--pf-border-default)] p-3">
+              <fieldset className="flex min-w-0 flex-col gap-2 rounded-md border border-[var(--pf-border-default)] p-3">
                 <legend className="px-1 text-xs font-medium text-[var(--pf-text-secondary)]">{t('upload.plannerKey')}</legend>
                 <p className="text-xs text-[var(--pf-text-muted)]">{t('upload.officeHint')}</p>
                 <label className="flex min-h-11 items-center gap-2 text-sm">
                   <input
                     type="radio"
-                    name="takeoff-office-mode"
-                    data-testid="takeoff-mode-regular"
-                    checked={!useOfficeLibrary}
-                    onChange={() => setUseOfficeLibrary(false)}
+                    name="takeoff-consultant-mode"
+                    data-testid="takeoff-consultant-existing"
+                    checked={consultantMode === 'existing'}
+                    onChange={() => setConsultantMode('existing')}
                   />
-                  {t('upload.modeRegular')}
+                  {t('upload.consultantExisting')}
                 </label>
+                {consultantMode === 'existing' && offices.length > 0 ? (
+                  <select
+                    className="min-h-11 w-full min-w-0 rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
+                    value={officeId}
+                    onWheel={blurSelectOnWheel}
+                    onChange={(e) => setOfficeId(e.target.value)}
+                    data-testid="takeoff-office-select"
+                  >
+                    <option value="">{t('upload.officeSelectPlaceholder')}</option>
+                    {offices.map((office) => (
+                      <option key={office.id} value={office.id}>
+                        {office.name}
+                        {office.isDefault ? ` (${t('library.officeDefault')})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
                 <label className="flex min-h-11 items-center gap-2 text-sm">
                   <input
                     type="radio"
-                    name="takeoff-office-mode"
-                    data-testid="takeoff-mode-office"
-                    checked={useOfficeLibrary}
-                    onChange={() => setUseOfficeLibrary(true)}
+                    name="takeoff-consultant-mode"
+                    data-testid="takeoff-consultant-new"
+                    checked={consultantMode === 'new'}
+                    onChange={() => setConsultantMode('new')}
                   />
-                  {t('upload.modeOffice')}
+                  {t('upload.consultantNew')}
                 </label>
-                {useOfficeLibrary ? (
-                  <div className="flex flex-col gap-2">
-                    {offices.length > 0 ? (
-                      <select
-                        className="min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
-                        value={officeId}
-                        onWheel={blurSelectOnWheel}
-                        onChange={(e) => setOfficeId(e.target.value)}
-                        data-testid="takeoff-office-select"
-                      >
-                        <option value="">{t('upload.officeSelectPlaceholder')}</option>
-                        {offices.map((office) => (
-                          <option key={office.id} value={office.id}>
-                            {office.name}
-                            {office.isDefault ? ` (${t('library.officeDefault')})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    ) : null}
-                    <input
-                      ref={plannerInputRef}
-                      data-testid="takeoff-planner-key"
-                      className="min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
-                      defaultValue=""
-                      onChange={(e) => setPlannerKey(e.target.value)}
-                      placeholder={t('upload.officeCreateName')}
-                    />
-                  </div>
+                {consultantMode === 'new' ? (
+                  <input
+                    ref={plannerInputRef}
+                    data-testid="takeoff-planner-key"
+                    className="min-h-11 w-full min-w-0 rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
+                    defaultValue=""
+                    onChange={(e) => setPlannerKey(e.target.value)}
+                    placeholder={t('upload.officeCreateName')}
+                  />
                 ) : (
                   <input ref={plannerInputRef} data-testid="takeoff-planner-key" type="hidden" value="" readOnly />
                 )}
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="takeoff-consultant-mode"
+                    data-testid="takeoff-consultant-unknown"
+                    checked={consultantMode === 'unknown'}
+                    onChange={() => {
+                      setConsultantMode('unknown');
+                      setUseLibrary(false);
+                    }}
+                  />
+                  {t('upload.consultantUnknown')}
+                </label>
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    data-testid="takeoff-use-library"
+                    checked={consultantMode !== 'unknown' && useLibrary}
+                    disabled={consultantMode === 'unknown'}
+                    onChange={(e) => setUseLibrary(e.target.checked)}
+                  />
+                  {t('upload.useLibrary')}
+                </label>
+                <p className="text-xs text-[var(--pf-text-muted)]">{t('upload.useLibraryHint')}</p>
               </fieldset>
               <label className="text-xs font-medium text-[var(--pf-text-secondary)]">{t('upload.ruleSet')}</label>
               <select

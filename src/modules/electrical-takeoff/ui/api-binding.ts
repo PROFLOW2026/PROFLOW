@@ -11,6 +11,11 @@ export function createProductionTakeoffApi(): TakeoffClientApi {
     restoreAnalysis: (analysisId) => wrapTakeoffAction(() => actions.restoreAnalysis(analysisId)),
     deleteAnalysis: (analysisId) => wrapTakeoffAction(() => actions.deleteAnalysisAction(analysisId)),
     createAnalysis: (projectId, input) => wrapTakeoffAction(() => actions.createAnalysis(projectId, input)),
+    assignAnalysisConsultant: (analysisId, input, expectedRevision) =>
+      wrapTakeoffAction(() => actions.assignAnalysisConsultant(analysisId, input, expectedRevision)),
+    getLibraryRecovery: (analysisId) => wrapTakeoffAction(() => actions.getLibraryRecovery(analysisId)),
+    saveLibraryCandidates: (analysisId, input) =>
+      wrapTakeoffAction(() => actions.saveLibraryCandidates(analysisId, input)),
     listDesignOffices: () => wrapTakeoffAction(() => actions.listDesignOffices()),
     createDesignOffice: (input) => wrapTakeoffAction(() => actions.createDesignOffice(input)),
     renameDesignOffice: (officeId, name) => wrapTakeoffAction(() => actions.renameDesignOffice(officeId, name)),

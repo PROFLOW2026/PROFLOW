@@ -25,6 +25,7 @@ import { REAL7155_ANALYSIS_ID, getReal7155Fixture } from './fixtures/real7155-fi
 import { PINS_ANALYSIS_ID, getPinsFixture } from './fixtures/pins-fixture';
 import { effectiveToWorker, rebuildViewFromEdits } from './domain-preview';
 import { buildLegendLibraryEntry } from '../domain/library';
+import { buildLibraryRecovery } from '../domain/library-candidates';
 import { TakeoffError } from '../domain/errors';
 import { takeoffBoqApprovalBlocked } from '../domain/legend-identity';
 import { TakeoffRevisionConflictError } from './takeoff-errors';
@@ -203,12 +204,16 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       store.analyses.delete(analysisId);
     },
 
-    async createAnalysis(projectId: string, input: { name: string; plannerKey?: string; officeId?: string | null }) {
+    async createAnalysis(
+      projectId: string,
+      input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
+    ) {
       const office = input.officeId ? store.offices.find((row) => row.id === input.officeId) : null;
-      const planner = office ? office.id : (input.plannerKey ?? '').trim() || 'unknown';
+      const planner = office ? office.name : (input.plannerKey ?? '').trim() || 'unknown';
       const summary = buildEmptyAnalysisSummary(input.name);
       summary.plannerKey = planner;
-      summary.officeId = office?.id ?? input.officeId ?? null;
+      summary.useLibrary = Boolean(office) && input.useLibrary === true;
+      summary.officeName = office?.name ?? null;
       const emptyBase = buildDemoAnalysisView(buildDemoDetections(0));
       const record: AnalysisRecord = {
         view: { ...emptyBase, summary, detections: [], files: [], sheets: [] },
@@ -220,6 +225,79 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       const list = store.projectIndex.get(projectId) ?? [];
       store.projectIndex.set(projectId, [summary.id, ...list]);
       return summary;
+    },
+
+    async assignAnalysisConsultant(analysisId: string, input: { officeId: string; useLibrary: boolean }) {
+      const record = store.analyses.get(analysisId);
+      const office = store.offices.find((row) => row.id === input.officeId);
+      if (!record || !office) throw new Error('not_found');
+      record.view = {
+        ...record.view,
+        summary: {
+          ...record.view.summary,
+          plannerKey: office.name,
+          officeName: office.name,
+          useLibrary: input.useLibrary,
+          revision: record.view.summary.revision + 1,
+        },
+      };
+      return record.view;
+    },
+
+    async getLibraryRecovery(analysisId: string) {
+      const record = store.analyses.get(analysisId);
+      if (!record) throw new Error('not_found');
+      const hashA = `block:*geom:${'a'.repeat(16)}`;
+      const hashB = `block:*geom:${'b'.repeat(16)}`;
+      const hashC = `block:*geom:${'c'.repeat(16)}`;
+      const recovery = buildLibraryRecovery([
+        { id: 'g1', signature: 'GND-44', blockName: 'GND-44', geometryHash: hashA, legendKey: null, typeKey: 'control.switch.single', origin: 'user_changed', status: 'confirmed', reasons: [], signatureKind: 'dwg-block' },
+        { id: 'e1', signature: '23e', blockName: '23e', geometryHash: hashB, legendKey: null, typeKey: 'light.point', origin: 'user_changed', status: 'confirmed', reasons: [], signatureKind: 'dwg-block' },
+        { id: 'n1', signature: 'network', blockName: 'network', geometryHash: hashC, legendKey: null, typeKey: 'comm.wifi_ap', origin: 'user_changed', status: 'confirmed', reasons: [], signatureKind: 'dwg-block' },
+        { id: 'm1', signature: 'galay', blockName: 'galay teura', geometryHash: hashC, legendKey: null, typeKey: 'fire.detector', origin: 'user_changed', status: 'confirmed', reasons: [], signatureKind: 'dwg-block' },
+        { id: 'w1', signature: 'WP', blockName: 'WP', geometryHash: hashA, legendKey: null, typeKey: 'other.grounding', origin: 'user_changed', status: 'confirmed', reasons: [], signatureKind: 'dwg-block' },
+        { id: 'w2', signature: 'WP', blockName: 'WP', geometryHash: hashA, legendKey: null, typeKey: 'unknown.unclassified', origin: 'user_changed', status: 'confirmed', reasons: [], signatureKind: 'dwg-block' },
+      ]);
+      const names = new Map(record.view.catalog.map((type) => [type.key, { name: type.nameHe, unit: type.unit }]));
+      const known = record.view.summary.plannerKey !== 'unknown';
+      return {
+        consultantName: known ? (record.view.summary.officeName ?? record.view.summary.plannerKey) : null,
+        plannerKey: record.view.summary.plannerKey,
+        consultantKnown: known,
+        useLibrary: record.view.summary.useLibrary === true,
+        sourceFileName: record.view.files[0]?.name ?? null,
+        ready: recovery.ready.map((group) => ({
+          ...group,
+          typeName: names.get(group.typeKey)?.name ?? group.typeKey,
+          unit: names.get(group.typeKey)?.unit ?? 'יח\'',
+        })),
+        conflicts: recovery.conflicts.map((group) => ({
+          ...group,
+          typeNames: group.types.map((type) => names.get(type.typeKey)?.name ?? type.typeKey),
+        })),
+        readyCount: recovery.ready.length,
+        conflictCount: recovery.conflicts.length,
+        verifiedForNext: 0,
+        skippedUnclassified: recovery.skippedUnclassified,
+        skippedNoHash: recovery.skippedNoHash,
+        legendLinkedCount: recovery.ready.filter((group) => group.legendLinked).length,
+      };
+    },
+
+    async saveLibraryCandidates(
+      analysisId: string,
+      input: { groups: readonly { signature: string; geometryHash: string; typeKey: string }[]; verifyForFuture: boolean },
+    ) {
+      const record = store.analyses.get(analysisId);
+      if (!record) throw new Error('not_found');
+      if (record.view.summary.plannerKey === 'unknown') throw new Error('planner_key_required');
+      const saved = input.groups
+        .filter((group) => group.signature !== 'WP' && group.typeKey !== 'unknown.unclassified')
+        .map((group) => ({ signature: group.signature, entryId: `lib-${group.signature}`, verified: input.verifyForFuture }));
+      const rejected = input.groups
+        .filter((group) => group.signature === 'WP' || group.typeKey === 'unknown.unclassified')
+        .map((group) => ({ signature: group.signature, blockName: group.signature, reason: 'conflict_group' }));
+      return { saved, rejected };
     },
 
     async listDesignOffices() {

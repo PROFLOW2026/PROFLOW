@@ -10,6 +10,8 @@ export interface TakeoffPermissionFacts {
   readonly analysisApproved: boolean;
   readonly persistenceMode: 'persistent' | 'ephemeral';
   readonly canPickFromProjectCloud: boolean;
+  /** Organization owner role. Never derived from employee or contractor app type. */
+  readonly isOwner?: boolean;
 }
 
 export type TakeoffViewPermissions = AnalysisView['permissions'];
@@ -30,5 +32,6 @@ export function resolveTakeoffPermissions(facts: TakeoffPermissionFacts): Takeof
     canReopen: facts.canApprove && persistent,
     canPickFromProjectCloud: facts.canPickFromProjectCloud && persistent,
     canPurgeEphemeral: facts.canManage && !persistent,
+    canRecoverLibrary: facts.isOwner === true,
   };
 }

@@ -198,6 +198,7 @@ export function strictRemapEditsToNewDetections(
       case 'pair_sheets':
       case 'unpair_sheets':
       case 'confirm_plan_review':
+      case 'assign_consultant':
         remapped.push(edit);
         break;
       default: {

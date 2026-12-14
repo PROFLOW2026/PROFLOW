@@ -66,6 +66,7 @@ import {
 } from './exception-queue-fallback';
 import { buildReviewGroups, nextReviewFocusAfterExclude, typeSuggestions } from './review-guide';
 import { TakeoffReviewGuide } from './takeoff-review-guide';
+import { TakeoffLibraryRecoveryPanel } from './takeoff-library-recovery-panel';
 import { TakeoffCompletenessSummary } from './takeoff-completeness-summary';
 import { TakeoffExceptionQueuePanel } from './takeoff-exception-queue';
 import { TakeoffRevisionDiffPanel } from './takeoff-revision-diff-panel';
@@ -518,6 +519,7 @@ export function TakeoffWorkspace({
 
   return (
     <div
+      data-pf-region="field"
       data-testid="takeoff-workspace-root"
       className={`flex min-h-0 min-w-0 w-full max-w-full flex-1 shrink-0 flex-col overflow-x-hidden lg:overflow-y-hidden ${TAKEOFF_WORKSPACE_LG_HEIGHT_CLASS} ${TAKEOFF_WORKSPACE_LG_MIN_HEIGHT_CLASS} lg:flex-none`}
     >
@@ -528,7 +530,11 @@ export function TakeoffWorkspace({
         </p>
       ) : null}
 
-      <div className="shrink-0 border-b border-[var(--pf-border-default)]" data-testid="takeoff-action-bar">
+      <div
+        className="shrink-0 border-b border-[var(--pf-border-default)]"
+        data-pf-block="actions"
+        data-testid="takeoff-action-bar"
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-2 px-2 py-2">
           <p className="w-full text-xs font-medium text-[var(--pf-text-primary)] lg:me-auto lg:w-auto">
             {t('workspace.statusLine', { total: census.total, pending: pendingReview })}
@@ -692,6 +698,17 @@ export function TakeoffWorkspace({
             }
           />
         </div>
+        <TakeoffLibraryRecoveryPanel
+          analysisId={state.view.summary.id}
+          revision={state.view.summary.revision}
+          consultantName={state.view.summary.officeName}
+          plannerKey={state.view.summary.plannerKey}
+          useLibrary={state.view.summary.useLibrary}
+          canRecover={state.view.permissions.canRecoverLibrary === true}
+          catalog={state.view.catalog}
+          onLocate={(id) => setState((s) => ({ ...s, selectedDetectionId: id }))}
+          onChanged={() => void load()}
+        />
         <div className="flex min-w-0 flex-wrap gap-1 overflow-x-hidden px-2 lg:flex-nowrap lg:overflow-x-auto">
             {state.view.sheets.map((s) => {
               const id = sheetRefId(s);
@@ -712,7 +729,10 @@ export function TakeoffWorkspace({
               );
             })}
           </div>
-          <div className="flex min-w-0 flex-wrap gap-1 overflow-x-hidden px-2 py-1 lg:flex-nowrap lg:overflow-x-auto">
+          <div
+            data-pf-slot="viewer-toolbar"
+            className="flex min-w-0 flex-wrap gap-1 overflow-x-hidden px-2 py-1 lg:flex-nowrap lg:overflow-x-auto"
+          >
             <Button
               type="button"
               size="sm"
@@ -802,6 +822,7 @@ export function TakeoffWorkspace({
       <div className="flex w-full min-w-0 max-w-full flex-col gap-3 max-lg:flex-none lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0 lg:overflow-hidden">
         <section
           data-testid="takeoff-plan-pane"
+          data-pf-slot="viewport-chrome"
           className={`relative min-w-0 w-full min-h-0 flex-col overflow-hidden ${planExpanded ? 'fixed inset-2 z-50 flex rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-2 shadow-lg' : `flex ${TAKEOFF_PLAN_PANE_MOBILE_HEIGHT_CLASS} max-lg:shrink-0 lg:h-auto ${TAKEOFF_PLAN_PANE_LG_MIN_HEIGHT_CLASS} lg:flex-1 lg:self-stretch`} ${focusMode === 'table' && !planExpanded ? 'lg:hidden' : ''}`}
         >
           {dwgDownKey === sheetLiveKey ? (
@@ -810,6 +831,10 @@ export function TakeoffWorkspace({
             </p>
           ) : null}
           {showDwgPlan && sourceApiBase && sheet && state.view ? (
+            <div
+              data-pf-engine-island="classic"
+              className="flex min-h-0 min-w-0 flex-1 flex-col"
+            >
             <TakeoffDwgPlan
               key={sheet.fileId}
               url={`${sourceApiBase}/${sheet.fileId}`}
@@ -850,6 +875,7 @@ export function TakeoffWorkspace({
                     }
               }
             />
+            </div>
           ) : (
           <PlanViewer
             sheet={sheet}
@@ -906,8 +932,14 @@ export function TakeoffWorkspace({
           ) : null}
         </section>
 
-        <section className={`min-w-0 w-full flex-col border-[var(--pf-border-default)] ${TAKEOFF_PLAN_PANE_LG_MIN_HEIGHT_CLASS} lg:w-[min(26rem,38vw)] lg:shrink-0 lg:self-stretch lg:overflow-hidden lg:border-s ${sideHiddenOnMobile ? 'hidden' : 'flex'} ${focusMode === 'plan' ? 'lg:hidden' : 'lg:flex'}`}>
-          <div className="flex shrink-0 gap-1 border-b border-[var(--pf-border-default)] p-1">
+        <section
+          data-pf-slot="side-rail"
+          className={`min-w-0 w-full flex-col border-[var(--pf-border-default)] ${TAKEOFF_PLAN_PANE_LG_MIN_HEIGHT_CLASS} lg:w-[min(26rem,38vw)] lg:shrink-0 lg:self-stretch lg:overflow-hidden lg:border-s ${sideHiddenOnMobile ? 'hidden' : 'flex'} ${focusMode === 'plan' ? 'lg:hidden' : 'lg:flex'}`}
+        >
+          <div
+            data-pf-slot="tabs-list"
+            className="flex shrink-0 gap-1 border-b border-[var(--pf-border-default)] p-1"
+          >
             {(['boq', 'review', 'sheet', 'revisions'] as const).map((tab) => (
               <Button
                 key={tab}
@@ -1077,7 +1109,13 @@ export function TakeoffWorkspace({
                         edits.push({ op: 'assign_legend', detectionId: id, legendRowId: choice.legendRowId });
                       }
                     }
-                    edits.push(...buildSaveReviewEdits({ ...plan, ids }, view.detections));
+                    edits.push(
+                      ...buildSaveReviewEdits({ ...plan, ids }, view.detections).map((edit) =>
+                        edit.op === 'reclassify' && edit.saveToLibrary && choice.verifyForFuture
+                          ? { ...edit, verifyForFuture: true }
+                          : edit,
+                      ),
+                    );
                     if (edits.length === 0) {
                       announce('info', t('detection.nothingToSave'));
                       return false;
@@ -1372,7 +1410,11 @@ export function TakeoffWorkspace({
                 saveToLibrary: input.saveToLibrary,
                 explicitGroupConfirm: input.explicitGroupConfirm,
               });
-              const edits = buildSaveReviewEdits(plan, view.detections);
+              const edits = buildSaveReviewEdits(plan, view.detections).map((edit) =>
+                edit.op === 'reclassify' && edit.saveToLibrary && input.verifyForFuture
+                  ? { ...edit, verifyForFuture: true }
+                  : edit,
+              );
               if (edits.length === 0) {
                 announce('info', t('detection.nothingToSave'));
                 return false;

@@ -74,6 +74,8 @@ export const takeoffAnalyses = pgTable(
     status: text('status').$type<(typeof TAKEOFF_ANALYSIS_STATUSES)[number]>().notNull().default('draft'),
     plannerKey: text('planner_key').notNull().default('unknown'),
     officeId: uuid('office_id'),
+    /** Load this consultant's verified library on the next worker job. Independent of planner identity. */
+    useLibrary: boolean('use_library').notNull().default(false),
     revision: integer('revision').notNull().default(0),
     ruleSetId: uuid('rule_set_id'),
     createdByUserId: uuid('created_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),

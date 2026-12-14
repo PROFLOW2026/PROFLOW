@@ -331,6 +331,7 @@ export function applyEdits(
       case 'pair_sheets':
       case 'unpair_sheets':
       case 'confirm_plan_review':
+      case 'assign_consultant':
       case 'set_linear_excluded':
       case 'set_linear_length':
       case 'confirm_linear':

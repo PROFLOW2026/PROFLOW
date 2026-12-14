@@ -17,6 +17,8 @@ describe('resolveTakeoffPermissions', () => {
       canManageLibrary: true,
       analysisApproved: false,
     });
+    expect(resolveTakeoffPermissions({ ...base, external: false, canView: true, canManage: false, canApprove: false, canManageLibrary: false, analysisApproved: false, isOwner: true }).canRecoverLibrary).toBe(true);
+    expect(resolveTakeoffPermissions({ ...base, external: true, canView: true, canManage: true, canApprove: true, canManageLibrary: true, analysisApproved: false }).canRecoverLibrary).toBe(false);
     expect(p).toEqual({
       canRun: true,
       canEdit: true,
@@ -25,6 +27,7 @@ describe('resolveTakeoffPermissions', () => {
       canReopen: true,
       canPickFromProjectCloud: true,
       canPurgeEphemeral: false,
+      canRecoverLibrary: false,
     });
   });
 

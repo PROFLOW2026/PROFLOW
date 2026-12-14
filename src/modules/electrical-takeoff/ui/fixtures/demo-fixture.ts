@@ -165,6 +165,8 @@ export function buildDemoAnalysisView(detections: EffectiveDetection[] = buildDe
     name: 'ניתוח 7155 תאורה ג (דמו)',
     status: 'in_review',
     plannerKey: 'planner-demo',
+    useLibrary: false,
+    officeName: 'משרד הדגמה',
     revision: 3,
     updatedAtIso: new Date().toISOString(),
     fileCount: 2,
@@ -250,6 +252,7 @@ export function buildDemoAnalysisView(detections: EffectiveDetection[] = buildDe
       canReopen: true,
       canPickFromProjectCloud: true,
       canPurgeEphemeral: false,
+      canRecoverLibrary: true,
     },
     completeness: {
       technical: 'green',

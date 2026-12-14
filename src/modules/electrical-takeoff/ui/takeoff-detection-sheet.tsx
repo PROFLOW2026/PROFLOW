@@ -25,6 +25,7 @@ import { TakeoffTypePicker, type TakeoffCatalogMutations } from './takeoff-type-
 export type DetectionSaveRequest = {
   typeKey: string | null;
   saveToLibrary: boolean;
+  verifyForFuture?: boolean;
   applyToGroup: boolean;
   confirm: boolean;
   explicitGroupConfirm?: boolean;
@@ -92,6 +93,7 @@ export function TakeoffDetectionSheet({
   const t = useTranslations('takeoff');
   const conflict = legendConflictOnDetection(detection);
   const [saveLib, setSaveLib] = useState(false);
+  const [verifyFuture, setVerifyFuture] = useState(false);
   const [explicitGroup, setExplicitGroup] = useState(false);
   const [applyToGroup, setApplyToGroup] = useState(defaultApplyToGroup && groupSize > 1);
   const [pick, setPick] = useState(detection.typeKey ?? '');
@@ -175,6 +177,7 @@ export function TakeoffDetectionSheet({
     onCommit({
       typeKey: selectedTypeKey,
       saveToLibrary: saveLib && libraryAllowed,
+      verifyForFuture: saveLib && libraryAllowed && verifyFuture,
       applyToGroup: groupOn,
       confirm,
       explicitGroupConfirm: explicitGroup,
@@ -417,10 +420,25 @@ export function TakeoffDetectionSheet({
               data-testid="takeoff-save-to-library"
               checked={saveLib}
               disabled={!libraryAllowed || saving}
-              onChange={(e) => setSaveLib(e.target.checked)}
+              onChange={(e) => {
+                setSaveLib(e.target.checked);
+                if (!e.target.checked) setVerifyFuture(false);
+              }}
             />
             {t('detection.saveToLibrary')}
           </label>
+          {saveLib && libraryAllowed ? (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                data-testid="takeoff-verify-for-future"
+                checked={verifyFuture}
+                disabled={saving}
+                onChange={(e) => setVerifyFuture(e.target.checked)}
+              />
+              {t('detection.verifyForFuture')}
+            </label>
+          ) : null}
           {!libraryAllowed ? (
             <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-sheet-library-block-reason">
               {t(

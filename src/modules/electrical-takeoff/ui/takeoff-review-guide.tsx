@@ -28,6 +28,7 @@ export type ReviewDecision = {
   confirm: boolean;
   typeKey: string | null;
   saveToLibrary: boolean;
+  verifyForFuture?: boolean;
   label?: string;
   legendRowId?: string | null;
   explicitGroupConfirm?: boolean;
@@ -100,6 +101,7 @@ export function TakeoffReviewGuide({
     pick: group.typeKey ?? '',
     scope: defaultReviewScope(group),
     saveLib: false,
+    verifyFuture: false,
     rename: '',
     legendPick: current.legendRowIds?.[0] ?? '',
     showType: group.kind === 'missingType' || (!group.typeKey && !hasConfirmableLegendName(current)),
@@ -114,6 +116,7 @@ export function TakeoffReviewGuide({
       pick: group.typeKey ?? '',
       scope: defaultReviewScope(group),
       saveLib: false,
+      verifyFuture: false,
       rename: '',
       legendPick: current.legendRowIds?.[0] ?? '',
       showType: group.kind === 'missingType' || (!group.typeKey && !hasConfirmableLegendName(current)),
@@ -185,6 +188,7 @@ export function TakeoffReviewGuide({
       confirm,
       typeKey: pick || null,
       saveToLibrary: saveLib && libraryAllowed,
+      verifyForFuture: saveLib && libraryAllowed && form.verifyFuture,
       label: form.rename.trim() || undefined,
       legendRowId: form.showLegend ? form.legendPick || null : undefined,
       explicitGroupConfirm: form.explicitGroup,
@@ -500,10 +504,28 @@ export function TakeoffReviewGuide({
           data-testid="takeoff-guide-save-library"
           checked={saveLib && libraryAllowed}
           disabled={readOnly || saving || !libraryAllowed}
-          onChange={(event) => setForm((cur) => ({ ...cur, saveLib: event.target.checked }))}
+          onChange={(event) =>
+            setForm((cur) => ({
+              ...cur,
+              saveLib: event.target.checked,
+              verifyFuture: event.target.checked ? cur.verifyFuture : false,
+            }))
+          }
         />
         {t('detection.saveToLibrary')}
       </label>
+      {saveLib && libraryAllowed ? (
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            data-testid="takeoff-guide-verify-future"
+            checked={form.verifyFuture}
+            disabled={readOnly || saving}
+            onChange={(event) => setForm((cur) => ({ ...cur, verifyFuture: event.target.checked }))}
+          />
+          {t('detection.verifyForFuture')}
+        </label>
+      ) : null}
       {!libraryAllowed ? (
         <p className="text-xs text-[var(--pf-text-muted)]" data-testid="takeoff-guide-library-block-reason">
           {t(

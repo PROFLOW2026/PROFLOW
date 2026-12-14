@@ -11,6 +11,7 @@
  * Owner: lead. Agents may ADD optional fields; they must not rename/remove/retype fields without the lead.
  */
 import { z } from 'zod';
+import type { LibraryCandidateSaveResult, LibraryRecoveryView } from './library-candidates';
 
 export const TAKEOFF_CONTRACT_VERSION = 2;
 
@@ -675,12 +676,29 @@ export const analysisSummarySchema = z.object({
   persistenceMode: takeoffPersistenceModeSchema.default('persistent'),
   archivedAtIso: z.string().nullable().optional(),
   officeId: z.string().uuid().nullable().optional(),
+  /** Present when the server loaded the analysis. False means this job does not send the library. */
+  useLibrary: z.boolean().optional(),
+  officeName: z.string().nullable().optional(),
 });
 export type AnalysisSummary = z.infer<typeof analysisSummarySchema>;
 
 /** User edits are APPEND-ONLY events; the effective state is `applyEdits(base, edits)` (pure, see edits.ts). */
 export const takeoffEditSchema = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('reclassify'), detectionId: z.string(), typeKey: z.string().nullable(), saveToLibrary: z.boolean().default(false) }),
+  z.object({
+    op: z.literal('reclassify'),
+    detectionId: z.string(),
+    typeKey: z.string().nullable(),
+    saveToLibrary: z.boolean().default(false),
+    /** Second, explicit step: verify the saved row for later plans. Does not change this plan's quantities. */
+    verifyForFuture: z.boolean().optional(),
+  }),
+  z.object({
+    op: z.literal('assign_consultant'),
+    officeId: z.string().uuid(),
+    plannerKey: z.string().min(1),
+    previousPlannerKey: z.string(),
+    useLibrary: z.boolean(),
+  }),
   /** Set or clear an X2 note on one symbol. Null clears the note and leaves the type. */
   z.object({ op: z.literal('set_note'), detectionId: z.string(), tagText: z.string().nullable() }),
   /** Rename the displayed accessory name in the BOQ. Quantity is unchanged. */
@@ -853,6 +871,8 @@ export const analysisViewSchema = z.object({
     canReopen: z.boolean(),
     canPickFromProjectCloud: z.boolean(),
     canPurgeEphemeral: z.boolean(),
+    /** Owner-only historical library recovery. Absent on older payloads. */
+    canRecoverLibrary: z.boolean().optional(),
   }),
   /** Append-only edit log (when server sends it). Drives sheet inclusion / pairing UI. */
   appliedEdits: z.array(takeoffEditSchema).optional(),
@@ -881,8 +901,21 @@ export interface TakeoffClientApi {
   deleteAnalysis(analysisId: string): Promise<void>;
   createAnalysis(
     projectId: string,
-    input: { name: string; plannerKey?: string; officeId?: string | null },
+    input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
   ): Promise<AnalysisSummary>;
+  assignAnalysisConsultant(
+    analysisId: string,
+    input: { officeId: string; useLibrary: boolean },
+    expectedRevision: number,
+  ): Promise<AnalysisView>;
+  getLibraryRecovery(analysisId: string): Promise<LibraryRecoveryView>;
+  saveLibraryCandidates(
+    analysisId: string,
+    input: {
+      groups: readonly { signature: string; geometryHash: string; typeKey: string }[];
+      verifyForFuture: boolean;
+    },
+  ): Promise<LibraryCandidateSaveResult>;
   listDesignOffices(): Promise<TakeoffDesignOffice[]>;
   createDesignOffice(input: { name: string }): Promise<TakeoffDesignOffice>;
   renameDesignOffice(officeId: string, name: string): Promise<TakeoffDesignOffice>;
@@ -983,5 +1016,6 @@ export const TAKEOFF_ERROR_CODES = [
   'planner_key_required',
   'office_required',
   'library_type_required',
+  'library_meaning_conflict',
 ] as const;
 export type TakeoffErrorCode = (typeof TAKEOFF_ERROR_CODES)[number];

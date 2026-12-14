@@ -12,6 +12,7 @@ import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import type { OrgContext } from '@/shared/auth/context';
 import type { TakeoffPermissionFacts } from '../domain/permissions';
 import { takeoffForbidden } from '../domain/errors';
+import { isOrganizationOwner } from '@/shared/business-change/org-owner';
 import { findAnalysis } from '../data/takeoff.repository';
 
 export type TakeoffActor =
@@ -97,6 +98,7 @@ export async function loadPermissionFacts(
       analysisApproved: input.analysisApproved,
       persistenceMode: input.persistenceMode,
       canPickFromProjectCloud: input.canPickFromProjectCloud,
+      isOwner: isOrganizationOwner(ctx),
     };
   }
   const g = actor.context;
@@ -118,6 +120,7 @@ export async function loadPermissionFacts(
     persistenceMode: input.persistenceMode,
     // T1 — contractors have no raw project-folder read grant (same essential need as infra storage picker).
     canPickFromProjectCloud: false,
+    isOwner: false,
   };
 }
 
