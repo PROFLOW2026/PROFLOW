@@ -187,7 +187,8 @@ describe('takeoff list + wizard overflow at 390 and 1440 (he-IL RTL)', () => {
     const dialog = screen.getByTestId('takeoff-upload-wizard');
     const shell = dialog.firstElementChild as HTMLElement;
     expect(hasLayoutContainment(shell.className)).toBe(true);
-    expect(shell.className).toMatch(/max-w-\[min\(32rem,100vw\)\]/);
+    expect(shell.className).toContain('max-w-lg');
+    expect(shell.className).toContain('w-full');
     expect(screen.getByRole('heading', { name: heTakeoff.upload.title })).toBeVisible();
     expect(screen.getByTestId('takeoff-start-analysis')).toHaveTextContent(heTakeoff.upload.analyze);
     const footer = screen.getByTestId('takeoff-start-analysis').closest('footer');

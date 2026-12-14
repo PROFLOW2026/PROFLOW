@@ -1482,7 +1482,7 @@
     "verifyFuture": "Confirm this knowledge fits later plans",
     "partial": "Saved {saved}. Rejected {rejected}.",
     "instances": "{count} instances",
-    "noImage": "No fixture image in the saved result",
+    "noImage": "No accessory image in the saved result",
     "hashYes": "Geometry signature exists",
     "legendYes": "A legend row is linked",
     "legendNo": "No linked legend",

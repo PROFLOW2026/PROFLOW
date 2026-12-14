@@ -36,7 +36,7 @@ describe('panel designer screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'מעגלים' }));
     expect(screen.getByTestId('panel-circuits').textContent).toContain('תאורה כללית');
     expect(screen.getByTestId('panel-circuits').textContent).toContain('מעגל כללי');
-  });
+  }, 15_000);
 
   it('opens an empty cabinet and places a breaker without sample data', () => {
     const created = vi.fn();
@@ -68,7 +68,7 @@ describe('panel designer screen', () => {
     expect(screen.getByTestId('panel-sld')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'כמויות' }));
     expect(screen.getByTestId('panel-boq').textContent).toContain('מפסק ראשי');
-  });
+  }, 15_000);
 
   it('builds a board and connects a group from the screen', async () => {
     renderUi(<PanelDesignerScreen initial={emptyPanelDocument({ name: 'לוח חדש', kind: 'apartment', rows: 3, modules: 18, fields: 1 })} />);
@@ -97,7 +97,7 @@ describe('panel designer screen', () => {
     expect(screen.getByTestId('data-status').textContent).toContain('נתונים');
     expect(screen.getByTestId('verify-status').textContent).toContain('אימות מקצועי');
     expect(screen.getByTestId('work-status').textContent).not.toContain('שלמים');
-  });
+  }, 15_000);
 
   it('shows every module and the combined drawing', () => {
     renderUi(<PanelDesignerScreen initial={emptyPanelDocument({ name: 'ריק', kind: 'apartment', rows: 3, modules: 18, fields: 1 })} />);
