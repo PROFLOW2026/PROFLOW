@@ -45,9 +45,9 @@ def test_missing_discipline_stays_on_the_electrical_rules():
     with pytest.raises(Exception) as unknown:
         resolve_worker_discipline("architecture")
     assert unknown.value.code == "discipline_unknown"
-    with pytest.raises(Exception) as closed:
-        resolve_worker_discipline("plumbing")
-    assert closed.value.code == "discipline_not_enabled"
+    assert resolve_worker_discipline("plumbing") == "plumbing"
+    assert resolve_worker_discipline("fire_suppression") == "fire_suppression"
+    assert resolve_worker_discipline("hvac") == "hvac"
 
 
 def test_open_profile_counts_a_layer_the_electrical_allow_list_drops(tmp_path: Path):
@@ -79,6 +79,9 @@ def test_communications_catalog_does_not_classify_an_electrical_socket():
     assert match_legend_text("גלאי עשן", fire).type_key == "fire.smoke_detector"
     assert match_legend_text("ראש ספרינקלר", fire) is None
     assert any(item.key == "panel.comm_board" for item in comm)
+    assert match_legend_text("שקע בזק", full).type_key == "comm.phone"
+    assert match_legend_text("שקע חשמל", full).type_key != "comm.phone"
+    assert match_legend_text("הארקה ארון בזק", full).type_key != "comm.phone"
     assert match_legend_text("צופר", full) is None
     assert match_legend_text("צופר", fire).type_key == "fire.siren"
     assert catalog_for_job(full, None) is full

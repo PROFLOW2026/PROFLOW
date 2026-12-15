@@ -178,6 +178,9 @@ WORKER_CAPABILITIES = [
     "discipline:communications",
     "discipline:security_elv",
     "discipline:fire_detection",
+    "discipline:plumbing",
+    "discipline:fire_suppression",
+    "discipline:hvac",
 ]
 
 

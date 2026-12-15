@@ -20,7 +20,8 @@ NEGATIVE_PAIRS: dict[str, tuple[str, ...]] = {
 }
 
 _TV = re.compile(r"טלוויזיה|טלויזיה|טל[\"״']?\s*כ|coax|\btv\b|אנטנה", re.I)
-_PHONE = re.compile(r"טלפון")
+_PHONE = re.compile(r"טלפון|שקע\s*בזק|בזק\s*שקע")
+_BEZEQ_SOCKET = re.compile(r"שקע\s*בזק|בזק\s*שקע")
 _DATA = re.compile(r"תקשורת|נקודת מחשב|נקודת נתונים|נקודת רשת|\brj45\b|\butp\b|\bdata\b|\bnetwork\b", re.I)
 _LIGHT = re.compile(r"גוף תאורה|ג[\"״']?ת\b|תאורת|תאורה|פנדל|מנורה|ברקת|נקודת מאור|מאור")
 _SWITCH = re.compile(r"מפסק|מפסח")
@@ -296,6 +297,8 @@ def match_legend_text(text: str, catalog: list[CatalogType]) -> LegendMatch | No
     }
     kept = [cand for cand in scored if cand.type_key in kept_keys]
     best = _pick_specialized(kept)
+    if _BEZEQ_SOCKET.search(lower) and "הארק" not in lower and any(item.key == "comm.phone" for item in catalog):
+        return LegendMatch("comm.phone", "high", 12.0)
     if best is None:
         return None
     # "ללוח" is a destination of a socket, not a panel name.

@@ -39,9 +39,9 @@
     "communications": "Communications and low voltage",
     "security_elv": "Security systems",
     "fire_detection": "Fire detection",
-    "fire_suppression": "Fire suppression (not active yet)",
-    "plumbing": "Plumbing (not active yet)",
-    "hvac": "HVAC (not active yet)"
+    "fire_suppression": "Fire suppression",
+    "plumbing": "Plumbing",
+    "hvac": "HVAC"
   },
   "upload": {
     "title": "Upload plans",
@@ -61,7 +61,7 @@
       "plannerKeyRequired": "Choose a design office only when using a consultant library."
     },
     "discipline": "Discipline",
-    "disciplineHint": "Communications, security and fire detection are active. Accuracy on a real consultant drawing is not verified yet.",
+    "disciplineHint": "Plumbing, fire suppression and HVAC are active. Accuracy on a real consultant drawing is not verified yet.",
     "plannerKey": "Design office",
     "plannerPlaceholder": "Office name, e.g. Cohen office",
     "modeRegular": "Regular analysis without a consultant library",

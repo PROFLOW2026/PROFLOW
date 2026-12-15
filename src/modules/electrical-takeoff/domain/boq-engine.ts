@@ -60,6 +60,8 @@ export type ComputeBoqInput = {
   readonly mergeMatchedPairs?: number;
   /** Verified typical-floor / sheet multipliers. Never inferred from a layout name. */
   readonly sheetMultipliers?: ReadonlyMap<string, number>;
+  /** Missing stays on the electrical length key. Diameter splits only the measured trades. */
+  readonly discipline?: string;
 };
 
 type CountableDetection = EffectiveDetection & { readonly floor: string | null };
@@ -229,7 +231,7 @@ export function computeBoq(input: ComputeBoqInput): Boq {
     );
   }
 
-  appendLinearLines(lines, input.linear, input.catalog, input.sheets, input.state, completeness, warnings);
+  appendLinearLines(lines, input.linear, input.catalog, input.sheets, input.state, completeness, warnings, input.discipline);
 
   const sorted = [...lines].sort((a, b) => a.key.localeCompare(b.key, 'en'));
 
@@ -678,6 +680,8 @@ function buildCompleteness(sheets: readonly SheetDto[], warnings: string[]): Boq
   };
 }
 
+const MEASURED_TRADES = new Set(['plumbing', 'fire_suppression', 'hvac']);
+
 function appendLinearLines(
   lines: BoqLine[],
   linear: readonly WorkerLinear[],
@@ -686,37 +690,69 @@ function appendLinearLines(
   state: 'draft' | 'approved',
   completeness: Boq['completeness'],
   warnings: string[],
+  discipline?: string,
 ): void {
   const catalogMap = catalogByKey(catalog);
+  const measuredTrade = MEASURED_TRADES.has(discipline ?? '');
+  const added: BoqLine[] = [];
   for (const item of linear) {
+    if (item.reasons?.includes('possible_detail_duplicate') && item.lengthMeters == null) {
+      warnings.push('מסלול נראה כצד שני של אותו צינור או תעלה. האורך לא סוכם פעמיים.');
+      continue;
+    }
+    if (item.reasons?.includes('possible_detail_duplicate') && item.lengthMeters != null) {
+      warnings.push('חפיפה חלקית אינה ודאית. שני המסלולים נשמרו.');
+    }
     if (!item.scaleVerified || item.lengthMeters == null) {
       warnings.push(BOQ_WARNING_SCALE_UNVERIFIED);
+      continue;
+    }
+    if (measuredTrade && !item.typeKey) {
+      warnings.push('מסלול בלי סיווג מקצועי נשאר לבדיקה ואינו נכנס לכתב הכמויות.');
       continue;
     }
     const sheet = sheets.find((s) => s.sheetKey === item.sheetKey);
     const cat = item.typeKey ? catalogMap.get(item.typeKey) : undefined;
     const floor = item.reasons?.includes('sheet_unassigned') ? null : (sheet?.floorLabel ?? null);
-    lines.push({
+    const ruleId = measuredTrade ? `linear|${item.diameterMm ?? 'unknown'}` : 'linear';
+    const diameterLabel = measuredTrade && item.diameterMm != null ? ` ${item.diameterMm} מ״מ` : '';
+    const line: BoqLine = {
       key: lineKey({
         lineKind: 'length',
         typeKey: item.typeKey,
         floor,
         areaId: null,
-        ruleId: 'linear',
+        ruleId,
       }),
       typeKey: item.typeKey,
-      label: cat?.nameHe ?? item.typeKey ?? 'אורך ליניארי',
+      label: `${cat?.nameHe ?? item.typeKey ?? 'אורך ליניארי'}${diameterLabel}`,
       category: cat?.category ?? 'conduit_tray',
       lineKind: 'length',
       unit: 'מ"א',
       quantity: item.lengthMeters,
       floor,
       areaId: null,
-      ruleId: 'linear',
+      ruleId,
       detectionIds: [item.id],
       breakdown: { high: 1, medium: 0, low: 0, unclassified: 0, userAdded: 0, userConfirmed: 0 },
       verified: state === 'approved' && sheet?.scale.verified === true && completeness.partialSheets.length === 0,
       excluded: false,
-    });
+    };
+    added.push(line);
   }
+  if (!measuredTrade) {
+    lines.push(...added);
+    return;
+  }
+  const merged = new Map<string, BoqLine>();
+  for (const line of added) {
+    const existing = merged.get(line.key);
+    if (!existing) {
+      merged.set(line.key, line);
+      continue;
+    }
+    existing.quantity += line.quantity;
+    existing.detectionIds = [...existing.detectionIds, ...line.detectionIds];
+  }
+  lines.push(...merged.values());
 }

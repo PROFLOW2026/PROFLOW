@@ -178,6 +178,7 @@ export async function buildAnalysisView(
     includedSheetRefIds,
     mergeMatchedPairs: mergeMatched,
     sheetMultipliers: sheetMultipliersFromEdits(appliedEdits),
+    discipline: analysis.discipline ?? 'electrical',
   });
   const unifiedRollup = await composeUnifiedView(actor, analysisId, appliedEdits, trail);
   const composedBoq = unifiedRollup?.boq ?? liveBoq;

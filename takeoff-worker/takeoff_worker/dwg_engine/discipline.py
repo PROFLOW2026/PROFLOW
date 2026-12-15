@@ -22,8 +22,16 @@ WORKER_DISCIPLINES = (
     "hvac",
 )
 
-# Ready to analyze. The app still refuses them until migration 0227 is applied.
-ANALYZABLE = frozenset({"electrical", "communications", "security_elv", "fire_detection"})
+# Ready to analyze. Plumbing, suppression and HVAC measure length only when the system is named.
+ANALYZABLE = frozenset({
+    "electrical",
+    "communications",
+    "security_elv",
+    "fire_detection",
+    "fire_suppression",
+    "plumbing",
+    "hvac",
+})
 
 _OPEN_EXCLUDE = [
     r"(?i)^(0|DEFPOINTS)$",
@@ -124,10 +132,43 @@ def open_layer_rules() -> LayerRules:
     )
 
 
+_TRADE_LINEAR = [
+    r"מים",
+    r"ביוב",
+    r"ניקוז",
+    r"ספרינקלר",
+    r"מתז",
+    r"מיזוג",
+    r"תעלת אוויר",
+    r"(?i)DUCT",
+    r"(?i)SPRINK",
+    r"(?i)PLUMB",
+]
+
+
+def trade_layer_rules() -> LayerRules:
+    return LayerRules(
+        symbol_patterns=[r".+"],
+        exclude_layer_patterns=list(_OPEN_EXCLUDE),
+        linear_patterns=[*DEFAULT_LINEAR_LAYER_PATTERNS, *_TRADE_LINEAR],
+        exclude_block_patterns=[
+            *DEFAULT_EXCLUDE_BLOCK_PATTERNS,
+            r"(?i)WALL",
+            r"(?i)DOOR",
+            r"(?i)WINDOW",
+            r"(?i)FURN",
+            r"(?i)COLUMN",
+            r"(?i)BEAM",
+        ],
+    )
+
+
 def job_rules(discipline: str | None, electrical_rules: LayerRules) -> LayerRules:
     name = resolve_worker_discipline(discipline)
     if name == "electrical":
         return electrical_rules
+    if name in {"plumbing", "fire_suppression", "hvac"}:
+        return trade_layer_rules()
     return open_layer_rules()
 
 
@@ -160,16 +201,53 @@ def _extras(discipline: str) -> list[CatalogType]:
             _extra("fire.io_module", "fire_detection", "device", "מודול גילוי אש", ["מודול כניסה", "מודול יציאה"], "#637939"),
             _extra("fire.psu", "fire_detection", "equipment", "ספק כוח לגילוי אש", ["ספק כוח לגילוי אש"], "#8c6d31"),
         ]
+    if discipline == "plumbing":
+        return [
+            _extra("plumbing.wc", "other", "device", "אסלה", ["אסלה"], "#4c78a8"),
+            _extra("plumbing.sink", "other", "device", "כיור", ["כיור"], "#4c78a8"),
+            _extra("plumbing.shower", "other", "device", "מקלחת", ["מקלחת"], "#4c78a8"),
+            _extra("plumbing.faucet", "other", "device", "ברז", ["ברז"], "#4c78a8"),
+            _extra("plumbing.floor_drain", "other", "device", "מחסום רצפה", ["מחסום רצפה"], "#4c78a8"),
+            _extra("plumbing.valve", "other", "device", "מגוף", ["מגוף"], "#4c78a8"),
+            _extra("plumbing.cold_water", "conduit_tray", "linear", "צנרת מים קרים", ["צנרת מים קרים"], "#4c78a8"),
+            _extra("plumbing.hot_water", "conduit_tray", "linear", "צנרת מים חמים", ["צנרת מים חמים"], "#e45756"),
+            _extra("plumbing.sewage", "conduit_tray", "linear", "צנרת ביוב", ["צנרת ביוב"], "#6b4c3b"),
+            _extra("plumbing.drain", "conduit_tray", "linear", "צנרת ניקוז", ["צנרת ניקוז"], "#72b7b2"),
+            _extra("plumbing.rain", "conduit_tray", "linear", "צנרת מי גשם", ["צנרת מי גשם"], "#54a24b"),
+        ]
+    if discipline == "fire_suppression":
+        return [
+            _extra("sprinkler.head", "other", "device", "ספרינקלר", ["ספרינקלר", "מתז"], "#d62728"),
+            _extra("sprinkler.hose_reel", "other", "device", "גלגלון", ["גלגלון"], "#d62728"),
+            _extra("sprinkler.cabinet", "other", "device", "ארון כיבוי אש", ["ארון כיבוי אש"], "#d62728"),
+            _extra("sprinkler.hydrant", "other", "device", "הידרנט", ["הידרנט"], "#d62728"),
+            _extra("sprinkler.pipe", "conduit_tray", "linear", "צנרת ספרינקלרים", ["צנרת ספרינקלרים"], "#d62728"),
+        ]
+    if discipline == "hvac":
+        return [
+            _extra("hvac.indoor", "other", "equipment", "יחידת פנים", ["יחידת פנים"], "#17becf"),
+            _extra("hvac.outdoor", "other", "equipment", "יחידת חוץ", ["יחידת חוץ"], "#17becf"),
+            _extra("hvac.diffuser", "other", "device", "מפזר אוויר", ["מפזר אוויר"], "#17becf"),
+            _extra("hvac.grille", "other", "device", "גריל", ["גריל"], "#17becf"),
+            _extra("hvac.duct_rect", "conduit_tray", "linear", "תעלת אוויר", ["תעלת אוויר"], "#17becf"),
+            _extra("hvac.gas_pipe", "conduit_tray", "linear", "צנרת גז", ["צנרת גז"], "#17becf"),
+        ]
     return []
 
 
 def _belongs(item: CatalogType, discipline: str) -> bool:
     if discipline == "communications":
-        return item.key.startswith("comm.")
+        return item.key.startswith("comm.") or item.key.startswith("linear.")
     if discipline == "security_elv":
         return item.key in SECURITY_KEYS
     if discipline == "fire_detection":
         return item.key in FIRE_KEYS
+    if discipline == "plumbing":
+        return item.key.startswith("plumbing.")
+    if discipline == "fire_suppression":
+        return item.key.startswith("sprinkler.")
+    if discipline == "hvac":
+        return item.key.startswith("hvac.")
     return True
 
 

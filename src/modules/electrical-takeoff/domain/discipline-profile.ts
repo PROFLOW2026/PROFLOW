@@ -68,9 +68,9 @@ export const DISCIPLINE_PROFILES: Readonly<Record<TakeoffDiscipline, DisciplineP
   communications: COMMUNICATIONS,
   security_elv: { ...CLOSED, availability: 'enabled' },
   fire_detection: { ...CLOSED, id: 'fire_detection', labelHe: 'גילוי אש', catalogPrefix: 'fire.', availability: 'enabled' },
-  fire_suppression: { ...CLOSED, id: 'fire_suppression', labelHe: 'כיבוי אש', catalogPrefix: 'sprinkler.' },
-  plumbing: { ...CLOSED, id: 'plumbing', labelHe: 'אינסטלציה', catalogPrefix: 'plumbing.' },
-  hvac: { ...CLOSED, id: 'hvac', labelHe: 'מיזוג אוויר', catalogPrefix: 'hvac.' },
+  fire_suppression: { ...CLOSED, id: 'fire_suppression', labelHe: 'כיבוי אש', catalogPrefix: 'sprinkler.', availability: 'enabled', measurements: ['count', 'length'], identityAttrs: ['diameter'] },
+  plumbing: { ...CLOSED, id: 'plumbing', labelHe: 'אינסטלציה', catalogPrefix: 'plumbing.', availability: 'enabled', measurements: ['count', 'length'], identityAttrs: ['diameter'] },
+  hvac: { ...CLOSED, id: 'hvac', labelHe: 'מיזוג אוויר', catalogPrefix: 'hvac.', availability: 'enabled', measurements: ['count', 'length'], identityAttrs: ['diameter'] },
 };
 
 export type DisciplineDecision =

@@ -9,7 +9,19 @@ from __future__ import annotations
 import math
 import re
 
+from .discipline import current_job_discipline
 from .doc_context import DocContext
+from .path_length import (
+    arc_length,
+    classify_overlap,
+    meters_from_model,
+    polyline_length,
+    sample_arc,
+    segment_length,
+    spline_length,
+    transform_point,
+    uniform_scale_length,
+)
 from .sheet_owner import SheetClaim, decide_sheet_owner
 from .viewport import ViewportRegion, model_to_preview
 
@@ -91,10 +103,41 @@ def is_legend_cable_hold(
 
 
 def _model_length(points: list[tuple[float, float]]) -> float:
-    return sum(
-        math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1])
-        for i in range(len(points) - 1)
-    )
+    return polyline_length(points)
+
+
+def type_key_for_trade(layer: str, nearby_text: str, discipline: str | None) -> str | None:
+    """A typed run needs the system in the layer or the nearby text. Diameter alone is not a system."""
+    if discipline in (None, "", "electrical"):
+        return type_key_for_layer(layer)
+    blob = f"{layer}\n{nearby_text}"
+    if discipline == "plumbing":
+        if re.search(r"מים\s*קרים|\bCW\b|COLD\s*WATER", blob, re.I):
+            return "plumbing.cold_water"
+        if re.search(r"מים\s*חמים|\bHW\b|HOT\s*WATER", blob, re.I):
+            return "plumbing.hot_water"
+        if re.search(r"ביוב|שופכין|SEWAGE", blob, re.I):
+            return "plumbing.sewage"
+        if re.search(r"מי\s*גשם|RAIN", blob, re.I):
+            return "plumbing.rain"
+        if re.search(r"ניקוז|DRAIN", blob, re.I):
+            return "plumbing.drain"
+        return None
+    if discipline == "fire_suppression":
+        if re.search(r"ספרינקלר|מתז|SPRINK", blob, re.I):
+            return "sprinkler.pipe"
+        return None
+    if discipline == "hvac":
+        if re.search(r"תעלת?\s*אוויר|גריל|מפזר|DUCT", blob, re.I):
+            return "hvac.duct_rect"
+        if re.search(r"צנרת\s*גז|GAS", blob, re.I):
+            return "hvac.gas_pipe"
+        if re.search(r"ניקוז", blob):
+            return "hvac.drain_pipe"
+        return None
+    if discipline == "communications" and re.search(r"צנרת|תעלה|כבל", blob):
+        return "linear.conduit"
+    return type_key_for_layer(layer) if discipline in ("communications", "security_elv", "fire_detection") else None
 
 
 def _collect_texts(ctx: DocContext) -> tuple[list[tuple[float, float, str]], bool]:
@@ -157,6 +200,123 @@ def _diameter_from_sources(nearby: list[str], layer: str, saw_unreadable: bool) 
     return None, "not_applicable"
 
 
+def _entity_path(entity) -> tuple[list[tuple[float, float]], float | None] | None:
+    kind = entity.dxftype()
+    try:
+        if kind == "LINE":
+            points = [(entity.dxf.start.x, entity.dxf.start.y), (entity.dxf.end.x, entity.dxf.end.y)]
+            return points, segment_length(points[0], points[1])
+        if kind == "LWPOLYLINE":
+            raw = list(entity.get_points("xyb"))
+            points = [(row[0], row[1]) for row in raw]
+            bulges = [row[2] if len(row) > 2 else 0.0 for row in raw]
+            if len(points) < 2:
+                return None
+            sampled: list[tuple[float, float]] = [points[0]]
+            for index in range(len(points) - 1):
+                if abs(bulges[index]) < 1e-12:
+                    sampled.append(points[index + 1])
+                else:
+                    sampled.extend(_bulge_samples(points[index], points[index + 1], bulges[index])[1:])
+            return sampled, polyline_length(points, bulges)
+        if kind == "POLYLINE":
+            points = [(vertex.dxf.location.x, vertex.dxf.location.y) for vertex in entity.vertices]
+            return (points, polyline_length(points)) if len(points) >= 2 else None
+        if kind == "ARC":
+            length = arc_length(float(entity.dxf.radius), float(entity.dxf.start_angle), float(entity.dxf.end_angle))
+            points = sample_arc(
+                (float(entity.dxf.center.x), float(entity.dxf.center.y)),
+                float(entity.dxf.radius),
+                float(entity.dxf.start_angle),
+                float(entity.dxf.end_angle),
+            )
+            return (points, length) if length is not None else None
+        if kind == "SPLINE":
+            controls = [(float(point[0]), float(point[1])) for point in entity.control_points]
+            length = spline_length(controls)
+            return (controls, length) if length is not None else None
+    except Exception:
+        return None
+    return None
+
+
+def _bulge_samples(start: tuple[float, float], end: tuple[float, float], bulge: float) -> list[tuple[float, float]]:
+    chord = math.hypot(end[0] - start[0], end[1] - start[1])
+    if chord == 0:
+        return [start, end]
+    included = 4.0 * math.atan(bulge)
+    radius = chord * (1.0 + bulge * bulge) / (4.0 * abs(bulge))
+    midpoint = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+    offset = math.sqrt(max(radius * radius - (chord / 2) ** 2, 0.0))
+    direction = 1.0 if bulge > 0 else -1.0
+    normal = ((start[1] - end[1]) / chord, (end[0] - start[0]) / chord)
+    center = (midpoint[0] + normal[0] * offset * direction, midpoint[1] + normal[1] * offset * direction)
+    start_angle = math.degrees(math.atan2(start[1] - center[1], start[0] - center[0]))
+    return sample_arc(center, radius, start_angle, start_angle + math.degrees(included), 8)
+
+
+def _iter_linear_geometry(ctx: DocContext, reg: ViewportRegion):
+    yield from _visible_linear(ctx, ctx.doc.modelspace(), reg, None, (0.0, 0.0), 0.0, 1.0, 1.0)
+    for insert in ctx.inserts:
+        name = str(getattr(insert.dxf, "name", "") or "")
+        if ctx.rules.is_excluded_block(name):
+            continue
+        block = ctx.doc.blocks.get(name)
+        if block is None:
+            continue
+        sx = float(insert.dxf.get("xscale", 1.0) or 1.0)
+        sy = float(insert.dxf.get("yscale", 1.0) or 1.0)
+        rotation = float(insert.dxf.get("rotation", 0.0) or 0.0)
+        origin = (float(insert.dxf.insert.x), float(insert.dxf.insert.y))
+        prefix = str(getattr(insert.dxf, "handle", "") or name)
+        yield from _visible_linear(ctx, block, reg, prefix, origin, rotation, sx, sy)
+
+
+def _visible_linear(ctx, entities, reg, handle_prefix, origin, rotation, sx, sy):
+    for entity in entities:
+        layer = getattr(getattr(entity, "dxf", None), "layer", "")
+        if not layer or not ctx.rules.is_linear_layer(layer) or not ctx.layer_visible(layer, reg.frozen_layers):
+            continue
+        parsed = _entity_path(entity)
+        if parsed is None:
+            continue
+        points, length_model = parsed
+        if handle_prefix is not None:
+            points = [transform_point(point, origin, rotation, sx, sy) for point in points]
+            length_model = None if length_model is None else uniform_scale_length(length_model, sx, sy)
+        if len(points) < 2:
+            continue
+        raw_handle = getattr(entity.dxf, "handle", None)
+        handle = f"{handle_prefix}:{raw_handle}" if handle_prefix and raw_handle else (str(raw_handle) if raw_handle else None)
+        yield entity, points, length_model, handle
+
+
+def _mark_overlaps(rows: list[dict]) -> list[dict]:
+    dropped: set[int] = set()
+    for index, row in enumerate(rows):
+        if index in dropped:
+            continue
+        for other in range(index + 1, len(rows)):
+            if other in dropped:
+                continue
+            kind = classify_overlap(row.get("_pts_model") or [], rows[other].get("_pts_model") or [], tol=1e-4)
+            if kind == "exact":
+                dropped.add(other)
+            elif kind == "envelope":
+                rows[other]["lengthMeters"] = None
+                reasons = list(rows[other].get("reasons") or [])
+                if "possible_detail_duplicate" not in reasons:
+                    reasons.append("possible_detail_duplicate")
+                rows[other]["reasons"] = reasons
+            elif kind == "partial":
+                for item in (row, rows[other]):
+                    reasons = list(item.get("reasons") or [])
+                    if "possible_detail_duplicate" not in reasons:
+                        reasons.append("possible_detail_duplicate")
+                    item["reasons"] = reasons
+    return [row for index, row in enumerate(rows) if index not in dropped]
+
+
 def extract_linear(
     ctx: DocContext,
     reg: ViewportRegion,
@@ -172,37 +332,20 @@ def extract_linear(
     out: list[dict] = []
     seq = start_id
     texts, saw_unreadable = _collect_texts(ctx)
-    for entity in ctx.doc.modelspace():
+    discipline = current_job_discipline()
+    for entity, pts_model, length_model, handle in _iter_linear_geometry(ctx, reg):
         layer = entity.dxf.layer
-        if not ctx.rules.is_linear_layer(layer):
-            continue
-        if not ctx.layer_visible(layer, reg.frozen_layers):
-            continue
-        kind = entity.dxftype()
-        pts_model: list[tuple[float, float]] = []
-        try:
-            if kind == "LINE":
-                pts_model = [(entity.dxf.start.x, entity.dxf.start.y), (entity.dxf.end.x, entity.dxf.end.y)]
-            elif kind == "LWPOLYLINE":
-                pts_model = [(p[0], p[1]) for p in entity.get_points("xy")]
-            elif kind == "POLYLINE":
-                pts_model = [(v.dxf.location.x, v.dxf.location.y) for v in entity.vertices]
-        except Exception:
-            continue
-        if len(pts_model) < 2:
-            continue
         if not any(reg.contains(x, y) for x, y in pts_model):
             continue
-        length_model = _model_length(pts_model)
         mid_x = sum(x for x, _ in pts_model) / len(pts_model)
         mid_y = sum(y for _, y in pts_model) / len(pts_model)
-        nearby = _texts_near(texts, mid_x, mid_y, _nearby_radius(ctx.meters_per_unit, length_model))
+        nearby = _texts_near(texts, mid_x, mid_y, _nearby_radius(ctx.meters_per_unit, length_model or 0.0))
         hold = is_legend_cable_hold(
             layer=layer,
             nearby_text="\n".join(nearby),
             point_count=len(pts_model),
             layout_name=reg.layout_name,
-            length_model=length_model,
+            length_model=length_model or 0.0,
             meters_per_unit=ctx.meters_per_unit,
         )
         diameter_mm, attr_presence = _diameter_from_sources(nearby, layer, saw_unreadable)
@@ -211,23 +354,22 @@ def extract_linear(
             math.hypot(pts_px[i + 1][0] - pts_px[i][0], pts_px[i + 1][1] - pts_px[i][1])
             for i in range(len(pts_px) - 1)
         )
-        length_m = length_px * meters_per_preview_px if scale_verified and meters_per_preview_px else None
+        model_meters = meters_from_model(length_model, ctx.meters_per_unit) if length_model is not None else None
+        if scale_verified and model_meters is not None:
+            length_m = model_meters
+        elif scale_verified and meters_per_preview_px and length_model is not None:
+            length_m = length_px * meters_per_preview_px
+        else:
+            length_m = None
         if hold:
             length_m = None
-        handle = None
-        try:
-            raw_handle = getattr(entity.dxf, "handle", None)
-            if raw_handle:
-                handle = str(raw_handle)
-        except Exception:
-            handle = None
         out.append(
             dict(
                 id=f"{sheet_key}#L{seq}",
                 sheetKey=sheet_key,
                 fileId=file_id,
                 layer=layer,
-                typeKey=None if hold else type_key_for_layer(layer),
+                typeKey=None if hold else type_key_for_trade(layer, "\n".join(nearby), discipline),
                 points=pts_px,
                 lengthMeters=length_m,
                 lengthPreviewPx=length_px,
@@ -240,7 +382,7 @@ def extract_linear(
             )
         )
         seq += 1
-    return out
+    return _mark_overlaps(out)
 
 
 def _row_get(row, key, default=None):
