@@ -258,14 +258,16 @@ function PlanMarks({
     const id = side === 'previous' ? pair.previousId : pair.nextId;
     if (id) colorOf.set(id, pair.kind);
   }
+  const safeW = width > 0 ? width : 1200;
+  const safeH = height > 0 ? height : 800;
   return (
-    <div className="relative min-w-0 overflow-hidden rounded-md border border-[var(--pf-border)]" style={{ aspectRatio: `${width} / ${height}` }}>
+    <div className="relative min-h-64 w-full min-w-0 overflow-hidden rounded-md border border-[var(--pf-border)]" style={{ aspectRatio: `${safeW} / ${safeH}`, maxHeight: '70vh' }}>
       {previewUrl ? <div className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${previewUrl})` }} /> : null}
       {view.detections.map((mark) => {
         const change = colorOf.get(mark.id);
         if (!change) return null;
-        const left = ((mark.x + mark.w / 2) / width) * 100;
-        const top = ((mark.y + mark.h / 2) / height) * 100;
+        const left = ((mark.x + mark.w / 2) / safeW) * 100;
+        const top = ((mark.y + mark.h / 2) / safeH) * 100;
         return (
           <span
             key={mark.id}
