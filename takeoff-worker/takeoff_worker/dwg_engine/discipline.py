@@ -32,8 +32,21 @@ _OPEN_EXCLUDE = [
     r"(?i)FRAME",
     r"(?i)HATCH",
     r"(?i)GRID",
+    r"(?i)WALL",
+    r"(?i)DOOR",
+    r"(?i)WINDOW",
+    r"(?i)FURN",
+    r"(?i)ARCH",
+    r"(?i)COLUMN",
+    r"(?i)BEAM",
+    r"(?i)STAIR",
     r"כותרת",
     r"מסגרת",
+    r"קיר",
+    r"דלת",
+    r"חלון",
+    r"ריהוט",
+    r"מידות",
 ]
 
 SECURITY_KEYS = frozenset({
@@ -99,7 +112,15 @@ def open_layer_rules() -> LayerRules:
         symbol_patterns=[r".+"],
         exclude_layer_patterns=list(_OPEN_EXCLUDE),
         linear_patterns=list(DEFAULT_LINEAR_LAYER_PATTERNS),
-        exclude_block_patterns=list(DEFAULT_EXCLUDE_BLOCK_PATTERNS),
+        exclude_block_patterns=[
+            *DEFAULT_EXCLUDE_BLOCK_PATTERNS,
+            r"(?i)WALL",
+            r"(?i)DOOR",
+            r"(?i)WINDOW",
+            r"(?i)FURN",
+            r"(?i)COLUMN",
+            r"(?i)BEAM",
+        ],
     )
 
 

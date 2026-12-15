@@ -491,9 +491,9 @@ export function TakeoffUploadWizard({
                   onChange={(event) => setDiscipline(event.target.value)}
                 >
                   <option value="electrical">{t('discipline.electrical')}</option>
-                  <option value="communications" disabled>{t('discipline.communications')}</option>
-                  <option value="security_elv" disabled>{t('discipline.security_elv')}</option>
-                  <option value="fire_detection" disabled>{t('discipline.fire_detection')}</option>
+                  <option value="communications">{t('discipline.communications')}</option>
+                  <option value="security_elv">{t('discipline.security_elv')}</option>
+                  <option value="fire_detection">{t('discipline.fire_detection')}</option>
                   <option value="fire_suppression" disabled>{t('discipline.fire_suppression')}</option>
                   <option value="plumbing" disabled>{t('discipline.plumbing')}</option>
                   <option value="hvac" disabled>{t('discipline.hvac')}</option>

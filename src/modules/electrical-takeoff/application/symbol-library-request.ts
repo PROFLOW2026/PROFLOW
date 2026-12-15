@@ -88,12 +88,13 @@ export function splitStoredTemplate(template: unknown): {
 
 /** Library use is independent of consultant identity. Unknown consultants never send a library. */
 export function symbolLibraryPayloadForAnalysis(
-  analysis: { readonly useLibrary?: boolean; readonly plannerKey: string },
+  analysis: { readonly useLibrary?: boolean; readonly plannerKey: string; readonly discipline?: string | null },
   rows: readonly StoredSymbolLibraryRow[],
   archivedTypeKeys?: ReadonlySet<string>,
+  meaningsByEntry?: ReadonlyMap<string, readonly { readonly discipline: string; readonly typeKey: string }[]>,
 ): SymbolLibraryEntry[] {
   if (analysis.useLibrary !== true || isUnknownPlannerKey(analysis.plannerKey)) return [];
-  return symbolLibraryForWorker(rows, archivedTypeKeys);
+  return symbolLibraryForWorker(rows, archivedTypeKeys, analysis.discipline, meaningsByEntry);
 }
 
 export function libraryTemplateForStorage(entry: Pick<SymbolLibraryEntry, 'template' | 'geometryHash'>): Record<string, unknown> | null {

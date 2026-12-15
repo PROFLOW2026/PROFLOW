@@ -60,7 +60,8 @@ def test_open_profile_counts_a_layer_the_electrical_allow_list_drops(tmp_path: P
     assert communications > electrical
     rules = job_rules("communications", LayerRules())
     assert rules.is_symbol_layer("CUSTOM-ZONE") is True
-    assert rules.is_symbol_layer("WALL") is True
+    assert rules.is_symbol_layer("WALL") is False
+    assert rules.is_symbol_layer("DOOR") is False
     assert LayerRules().is_symbol_layer("WALL") is False
     assert rules.is_excluded_block("TITLEBLOCK") is True
 

@@ -44,7 +44,7 @@ const ELECTRICAL: DisciplineProfile = {
 const COMMUNICATIONS: DisciplineProfile = {
   id: 'communications',
   labelHe: 'תקשורת ומתח נמוך',
-  availability: 'disabled',
+  availability: 'enabled',
   layerPolicy: 'open',
   measurements: ['count', 'length'],
   identityAttrs: [],
@@ -66,8 +66,8 @@ const CLOSED: DisciplineProfile = {
 export const DISCIPLINE_PROFILES: Readonly<Record<TakeoffDiscipline, DisciplineProfile>> = {
   electrical: ELECTRICAL,
   communications: COMMUNICATIONS,
-  security_elv: CLOSED,
-  fire_detection: { ...CLOSED, id: 'fire_detection', labelHe: 'גילוי אש', catalogPrefix: 'fire.' },
+  security_elv: { ...CLOSED, availability: 'enabled' },
+  fire_detection: { ...CLOSED, id: 'fire_detection', labelHe: 'גילוי אש', catalogPrefix: 'fire.', availability: 'enabled' },
   fire_suppression: { ...CLOSED, id: 'fire_suppression', labelHe: 'כיבוי אש', catalogPrefix: 'sprinkler.' },
   plumbing: { ...CLOSED, id: 'plumbing', labelHe: 'אינסטלציה', catalogPrefix: 'plumbing.' },
   hvac: { ...CLOSED, id: 'hvac', labelHe: 'מיזוג אוויר', catalogPrefix: 'hvac.' },
@@ -102,7 +102,8 @@ export function workerAllowsDiscipline(input: {
 }): DisciplineDecision {
   const decision = resolveDiscipline(input.requested);
   if (!decision.ok || decision.discipline === 'electrical') return decision;
-  if (!input.capabilities?.includes(decision.discipline)) {
+  const caps = input.capabilities ?? [];
+  if (!caps.includes(decision.discipline) && !caps.includes(`discipline:${decision.discipline}`)) {
     return { ok: false, code: 'worker_discipline_unsupported' };
   }
   return decision;

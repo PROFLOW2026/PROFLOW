@@ -76,6 +76,7 @@ export const takeoffAnalyses = pgTable(
     officeId: uuid('office_id'),
     /** Load this consultant's verified library on the next worker job. Independent of planner identity. */
     useLibrary: boolean('use_library').notNull().default(false),
+    discipline: text('discipline').notNull().default('electrical'),
     revision: integer('revision').notNull().default(0),
     ruleSetId: uuid('rule_set_id'),
     createdByUserId: uuid('created_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
@@ -420,6 +421,7 @@ export const takeoffCatalogTypes = pgTable(
     builtIn: boolean('built_in').notNull().default(false),
     archived: boolean('archived').notNull().default(false),
     nameNorm: text('name_norm').notNull().default(''),
+    discipline: text('discipline').notNull().default('electrical'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
@@ -459,6 +461,7 @@ export const takeoffBoqTemplates = pgTable(
     officeId: uuid('office_id').notNull(),
     name: text('name').notNull(),
     version: integer('version').notNull().default(1),
+    discipline: text('discipline').notNull().default('electrical'),
     chapters: jsonb('chapters').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
     measurementRules: jsonb('measurement_rules').$type<unknown>().notNull().default(sql`'[]'::jsonb`),
     sourceXlsxSha256: text('source_xlsx_sha256'),
@@ -474,6 +477,7 @@ export const takeoffBoqTemplates = pgTable(
     uniqueIndex('takeoff_boq_templates_version_uq').on(
       table.organizationId,
       table.officeId,
+      table.discipline,
       table.name,
       table.version,
     ),
@@ -528,6 +532,7 @@ export const takeoffPlannerSymbolLibraryHistory = pgTable(
     action: text('action').notNull(),
     fromStatus: text('from_status'),
     toStatus: text('to_status'),
+    discipline: text('discipline').notNull().default('electrical'),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
     createdByUserId: uuid('created_by_user_id').references(() => profiles.id, { onDelete: 'set null' }),
     createdAt: ts('created_at').notNull().defaultNow(),
@@ -550,15 +555,37 @@ export const takeoffPlannerSymbolLibraryAliases = pgTable(
       .references(() => takeoffPlannerSymbolLibrary.id, { onDelete: 'restrict' }),
     aliasKind: text('alias_kind').notNull(),
     aliasValue: text('alias_value').notNull(),
+    discipline: text('discipline').notNull().default('electrical'),
     retiredAt: ts('retired_at'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('takeoff_planner_symbol_library_aliases_active_uq')
-      .on(table.organizationId, table.officeId, table.aliasKind, table.aliasValue)
+      .on(table.organizationId, table.officeId, table.discipline, table.aliasKind, table.aliasValue)
       .where(sql`${table.retiredAt} IS NULL`),
     index('takeoff_planner_symbol_library_aliases_entry_idx').on(table.organizationId, table.libraryEntryId),
+  ],
+);
+
+export const takeoffLibraryMeanings = pgTable(
+  'takeoff_library_meanings',
+  {
+    id: primaryId(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    libraryEntryId: uuid('library_entry_id').notNull(),
+    discipline: text('discipline').notNull(),
+    typeKey: text('type_key').notNull(),
+    verificationStatus: text('verification_status').notNull().default('proposed'),
+    version: integer('version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('takeoff_library_meanings_entry_discipline_uq').on(table.libraryEntryId, table.discipline),
+    index('takeoff_library_meanings_org_idx').on(table.organizationId, table.libraryEntryId),
   ],
 );
 

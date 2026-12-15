@@ -45,6 +45,10 @@ import {
   listLibrary,
   listActiveLibraryAliases,
   insertLibraryBlockAlias,
+  insertLibraryEntryIfAbsent,
+  upsertLibraryMeaning,
+  listLibraryMeanings,
+  insertLibraryHistory,
   listRuleSets,
   listFilesForAnalysis,
   updateFileUpload,
@@ -57,9 +61,9 @@ import {
 } from '../data/takeoff.repository';
 import { TakeoffError, takeoffApprovedLocked, takeoffRevisionConflict, takeoffWorkerUnavailable } from '../domain/errors';
 import { isUnknownPlannerKey, normalizePlannerKey } from '../domain/planner-key';
-import { resolveDiscipline } from '../domain/discipline-profile';
+import { resolveDiscipline, workerAllowsDiscipline } from '../domain/discipline-profile';
 import { sanitizeTakeoffUploadFilename } from '../domain/upload-filename';
-import { buildLegendLibraryEntry, buildLibraryEntry } from '../domain/library';
+import { UNCLASSIFIED_LIBRARY_TYPE_KEY, buildLegendLibraryEntry, buildLibraryEntry } from '../domain/library';
 import { assertAnyPermission, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { asServiceRoleWrite } from '@/shared/db/service-role-write';
@@ -124,6 +128,7 @@ export async function listAnalysesUseCase(
     persistenceMode: (a.persistenceMode ?? TAKEOFF_PERSISTENCE.persistent) as AnalysisSummary['persistenceMode'],
     archivedAtIso: isTakeoffAnalysisArchived(a) ? (a.archivedAt ?? a.updatedAt).toISOString() : null,
     officeId: a.officeId ?? null,
+    discipline: a.discipline ?? 'electrical',
   }));
 }
 
@@ -203,6 +208,7 @@ export async function createAnalysisUseCase(
     plannerKey,
     officeId,
     useLibrary,
+    discipline: discipline.discipline,
     createdByUserId: context.userId,
     createdByActorType: 'internal',
     persistenceMode,
@@ -220,6 +226,7 @@ export async function createAnalysisUseCase(
     approvedAtIso: null,
     persistenceMode: row.persistenceMode as AnalysisSummary['persistenceMode'],
     officeId: row.officeId ?? null,
+    discipline: row.discipline ?? 'electrical',
   };
 }
 
@@ -332,18 +339,25 @@ export async function startAnalysisUseCase(
   if (analysis.status === 'approved') takeoffApprovedLocked();
   const fake = process.env.TAKEOFF_USE_FAKE_WORKER === '1';
   if (!process.env.TAKEOFF_WORKER_SECRET || (!process.env.TAKEOFF_WORKER_URL && !fake)) takeoffWorkerUnavailable();
+  let workerCapabilities: readonly string[] | null = null;
   if (!fake && process.env.TAKEOFF_WORKER_URL) {
     try {
       const healthRes = await fetch(`${process.env.TAKEOFF_WORKER_URL}/healthz`, { signal: AbortSignal.timeout(3000) });
       if (healthRes.ok) {
         const { parseWorkerHealth, workerProtocolBlocksDispatch } = await import('../domain/worker-health');
         const health = parseWorkerHealth(await healthRes.json());
+        if (health) workerCapabilities = health.capabilities;
         if (workerProtocolBlocksDispatch(health)) takeoffWorkerUnavailable();
       }
     } catch {
       /* health check must not block when worker is temporarily unreachable */
     }
   }
+  const jobDiscipline = workerAllowsDiscipline({
+    requested: analysis.discipline ?? 'electrical',
+    capabilities: workerCapabilities,
+  });
+  if (!jobDiscipline.ok) throw new TakeoffError(jobDiscipline.code);
 
   const jobId = takeoffDeps.ids.uuid();
   const token = sealJobToken(
@@ -387,7 +401,7 @@ export async function startAnalysisUseCase(
   const catalog = catalogForWorker(orgCatalog);
   const libraryRows = await listLibrary(context.db, context.organizationId, analysis.plannerKey);
   const aliasRows = analysis.officeId
-    ? await listActiveLibraryAliases(context.db, context.organizationId, analysis.officeId)
+    ? await listActiveLibraryAliases(context.db, context.organizationId, analysis.officeId, jobDiscipline.discipline)
     : [];
   const aliasesByEntry = new Map<string, string[]>();
   for (const alias of aliasRows) {
@@ -395,10 +409,20 @@ export async function startAnalysisUseCase(
     list.push(alias.aliasValue);
     aliasesByEntry.set(alias.libraryEntryId, list);
   }
+  const meaningRows = jobDiscipline.discipline === 'electrical'
+    ? []
+    : await listLibraryMeanings(context.db, context.organizationId, jobDiscipline.discipline);
+  const meaningsByEntry = new Map<string, { discipline: string; typeKey: string }[]>();
+  for (const meaning of meaningRows) {
+    const list = meaningsByEntry.get(meaning.libraryEntryId) ?? [];
+    list.push({ discipline: meaning.discipline, typeKey: meaning.typeKey });
+    meaningsByEntry.set(meaning.libraryEntryId, list);
+  }
   const symbolLibrary = symbolLibraryPayloadForAnalysis(
-    analysis,
+    { ...analysis, discipline: jobDiscipline.discipline },
     libraryRows.map((row) => ({ ...row, aliases: aliasesByEntry.get(row.id) ?? [] })),
     archivedCatalogKeys(orgCatalog),
+    meaningsByEntry,
   );
   const request = workerJobRequestSchema.parse({
     contractVersion: TAKEOFF_CONTRACT_VERSION,
@@ -421,6 +445,7 @@ export async function startAnalysisUseCase(
       useAi: input.useAi === true,
       legendRegionHints: [],
       resolveXrefByAnchor: false,
+      discipline: jobDiscipline.discipline,
     },
     callback: {
       progressUrl: `${origin}/api/takeoff/worker/progress/${jobId}`,
@@ -512,6 +537,68 @@ export async function applyEditsUseCase(
   return getAnalysisViewUseCase(context, analysisId);
 }
 
+async function saveTradeMeaning(
+  context: OrgContext,
+  input: {
+    organizationId: string;
+    plannerKey: string;
+    officeId: string | null;
+    signatureKind: 'pdf-shape' | 'dwg-block' | 'legend-key';
+    signature: string;
+    typeKey: string;
+    label: string | null;
+    geometryHash?: string;
+    discipline: string;
+    userId: string;
+    analysisId: string;
+    jobId: string | null;
+    verificationStatus?: 'proposed' | 'verified';
+  },
+): Promise<string | null> {
+  const rows = await listLibrary(context.db, input.organizationId, input.plannerKey);
+  const existing = rows.find((row) => row.signature === input.signature && row.signatureKind === input.signatureKind && !row.retiredAt);
+  const inserted = existing
+    ? null
+    : await insertLibraryEntryIfAbsent(context.db, {
+      organizationId: input.organizationId,
+      plannerKey: input.plannerKey,
+      officeId: input.officeId ?? undefined,
+      signatureKind: input.signatureKind,
+      signature: input.signature,
+      typeKey: UNCLASSIFIED_LIBRARY_TYPE_KEY,
+      label: input.label,
+      template: null,
+      geometryHash: input.geometryHash ?? '',
+      learnedFromKind: 'analysis',
+      learnedFromAnalysisId: input.analysisId,
+      learnedFromJobId: input.jobId,
+      createdByUserId: input.userId,
+      verificationStatus: 'unverified',
+    });
+  const parentId = existing?.id ?? inserted?.id ?? null;
+  if (!parentId) return null;
+  if (input.officeId) {
+    await insertLibraryHistory(context.db, {
+      organizationId: input.organizationId,
+      officeId: input.officeId,
+      libraryEntryId: parentId,
+      action: 'updated',
+      discipline: input.discipline,
+      toStatus: input.verificationStatus ?? 'proposed',
+      payload: { typeKey: input.typeKey, discipline: input.discipline },
+      createdByUserId: input.userId,
+    });
+  }
+  await upsertLibraryMeaning(context.db, {
+    organizationId: input.organizationId,
+    libraryEntryId: parentId,
+    discipline: input.discipline,
+    typeKey: input.typeKey,
+    verificationStatus: input.verificationStatus ?? 'proposed',
+  });
+  return parentId;
+}
+
 async function persistLibraryFromReclassify(
   context: OrgContext,
   plannerKey: string,
@@ -542,6 +629,7 @@ async function persistLibraryFromReclassify(
       : null;
   const analysis = await findAnalysis(context.db, context.organizationId, analysisId);
   const analysisOfficeId = analysis?.officeId ?? null;
+  const trade = analysis?.discipline && analysis.discipline !== 'electrical' ? analysis.discipline : null;
   const detections = job && saves.length > 0 ? await listDetectionsForJob(context.db, context.organizationId, job.id) : [];
   const legendRows =
     job && legendSaves.length > 0 ? await listLegendEntriesForJob(context.db, context.organizationId, job.id) : [];
@@ -558,6 +646,22 @@ async function persistLibraryFromReclassify(
         typeKey: op.typeKey,
         label: legendText,
       });
+      if (trade) {
+        await saveTradeMeaning(context, {
+          organizationId: context.organizationId,
+          plannerKey,
+          officeId: analysisOfficeId,
+          signatureKind: entry.signatureKind,
+          signature: entry.signature,
+          typeKey: entry.typeKey,
+          label: entry.label ?? null,
+          discipline: trade,
+          userId: context.userId,
+          analysisId,
+          jobId: job?.id ?? null,
+        });
+        continue;
+      }
       await upsertLibraryEntry(context.db, {
         organizationId: context.organizationId,
         plannerKey,
@@ -578,6 +682,42 @@ async function persistLibraryFromReclassify(
     for (const op of saves) {
       if (op.op !== 'reclassify' || !op.typeKey) continue;
       const detection = detections.find((row) => row.id === op.detectionId);
+      if (trade) {
+        if (!detection || (!detection.signature && !detection.legendKey)) continue;
+        const entry = buildLibraryEntry({
+          id: detection.id,
+          plannerKey,
+          detection,
+          typeKey: op.typeKey,
+          label: detection.tagText ?? undefined,
+        });
+        const parentId = await saveTradeMeaning(context, {
+          organizationId: context.organizationId,
+          plannerKey,
+          officeId: analysisOfficeId,
+          signatureKind: entry.signatureKind,
+          signature: entry.signature,
+          typeKey: entry.typeKey,
+          label: entry.label ?? null,
+          geometryHash: detection.geometryHash ?? '',
+          discipline: trade,
+          userId: context.userId,
+          analysisId,
+          jobId: job?.id ?? null,
+          verificationStatus: op.verifyForFuture ? 'verified' : 'proposed',
+        });
+        if (op.linkAsAlias && detection.signature && parentId && analysisOfficeId) {
+          await insertLibraryBlockAlias(context.db, {
+            organizationId: context.organizationId,
+            officeId: analysisOfficeId,
+            libraryEntryId: parentId,
+            aliasValue: detection.signature,
+            userId: context.userId,
+            discipline: trade,
+          });
+        }
+        continue;
+      }
       const geometryHash = detection?.geometryHash?.trim() ?? '';
       if (op.linkAsAlias && op.verifyForFuture && op.aliasOfSignature && detection?.signature && geometryHash.length >= 8 && analysisOfficeId) {
         const target = libraryRows.find(

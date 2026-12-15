@@ -199,6 +199,7 @@ export async function buildAnalysisView(
     persistenceMode: (analysis.persistenceMode ?? 'persistent') as AnalysisSummary['persistenceMode'],
     officeId: analysis.officeId ?? null,
     useLibrary: analysis.useLibrary === true,
+    discipline: analysis.discipline ?? 'electrical',
     officeName: analysis.officeId
       ? ((await findDesignOffice(db, orgId, analysis.officeId))?.name ?? null)
       : null,

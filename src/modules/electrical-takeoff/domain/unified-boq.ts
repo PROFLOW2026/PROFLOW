@@ -155,6 +155,11 @@ export function composeUnifiedBoq(plans: readonly UnifiedPlanInput[]): {
       } else if (unsure === 'revision') {
         warnings.push(`${left.plan.fileName} ו-${right.plan.fileName} נראות כמו רוויזיות. הזהות אינה ודאית, ולכן שתיהן נספרות.`);
       }
+      const leftDiscipline = left.plan.discipline || 'electrical';
+      const rightDiscipline = right.plan.discipline || 'electrical';
+      if (leftDiscipline !== rightDiscipline && (stemOf(left.plan.fileName) === stemOf(right.plan.fileName) || revisionKeyOf(left.plan.fileName) === revisionKeyOf(right.plan.fileName))) {
+        warnings.push(`${left.plan.fileName} ו-${right.plan.fileName} נותחו במקצועות שונים. הזהות אינה ודאית, ולכן שתיהן נספרות.`);
+      }
     }
   }
 

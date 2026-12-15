@@ -23,6 +23,7 @@ export function isPgUniqueViolation(error: unknown): boolean {
     if (code === '23505') return true;
     const constraint = (current as { constraint?: string }).constraint;
     if (constraint === 'takeoff_catalog_types_org_name_active_uq') return true;
+    if (constraint === 'takeoff_catalog_types_org_discipline_name_active_uq') return true;
     current = (current as { cause?: unknown }).cause;
   }
   return false;

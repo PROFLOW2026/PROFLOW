@@ -15,6 +15,7 @@ import {
   takeoffLinear,
   takeoffPlannerSymbolLibrary,
   takeoffPlannerSymbolLibraryAliases,
+  takeoffLibraryMeanings,
   takeoffPlannerSymbolLibraryHistory,
   takeoffBoqTemplates,
   takeoffRuleSets,
@@ -867,6 +868,48 @@ export async function findLibraryEntryBySignature(
   return row ?? null;
 }
 
+/** A non-electrical meaning. Never updates the parent type key or its verification. */
+export async function upsertLibraryMeaning(
+  db: DbExecutor,
+  row: { organizationId: string; libraryEntryId: string; discipline: string; typeKey: string; verificationStatus?: string },
+): Promise<void> {
+  if (row.discipline === 'electrical') throw new Error('electrical meaning stays on the parent row');
+  await db
+    .insert(takeoffLibraryMeanings)
+    .values({
+      organizationId: row.organizationId,
+      libraryEntryId: row.libraryEntryId,
+      discipline: row.discipline,
+      typeKey: row.typeKey,
+      verificationStatus: row.verificationStatus ?? 'proposed',
+    })
+    .onConflictDoUpdate({
+      target: [takeoffLibraryMeanings.libraryEntryId, takeoffLibraryMeanings.discipline],
+      set: {
+        typeKey: row.typeKey,
+        verificationStatus: row.verificationStatus ?? 'proposed',
+        version: sql`${takeoffLibraryMeanings.version} + 1`,
+        updatedAt: new Date(),
+      },
+    });
+}
+
+export async function listLibraryMeanings(
+  db: DbExecutor,
+  organizationId: string,
+  discipline: string,
+) {
+  return db
+    .select({
+      libraryEntryId: takeoffLibraryMeanings.libraryEntryId,
+      discipline: takeoffLibraryMeanings.discipline,
+      typeKey: takeoffLibraryMeanings.typeKey,
+      verificationStatus: takeoffLibraryMeanings.verificationStatus,
+    })
+    .from(takeoffLibraryMeanings)
+    .where(and(eq(takeoffLibraryMeanings.organizationId, organizationId), eq(takeoffLibraryMeanings.discipline, discipline)));
+}
+
 export async function deleteLibraryEntry(db: DbExecutor, organizationId: string, entryId: string): Promise<void> {
   await db
     .delete(takeoffPlannerSymbolLibrary)
@@ -939,7 +982,7 @@ export async function setAnalysisRuleSetId(
     .where(and(eq(takeoffAnalyses.organizationId, organizationId), eq(takeoffAnalyses.id, analysisId)));
 }
 
-export async function listActiveLibraryAliases(db: DbExecutor, organizationId: string, officeId: string) {
+export async function listActiveLibraryAliases(db: DbExecutor, organizationId: string, officeId: string, discipline = 'electrical') {
   return db
     .select({
       libraryEntryId: takeoffPlannerSymbolLibraryAliases.libraryEntryId,
@@ -952,6 +995,7 @@ export async function listActiveLibraryAliases(db: DbExecutor, organizationId: s
         eq(takeoffPlannerSymbolLibraryAliases.organizationId, organizationId),
         eq(takeoffPlannerSymbolLibraryAliases.officeId, officeId),
         eq(takeoffPlannerSymbolLibraryAliases.aliasKind, 'block_name'),
+        eq(takeoffPlannerSymbolLibraryAliases.discipline, discipline),
         sql`${takeoffPlannerSymbolLibraryAliases.retiredAt} IS NULL`,
       ),
     );
@@ -965,6 +1009,7 @@ export async function insertLibraryBlockAlias(
     libraryEntryId: string;
     aliasValue: string;
     userId: string;
+    discipline?: string;
   },
 ): Promise<'inserted' | 'exists' | 'conflict'> {
   const existing = await db
@@ -978,6 +1023,7 @@ export async function insertLibraryBlockAlias(
         eq(takeoffPlannerSymbolLibraryAliases.officeId, row.officeId),
         eq(takeoffPlannerSymbolLibraryAliases.aliasKind, 'block_name'),
         eq(takeoffPlannerSymbolLibraryAliases.aliasValue, row.aliasValue),
+        eq(takeoffPlannerSymbolLibraryAliases.discipline, row.discipline ?? 'electrical'),
         sql`${takeoffPlannerSymbolLibraryAliases.retiredAt} IS NULL`,
       ),
     );
@@ -990,6 +1036,7 @@ export async function insertLibraryBlockAlias(
     libraryEntryId: row.libraryEntryId,
     aliasKind: 'block_name',
     aliasValue: row.aliasValue,
+    discipline: row.discipline ?? 'electrical',
   });
   await insertLibraryHistory(db, {
     organizationId: row.organizationId,

@@ -65,17 +65,22 @@ describe('discipline profiles', () => {
     const missing = resolveDiscipline(undefined);
     expect(missing.ok && missing.discipline).toBe('electrical');
     expect(resolveDiscipline(null)).toMatchObject({ ok: true, discipline: 'electrical' });
-    expect(resolveDiscipline('communications')).toMatchObject({ ok: false, code: 'discipline_not_enabled' });
+    expect(resolveDiscipline('communications')).toMatchObject({ ok: true, discipline: 'communications' });
+    expect(resolveDiscipline('security_elv')).toMatchObject({ ok: true, discipline: 'security_elv' });
+    expect(resolveDiscipline('fire_detection')).toMatchObject({ ok: true, discipline: 'fire_detection' });
     expect(resolveDiscipline('plumbing')).toMatchObject({ ok: false, code: 'discipline_not_enabled' });
     expect(resolveDiscipline('architecture')).toMatchObject({ ok: false, code: 'discipline_unknown' });
     expect(DISCIPLINE_PROFILES.electrical.identityAttrs).toEqual([]);
     expect(DISCIPLINE_PROFILES.electrical.assembliesEnabled).toBe(false);
     expect(DISCIPLINE_PROFILES.communications.layerPolicy).toBe('open');
-    expect(DISCIPLINE_PROFILES.communications.availability).toBe('disabled');
+    expect(DISCIPLINE_PROFILES.communications.availability).toBe('enabled');
+    expect(DISCIPLINE_PROFILES.plumbing.availability).toBe('disabled');
   });
 
   it('does not post a non-electrical job to a worker that would run electrical rules', () => {
     expect(workerAllowsDiscipline({ requested: undefined, capabilities: null })).toMatchObject({ ok: true, discipline: 'electrical' });
+    expect(workerAllowsDiscipline({ requested: 'communications', capabilities: [] })).toMatchObject({ ok: false, code: 'worker_discipline_unsupported' });
+    expect(workerAllowsDiscipline({ requested: 'communications', capabilities: ['discipline:communications'] })).toMatchObject({ ok: true, discipline: 'communications' });
     expect(workerAllowsDiscipline({ requested: 'plumbing', capabilities: [] })).toMatchObject({ ok: false, code: 'discipline_not_enabled' });
     expect(workerAllowsDiscipline({ requested: 'plumbing', capabilities: ['plumbing'] })).toMatchObject({ ok: false, code: 'discipline_not_enabled' });
   });

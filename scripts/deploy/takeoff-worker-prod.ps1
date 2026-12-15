@@ -46,9 +46,16 @@ $shaTag = if ($expectedSha -ne 'unknown' -and $expectedSha.Length -ge 12) { $exp
 Push-Location (Join-Path $root 'takeoff-worker')
 try {
   docker build --build-arg "WORKER_GIT_SHA=$expectedSha" -t $Image -t "exlfy-takeoff-worker:$shaTag" .
+  $dwgCache = ''
+  $previousEnv = docker inspect exlfy-takeoff-worker --format '{{range .Config.Env}}{{println .}}{{end}}' 2>$null
+  foreach ($line in @($previousEnv)) {
+    if ($line -like 'TAKEOFF_DWG_CACHE=*') { $dwgCache = $line.Substring('TAKEOFF_DWG_CACHE='.Length) }
+  }
   $existing = docker ps -aq -f name=^exlfy-takeoff-worker$
   if ($existing) { docker rm -f exlfy-takeoff-worker | Out-Null }
-  docker run -d --name exlfy-takeoff-worker -p "${Port}:8765" -e "TAKEOFF_WORKER_SECRET=$Secret" $Image
+  $run = @('run', '-d', '--name', 'exlfy-takeoff-worker', '--restart', 'unless-stopped', '-p', "${Port}:8765", '-e', "TAKEOFF_WORKER_SECRET=$Secret")
+  if ($dwgCache) { $run += @('-e', "TAKEOFF_DWG_CACHE=$dwgCache") }
+  docker @run $Image
   $health = Get-WorkerHealth "http://127.0.0.1:$Port"
   if (-not $health -or $health.status -ne 'ok') {
     throw 'Worker /healthz failed after start.'

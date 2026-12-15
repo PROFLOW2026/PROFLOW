@@ -1,6 +1,6 @@
 -- 0227_takeoff_discipline_meanings.sql
--- PREPARED ONLY. Not in the Drizzle journal. Do not apply to Production
--- or any shared database without a separate Owner approval after review.
+-- Owner approved 2026-12-15. Apply only through the Drizzle journal, in one
+-- transaction. Do not run the index replacements as separate statements.
 --
 -- PURPOSE: store the chosen discipline on an analysis, and store a second
 --          professional meaning on an existing library parent row.
@@ -40,9 +40,12 @@ CREATE TABLE IF NOT EXISTS public.takeoff_library_meanings (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT takeoff_library_meanings_discipline_known CHECK (discipline IN (
-    'electrical', 'communications', 'security_elv', 'fire_detection',
+    'communications', 'security_elv', 'fire_detection',
     'fire_suppression', 'plumbing', 'hvac'
   )),
+  CONSTRAINT takeoff_library_meanings_verification_known CHECK (
+    verification_status IN ('unverified', 'proposed', 'verified')
+  ),
   CONSTRAINT takeoff_library_meanings_entry_fk
     FOREIGN KEY (organization_id, library_entry_id)
     REFERENCES public.takeoff_planner_symbol_library (organization_id, id)
@@ -90,8 +93,55 @@ CREATE INDEX IF NOT EXISTS takeoff_library_meanings_org_idx
 ALTER TABLE public.takeoff_catalog_types
   ADD COLUMN IF NOT EXISTS discipline text NOT NULL DEFAULT 'electrical';
 
+ALTER TABLE public.takeoff_catalog_types
+  DROP CONSTRAINT IF EXISTS takeoff_catalog_types_discipline_known;
+ALTER TABLE public.takeoff_catalog_types
+  ADD CONSTRAINT takeoff_catalog_types_discipline_known
+  CHECK (discipline IN (
+    'electrical', 'communications', 'security_elv', 'fire_detection',
+    'fire_suppression', 'plumbing', 'hvac'
+  ));
+
 ALTER TABLE public.takeoff_boq_templates
   ADD COLUMN IF NOT EXISTS discipline text NOT NULL DEFAULT 'electrical';
+
+ALTER TABLE public.takeoff_boq_templates
+  DROP CONSTRAINT IF EXISTS takeoff_boq_templates_discipline_known;
+ALTER TABLE public.takeoff_boq_templates
+  ADD CONSTRAINT takeoff_boq_templates_discipline_known
+  CHECK (discipline IN (
+    'electrical', 'communications', 'security_elv', 'fire_detection',
+    'fire_suppression', 'plumbing', 'hvac'
+  ));
+
+ALTER TABLE public.takeoff_planner_symbol_library_aliases
+  ADD COLUMN IF NOT EXISTS discipline text NOT NULL DEFAULT 'electrical';
+
+ALTER TABLE public.takeoff_planner_symbol_library_aliases
+  DROP CONSTRAINT IF EXISTS takeoff_library_aliases_discipline_known;
+ALTER TABLE public.takeoff_planner_symbol_library_aliases
+  ADD CONSTRAINT takeoff_library_aliases_discipline_known
+  CHECK (discipline IN (
+    'electrical', 'communications', 'security_elv', 'fire_detection',
+    'fire_suppression', 'plumbing', 'hvac'
+  ));
+
+DROP INDEX IF EXISTS public.takeoff_planner_symbol_library_aliases_active_uq;
+CREATE UNIQUE INDEX IF NOT EXISTS takeoff_planner_symbol_library_aliases_active_uq
+  ON public.takeoff_planner_symbol_library_aliases (organization_id, office_id, discipline, alias_kind, alias_value)
+  WHERE retired_at IS NULL;
+
+ALTER TABLE public.takeoff_planner_symbol_library_history
+  ADD COLUMN IF NOT EXISTS discipline text NOT NULL DEFAULT 'electrical';
+
+ALTER TABLE public.takeoff_planner_symbol_library_history
+  DROP CONSTRAINT IF EXISTS takeoff_library_history_discipline_known;
+ALTER TABLE public.takeoff_planner_symbol_library_history
+  ADD CONSTRAINT takeoff_library_history_discipline_known
+  CHECK (discipline IN (
+    'electrical', 'communications', 'security_elv', 'fire_detection',
+    'fire_suppression', 'plumbing', 'hvac'
+  ));
 
 -- Duplicate check before replacing the active-name index:
 -- SELECT organization_id, discipline, name_norm, count(*)
