@@ -278,7 +278,7 @@ export function composeUnifiedBoq(plans: readonly UnifiedPlanInput[]): {
         scaleUnverifiedSheets: [],
       },
       warnings,
-      state: pending ? 'draft' : 'approved',
+      state: 'draft',
       counting: {
         countedTotal: counted.reduce((sum, plan) => sum + plan.counted, 0),
         countedBySource: { pdf: 0, dwg: 0, manual: 0, merged: 0 },

@@ -475,6 +475,19 @@ export function TakeoffWorkspace({
       </p>
     );
   }
+  if (state.view?.unified?.active && !sheet) {
+    return (
+      <div className="flex min-w-0 flex-col gap-3 overflow-x-hidden p-3">
+        <TakeoffUnifiedPanel
+          key={state.view.summary.revision}
+          view={state.view}
+          projectId={projectId}
+          listPath={listPath}
+          onChanged={() => void load()}
+        />
+      </div>
+    );
+  }
   if (state.error || !state.view || !sheet) {
     return (
       <p className="p-4 text-sm text-[var(--pf-status-danger-fg)]" role="alert">
