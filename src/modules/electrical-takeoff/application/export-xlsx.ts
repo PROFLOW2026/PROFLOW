@@ -11,6 +11,7 @@ import {
 } from '../domain/legend-identity';
 import { buildTemplateExportRows, sortBoqLinesByTemplate, type BoqTemplateDocument } from '../domain/boq-template';
 import type { ComparisonReport, ComparisonRow, ComparisonStatus } from '../domain/external-boq';
+import type { RevisionCompareResult, RevisionKind } from '../domain/revision-instances';
 
 export type ExportTakeoffXlsxInput = {
   readonly title: string;
@@ -279,6 +280,103 @@ export async function exportComparisonXlsx(report: ComparisonReport): Promise<Bu
   addComparisonSheet(wb, 'חסרים', report.rows.filter((row) => row.status === 'missing_external' || row.status === 'missing_internal'));
   addComparisonSheet(wb, 'לבדיקה', report.rows.filter((row) => row.status === 'needs_review' || row.status === 'unit_mismatch' || row.status === 'insufficient'));
   addComparisonSheet(wb, 'מקורות ומכפילים', report.rows.filter((row) => row.source));
+  const buf = await wb.xlsx.writeBuffer();
+  return Buffer.from(buf);
+}
+
+const REVISION_KIND_HE: Record<RevisionKind, string> = {
+  unchanged: 'ללא שינוי',
+  added: 'נוסף',
+  removed: 'הוסר',
+  moved: 'הוזז',
+  type_changed: 'שינוי סוג',
+  geometry_changed: 'שינוי גיאומטריה',
+  renamed: 'שינוי שם',
+  uncertain: 'לבדיקה',
+};
+
+export async function exportRevisionXlsx(input: {
+  result: RevisionCompareResult;
+  previousName: string;
+  nextName: string;
+}): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'ProjectFlow';
+  const summary = wb.addWorksheet('סיכום השינויים', { views: [{ rightToLeft: true }] });
+  summary.columns = [
+    { header: 'פריט', key: 'item', width: 28 },
+    { header: 'ערך', key: 'value', width: 36 },
+  ];
+  summary.addRow({ item: 'תוכנית בסיס', value: input.previousName });
+  summary.addRow({ item: 'תוכנית מעודכנת', value: input.nextName });
+  summary.addRow({ item: 'יישור', value: input.result.alignment.verified ? 'מאומת' : 'לא מאומת' });
+  if (input.result.alignment.warning) summary.addRow({ item: 'אזהרה', value: input.result.alignment.warning });
+  if (input.result.partial) summary.addRow({ item: 'סטטוס', value: 'השוואה חלקית או זמנית. אחד הניתוחים עדיין אינו מאושר.' });
+  const qty = wb.addWorksheet('כמויות', { views: [{ rightToLeft: true }] });
+  qty.columns = [
+    { header: 'תיאור', key: 'label', width: 24 },
+    { header: 'יחידה', key: 'unit', width: 10 },
+    { header: 'כמות ישנה', key: 'previous', width: 14 },
+    { header: 'כמות חדשה', key: 'next', width: 14 },
+    { header: 'נוספו', key: 'added', width: 10 },
+    { header: 'הוסרו', key: 'removed', width: 10 },
+    { header: 'הוזזו', key: 'moved', width: 10 },
+    { header: 'שינוי סוג', key: 'typeChanged', width: 12 },
+    { header: 'הפרש נטו', key: 'net', width: 12 },
+    { header: 'לפני מכפיל', key: 'before', width: 14 },
+    { header: 'אחרי מכפיל', key: 'after', width: 14 },
+  ];
+  for (const row of input.result.quantities) {
+    const added = qty.addRow({
+      label: row.label,
+      unit: row.unit,
+      previous: row.previous,
+      next: row.next,
+      added: row.added,
+      removed: row.removed,
+      moved: row.moved,
+      typeChanged: row.typeChanged,
+      net: row.net,
+      before: row.netBeforeRepeat,
+      after: row.netAfterRepeat,
+    });
+    for (const key of ['previous', 'next', 'added', 'removed', 'moved', 'typeChanged', 'net', 'before', 'after'] as const) {
+      added.getCell(key).numFmt = '#,##0.##';
+    }
+  }
+  const addPairs = (name: string, kinds: readonly RevisionKind[]) => {
+    const sheet = wb.addWorksheet(name, { views: [{ rightToLeft: true }] });
+    sheet.columns = [
+      { header: 'קודם', key: 'previous', width: 16 },
+      { header: 'חדש', key: 'next', width: 16 },
+      { header: 'שינוי', key: 'kind', width: 20 },
+      { header: 'ודאות', key: 'certainty', width: 14 },
+    ];
+    for (const pair of input.result.pairs.filter((row) => kinds.includes(row.kind))) {
+      sheet.addRow({
+        previous: pair.previousId ?? '',
+        next: pair.nextId ?? '',
+        kind: REVISION_KIND_HE[pair.kind],
+        certainty: pair.certainty === 'certain' ? 'ודאי' : 'לבדיקה',
+      });
+    }
+  };
+  addPairs('נוספו', ['added']);
+  addPairs('הוסרו', ['removed']);
+  addPairs('הוזזו', ['moved']);
+  addPairs('שינוי סוג וגיאומטריה', ['type_changed', 'geometry_changed', 'renamed']);
+  addPairs('לבדיקה', ['uncertain']);
+  const sources = wb.addWorksheet('מקורות ומכפילים', { views: [{ rightToLeft: true }] });
+  sources.columns = [
+    { header: 'תיאור', key: 'label', width: 24 },
+    { header: 'הפרש לפני מכפיל', key: 'before', width: 20 },
+    { header: 'הפרש אחרי מכפיל', key: 'after', width: 20 },
+    { header: 'תוכנית בסיס', key: 'previous', width: 28 },
+    { header: 'תוכנית מעודכנת', key: 'next', width: 28 },
+  ];
+  for (const row of input.result.quantities) {
+    sources.addRow({ label: row.label, before: row.netBeforeRepeat, after: row.netAfterRepeat, previous: input.previousName, next: input.nextName });
+  }
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);
 }

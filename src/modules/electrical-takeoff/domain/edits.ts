@@ -54,6 +54,10 @@ type MutableRow = {
   attrPresence: WorkerDetection['attrPresence'];
   dynamicPresence: WorkerDetection['dynamicPresence'];
   paperSpace: boolean | undefined;
+  blockName: string | undefined;
+  layer: string | undefined;
+  sourceHandle: string | undefined;
+  angleDeg: number | null | undefined;
 };
 
 export function deriveNeedsReview(input: {
@@ -167,6 +171,10 @@ function toRow(d: WorkerDetection): MutableRow {
     attrPresence: d.attrPresence,
     dynamicPresence: d.dynamicPresence,
     paperSpace: d.paperSpace,
+    blockName: d.blockName,
+    layer: d.layer,
+    sourceHandle: d.sourceHandle,
+    angleDeg: d.angleDeg,
   };
 }
 
@@ -292,6 +300,10 @@ export function applyEdits(
           attrPresence: undefined,
           dynamicPresence: undefined,
           paperSpace: undefined,
+          blockName: undefined,
+          layer: undefined,
+          sourceHandle: undefined,
+          angleDeg: undefined,
         });
         break;
       }
@@ -448,6 +460,10 @@ function toEffective(
     ...(row.attrPresence ? { attrPresence: row.attrPresence } : {}),
     ...(row.dynamicPresence ? { dynamicPresence: row.dynamicPresence } : {}),
     ...(row.paperSpace != null ? { paperSpace: row.paperSpace } : {}),
+    ...(row.blockName ? { blockName: row.blockName } : {}),
+    ...(row.layer ? { layer: row.layer } : {}),
+    ...(row.sourceHandle ? { sourceHandle: row.sourceHandle } : {}),
+    ...(row.angleDeg != null ? { angleDeg: row.angleDeg } : {}),
   };
 }
 

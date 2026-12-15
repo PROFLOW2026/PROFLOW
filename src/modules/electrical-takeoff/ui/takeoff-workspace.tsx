@@ -1312,7 +1312,7 @@ export function TakeoffWorkspace({
           </div>
 
           <div className={`flex-col gap-2 p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto ${sideTab === 'revisions' ? 'flex' : 'hidden'}`}>
-            <TakeoffRevisionDiffPanel analysisId={analysisId} catalog={view.catalog} />
+            <TakeoffRevisionDiffPanel analysisId={analysisId} catalog={view.catalog} projectId={projectId} />
           </div>
 
           <div className={`flex-col gap-2 p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto ${sideTab === 'sheet' ? 'flex' : 'hidden'}`}>

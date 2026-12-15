@@ -17,6 +17,7 @@ import {
 } from './application/library-recovery';
 import type { LibraryCandidateSaveResult, LibraryRecoveryView } from './domain/library-candidates';
 import type { ComparisonReport } from './domain/external-boq';
+import type { RevisionCompareResult } from './domain/revision-instances';
 import {
   createDesignOfficeUseCase,
   listDesignOfficesUseCase,
@@ -278,6 +279,26 @@ export async function exportExternalComparison(
     }
     const { renderComparisonPdf } = await import('./application/export-download');
     const pdf = await renderComparisonPdf(report, 'בדיקת כתב כמויות חיצוני');
+    return { base64: pdf.bytes.toString('base64'), fileName: pdf.fileName, mimeType: pdf.mimeType };
+  });
+}
+
+export async function exportRevisionReport(
+  kind: 'xlsx' | 'boq-pdf',
+  input: { result: RevisionCompareResult; previousName: string; nextName: string },
+): Promise<{ base64: string; fileName: string; mimeType: string }> {
+  return withOrg(async () => {
+    if (kind === 'xlsx') {
+      const { exportRevisionXlsx } = await import('./application/export-xlsx');
+      const bytes = await exportRevisionXlsx(input);
+      return {
+        base64: bytes.toString('base64'),
+        fileName: 'revision-comparison.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      };
+    }
+    const { renderRevisionPdf } = await import('./application/export-download');
+    const pdf = await renderRevisionPdf(input);
     return { base64: pdf.bytes.toString('base64'), fileName: pdf.fileName, mimeType: pdf.mimeType };
   });
 }

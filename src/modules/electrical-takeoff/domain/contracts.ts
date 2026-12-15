@@ -13,6 +13,7 @@
 import { z } from 'zod';
 import type { LibraryCandidateSaveResult, LibraryRecoveryView } from './library-candidates';
 import type { ComparisonReport } from './external-boq';
+import type { RevisionCompareResult } from './revision-instances';
 
 export const TAKEOFF_CONTRACT_VERSION = 2;
 
@@ -568,6 +569,10 @@ export const effectiveDetectionSchema = z.object({
   /** User-chosen bill-of-quantities name. Does not change the counted quantity. */
   userLabel: z.string().nullable().optional(),
   geometryHash: z.string().min(8).optional(),
+  blockName: z.string().optional(),
+  layer: z.string().optional(),
+  sourceHandle: z.string().optional(),
+  angleDeg: z.number().nullable().optional(),
   geometryCandidates: z
     .array(z.object({ signature: z.string().min(1), typeKey: z.string().min(1), score: z.number().optional() }))
     .optional(),
@@ -1044,6 +1049,10 @@ export interface TakeoffClientApi {
   exportExternalComparison(
     kind: 'xlsx' | 'boq-pdf',
     report: ComparisonReport,
+  ): Promise<{ base64: string; fileName: string; mimeType: string }>;
+  exportRevisionReport(
+    kind: 'xlsx' | 'boq-pdf',
+    input: { result: RevisionCompareResult; previousName: string; nextName: string },
   ): Promise<{ base64: string; fileName: string; mimeType: string }>;
   /** Immutable approval snapshots for this analysis (newest first). */
   listAnalysisApprovals(analysisId: string): Promise<TakeoffApprovalSummary[]>;

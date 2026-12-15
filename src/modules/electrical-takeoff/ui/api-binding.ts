@@ -53,6 +53,7 @@ export function createProductionTakeoffApi(): TakeoffClientApi {
     saveBoqTemplate: (input) => wrapTakeoffAction(() => actions.saveBoqTemplate(input)),
     requestExport: (analysisId, kind) => wrapTakeoffAction(() => actions.requestExport(analysisId, kind)),
     exportExternalComparison: (kind, report) => wrapTakeoffAction(() => actions.exportExternalComparison(kind, report)),
+    exportRevisionReport: (kind, input) => wrapTakeoffAction(() => actions.exportRevisionReport(kind, input)),
     listAnalysisApprovals: (analysisId) =>
       wrapTakeoffAction(() => actions.listAnalysisApprovals(analysisId)),
     compareApprovalBoq: (analysisId, previousApprovalId, nextApprovalId) =>

@@ -295,7 +295,8 @@ export function compareExternalBoq(input: {
   for (const row of input.rows) {
     const match = matchExternalRow(row, input.catalog, input.accepted?.[row.id] ?? null);
     if (match.kind === 'suggested' || (match.kind === 'none' && !match.typeKey)) {
-      rows.push(blankRow(row, match.kind === 'suggested' ? 'needs_review' : 'missing_internal', match));
+      const comparable = input.ready && internal.length > 0;
+      rows.push(blankRow(row, match.kind === 'suggested' || !comparable ? (match.kind === 'suggested' ? 'needs_review' : 'insufficient') : 'missing_internal', match));
       continue;
     }
     if (match.typeKey && unitsConflict(row.unit, match.unit)) {
@@ -324,7 +325,7 @@ export function compareExternalBoq(input: {
       description: bucket.rows.map((row) => row.description).join(' + '),
       quantity: external,
     };
-    if (!input.ready) {
+    if (!input.ready || internal.length === 0) {
       rows.push(quantityRow(combined, bucket.match, null, found?.lines ?? [], 'insufficient'));
       continue;
     }
@@ -335,7 +336,7 @@ export function compareExternalBoq(input: {
     rows.push(quantityRow(combined, bucket.match, found.quantity, found.lines, gapStatus(found.quantity, external)));
   }
 
-  if (input.ready) {
+  if (input.ready && internal.length > 0) {
     for (const [key, group] of byType) {
       if (used.has(key)) continue;
       rows.push({
@@ -362,7 +363,7 @@ export function compareExternalBoq(input: {
   const review = rows.filter((row) => row.status === 'needs_review' || row.status === 'unit_mismatch' || row.status === 'insufficient').length;
   return {
     draft: input.draft,
-    partial: !input.ready || input.draft,
+    partial: !input.ready || input.draft || internal.length === 0,
     ready: input.ready,
     rows,
     summary: {

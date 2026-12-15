@@ -92,6 +92,7 @@ export function externalReviewApi(sessionId: string): TakeoffClientApi {
     listAnalysisApprovals: async () => [],
     compareApprovalBoq: unavailable,
     exportExternalComparison: unavailable,
+    exportRevisionReport: unavailable,
     requestExport: async (_analysisId: string, kind: 'xlsx' | 'boq-pdf' | 'annotated-pdf') => {
       const fileName = kind === 'xlsx' ? 'external-boq.xlsx' : kind === 'boq-pdf' ? 'external-boq.pdf' : 'external-annotated.pdf';
       return { url: `/api/tools/external/sessions/${sessionId}/export?format=${kind}`, fileName };

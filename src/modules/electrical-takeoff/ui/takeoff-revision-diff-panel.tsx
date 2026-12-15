@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import type { CatalogType, RevisionBoqDiffRow, TakeoffApprovalSummary } from '../domain/contracts';
+import type { AnalysisSummary, CatalogType, RevisionBoqDiffRow, TakeoffApprovalSummary } from '../domain/contracts';
+import { TakeoffRevisionCompare } from './takeoff-revision-compare';
 import { TakeoffHelpButton } from './takeoff-help';
 import { useTakeoffApi } from './api-provider';
 import {
@@ -17,19 +18,23 @@ const KINDS = ['added', 'removed', 'qty_changed', 'length_changed'] as const;
 export function TakeoffRevisionDiffPanel({
   analysisId,
   catalog,
+  projectId,
 }: {
   analysisId: string;
   catalog: readonly CatalogType[];
+  projectId?: string;
 }) {
-  return <TakeoffRevisionDiffPanelInner key={analysisId} analysisId={analysisId} catalog={catalog} />;
+  return <TakeoffRevisionDiffPanelInner key={analysisId} analysisId={analysisId} catalog={catalog} projectId={projectId} />;
 }
 
 function TakeoffRevisionDiffPanelInner({
   analysisId,
   catalog,
+  projectId,
 }: {
   analysisId: string;
   catalog: readonly CatalogType[];
+  projectId?: string;
 }) {
   const t = useTranslations('takeoff');
   const api = useTakeoffApi();
@@ -42,6 +47,7 @@ function TakeoffRevisionDiffPanelInner({
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [responseKey, setResponseKey] = useState('');
   const [kindFilter, setKindFilter] = useState<string>('');
+  const [planCompare, setPlanCompare] = useState<AnalysisSummary[] | null>(null);
   const comparable = Boolean(previousId && nextId && previousId !== nextId);
   const requestKey = comparable ? `${previousId}::${nextId}::${refreshNonce}` : '';
   const diffBusy = Boolean(requestKey) && responseKey !== requestKey;
@@ -118,6 +124,14 @@ function TakeoffRevisionDiffPanelInner({
         </div>
         <TakeoffHelpButton topic="revisions" size="sm" />
       </div>
+      {projectId ? (
+        <Button type="button" variant="secondary" className="min-h-11" onClick={() => void api.listAnalyses(projectId).then((rows) => setPlanCompare(rows.filter((row) => !row.archivedAtIso)))}>
+          השוואת רוויזיות
+        </Button>
+      ) : null}
+      {planCompare && projectId ? (
+        <TakeoffRevisionCompare projectId={projectId} analyses={planCompare} onClose={() => setPlanCompare(null)} />
+      ) : null}
 
       {loadingApprovals ? (
         <p className="text-xs text-[var(--pf-text-muted)]" role="status">

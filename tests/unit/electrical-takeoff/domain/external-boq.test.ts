@@ -203,6 +203,19 @@ describe('external quantity comparison', () => {
     expect((await readExternalFile(legacy)).unsupported).toBe(true);
   });
 
+  it('does not call an external item missing when our quantity list is empty', () => {
+    const report = compareExternalBoq({
+      rows: [row({ description: 'שקע חשמל', quantity: 10 })],
+      lines: [],
+      catalog,
+      draft: true,
+      ready: true,
+    });
+    expect(report.rows[0]?.status).toBe('insufficient');
+    expect(report.partial).toBe(true);
+    expect(report.summary.missing).toBe(0);
+  });
+
   it('reads the representative local workbooks', async () => {
     const root = 'tests/fixtures/electrical-takeoff/external-boq';
     const expectRows: Record<string, number> = {

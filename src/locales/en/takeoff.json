@@ -13,6 +13,7 @@
     "newAnalysis": "New analysis",
     "unified": "Unified quantity takeoff",
     "externalCompare": "Check an external quantity list",
+    "revisionCompare": "Compare plan revisions",
     "empty": "No analyses yet. Start with a new analysis.",
     "defaultName": "New electrical analysis",
     "showArchived": "Show archive",

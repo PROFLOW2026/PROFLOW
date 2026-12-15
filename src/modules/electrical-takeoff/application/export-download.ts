@@ -26,6 +26,7 @@ import type { OrgContext } from '@/shared/auth/context';
 import { isUndeterminedQuantityLine, undeterminedQuantityRemarkHe, classifyLegendText } from '../domain/legend-identity';
 import { unifiedPdfLines, unifiedPdfSubtitle } from '../domain/unified-boq';
 import type { ComparisonReport } from '../domain/external-boq';
+import type { RevisionCompareResult } from '../domain/revision-instances';
 
 /** Safe Content-Disposition for Hebrew / non-ASCII takeoff export filenames (RFC 5987). */
 const LEGEND_PDF = /מקרא|legend|מפתח/i;
@@ -249,6 +250,33 @@ export async function renderComparisonPdf(report: ComparisonReport, title: strin
   });
   const bytes = Buffer.from(await takeoffDeps.worker.exportBoqPdf(boqBody));
   return { bytes, fileName: 'boq-comparison.pdf', mimeType: 'application/pdf' };
+}
+
+export async function renderRevisionPdf(input: {
+  result: RevisionCompareResult;
+  previousName: string;
+  nextName: string;
+}): Promise<{ bytes: Buffer; fileName: string; mimeType: string }> {
+  const boqBody = exportBoqPdfRequestSchema.parse({
+    contractVersion: TAKEOFF_CONTRACT_VERSION,
+    title: 'השוואת רוויזיות',
+    subtitle: `${input.previousName} מול ${input.nextName}`,
+    approved: !input.result.partial,
+    generatedAtIso: new Date().toISOString(),
+    limitations: [
+      input.result.alignment.warning ?? 'היישור מאומת.',
+      input.result.partial ? 'השוואה חלקית או זמנית.' : 'שתי הרוויזיות מאושרות.',
+    ],
+    lines: input.result.quantities.slice(0, 200).map((row) => ({
+      label: row.label,
+      category: row.typeKey ?? '',
+      unit: row.unit,
+      quantity: row.net,
+      status: `ישן ${row.previous}, חדש ${row.next}, נוספו ${row.added}, הוסרו ${row.removed}, הוזזו ${row.moved}`,
+    })),
+  });
+  const bytes = Buffer.from(await takeoffDeps.worker.exportBoqPdf(boqBody));
+  return { bytes, fileName: 'revision-comparison.pdf', mimeType: 'application/pdf' };
 }
 
 /** @deprecated prefer `buildExportBytes(actor, …)` */

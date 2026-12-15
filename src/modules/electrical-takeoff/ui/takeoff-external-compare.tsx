@@ -76,6 +76,7 @@ export function TakeoffExternalCompare({
   const [gapsOnly, setGapsOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'load' | 'file' | 'xlsx' | 'pdf' | null>(null);
+  const [frozen, setFrozen] = useState<ComparisonReport | null>(null);
 
   const report = useMemo<ComparisonReport | null>(() => {
     if (!view || rows.length === 0) return null;
@@ -93,7 +94,8 @@ export function TakeoffExternalCompare({
     });
   }, [accepted, rows, scope, view]);
 
-  const visible = (report?.rows ?? []).filter((row) => !gapsOnly || row.status !== 'match');
+  const active = frozen ?? report;
+  const visible = (active?.rows ?? []).filter((row) => !gapsOnly || row.status !== 'match');
   const header = sheets[0]?.matrix.find((line) => line.some((cell) => String(cell ?? '').trim())) ?? [];
 
   const loadView = (id: string) => {
@@ -118,6 +120,7 @@ export function TakeoffExternalCompare({
         setAmbiguous(parsed.ambiguous);
         setRows(parsed.ambiguous ? [] : parsed.rows);
         setAccepted({});
+        setFrozen(null);
         if (parsed.unsupported) setNotice('קובץ XLS ישן לא נקרא. שמרו אותו כ-XLSX או CSV והעלו שוב. הקובץ המקורי לא שונה.');
         else if (parsed.ambiguous) setNotice('זיהוי העמודות אינו חד משמעי. בחרו תיאור וכמות.');
         else setNotice(`זוהו ${parsed.rows.length} סעיפים. הקובץ המקורי לא שונה.`);
@@ -134,10 +137,10 @@ export function TakeoffExternalCompare({
   };
 
   const exportReport = (kind: 'xlsx' | 'boq-pdf') => {
-    if (!report) return;
+    if (!active) return;
     setBusy(kind === 'xlsx' ? 'xlsx' : 'pdf');
     void api
-      .exportExternalComparison(kind, report)
+      .exportExternalComparison(kind, active)
       .then((file) => downloadBase64(file.base64, file.fileName, file.mimeType))
       .catch(() => setNotice('ייצוא הדוח נכשל. כתב הכמויות לא שונה.'))
       .finally(() => setBusy(null));
@@ -193,16 +196,16 @@ export function TakeoffExternalCompare({
             <Button type="button" className="min-h-11" onClick={applyMapping} disabled={mapping.description == null || mapping.quantity == null}>החלת המיפוי</Button>
           </div>
         ) : null}
-        {report ? (
+        {active ? (
           <>
-            {report.draft ? <p className="break-words rounded-md bg-[var(--pf-surface-muted)] p-2 text-sm">הכתב שלנו עדיין טיוטה. פער מול טיוטה אינו הוכחה לטעות בכתב החיצוני.</p> : null}
+            {active.draft ? <p className="break-words rounded-md bg-[var(--pf-surface-muted)] p-2 text-sm">הכתב שלנו עדיין טיוטה. פער מול טיוטה אינו הוכחה לטעות בכתב החיצוני.</p> : null}
             <dl className="grid min-w-0 grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-              <Stat label="נבדקו" value={report.summary.checked} />
-              <Stat label="תואמים" value={report.summary.matched} />
-              <Stat label="פערים" value={report.summary.gaps} />
-              <Stat label="חסרים" value={report.summary.missing} />
-              <Stat label="לבדיקה" value={report.summary.review} />
-              <Stat label="השוואה" value={report.summary.complete ? 'מלאה' : 'חלקית'} />
+              <Stat label="נבדקו" value={active.summary.checked} />
+              <Stat label="תואמים" value={active.summary.matched} />
+              <Stat label="פערים" value={active.summary.gaps} />
+              <Stat label="חסרים" value={active.summary.missing} />
+              <Stat label="לבדיקה" value={active.summary.review} />
+              <Stat label="השוואה" value={active.summary.complete ? 'מלאה' : 'חלקית'} />
             </dl>
             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
               <label className="flex min-w-0 flex-col gap-1 text-sm">
@@ -219,6 +222,8 @@ export function TakeoffExternalCompare({
               </label>
               <Button type="button" variant="secondary" className="min-h-11" disabled={busy != null} onClick={() => exportReport('xlsx')}>{busy === 'xlsx' ? 'מייצא' : 'ייצוא Excel'}</Button>
               <Button type="button" variant="secondary" className="min-h-11" disabled={busy != null} onClick={() => exportReport('boq-pdf')}>{busy === 'pdf' ? 'מייצא' : 'ייצוא PDF'}</Button>
+              <Button type="button" variant="secondary" className="min-h-11" disabled={!active || !view} onClick={() => { if (!active || !view) return; sessionStorage.setItem(`exlfy-external:${view.summary.id}`, JSON.stringify(active)); setNotice('הדוח נשמר בדפדפן זה. כתב הכמויות לא שונה.'); }}>שמירת הדוח</Button>
+              <Button type="button" variant="secondary" className="min-h-11" disabled={!view} onClick={() => { if (!view) return; const raw = sessionStorage.getItem(`exlfy-external:${view.summary.id}`); if (!raw) { setNotice('אין דוח שמור לכתב הזה.'); return; } setFrozen(JSON.parse(raw) as ComparisonReport); setNotice('הדוח נפתח מחדש. כתב הכמויות לא שונה.'); }}>פתיחה מחדש</Button>
             </div>
             <ul className="flex min-w-0 flex-col gap-2">
               {visible.map((row) => (
