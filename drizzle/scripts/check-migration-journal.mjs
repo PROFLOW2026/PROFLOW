@@ -37,6 +37,7 @@ const allSql = readdirSync(root)
 const PENDING_OFF_JOURNAL = new Set([
   '0221_takeoff_library_unique_cutover',
   '0221_takeoff_library_unique_cutover.reverse',
+  '0227_takeoff_discipline_meanings',
 ]);
 
 const tags = entries.map((entry) => entry.tag);

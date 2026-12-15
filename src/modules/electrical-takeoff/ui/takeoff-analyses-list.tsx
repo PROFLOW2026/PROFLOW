@@ -14,6 +14,7 @@ import { TakeoffHelpButton } from './takeoff-help';
 import { TakeoffUploadWizard } from './takeoff-upload-wizard';
 import { TakeoffExternalCompare } from './takeoff-external-compare';
 import { TakeoffRevisionCompare } from './takeoff-revision-compare';
+import { disciplineLabel } from '../domain/discipline-profile';
 import { TakeoffLibraryDialog } from './takeoff-workspace-panels';
 import {
   DropdownMenu,
@@ -258,6 +259,9 @@ export function TakeoffAnalysesList({
                         {t('list.archivedBadge')}
                       </span>
                     ) : null}
+                  </span>
+                  <span className="shrink-0 rounded-md bg-[var(--pf-bg-muted)] px-2 py-0.5 text-xs text-[var(--pf-text-secondary)]">
+                    {disciplineLabel(row.discipline)}
                   </span>
                   <span className="shrink-0 rounded-md bg-[var(--pf-bg-muted)] px-2 py-0.5 text-xs text-[var(--pf-text-secondary)]">
                     {statusLabel(row.status)}

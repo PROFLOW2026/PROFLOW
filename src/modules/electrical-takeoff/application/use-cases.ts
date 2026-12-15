@@ -57,6 +57,7 @@ import {
 } from '../data/takeoff.repository';
 import { TakeoffError, takeoffApprovedLocked, takeoffRevisionConflict, takeoffWorkerUnavailable } from '../domain/errors';
 import { isUnknownPlannerKey, normalizePlannerKey } from '../domain/planner-key';
+import { resolveDiscipline } from '../domain/discipline-profile';
 import { sanitizeTakeoffUploadFilename } from '../domain/upload-filename';
 import { buildLegendLibraryEntry, buildLibraryEntry } from '../domain/library';
 import { assertAnyPermission, hasPermission } from '@/shared/permissions/assert';
@@ -175,8 +176,10 @@ export async function getTakeoffInputCapabilitiesUseCase(
 export async function createAnalysisUseCase(
   context: OrgContext,
   projectId: string,
-  input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
+  input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean; discipline?: string },
 ): Promise<AnalysisSummary> {
+  const discipline = resolveDiscipline(input.discipline);
+  if (!discipline.ok) throw new TakeoffError(discipline.code);
   await authorizeTakeoffProject(internalActor(context), projectId, 'manage');
   let plannerKey = 'unknown';
   let officeId: string | null = null;

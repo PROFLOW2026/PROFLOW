@@ -14,6 +14,7 @@ import type {
   WorkerDetection,
 } from '../domain/contracts';
 import { diffApprovedBoq } from '../domain/revision-boq-diff';
+import { resolveDiscipline } from '../domain/discipline-profile';
 import {
   DEMO_ANALYSIS_ID,
   DEMO_PROJECT_ID,
@@ -206,8 +207,10 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
 
     async createAnalysis(
       projectId: string,
-      input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
+      input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean; discipline?: string },
     ) {
+      const discipline = resolveDiscipline(input.discipline);
+      if (!discipline.ok) throw new Error(discipline.code);
       const office = input.officeId ? store.offices.find((row) => row.id === input.officeId) : null;
       const planner = office ? office.name : (input.plannerKey ?? '').trim() || 'unknown';
       const summary = buildEmptyAnalysisSummary(input.name);

@@ -1,4 +1,5 @@
 import type { Boq, BoqLine, ElectricalCategory, TakeoffEdit } from './contracts';
+import { disciplineLabel } from './discipline-profile';
 
 export type UnifiedMemberInput = {
   readonly analysisId: string;
@@ -44,6 +45,8 @@ export type UnifiedPlanInput = {
   readonly repeat: number;
   readonly repeatFloors: readonly string[];
   readonly lines: readonly UnifiedPlanLine[];
+  /** Absent on older callers. Those plans stay electrical. */
+  readonly discipline?: string;
 };
 
 export type UnifiedPlanView = {
@@ -193,9 +196,10 @@ export function composeUnifiedBoq(plans: readonly UnifiedPlanInput[]): {
     for (const line of plan.lines) {
       if (line.excluded || line.quantity <= 0) continue;
       const separate = line.typeKey == null;
+      const discipline = plan.discipline || 'electrical';
       const key = separate
         ? `open|${plan.analysisId}|${line.label}|${line.unit}|${line.detectionIds.join(',')}`
-        : `${line.lineKind}|${line.typeKey}|${line.unit}|${plan.building}|${plan.floor}|${plan.area}`;
+        : `${discipline}|${line.lineKind}|${line.typeKey}|${line.unit}|${plan.building}|${plan.floor}|${plan.area}`;
       const measured = round2(line.quantity);
       const total = round2(measured * repeat);
       const source = {
@@ -249,7 +253,7 @@ export function composeUnifiedBoq(plans: readonly UnifiedPlanInput[]): {
     fileName: plan.fileName,
     plannerKey: plan.plannerKey,
     officeName: plan.officeName,
-    trade: 'חשמל',
+    trade: disciplineLabel(plan.discipline),
     building: plan.building,
     floor: plan.floor,
     area: plan.area,

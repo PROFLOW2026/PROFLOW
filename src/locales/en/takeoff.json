@@ -34,6 +34,15 @@
     "in_review": "In review",
     "approved": "Approved"
   },
+  "discipline": {
+    "electrical": "Electrical",
+    "communications": "Communications and low voltage (not active yet)",
+    "security_elv": "Security systems (not active yet)",
+    "fire_detection": "Fire detection (not active yet)",
+    "fire_suppression": "Fire suppression (not active yet)",
+    "plumbing": "Plumbing (not active yet)",
+    "hvac": "HVAC (not active yet)"
+  },
   "upload": {
     "title": "Upload plans",
     "dropHint": "Drag files here or tap to choose",
@@ -51,6 +60,8 @@
       "failed": "Upload failed. Try again.",
       "plannerKeyRequired": "Choose a design office only when using a consultant library."
     },
+    "discipline": "Discipline",
+    "disciplineHint": "Only electrical is active. Another discipline is not analyzed with electrical rules.",
     "plannerKey": "Design office",
     "plannerPlaceholder": "Office name, e.g. Cohen office",
     "modeRegular": "Regular analysis without a consultant library",

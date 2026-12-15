@@ -282,7 +282,7 @@ export function compareExternalBoq(input: {
   const byType = new Map<string, { label: string; unit: string; quantity: number; lines: BoqLine[] }>();
   for (const line of internal) {
     if (!line.typeKey) continue;
-    const key = `${line.typeKey}|${canonUnit(line.unit) || norm(line.unit)}`;
+    const key = `${line.discipline || 'electrical'}|${line.typeKey}|${canonUnit(line.unit) || norm(line.unit)}`;
     const current = byType.get(key) ?? { label: line.label, unit: line.unit, quantity: 0, lines: [] };
     current.quantity = round2(current.quantity + line.quantity);
     current.lines.push(line);
@@ -307,7 +307,7 @@ export function compareExternalBoq(input: {
       rows.push(blankRow(row, 'insufficient', match));
       continue;
     }
-    const key = `${match.typeKey}|${canonUnit(match.unit) || norm(match.unit)}`;
+    const key = `electrical|${match.typeKey}|${canonUnit(match.unit) || norm(match.unit)}`;
     const bucket = certain.get(key) ?? { rows: [], match };
     bucket.rows.push(row);
     certain.set(key, bucket);

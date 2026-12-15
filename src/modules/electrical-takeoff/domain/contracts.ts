@@ -606,6 +606,8 @@ export const boqLineSchema = z.object({
   originalLabel: z.string().nullable().optional(),
   identitySource: identitySourceSchema.optional(),
   category: electricalCategorySchema,
+  /** Absent on a historical electrical line. */
+  discipline: z.string().optional(),
   lineKind: lineKindSchema,
   unit: z.string(),
   quantity: z.number(),
@@ -714,6 +716,8 @@ export const analysisSummarySchema = z.object({
   /** Present when the server loaded the analysis. False means this job does not send the library. */
   useLibrary: z.boolean().optional(),
   officeName: z.string().nullable().optional(),
+  /** Absent on every analysis saved before the discipline column exists. Those stay electrical. */
+  discipline: z.string().optional(),
 });
 export type AnalysisSummary = z.infer<typeof analysisSummarySchema>;
 
@@ -974,7 +978,7 @@ export interface TakeoffClientApi {
   deleteAnalysis(analysisId: string): Promise<void>;
   createAnalysis(
     projectId: string,
-    input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
+    input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean; discipline?: string },
   ): Promise<AnalysisSummary>;
   /** Open the project's draft unified takeoff, creating it once if needed. */
   openUnifiedTakeoff(projectId: string): Promise<{ analysisId: string }>;
@@ -1100,5 +1104,8 @@ export const TAKEOFF_ERROR_CODES = [
   'office_required',
   'library_type_required',
   'library_meaning_conflict',
+  'discipline_unknown',
+  'discipline_not_enabled',
+  'worker_discipline_unsupported',
 ] as const;
 export type TakeoffErrorCode = (typeof TAKEOFF_ERROR_CODES)[number];

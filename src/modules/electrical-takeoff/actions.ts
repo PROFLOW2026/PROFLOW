@@ -118,7 +118,7 @@ export async function openUnifiedTakeoff(projectId: string): Promise<{ analysisI
 
 export async function createAnalysis(
   projectId: string,
-  input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
+  input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean; discipline?: string },
 ): Promise<AnalysisSummary> {
   return withOrg((ctx) => createAnalysisUseCase(ctx, projectId, input));
 }

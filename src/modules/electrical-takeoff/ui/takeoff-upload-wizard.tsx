@@ -57,6 +57,7 @@ export function TakeoffUploadWizard({
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [consultantMode, setConsultantMode] = useState<'existing' | 'new' | 'unknown'>('unknown');
+  const [discipline, setDiscipline] = useState('electrical');
   const [useLibrary, setUseLibrary] = useState(false);
   const [offices, setOffices] = useState<TakeoffDesignOffice[]>([]);
   const [officeId, setOfficeId] = useState('');
@@ -140,11 +141,12 @@ export function TakeoffUploadWizard({
     }
     const summary = await api.createAnalysis(projectId, {
       name: t('list.defaultName'),
+      discipline,
       ...(selectedOfficeId ? { officeId: selectedOfficeId, useLibrary } : { useLibrary: false }),
     });
     if (!separatePlans) setAnalysisId(summary.id);
     return summary.id;
-  }, [api, consultantMode, officeId, projectId, readPlannerKey, separatePlans, t, useLibrary]);
+  }, [api, consultantMode, discipline, officeId, projectId, readPlannerKey, separatePlans, t, useLibrary]);
 
   const ensureAnalysisId = useCallback(async (): Promise<string> => {
     if (analysisId) return analysisId;
@@ -480,6 +482,24 @@ export function TakeoffUploadWizard({
                   {formError}
                 </p>
               ) : null}
+              <label className="flex min-w-0 flex-col gap-1 text-sm">
+                {t('upload.discipline')}
+                <select
+                  className="min-h-11 w-full min-w-0 rounded-md border border-[var(--pf-border-default)] px-3 text-sm"
+                  value={discipline}
+                  data-testid="takeoff-discipline"
+                  onChange={(event) => setDiscipline(event.target.value)}
+                >
+                  <option value="electrical">{t('discipline.electrical')}</option>
+                  <option value="communications" disabled>{t('discipline.communications')}</option>
+                  <option value="security_elv" disabled>{t('discipline.security_elv')}</option>
+                  <option value="fire_detection" disabled>{t('discipline.fire_detection')}</option>
+                  <option value="fire_suppression" disabled>{t('discipline.fire_suppression')}</option>
+                  <option value="plumbing" disabled>{t('discipline.plumbing')}</option>
+                  <option value="hvac" disabled>{t('discipline.hvac')}</option>
+                </select>
+                <span className="text-xs text-[var(--pf-text-muted)]">{t('upload.disciplineHint')}</span>
+              </label>
               <fieldset className="flex min-w-0 flex-col gap-2 rounded-md border border-[var(--pf-border-default)] p-3">
                 <legend className="px-1 text-xs font-medium text-[var(--pf-text-secondary)]">{t('upload.plannerKey')}</legend>
                 <p className="text-xs text-[var(--pf-text-muted)]">{t('upload.officeHint')}</p>

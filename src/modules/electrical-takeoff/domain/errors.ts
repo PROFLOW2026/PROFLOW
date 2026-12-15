@@ -21,6 +21,9 @@ export const TAKEOFF_MESSAGES_HE: Record<TakeoffErrorCode, string> = {
   office_required: 'יש לבחור משרד תכנון לפני ייבוא או שמירה לספריית יועץ.',
   library_type_required: 'יש לשייך סוג אביזר מהקטלוג לפני אימות. לא מאמתים unknown.unclassified.',
   library_meaning_conflict: 'כבר שמורה לספרייה משמעות מקצועית אחרת לאותה חתימה. השורה לא נדרסה.',
+  discipline_unknown: 'המקצוע שנבחר אינו מוכר. הניתוח לא הופעל כחשמל.',
+  discipline_not_enabled: 'המקצוע שנבחר עדיין אינו פעיל. הניתוח לא הופעל כחשמל.',
+  worker_discipline_unsupported: 'שירות הניתוח אינו תומך במקצוע הזה. הניתוח לא הופעל כחשמל.',
 };
 
 export class TakeoffError extends DomainRuleError {

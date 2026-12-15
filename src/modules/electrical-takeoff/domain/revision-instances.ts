@@ -226,7 +226,25 @@ export function compareRevisionMarks(input: {
   readonly repeat?: number;
   readonly repeatApplies?: boolean;
   readonly labels?: Readonly<Record<string, { label: string; unit: string }>>;
+  readonly previousDiscipline?: string;
+  readonly nextDiscipline?: string;
 }): RevisionCompareResult {
+  if (
+    input.previousDiscipline &&
+    input.nextDiscipline &&
+    input.previousDiscipline !== input.nextDiscipline
+  ) {
+    const pairs: RevisionPair[] = [
+      ...input.previous.map((mark) => ({ previousId: mark.id, nextId: null, kind: 'uncertain' as const, certainty: 'suggested' as const, x: mark.x, y: mark.y })),
+      ...input.next.map((mark) => ({ previousId: null, nextId: mark.id, kind: 'uncertain' as const, certainty: 'suggested' as const, x: mark.x, y: mark.y })),
+    ];
+    return {
+      alignment: { verified: false, rotation: 0, scale: 1, dx: 0, dy: 0, warning: 'התוכניות ממקצועות שונים. אין התאמת אביזרים ביניהן.' },
+      pairs,
+      quantities: rollup(input.previous, input.next, pairs, input.labels ?? {}, 1, false),
+      partial: true,
+    };
+  }
   const alignment = estimateAlignment(input.previous, input.next, input.anchors ?? []);
   const origin = centroid(input.previous);
   const tolerance = Math.max(12, spanOf([...input.previous, ...input.next]) * 0.02);
