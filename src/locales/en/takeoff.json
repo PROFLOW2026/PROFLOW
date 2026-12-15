@@ -479,15 +479,15 @@
     "proposalConflict": "Same geometry, more than one meaning. Nothing is chosen automatically",
     "acceptProposal": "Approve this suggestion for the group",
     "saveAlias": "Save the new name as an alias",
-    "proposalAccepted": "Suggestion approved for {count} fixtures",
+    "proposalAccepted": "Suggestion approved for {count} items",
     "source": {
       "legend": "Read from the legend",
       "library": "Matched from the library",
       "alias": "Matched by a known alias",
       "conflict": "Conflicting meanings",
-      "new": "New fixture",
-      "same_geometry": "Same geometry as a known fixture",
-      "similar": "Similar geometry to a known fixture"
+      "new": "New item",
+      "same_geometry": "Same geometry as a known item",
+      "similar": "Similar geometry to a known item"
     },
     "saveFailed": "Save failed. You can try again.",
     "saveTimeout": "The save took too long and the server did not confirm it. You can try again.",
