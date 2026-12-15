@@ -190,6 +190,28 @@ def run_job(
             if request.files and not errors:
                 errors.append(WorkerError(code="engine_missing", message="PDF/DWG engines not installed (dev)"))
 
+    from takeoff_worker.dwg_engine.discipline import WorkerDisciplineError, resolve_worker_discipline
+
+    try:
+        resolve_worker_discipline(getattr(request.options, "discipline", None))
+    except WorkerDisciplineError as exc:
+        errors.append(WorkerError(code=exc.code, message=exc.message))
+        finished = datetime.now(timezone.utc).isoformat()
+        return WorkerResult(
+            jobId=request.jobId,
+            status="failed",
+            startedAtIso=started,
+            finishedAtIso=finished,
+            engineVersions=engine_versions,
+            sheets=[],
+            detections=[],
+            legend=[],
+            linear=[],
+            warnings=warnings,
+            errors=errors,
+            stats={},
+        )
+
     sheet_keys = {(s.fileId, s.sheetKey) for s in request.sheetSelection} if request.sheetSelection else None
     outputs: dict[str, EngineOutput] = {}
     legend_templates: list[LegendTemplate] = []
@@ -217,16 +239,22 @@ def run_job(
         t_file = time.perf_counter()
         try:
             if wf.kind == "pdf" and pdf_engine:
+                from takeoff_worker.dwg_engine.discipline import reset_job_discipline, set_job_discipline
+
                 prog("extract", file_base, f"PDF {wf.name}", file_id=wf.fileId)
-                out = pdf_engine.analyze(
-                    str(path),
-                    wf.fileId,
-                    options=request.options,
-                    library=request.symbolLibrary,
-                    extra_templates=legend_templates or None,
-                    sheet_keys=sk,
-                    progress=lambda st, pct, msg: prog("extract", _pct(file_base, 12, pct / 100), msg, file_id=wf.fileId),
-                )
+                discipline_token = set_job_discipline(getattr(request.options, "discipline", None))
+                try:
+                    out = pdf_engine.analyze(
+                        str(path),
+                        wf.fileId,
+                        options=request.options,
+                        library=request.symbolLibrary,
+                        extra_templates=legend_templates or None,
+                        sheet_keys=sk,
+                        progress=lambda st, pct, msg: prog("extract", _pct(file_base, 12, pct / 100), msg, file_id=wf.fileId),
+                    )
+                finally:
+                    reset_job_discipline(discipline_token)
                 outputs[wf.fileId] = out
                 engine_versions.update(out.versions)
                 for name, data in out.artifacts.items():
@@ -307,7 +335,9 @@ def run_job(
 
     t_classify = time.perf_counter()
     prog("classify", 72, "סיווג")
-    catalog = request.catalog
+    from takeoff_worker.dwg_engine.discipline import catalog_for_job
+
+    catalog = catalog_for_job(list(request.catalog), getattr(request.options, "discipline", None))
     pre_classify = [d.model_copy(deep=True) for d in detections]
     sym_groups = 0
     try:

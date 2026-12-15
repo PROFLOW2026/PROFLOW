@@ -417,10 +417,12 @@ def _default_catalog():
 def _catalog_hit(text: str):
     """Match the way classification does: normalize, then match (which normalizes again)."""
     from takeoff_worker.classify.legend_map import match_legend_text
+    from takeoff_worker.dwg_engine.discipline import catalog_for_job, current_job_discipline
     from takeoff_worker.classify.text_norm import normalize_legend_text
 
     normalized = normalize_legend_text(text, decoded_by="pdf_text")
-    return match_legend_text(normalized, _default_catalog())
+    catalog = catalog_for_job(list(_default_catalog()), current_job_discipline())
+    return match_legend_text(normalized, catalog)
 
 
 def _find_tesseract_heb() -> Optional[str]:

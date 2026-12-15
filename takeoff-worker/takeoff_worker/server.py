@@ -171,7 +171,14 @@ def _libredwg_status() -> str:
 
 
 WORKER_PROTOCOL = 1
-WORKER_CAPABILITIES = ["xrefFetch", "xrefRefs", "externalSessionV2"]
+WORKER_CAPABILITIES = [
+    "xrefFetch",
+    "xrefRefs",
+    "externalSessionV2",
+    "discipline:communications",
+    "discipline:security_elv",
+    "discipline:fire_detection",
+]
 
 
 @app.get("/healthz")

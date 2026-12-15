@@ -27,12 +27,17 @@ export interface StoredSymbolLibraryRow {
 export function symbolLibraryForWorker(
   rows: readonly StoredSymbolLibraryRow[],
   archivedTypeKeys: ReadonlySet<string> = new Set(),
+  discipline?: string | null,
+  meaningsByEntry?: ReadonlyMap<string, readonly { readonly discipline: string; readonly typeKey: string }[]>,
 ): SymbolLibraryEntry[] {
   const out: SymbolLibraryEntry[] = [];
+  const otherDiscipline = Boolean(discipline && discipline !== 'electrical');
   for (const row of rows) {
     if (!SIGNATURE_KINDS.has(row.signatureKind as SymbolLibraryEntry['signatureKind'])) continue;
     const signature = row.signature.trim();
-    const typeKey = row.typeKey.trim();
+    const typeKey = otherDiscipline
+      ? (meaningsByEntry?.get(row.id)?.find((meaning) => meaning.discipline === discipline)?.typeKey.trim() ?? '')
+      : row.typeKey.trim();
     const plannerKey = row.plannerKey.trim();
     if (!signature || !typeKey || !plannerKey) continue;
     if (row.retiredAt) continue;

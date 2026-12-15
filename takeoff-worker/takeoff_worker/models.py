@@ -133,6 +133,8 @@ class JobOptions(_M):
     legendRegionHints: list[LegendRegionHint] = Field(default_factory=list)
     resolveXrefByAnchor: bool = False
     purpose: Literal["analysis", "library_import"] = "analysis"
+    """Missing means an older client. The worker treats that as electrical."""
+    discipline: Optional[str] = None
 
 
 class WorkerJobRequest(_M):

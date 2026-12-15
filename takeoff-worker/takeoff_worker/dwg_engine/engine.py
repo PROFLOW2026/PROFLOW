@@ -51,6 +51,7 @@ from .legend_types import (
 )
 from .linear_extract import collapse_linear_by_handle, extract_linear
 from .preview import render_viewport_png
+from .discipline import WorkerDisciplineError, catalog_for_job, job_rules
 from .rules import LayerRules
 from .sheet_owner import SheetClaim, decide_sheet_owner, is_overview_viewport, model_span_for_overview
 from .viewport import pick_sheet_viewport, region_around_points, regions_for_layout
@@ -228,7 +229,12 @@ class DwgEngine:
                         fileId=file_id,
                     )
                 )
-            ctx = DocContext(dxf_path, self.rules)
+            try:
+                rules = job_rules(getattr(options, "discipline", None), self.rules)
+            except WorkerDisciplineError as exc:
+                warnings.append(WorkerWarning(code=exc.code, severity="error", message=exc.message, fileId=file_id))
+                return EngineOutput(warnings=warnings, versions=versions)
+            ctx = DocContext(dxf_path, rules)
             stats["load_secs"] = ctx.load_secs
             stats["insert_candidates"] = float(len(ctx.inserts))
             max_ins = int(os.environ.get("TAKEOFF_DWG_MAX_INSERTS", "50000"))
@@ -270,7 +276,7 @@ class DwgEngine:
                 )
 
             try:
-                catalog = load_default_catalog()
+                catalog = catalog_for_job(load_default_catalog(), getattr(options, "discipline", None))
             except FileNotFoundError:
                 catalog = []
             t_legend = time.perf_counter()

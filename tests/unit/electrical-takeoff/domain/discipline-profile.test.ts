@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { composeUnifiedBoq, type UnifiedPlanInput } from '@/modules/electrical-takeoff/domain/unified-boq';
 import { compareRevisionMarks, type RevisionMark } from '@/modules/electrical-takeoff/domain/revision-instances';
+import { symbolLibraryForWorker } from '@/modules/electrical-takeoff/application/symbol-library-request';
 import {
   DISCIPLINE_PROFILES,
   libraryTypeForDiscipline,
@@ -77,6 +78,25 @@ describe('discipline profiles', () => {
     expect(workerAllowsDiscipline({ requested: undefined, capabilities: null })).toMatchObject({ ok: true, discipline: 'electrical' });
     expect(workerAllowsDiscipline({ requested: 'plumbing', capabilities: [] })).toMatchObject({ ok: false, code: 'discipline_not_enabled' });
     expect(workerAllowsDiscipline({ requested: 'plumbing', capabilities: ['plumbing'] })).toMatchObject({ ok: false, code: 'discipline_not_enabled' });
+  });
+
+  it('does not send an electrical library type to a communications job', () => {
+    const row = {
+      id: 'lib-1',
+      plannerKey: 'office',
+      signatureKind: 'dwg-block',
+      signature: 'block:DATA1',
+      template: null,
+      typeKey: 'power.socket.single',
+      createdAt: new Date('2026-12-15T00:00:00.000Z'),
+      verificationStatus: 'verified',
+      geometryHash: 'abcdef12',
+    };
+    expect(symbolLibraryForWorker([row]).map((entry) => entry.typeKey)).toEqual(['power.socket.single']);
+    expect(symbolLibraryForWorker([row], new Set(), 'communications')).toEqual([]);
+    expect(symbolLibraryForWorker([row], new Set(), 'communications', new Map([
+      ['lib-1', [{ discipline: 'communications', typeKey: 'comm.data' }]],
+    ])).map((entry) => entry.typeKey)).toEqual(['comm.data']);
   });
 
   it('keeps an electrical library meaning and does not lend it to communications', () => {

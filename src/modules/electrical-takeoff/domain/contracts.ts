@@ -298,6 +298,8 @@ export const workerJobRequestSchema = z.object({
       resolveXrefByAnchor: z.boolean().optional(),
       /** `library_import` scans block definitions without requiring INSERT. Default remains plan analysis. */
       purpose: z.enum(['analysis', 'library_import']).optional(),
+      /** Missing on every current electrical job. The worker treats that as electrical. */
+      discipline: z.string().optional(),
     })
     .default({
       previewMaxEdgePx: 6000,

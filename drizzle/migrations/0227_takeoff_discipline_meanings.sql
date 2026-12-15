@@ -77,6 +77,16 @@ DROP POLICY IF EXISTS takeoff_library_meanings_service ON public.takeoff_library
 CREATE POLICY takeoff_library_meanings_service ON public.takeoff_library_meanings
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.takeoff_library_meanings TO authenticated;
+GRANT ALL ON public.takeoff_library_meanings TO service_role;
+
+CREATE INDEX IF NOT EXISTS takeoff_library_meanings_org_idx
+  ON public.takeoff_library_meanings (organization_id, library_entry_id);
+
+-- One row per parent and discipline. Updating the communications meaning
+-- cannot change the electrical parent type_key, and cannot change another
+-- discipline's row. The parent unique index is not dropped.
+
 ALTER TABLE public.takeoff_catalog_types
   ADD COLUMN IF NOT EXISTS discipline text NOT NULL DEFAULT 'electrical';
 
