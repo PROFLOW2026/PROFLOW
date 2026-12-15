@@ -9,7 +9,7 @@ import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { fromNumericString, zeroMoney, type MoneyValue } from '@/shared/money';
 import { addPrivateComponent } from '../domain/dashboard-contract-summary';
 import { composeCompanyActual } from '../domain/company-actual';
-import { sumOrganizationGeneralPoolTotals } from '../data/general-cost-months.repository';
+import { resolveOrganizationGeneralPoolTotals } from './resolve-organization-general-pool-totals';
 import { getHomeDashboard } from './get-home-dashboard';
 
 export interface BusinessProfitabilityKpi {
@@ -75,7 +75,7 @@ export async function getBusinessProfitability(context: OrgContext): Promise<Bus
   const [dashboard, generalPoolTotals] = await Promise.all([
     getHomeDashboard(context, { workKindFilter: 'all' }),
     canReadProjectFinancials
-      ? sumOrganizationGeneralPoolTotals(context.db, context.organizationId, currency)
+      ? resolveOrganizationGeneralPoolTotals(context)
       : Promise.resolve(null),
   ]);
   const forecast = dashboard.forecast;

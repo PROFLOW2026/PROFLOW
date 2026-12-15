@@ -7,16 +7,16 @@ vi.mock('@/modules/financials/application/get-home-dashboard', () => ({
   getHomeDashboard: vi.fn(),
 }));
 
-vi.mock('@/modules/financials/data/general-cost-months.repository', () => ({
-  sumOrganizationGeneralPoolTotals: vi.fn(),
+vi.mock('@/modules/financials/application/resolve-organization-general-pool-totals', () => ({
+  resolveOrganizationGeneralPoolTotals: vi.fn(),
 }));
 
 import { getBusinessProfitability } from '@/modules/financials/application/get-business-profitability';
 import { getHomeDashboard } from '@/modules/financials/application/get-home-dashboard';
-import { sumOrganizationGeneralPoolTotals } from '@/modules/financials/data/general-cost-months.repository';
+import { resolveOrganizationGeneralPoolTotals } from '@/modules/financials/application/resolve-organization-general-pool-totals';
 
 const getHomeDashboardMock = vi.mocked(getHomeDashboard);
-const sumPoolMock = vi.mocked(sumOrganizationGeneralPoolTotals);
+const sumPoolMock = vi.mocked(resolveOrganizationGeneralPoolTotals);
 
 const context = {
   organizationId: 'org-1',

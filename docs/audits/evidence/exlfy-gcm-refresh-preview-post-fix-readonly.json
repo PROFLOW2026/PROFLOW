@@ -1,0 +1,124 @@
+{
+  "generatedAt": "2026-12-15T23:37:04.084Z",
+  "organizationId": "8ef9e353-ca0c-4cad-b0c7-c2de612eb1ec",
+  "currency": "ILS",
+  "baselineStored": {
+    "pool": 362093.9,
+    "allocated": 78628.27,
+    "unallocatable": 283465.63
+  },
+  "afterCodeFixReadPath": {
+    "pool": 351243.91,
+    "allocated": 67778.28,
+    "unallocatable": 283465.63,
+    "companyActualApprox": 1235045.09
+  },
+  "directRollup": 883801.18,
+  "gatherPoolSum2026": 351243.91,
+  "previewPoolSum2026": 67778.28,
+  "poolGapStoredVsLiveRead": 10849.99,
+  "companyGapStoredVsLiveRead": 10849.99,
+  "perMonth": [
+    {
+      "yearMonth": "2026-01",
+      "storedPool": 29379.56,
+      "liveGatherPool": 29013.46,
+      "livePreviewPool": 4762.46,
+      "poolDeltaStoredVsPreview": 24617.1,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-02",
+      "storedPool": 35056.92,
+      "liveGatherPool": 30184.88,
+      "livePreviewPool": 1987.88,
+      "poolDeltaStoredVsPreview": 33069.04,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-03",
+      "storedPool": 34466.96,
+      "liveGatherPool": 33789.83,
+      "livePreviewPool": 5735.83,
+      "poolDeltaStoredVsPreview": 28731.13,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-04",
+      "storedPool": 30450.42,
+      "liveGatherPool": 28267.35,
+      "livePreviewPool": 4827.35,
+      "poolDeltaStoredVsPreview": 25623.07,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-05",
+      "storedPool": 33261.82,
+      "liveGatherPool": 32022.83,
+      "livePreviewPool": 5060.83,
+      "poolDeltaStoredVsPreview": 28200.99,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-06",
+      "storedPool": 33667.37,
+      "liveGatherPool": 34203.8,
+      "livePreviewPool": 7327.8,
+      "poolDeltaStoredVsPreview": 26339.57,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-07",
+      "storedPool": 37025.99,
+      "liveGatherPool": 34976.84,
+      "livePreviewPool": 8123.84,
+      "poolDeltaStoredVsPreview": 28902.15,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-08",
+      "storedPool": 37611.96,
+      "liveGatherPool": 37612.02,
+      "livePreviewPool": 10712.02,
+      "poolDeltaStoredVsPreview": 26899.94,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-09",
+      "storedPool": 36579.17,
+      "liveGatherPool": 36579.17,
+      "livePreviewPool": 912,
+      "poolDeltaStoredVsPreview": 35667.17,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-10",
+      "storedPool": 42716.98,
+      "liveGatherPool": 42716.98,
+      "livePreviewPool": 6451.52,
+      "poolDeltaStoredVsPreview": 36265.46,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-11",
+      "storedPool": 6877.09,
+      "liveGatherPool": 6877.09,
+      "livePreviewPool": 6877.09,
+      "poolDeltaStoredVsPreview": 0,
+      "status": "open"
+    },
+    {
+      "yearMonth": "2026-12",
+      "storedPool": 4999.66,
+      "liveGatherPool": 4999.66,
+      "livePreviewPool": 4999.66,
+      "poolDeltaStoredVsPreview": 0,
+      "status": "open"
+    }
+  ],
+  "rollbackPlan": {
+    "scope": "general_cost_months + general_cost_month_sources + general_cost_month_allocations",
+    "action": "Restore rows from pre-refresh DB snapshot; no expense or payment tables touched by refresh-only job"
+  },
+  "note": "READ ONLY preview. Persisted GCM unchanged. Production recompute still requires separate Owner approval."
+}

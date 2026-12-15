@@ -188,7 +188,9 @@ export {
   scheduleOpenGeneralCostRecompute,
   tryRecomputeOpenGeneralCostMonth,
   tryRecomputeOpenGeneralCostMonthsForExpense,
+  tryRefreshGeneralCostAfterExpensePaymentChange,
 } from './application/recompute-general-cost-month';
+export { resolveOrganizationGeneralPoolTotals } from './application/resolve-organization-general-pool-totals';
 export type { OpenGeneralCostMonthTarget } from './application/recompute-general-cost-month';
 export {
   freezeGeneralCostMonth,

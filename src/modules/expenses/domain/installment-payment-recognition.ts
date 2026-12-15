@@ -300,3 +300,17 @@ export function recognizedExpenseNetThroughYearMonth(
   }
   return roundMoney(total);
 }
+
+/** Calendar months with non-zero payment-based NET recognition (for GCM refresh). */
+export function listExpensePaymentRecognitionYearMonths(
+  fields: ExpensePaymentRecognitionFields,
+  throughYearMonth: string,
+): readonly string[] {
+  const startYm = yearMonthFromBusinessDate(businessDate(fields.expenseDate));
+  const months: string[] = [];
+  for (const ym of yearMonthsInclusive(startYm, throughYearMonth)) {
+    const slice = recognizedExpenseNetInYearMonth(fields, ym);
+    if (slice && !isZeroMoney(slice)) months.push(ym);
+  }
+  return months;
+}

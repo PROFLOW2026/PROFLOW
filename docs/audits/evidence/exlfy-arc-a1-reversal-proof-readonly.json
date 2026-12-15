@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-12-15T23:42:25.093Z",
+  "arcPairs": [
+    {
+      "originalId": "7f31c326-2f00-4130-a866-9b15bf417196",
+      "reversalId": "f59305ca-886e-4a92-a6b3-d1c1ecd3a82d",
+      "originalNetAmount": 677.12,
+      "reversalNetAmount": -677.12,
+      "originalStatus": "finalized",
+      "paidGrossOriginal": "799.000000",
+      "paidAtOriginal": "2026-06-30",
+      "paidGrossReversal": null,
+      "refundReturned": null,
+      "recognitionOriginalIfCounted": 677.12,
+      "recognitionReversalIfCounted": -677.12,
+      "netBeforeFix_bothRowsInPool": 0,
+      "netBrokenA1v1_excludeOriginalOnly": -677.12,
+      "netAfterFix_correctPolicy": 0,
+      "correctEconomicNet": 0,
+      "recognitionByMonthOriginal": {
+        "2026-06": 677.12
+      },
+      "recognitionByMonthReversal": {
+        "2026-02": -677.12
+      }
+    },
+    {
+      "originalId": "b068332b-ac7b-469d-935e-dd237eb94956",
+      "reversalId": "6906893f-9748-4e86-81e5-5da5c83a3a69",
+      "originalNetAmount": 2097.46,
+      "reversalNetAmount": -2097.46,
+      "originalStatus": "finalized",
+      "paidGrossOriginal": null,
+      "paidAtOriginal": null,
+      "paidGrossReversal": null,
+      "refundReturned": null,
+      "recognitionOriginalIfCounted": 2097.46,
+      "recognitionReversalIfCounted": -2097.46,
+      "netBeforeFix_bothRowsInPool": 0,
+      "netBrokenA1v1_excludeOriginalOnly": -2097.46,
+      "netAfterFix_correctPolicy": 0,
+      "correctEconomicNet": 0,
+      "recognitionByMonthOriginal": {
+        "2026-02": 2097.46
+      },
+      "recognitionByMonthReversal": {
+        "2026-02": -2097.46
+      }
+    },
+    {
+      "originalId": "9637b0ad-e611-4943-bb47-de6f41d241f1",
+      "reversalId": "227eaec3-48ec-4cf0-a4b2-46ec0d4d3032",
+      "originalNetAmount": 1274.58,
+      "reversalNetAmount": -1274.58,
+      "originalStatus": "finalized",
+      "paidGrossOriginal": null,
+      "paidAtOriginal": null,
+      "paidGrossReversal": null,
+      "refundReturned": null,
+      "recognitionOriginalIfCounted": 1274.58,
+      "recognitionReversalIfCounted": -1274.58,
+      "netBeforeFix_bothRowsInPool": 0,
+      "netBrokenA1v1_excludeOriginalOnly": -1274.58,
+      "netAfterFix_correctPolicy": 0,
+      "correctEconomicNet": 0,
+      "recognitionByMonthOriginal": {
+        "2026-04": 1274.58
+      },
+      "recognitionByMonthReversal": {
+        "2026-04": -1274.58
+      }
+    }
+  ],
+  "sumArcCorrectNet": 0,
+  "sumArcBeforeBoth": 0,
+  "sumArcBrokenA1v1": -4049.16,
+  "canonicalFromData": {
+    "directRollup": 883801.18,
+    "generalPoolLive": 355293.07,
+    "generalPoolStored": 362093.9,
+    "companyActualLive": 1239094.25,
+    "storedVsLivePoolGap": 6800.83
+  },
+  "policy": "Eligible auto_pool: not void; adjusts_expense_id null; voids_expense_id null; no active finalized reversal on original."
+}

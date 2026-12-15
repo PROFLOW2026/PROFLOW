@@ -103,10 +103,8 @@ import { loadProjectPaidCashFacts } from '../data/project-paid-cash.repository';
 import { composeProjectPaidCash, type ProjectPaidCash } from '../domain/project-paid-cash';
 import { getOrganizationProjectRollup } from './get-organization-project-rollup';
 import type { OrganizationRollupShowing } from '../domain/organization-rollup-page';
-import {
-  sumOrganizationGeneralPoolTotals,
-  sumOrganizationOwnerCompanyLabor,
-} from '../data/general-cost-months.repository';
+import { resolveOrganizationGeneralPoolTotals } from './resolve-organization-general-pool-totals';
+import { sumOrganizationOwnerCompanyLabor } from '../data/general-cost-months.repository';
 import {
   composeCompanyActualFromOrgTotals,
   composeCompanyProfit,
@@ -653,7 +651,7 @@ export async function getHomeDashboard(
       : Promise.resolve(null),
     collectionFactsPromise,
     canReadFinancials
-      ? sumOrganizationGeneralPoolTotals(context.db, context.organizationId, currency)
+      ? resolveOrganizationGeneralPoolTotals(context)
       : Promise.resolve(null),
     canReadFinancials
       ? sumOrganizationOwnerCompanyLabor(context.db, context.organizationId, currency)

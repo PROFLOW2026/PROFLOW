@@ -30,7 +30,7 @@ import {
   sumOrganizationCompanyOnlyExpenses,
 } from '../data/expenses.repository';
 import { loadOperationsReportCounts } from '../data/operations-report.repository';
-import { sumOrganizationGeneralPoolTotals } from '../data/general-cost-months.repository';
+import { resolveOrganizationGeneralPoolTotals } from './resolve-organization-general-pool-totals';
 import {
   composeCompanyActualFromOrgTotals,
   composeCompanyProfit,
@@ -167,7 +167,7 @@ export async function getOrganizationReportsAnalytics(
     canReadBilling
       ? getOrganizationCashFlowOutlook(context, { billingRecords: [] })
       : Promise.resolve(null),
-    sumOrganizationGeneralPoolTotals(context.db, context.organizationId, currency),
+    resolveOrganizationGeneralPoolTotals(context),
   ]);
 
   const arAging = billingAggregates

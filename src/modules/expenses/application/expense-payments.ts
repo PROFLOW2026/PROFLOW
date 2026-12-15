@@ -405,6 +405,14 @@ export async function confirmExpensePaid(
     throw new DomainRuleError('Only finalized expenses can be marked paid', 'expenses.errors.notFinalized');
   }
 
+  const { loadExpensePaymentRecognitionFieldsByIds } = await import(
+    '@/modules/financials/data/expenses.repository'
+  );
+  const paymentRecognitionFieldsBefore =
+    (await loadExpensePaymentRecognitionFieldsByIds(context.db, context.organizationId, [
+      expenseId,
+    ])).get(expenseId) ?? null;
+
   const today = todayInTimeZone(context.organization.timezone);
   const syncRow: ExpenseSyncRow = {
     id: expenseId,
@@ -537,6 +545,15 @@ export async function confirmExpensePaid(
     paymentReference: 'manual',
     auditEventId,
   });
+
+  const { tryRefreshGeneralCostAfterExpensePaymentChange } = await import(
+    '@/modules/financials/application/recompute-general-cost-month'
+  );
+  await tryRefreshGeneralCostAfterExpensePaymentChange(context, {
+    expenseId,
+    expenseDate: row.expenseDate,
+    paymentRecognitionFieldsBefore,
+  });
 }
 
 /**
@@ -555,6 +572,14 @@ export async function correctExpensePaymentDetails(
   if (!row.paidAt && !row.paidGrossAmount) {
     throw new DomainRuleError('Expense is not marked paid', 'expenses.errors.notPaid');
   }
+
+  const { loadExpensePaymentRecognitionFieldsByIds } = await import(
+    '@/modules/financials/data/expenses.repository'
+  );
+  const paymentRecognitionFieldsBefore =
+    (await loadExpensePaymentRecognitionFieldsByIds(context.db, context.organizationId, [
+      expenseId,
+    ])).get(expenseId) ?? null;
 
   const currency = row.grossAmount.currency;
   const priorGross =
@@ -638,6 +663,15 @@ export async function correctExpensePaymentDetails(
     expenseGrossAmount: row.grossAmount.amount,
     replaceAmounts: row.installmentCount <= 1,
   });
+
+  const { tryRefreshGeneralCostAfterExpensePaymentChange } = await import(
+    '@/modules/financials/application/recompute-general-cost-month'
+  );
+  await tryRefreshGeneralCostAfterExpensePaymentChange(context, {
+    expenseId,
+    expenseDate: row.expenseDate,
+    paymentRecognitionFieldsBefore,
+  });
 }
 
 export async function voidExpensePaymentConfirmation(
@@ -651,6 +685,14 @@ export async function voidExpensePaymentConfirmation(
   if (!row.paidAt && !row.paidGrossAmount) {
     throw new DomainRuleError('Expense is not marked paid', 'expenses.errors.notPaid');
   }
+
+  const { loadExpensePaymentRecognitionFieldsByIds } = await import(
+    '@/modules/financials/data/expenses.repository'
+  );
+  const paymentRecognitionFieldsBefore =
+    (await loadExpensePaymentRecognitionFieldsByIds(context.db, context.organizationId, [
+      expenseId,
+    ])).get(expenseId) ?? null;
 
   const today = todayInTimeZone(context.organization.timezone);
   const prior = { paidAt: row.paidAt, paidGrossAmount: row.paidGrossAmount, source: row.paymentConfirmationSource };
@@ -703,6 +745,15 @@ export async function voidExpensePaymentConfirmation(
     organizationId: context.organizationId,
     expenseId,
     auditEventId,
+  });
+
+  const { tryRefreshGeneralCostAfterExpensePaymentChange } = await import(
+    '@/modules/financials/application/recompute-general-cost-month'
+  );
+  await tryRefreshGeneralCostAfterExpensePaymentChange(context, {
+    expenseId,
+    expenseDate: row.expenseDate,
+    paymentRecognitionFieldsBefore,
   });
 }
 

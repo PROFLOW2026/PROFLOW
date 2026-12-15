@@ -33,6 +33,10 @@ import {
 import type { DbExecutor } from '@/shared/db/types';
 import type { DbCostFamily, ProjectExpenseContribution } from '../domain/cost-aggregation';
 import { isAllocationIntentSchemaReady } from './allocation-intent-schema';
+import {
+  buildGeneralCostExpenseCorrectionFilters,
+  sqlNoProjectExpenseAllocationsOnTable,
+} from './auto-pool-expense-eligibility';
 import { isInternalEmployeePayrollCategoryKey } from '../domain/labor-expense-integrity';
 import {
   recognizedExpenseGrossInYearMonth,
@@ -500,7 +504,7 @@ async function sumFinalizedExpenseRecognizedPairForDateRange(
       ),
     );
 
-  const fieldsById = await loadExpensePaymentRecognitionFields(
+  const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(
     db,
     organizationId,
     rows.map((row) => row.id),
@@ -764,7 +768,7 @@ export async function listOrganizationRecognizedCostBreakdownInDateRange(
       ),
     );
 
-  const fieldsById = await loadExpensePaymentRecognitionFields(
+  const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(
     db,
     organizationId,
     expenseRows.map((row) => row.id),
@@ -1054,15 +1058,10 @@ function paymentRecognizedNetShareInMonth(
 }
 
 function sqlNoProjectExpenseAllocations(): SQL {
-  return sql`NOT EXISTS (
-    SELECT 1 FROM expense_allocations a
-    WHERE a.expense_id = ${expenses.id}
-      AND a.organization_id = ${expenses.organizationId}
-      AND a.project_id IS NOT NULL
-  )`;
+  return sqlNoProjectExpenseAllocationsOnTable(expenses.id, expenses.organizationId);
 }
 
-async function loadAutoPoolUnallocatedExpenseIds(
+export async function listAutoPoolUnallocatedExpenseIds(
   db: DbExecutor,
   organizationId: string,
   currency: string,
@@ -1076,6 +1075,7 @@ async function loadAutoPoolUnallocatedExpenseIds(
     eq(expenses.inventoryStockPurchase, false),
     isNull(expenses.projectId),
     sqlNoProjectExpenseAllocations(),
+    ...buildGeneralCostExpenseCorrectionFilters(organizationId),
   ];
   if (intentReady) {
     filters.push(eq(expenses.allocationIntent, 'auto_pool'));
@@ -1104,8 +1104,8 @@ export async function loadGeneralCostExpenseSourceTotalsByMonths(
   }
 
   if (options.includeUnallocated) {
-    const ids = await loadAutoPoolUnallocatedExpenseIds(db, organizationId, currency);
-    const fieldsById = await loadExpensePaymentRecognitionFields(db, organizationId, ids);
+    const ids = await listAutoPoolUnallocatedExpenseIds(db, organizationId, currency);
+    const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(db, organizationId, ids);
     for (const fields of fieldsById.values()) {
       for (const ym of yearMonths) {
         const slice = recognizedExpenseNetInYearMonth(fields, ym);
@@ -1143,10 +1143,11 @@ export async function loadGeneralCostExpenseSourceTotalsByMonths(
                 AND a.organization_id = ${expenses.organizationId}
                 AND a.project_id IS NOT NULL
             )`,
+            ...buildGeneralCostExpenseCorrectionFilters(organizationId),
           ),
         );
       const partialIds = partialRows.map((row) => row.expenseId);
-      const partialFields = await loadExpensePaymentRecognitionFields(
+      const partialFields = await loadExpensePaymentRecognitionFieldsByIds(
         db,
         organizationId,
         partialIds,
@@ -1194,10 +1195,11 @@ export async function loadGeneralCostExpenseSourceTotalsByMonths(
           eq(expenses.inventoryStockPurchase, false),
           isNull(expenses.projectId),
           eq(expenses.allocationIntent, 'company_only'),
+          ...buildGeneralCostExpenseCorrectionFilters(organizationId),
         ),
       );
     const companyIds = companyRows.map((row) => row.expenseId);
-    const companyFields = await loadExpensePaymentRecognitionFields(db, organizationId, companyIds);
+    const companyFields = await loadExpensePaymentRecognitionFieldsByIds(db, organizationId, companyIds);
     for (const row of companyRows) {
       const fields = companyFields.get(row.expenseId);
       if (!fields) continue;
@@ -1233,10 +1235,11 @@ export async function loadGeneralCostExpenseSourceTotalsByMonths(
           isNull(expenses.projectId),
           eq(expenses.allocationIntent, 'project_allocate'),
           eq(expenseAllocations.targetType, 'overhead'),
+          ...buildGeneralCostExpenseCorrectionFilters(organizationId),
         ),
       );
     const overheadExpenseIds = [...new Set(overheadRows.map((row) => row.expenseId))];
-    const overheadFields = await loadExpensePaymentRecognitionFields(
+    const overheadFields = await loadExpensePaymentRecognitionFieldsByIds(
       db,
       organizationId,
       overheadExpenseIds,
@@ -1446,7 +1449,7 @@ export async function listUnallocatedExpenseContributionsForYearMonths(
   type ContribTarget = { readonly expenseId: string; readonly shareNet: string | null };
   const targets: ContribTarget[] = [];
 
-  const fullUnallocatedIds = await loadAutoPoolUnallocatedExpenseIds(db, organizationId, currency);
+  const fullUnallocatedIds = await listAutoPoolUnallocatedExpenseIds(db, organizationId, currency);
   for (const id of fullUnallocatedIds) {
     targets.push({ expenseId: id, shareNet: null });
   }
@@ -1480,6 +1483,7 @@ export async function listUnallocatedExpenseContributionsForYearMonths(
               AND a.organization_id = ${expenses.organizationId}
               AND a.project_id IS NOT NULL
           )`,
+          ...buildGeneralCostExpenseCorrectionFilters(organizationId),
         ),
       );
     for (const row of partialRows) {
@@ -1535,7 +1539,7 @@ export async function listUnallocatedExpenseContributionsForYearMonths(
     `),
   );
   const metaById = new Map(metaRows.map((row) => [row.expenseId, row]));
-  const fieldsById = await loadExpensePaymentRecognitionFields(db, organizationId, expenseIds);
+  const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(db, organizationId, expenseIds);
 
   const out: UnallocatedExpenseMonthContribution[] = [];
   for (const target of targets) {
@@ -1674,7 +1678,7 @@ type MonthInstallmentSlice = {
   readonly lineAmount: string;
 };
 
-async function loadExpensePaymentRecognitionFields(
+export async function loadExpensePaymentRecognitionFieldsByIds(
   db: DbExecutor,
   organizationId: string,
   expenseIds: readonly string[],
@@ -1757,7 +1761,7 @@ async function loadInstallmentAmountByExpenseForMonth(
   yearMonth: string,
 ): Promise<Map<string, MonthInstallmentSlice>> {
   const map = new Map<string, MonthInstallmentSlice>();
-  const fieldsById = await loadExpensePaymentRecognitionFields(db, organizationId, expenseIds);
+  const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(db, organizationId, expenseIds);
   for (const [expenseId, fields] of fieldsById) {
     const slice = recognizedExpenseNetInYearMonth(fields, yearMonth);
     if (!slice || isZeroMoney(slice)) continue;
@@ -1814,7 +1818,7 @@ async function loadInstallmentRecognitionByExpense(
     .limit(1);
   const throughYearMonth = currentYearMonth(org?.timezone ?? 'UTC');
 
-  const fieldsById = await loadExpensePaymentRecognitionFields(db, organizationId, expenseIds);
+  const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(db, organizationId, expenseIds);
   for (const [expenseId, fields] of fieldsById) {
     if (fields.installmentCount <= 1) continue;
     const recognized = recognizedExpenseNetThroughYearMonth(fields, throughYearMonth);

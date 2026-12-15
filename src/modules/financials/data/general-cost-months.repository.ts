@@ -1176,6 +1176,27 @@ export async function sumOrganizationOwnerCompanyLabor(
   return row?.total ?? '0';
 }
 
+/** Persisted general-cost year months (open + frozen) — same scope as pool total sums. */
+export async function listPersistedGeneralCostYearMonths(
+  db: DbExecutor,
+  organizationId: string,
+  currency: string,
+): Promise<readonly string[]> {
+  const rows = await db
+    .select({ yearMonth: generalCostMonths.yearMonth })
+    .from(generalCostMonths)
+    .where(
+      and(
+        eq(generalCostMonths.organizationId, organizationId),
+        sql`upper(${generalCostMonths.currency}) = upper(${currency})`,
+        inArray(generalCostMonths.status, ['open', 'frozen']),
+      ),
+    )
+    .orderBy(generalCostMonths.yearMonth);
+
+  return [...new Set(rows.map((row) => row.yearMonth))];
+}
+
 /** Open (non-frozen) general-cost year months for an org/currency, ascending. */
 export async function listOpenGeneralCostYearMonths(
   db: DbExecutor,

@@ -30,6 +30,9 @@ import {
   persistGeneralCostMonthRecompute,
 } from '../data/general-cost-months.repository';
 import { listScheduleLines } from '@/modules/expenses';
+import { listExpensePaymentRecognitionYearMonths } from '@/modules/expenses/domain/installment-payment-recognition';
+import type { ExpensePaymentRecognitionFields } from '@/modules/expenses/domain/installment-payment-recognition';
+import { loadExpensePaymentRecognitionFieldsByIds } from '../data/expenses.repository';
 import {
   allocateGeneralPoolByDirectActual,
   assertGeneralPoolConserves,
@@ -40,7 +43,10 @@ import {
   type GeneralCostSourceAtom,
 } from '../domain/company-actual';
 import { loadDirectActualBasisByProject } from './load-direct-actual-basis-by-project';
-import { isFutureEconomicYearMonth } from '../domain/general-cost-actual-recognition';
+import {
+  actualRecognitionThroughYearMonth,
+  isFutureEconomicYearMonth,
+} from '../domain/general-cost-actual-recognition';
 
 function observeGeneralCostRecomputeFailure(
   error: unknown,
@@ -348,8 +354,8 @@ export async function tryRecomputeOpenGeneralCostMonth(
   target: OpenGeneralCostMonthTarget,
 ): Promise<void> {
   const yearMonth = resolveOpenGeneralCostYearMonth(context, target);
+  if (isFutureEconomicYearMonth(yearMonth, context.organization.timezone)) return;
   try {
-    if (isFutureEconomicYearMonth(yearMonth, context.organization.timezone)) return;
     await recomputeOpenGeneralCostMonthForDate(context, target);
   } catch (error) {
     observeGeneralCostRecomputeFailure(error, { yearMonth });
@@ -360,31 +366,79 @@ export async function tryRecomputeOpenGeneralCostMonth(
  * Recompute expense_date month plus every schedule-line year_month (open only).
  * Pass `scheduleYearMonths` when lines were already voided / replaced (e.g. void path).
  */
+async function collectGeneralCostYearMonthsForExpense(
+  context: OrgContext,
+  expense: {
+    readonly id: string;
+    readonly expenseDate: string;
+    readonly scheduleYearMonths?: readonly string[];
+    readonly paymentRecognitionFields?: ExpensePaymentRecognitionFields | null;
+  },
+): Promise<Set<string>> {
+  const months = new Set<string>();
+  months.add(yearMonthFromBusinessDate(expense.expenseDate));
+  if (expense.scheduleYearMonths) {
+    for (const yearMonth of expense.scheduleYearMonths) months.add(yearMonth);
+  } else {
+    const lines = await listScheduleLines(context.db, context.organizationId, expense.id);
+    for (const line of lines) months.add(line.yearMonth);
+  }
+  const throughYearMonth = actualRecognitionThroughYearMonth(context.organization.timezone);
+  const fields =
+    expense.paymentRecognitionFields ??
+    (await loadExpensePaymentRecognitionFieldsByIds(context.db, context.organizationId, [
+      expense.id,
+    ])).get(expense.id) ??
+    null;
+  if (fields) {
+    for (const ym of listExpensePaymentRecognitionYearMonths(fields, throughYearMonth)) {
+      months.add(ym);
+    }
+  }
+  return months;
+}
+
 export async function tryRecomputeOpenGeneralCostMonthsForExpense(
   context: OrgContext,
   expense: {
     readonly id: string;
     readonly expenseDate: string;
     readonly scheduleYearMonths?: readonly string[];
+    readonly paymentRecognitionFieldsBefore?: ExpensePaymentRecognitionFields | null;
+    readonly relatedExpenseIds?: readonly string[];
   },
 ): Promise<void> {
-  try {
-    const months = new Set<string>();
-    months.add(yearMonthFromBusinessDate(expense.expenseDate));
-    if (expense.scheduleYearMonths) {
-      for (const yearMonth of expense.scheduleYearMonths) {
-        months.add(yearMonth);
-      }
-    } else {
-      const lines = await listScheduleLines(
-        context.db,
-        context.organizationId,
-        expense.id,
-      );
-      for (const line of lines) {
-        months.add(line.yearMonth);
-      }
+  const months = await collectGeneralCostYearMonthsForExpense(context, {
+    id: expense.id,
+    expenseDate: expense.expenseDate,
+    scheduleYearMonths: expense.scheduleYearMonths,
+  });
+  if (expense.paymentRecognitionFieldsBefore) {
+    const throughYearMonth = actualRecognitionThroughYearMonth(context.organization.timezone);
+    for (const ym of listExpensePaymentRecognitionYearMonths(
+      expense.paymentRecognitionFieldsBefore,
+      throughYearMonth,
+    )) {
+      months.add(ym);
     }
+  }
+  if (expense.relatedExpenseIds && expense.relatedExpenseIds.length > 0) {
+    const relatedFields = await loadExpensePaymentRecognitionFieldsByIds(
+      context.db,
+      context.organizationId,
+      expense.relatedExpenseIds,
+    );
+    for (const relatedId of expense.relatedExpenseIds) {
+      const related = relatedFields.get(relatedId);
+      const relatedMonths = await collectGeneralCostYearMonthsForExpense(context, {
+        id: relatedId,
+        expenseDate: related?.expenseDate ?? expense.expenseDate,
+        paymentRecognitionFields: related ?? null,
+      });
+      for (const ym of relatedMonths) months.add(ym);
+    }
+  }
+  try {
     for (const yearMonth of [...months].sort()) {
       if (isFutureEconomicYearMonth(yearMonth, context.organization.timezone)) continue;
       await recomputeGeneralCostMonth(context, yearMonth);
@@ -392,6 +446,22 @@ export async function tryRecomputeOpenGeneralCostMonthsForExpense(
   } catch (error) {
     observeGeneralCostRecomputeFailure(error, { expenseId: expense.id });
   }
+}
+
+/** After payment confirm / void / correction — refresh every affected recognition month. */
+export async function tryRefreshGeneralCostAfterExpensePaymentChange(
+  context: OrgContext,
+  input: {
+    readonly expenseId: string;
+    readonly expenseDate: string;
+    readonly paymentRecognitionFieldsBefore: ExpensePaymentRecognitionFields | null;
+  },
+): Promise<void> {
+  await tryRecomputeOpenGeneralCostMonthsForExpense(context, {
+    id: input.expenseId,
+    expenseDate: input.expenseDate,
+    paymentRecognitionFieldsBefore: input.paymentRecognitionFieldsBefore,
+  });
 }
 
 /** Fire-and-forget open-month refresh. Rejection is logged; awaited callers still throw. */

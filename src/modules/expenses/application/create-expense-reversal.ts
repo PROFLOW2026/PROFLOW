@@ -145,6 +145,7 @@ export async function createExpenseReversal(
   await tryRecomputeOpenGeneralCostMonthsForExpense(context, {
     id: created.id,
     expenseDate: created.expenseDate,
+    relatedExpenseIds: [original.id],
   });
 
   return created;

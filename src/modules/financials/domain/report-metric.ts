@@ -1,6 +1,7 @@
 import {
   addMoney,
   isZeroMoney,
+  roundMoney,
   zeroMoney,
   type MoneyValue,
 } from '@/shared/money';
@@ -60,7 +61,7 @@ export function sumMoneyMetrics(
     if (value.currency.toUpperCase() !== currency.toUpperCase()) continue;
     total = addMoney(total, value);
   }
-  return total;
+  return roundMoney(total);
 }
 
 export function hasNonZeroMoney(value: MoneyValue | null | undefined): boolean {
