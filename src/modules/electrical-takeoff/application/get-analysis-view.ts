@@ -24,6 +24,7 @@ import {
 } from '../data/takeoff.repository';
 import { warningFromRow } from '../domain/worker-warnings';
 import { computeBoq } from '../domain/boq-engine';
+import { areasAfterEdits, withAreaQuantities } from '../domain/measurement-boq';
 import { applyLinearEdits, linearForBoq } from '../domain/edits';
 import { sheetsWithVerifiedScale } from '../domain/linear';
 import { enrichDetectionsWithLegendIdentity } from '../domain/legend-identity';
@@ -159,7 +160,16 @@ export async function buildAnalysisView(
       classifiedByById: new Map(baseDetections.map((row) => [row.id, row.classifiedBy])),
     },
   );
-  const liveBoq = computeBoq({
+  const measuredAreas = areasAfterEdits(
+    areas.map((a) => ({
+      id: a.id,
+      sheetKey: a.sheetKey,
+      name: a.name,
+      polygon: a.polygon as [number, number][],
+    })),
+    appliedEdits,
+  );
+  const liveBoq = withAreaQuantities(computeBoq({
     detections,
     workerDetections: baseDetections,
     sheets: sheetDtos,
@@ -179,7 +189,7 @@ export async function buildAnalysisView(
     mergeMatchedPairs: mergeMatched,
     sheetMultipliers: sheetMultipliersFromEdits(appliedEdits),
     discipline: analysis.discipline ?? 'electrical',
-  });
+  }), measuredAreas, sheetDtos, appliedEdits);
   const unifiedRollup = await composeUnifiedView(actor, analysisId, appliedEdits, trail);
   const composedBoq = unifiedRollup?.boq ?? liveBoq;
   const approval =
@@ -306,12 +316,7 @@ export async function buildAnalysisView(
     })),
     sheets: sheetsForView,
     detections,
-    areas: areas.map((a) => ({
-      id: a.id,
-      sheetKey: a.sheetKey,
-      name: a.name,
-      polygon: a.polygon as [number, number][],
-    })),
+    areas: measuredAreas,
     boq,
     catalog: [...catalog],
     ruleSet,

@@ -23,3 +23,7 @@ export function revisionRowLabel(
 export function revisionRowIsLength(row: RevisionBoqDiffRow): boolean {
   return row.kind === 'length_changed' || row.previousLengthMeters != null || row.nextLengthMeters != null;
 }
+
+export function revisionRowIsArea(row: RevisionBoqDiffRow): boolean {
+  return row.kind === 'area_changed' || row.previousAreaM2 != null || row.nextAreaM2 != null;
+}

@@ -178,7 +178,8 @@
   "tools": {
     "navigate": "تنقل",
     "add": "إضافة رمز",
-    "area": "رسم منطقة"
+    "area": "رسم منطقة",
+    "calibrate": "معايرة مسافة"
   },
   "mobile": {
     "plan": "المخطط",
@@ -544,7 +545,28 @@
   },
   "area": {
     "defaultName": "منطقة",
-    "save": "حفظ المنطقة"
+    "save": "حفظ المنطقة",
+    "opening": "حفظ فتحة",
+    "needScale": "تم حفظ المساحة. تظهر الأمتار المربعة بعد المعايرة."
+  },
+  "measure": {
+    "knownMeters": "المسافة الحقيقية بالأمتار",
+    "apply": "احسب المقياس",
+    "pickTwo": "اختاروا نقطتين على المخطط",
+    "source": "مصدر المقياس: معايرة يدوية",
+    "units": "وحدة القياس: متر",
+    "manual": "مقياس يدوي",
+    "verified": "موثّق",
+    "check": "مسافة فحص",
+    "exclude": "رفض المسار",
+    "confirm": "اعتماد المسار",
+    "reset": "تراجع عن التغيير",
+    "removePoint": "إزالة مقطع",
+    "diameter": "القطر بالمم",
+    "material": "المادة",
+    "system": "نوع النظام",
+    "auto": "قياس تلقائي",
+    "user": "قياس يدوي"
   },
   "limitations": {
     "partialSheet": "ورقة جزئية: {sheet}",
@@ -794,11 +816,13 @@
     "noFilterMatches": "لا صفوف للفلتر",
     "qtyChange": "من {previous} إلى {next}{unit}",
     "unitMeters": " م",
+    "unitArea": " م²",
     "kind": {
       "added": "مضاف",
       "removed": "محذوف",
       "qty_changed": "تغيير كمية",
-      "length_changed": "تغيير طول"
+      "length_changed": "تغيير طول",
+      "area_changed": "تغيير مساحة"
     }
   },
   "exceptionQueue": {

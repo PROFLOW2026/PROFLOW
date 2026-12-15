@@ -180,6 +180,7 @@ export function TakeoffDwgPlan({
   linear = [],
   linearEdits = [],
   highlightLinearId = null,
+  highlightAreaId = null,
   areas = [],
   backgroundRefs = [],
   onUnavailable,
@@ -203,7 +204,8 @@ export function TakeoffDwgPlan({
   linear?: readonly WorkerLinear[];
   /** Used only to hide runs the user excluded from the BOQ. */
   linearEdits?: readonly TakeoffEdit[];
-  highlightLinearId?: string | null;
+  highlightLinearId?: string | readonly string[] | null;
+  highlightAreaId?: string | null;
   areas?: readonly { id: string; polygon: readonly [number, number][] }[];
   backgroundRefs?: readonly { name: string; path?: string | null }[];
   onUnavailable: () => void;
@@ -262,6 +264,7 @@ export function TakeoffDwgPlan({
   const linearRef = useRef(linear);
   const linearHiddenRef = useRef(linearUserHidden);
   const highlightLinearRef = useRef(highlightLinearId);
+  const highlightAreaRef = useRef(highlightAreaId);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const layersRef = useRef<UiLayer[]>([]);
   const architecturalRef = useRef<ReadonlySet<number>>(new Set());
@@ -298,6 +301,7 @@ export function TakeoffDwgPlan({
     linearRef.current = linear;
     linearHiddenRef.current = linearUserHidden;
     highlightLinearRef.current = highlightLinearId;
+    highlightAreaRef.current = highlightAreaId;
   });
 
   const plan = useMemo(() => {
@@ -353,9 +357,10 @@ export function TakeoffDwgPlan({
       ctx.arc(mx, my, mark.id === focusIdRef.current ? dot + 1.5 : dot, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(234, 88, 12, 0.45)';
-    ctx.lineWidth = 1.5;
     for (const area of areas) {
+      const marked = area.id === highlightAreaRef.current;
+      ctx.strokeStyle = marked ? 'rgba(234, 88, 12, 0.95)' : 'rgba(234, 88, 12, 0.45)';
+      ctx.lineWidth = marked ? 3 : 1.5;
       const points = area.polygon
         .map(([x, y]) => previewToNative(x, y, samples, widthPx, heightPx))
         .map((point) => (point ? toDisplay(point.x, point.y, sheet, activeIds, modelRef.current) : null))
@@ -396,7 +401,9 @@ export function TakeoffDwgPlan({
         const strokes = visibleLinear.map((item) => ({
           id: item.id,
           points: item.points,
-          highlighted: item.id === highlightLinearRef.current,
+          highlighted: Array.isArray(highlightLinearRef.current)
+            ? highlightLinearRef.current.includes(item.id)
+            : item.id === highlightLinearRef.current,
         }));
         const outcome = strokeLinearOverlay(
           ctx,
@@ -427,7 +434,7 @@ export function TakeoffDwgPlan({
   });
   useEffect(() => {
     drawRef.current();
-  }, [highlightLinearId, linear, linearDrawFailed, linearUserHidden, linearEdits]);
+  }, [highlightLinearId, highlightAreaId, linear, linearDrawFailed, linearUserHidden, linearEdits]);
   const drawTexts = () => {
     const model = modelRef.current;
     const renderer = rendererRef.current;

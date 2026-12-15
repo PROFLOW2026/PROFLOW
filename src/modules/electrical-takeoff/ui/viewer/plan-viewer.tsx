@@ -38,6 +38,7 @@ interface PlanViewerProps {
   expanded?: boolean;
   onToggleExpanded?: () => void;
   areas?: readonly { id: string; polygon: [number, number][] }[];
+  highlightAreaId?: string | null;
   onSelectDetection: (id: string | null) => void;
   onPlanClick?: (x: number, y: number) => void;
   onAreaPoint?: (x: number, y: number) => void;
@@ -56,6 +57,7 @@ export function PlanViewer({
   expanded = false,
   onToggleExpanded,
   areas = [],
+  highlightAreaId = null,
   onSelectDetection,
   onPlanClick,
   onAreaPoint,
@@ -350,9 +352,9 @@ export function PlanViewer({
               <polygon
                 key={area.id}
                 points={area.polygon.map(([x, y]) => `${x},${y}`).join(' ')}
-                fill="rgba(37,99,235,0.08)"
-                stroke="#2563eb"
-                strokeWidth={2}
+                fill={area.id === highlightAreaId ? 'rgba(234,88,12,0.16)' : 'rgba(37,99,235,0.08)'}
+                stroke={area.id === highlightAreaId ? '#ea580c' : '#2563eb'}
+                strokeWidth={area.id === highlightAreaId ? 4 : 2}
               />
             ))}
             {visibleMarkers.map((d) => {

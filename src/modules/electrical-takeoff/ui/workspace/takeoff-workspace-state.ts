@@ -1,6 +1,6 @@
 import type { AnalysisView, CatalogType, EffectiveDetection } from '../../domain/contracts';
 
-export type ViewerTool = 'navigate' | 'add' | 'area';
+export type ViewerTool = 'navigate' | 'add' | 'area' | 'calibrate' | 'extend';
 
 export interface TypeFilterState {
   hidden: Set<string>;

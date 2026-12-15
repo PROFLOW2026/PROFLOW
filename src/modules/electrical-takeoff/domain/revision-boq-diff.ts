@@ -7,13 +7,13 @@ type IndexedLine = {
   readonly itemKey: string;
   readonly typeKey: string | null;
   readonly floorLabel: string | null;
-  readonly length: boolean;
+  readonly measure: 'count' | 'length' | 'area';
   readonly qty: number;
 };
 
-function sameQty(left: number, right: number, length: boolean): boolean {
-  if (length) return Math.abs(left - right) <= LENGTH_EPSILON;
-  return left === right;
+function sameQty(left: number, right: number, measure: IndexedLine['measure']): boolean {
+  if (measure === 'count') return left === right;
+  return Math.abs(left - right) <= LENGTH_EPSILON;
 }
 
 /** Sum included rows that share a BoqLine key. Excluded rows stay out of an approved comparison. */
@@ -21,34 +21,35 @@ function indexLines(lines: readonly BoqLine[]): Map<string, IndexedLine> {
   const indexed = new Map<string, IndexedLine>();
   for (const line of lines) {
     if (line.excluded) continue;
-    const length = line.lineKind === 'length';
+    const measure = line.lineKind === 'length' ? 'length' : line.lineKind === 'area' ? 'area' : 'count';
     const existing = indexed.get(line.key);
     if (!existing) {
       indexed.set(line.key, {
         itemKey: line.key,
         typeKey: line.typeKey,
         floorLabel: line.floor,
-        length,
+        measure,
         qty: line.quantity,
       });
       continue;
     }
     indexed.set(line.key, {
       ...existing,
-      length: existing.length || length,
+      measure: existing.measure === 'count' ? measure : existing.measure,
       qty: existing.qty + line.quantity,
     });
   }
   return indexed;
 }
 
-function lengthFields(
-  length: boolean,
+function measureFields(
+  measure: IndexedLine['measure'],
   previousQty: number | null,
   nextQty: number | null,
-): Pick<RevisionBoqDiffRow, 'previousLengthMeters' | 'nextLengthMeters'> | undefined {
-  if (!length) return undefined;
-  return { previousLengthMeters: previousQty, nextLengthMeters: nextQty };
+): Pick<RevisionBoqDiffRow, 'previousLengthMeters' | 'nextLengthMeters' | 'previousAreaM2' | 'nextAreaM2'> | undefined {
+  if (measure === 'length') return { previousLengthMeters: previousQty, nextLengthMeters: nextQty };
+  if (measure === 'area') return { previousAreaM2: previousQty, nextAreaM2: nextQty };
+  return undefined;
 }
 
 function row(
@@ -64,7 +65,7 @@ function row(
     floorLabel: line.floorLabel,
     previousQty,
     nextQty,
-    ...lengthFields(line.length, previousQty, nextQty),
+    ...measureFields(line.measure, previousQty, nextQty),
   };
 }
 
@@ -91,10 +92,11 @@ export function diffApprovedBoq(previous: Boq, next: Boq): RevisionBoqDiffRow[] 
       continue;
     }
     if (!left || !right) continue;
-    const length = left.length || right.length;
-    if (sameQty(left.qty, right.qty, length)) continue;
-    const changed = length ? { ...right, length: true } : right;
-    rows.push(row(length ? 'length_changed' : 'qty_changed', changed, left.qty, right.qty));
+    const measure = left.measure !== 'count' ? left.measure : right.measure;
+    if (sameQty(left.qty, right.qty, measure)) continue;
+    const changed = { ...right, measure };
+    const kind = measure === 'length' ? 'length_changed' : measure === 'area' ? 'area_changed' : 'qty_changed';
+    rows.push(row(kind, changed, left.qty, right.qty));
   }
 
   return rows;

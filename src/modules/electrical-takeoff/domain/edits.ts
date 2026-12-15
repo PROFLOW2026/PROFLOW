@@ -351,6 +351,16 @@ export function applyEdits(
       case 'set_linear_excluded':
       case 'set_linear_length':
       case 'confirm_linear':
+      case 'calibrate_distance':
+      case 'set_linear_type':
+      case 'set_linear_diameter':
+      case 'set_linear_material':
+      case 'set_linear_points':
+      case 'append_linear_point':
+      case 'remove_linear_vertex':
+      case 'split_linear':
+      case 'join_linear':
+      case 'reset_linear':
         break;
       default: {
         const _exhaustive: never = edit;

@@ -13,6 +13,8 @@ import type {
 import { BOQ_WARNING_DRAFT, BOQ_WARNING_SCALE_UNVERIFIED } from '../../domain/boq-warnings';
 import { computeBoq } from '../../domain/boq-engine';
 import { applyLinearEdits, linearForBoq } from '../../domain/edits';
+import { sheetsWithVerifiedScale } from '../../domain/linear';
+import { areasAfterEdits, withAreaQuantities } from '../../domain/measurement-boq';
 import { isUserExcludedFromBoq } from '../../domain/counting-policy';
 import { devicesFromNote } from '../../domain/quantity-notes';
 
@@ -182,6 +184,16 @@ function applyOne(base: EffectiveDetection[], edit: TakeoffEdit): EffectiveDetec
     case 'set_linear_excluded':
     case 'set_linear_length':
     case 'confirm_linear':
+    case 'calibrate_distance':
+    case 'set_linear_type':
+    case 'set_linear_diameter':
+    case 'set_linear_material':
+    case 'set_linear_points':
+    case 'append_linear_point':
+    case 'remove_linear_vertex':
+    case 'split_linear':
+    case 'join_linear':
+    case 'reset_linear':
       return base;
   }
 }
@@ -207,11 +219,16 @@ function withLinearQuantities(
     if (warning === BOQ_WARNING_DRAFT) continue;
     warnings.add(warning);
   }
-  return {
-    ...deviceBoq,
-    lines: [...deviceBoq.lines, ...lengthLines],
-    warnings: [...warnings],
-  };
+  return withAreaQuantities(
+    {
+      ...deviceBoq,
+      lines: [...deviceBoq.lines, ...lengthLines],
+      warnings: [...warnings],
+    },
+    areasAfterEdits(view.areas, edits),
+    sheetsWithVerifiedScale(view.sheets, edits),
+    edits,
+  );
 }
 
 export function applyEditsLocal(view: AnalysisView, edits: TakeoffEdit[]): AnalysisView {

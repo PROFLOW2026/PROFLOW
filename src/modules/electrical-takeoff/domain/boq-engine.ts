@@ -714,8 +714,10 @@ function appendLinearLines(
     const sheet = sheets.find((s) => s.sheetKey === item.sheetKey);
     const cat = item.typeKey ? catalogMap.get(item.typeKey) : undefined;
     const floor = item.reasons?.includes('sheet_unassigned') ? null : (sheet?.floorLabel ?? null);
-    const ruleId = measuredTrade ? `linear|${item.diameterMm ?? 'unknown'}` : 'linear';
+    const materialKey = measuredTrade && item.material ? `|${item.material}` : '';
+    const ruleId = measuredTrade ? `linear|${item.diameterMm ?? 'unknown'}${materialKey}` : 'linear';
     const diameterLabel = measuredTrade && item.diameterMm != null ? ` ${item.diameterMm} מ״מ` : '';
+    const materialLabel = measuredTrade && item.material ? ` ${item.material}` : '';
     const line: BoqLine = {
       key: lineKey({
         lineKind: 'length',
@@ -725,11 +727,12 @@ function appendLinearLines(
         ruleId,
       }),
       typeKey: item.typeKey,
-      label: `${cat?.nameHe ?? item.typeKey ?? 'אורך ליניארי'}${diameterLabel}`,
+      label: `${cat?.nameHe ?? item.typeKey ?? 'אורך ליניארי'}${diameterLabel}${materialLabel}`,
       category: cat?.category ?? 'conduit_tray',
       lineKind: 'length',
       unit: 'מ"א',
       quantity: item.lengthMeters,
+      measureSource: item.measureSource,
       floor,
       areaId: null,
       ruleId,

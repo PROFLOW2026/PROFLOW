@@ -199,7 +199,16 @@ export function TakeoffBoqPanel({
                           <span className="sr-only"> {boqQuantityDisplay(line)}</span>
                         </span>
                       ) : (
-                        line.quantity
+                        <>
+                          {line.lineKind === 'length' || line.lineKind === 'area'
+                            ? line.quantity.toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                            : line.quantity}
+                          {line.measureSource ? (
+                            <span className="block text-[10px] font-normal text-[var(--pf-text-secondary)]">
+                              {t(line.measureSource === 'user' ? 'measure.user' : 'measure.auto')}
+                            </span>
+                          ) : null}
+                        </>
                       )}
                       {!holdLine && line.symbolCount != null && line.symbolCount !== line.quantity ? (
                         <span className="block text-xs font-normal text-[var(--pf-text-secondary)]">

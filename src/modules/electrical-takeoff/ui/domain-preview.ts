@@ -1,5 +1,6 @@
 import { applyEdits, applyLinearEdits, type ApplyEditsContext } from '../domain/edits';
-import { linearForBoq } from '../domain/linear';
+import { linearForBoq, sheetsWithVerifiedScale } from '../domain/linear';
+import { withAreaQuantities } from '../domain/measurement-boq';
 import { computeBoq, type ComputeBoqInput } from '../domain/boq-engine';
 import { enrichDetectionsWithLegendIdentity } from '../domain/legend-identity';
 import { applyLegendZonePolicy } from '../domain/legend-zone-policy';
@@ -107,10 +108,11 @@ export function rebuildViewFromEdits(input: {
     detectionFileIdById,
     sheetMultipliers: sheetMultipliersFromEdits(input.edits),
   };
-  const boq = computeBoq(boqInput);
+  const measuredSheets = sheetsWithVerifiedScale(sheets, input.edits);
+  const boq = withAreaQuantities(computeBoq({ ...boqInput, sheets: measuredSheets }), areas, measuredSheets, input.edits);
   return {
     ...input.view,
-    sheets,
+    sheets: measuredSheets,
     areas,
     detections,
     linear: applyLinearEdits(input.view.linear ?? [], input.edits),

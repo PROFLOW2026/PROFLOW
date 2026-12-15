@@ -178,7 +178,8 @@
   "tools": {
     "navigate": "ניווט",
     "add": "הוספת רכיב",
-    "area": "שרטוט אזור"
+    "area": "שרטוט אזור",
+    "calibrate": "כיול מרחק"
   },
   "mobile": {
     "plan": "תוכנית",
@@ -544,7 +545,28 @@
   },
   "area": {
     "defaultName": "אזור",
-    "save": "שמור אזור"
+    "save": "שמור אזור",
+    "opening": "שמור פתח",
+    "needScale": "השטח נשמר. מטרים רבועים יופיעו אחרי כיול."
+  },
+  "measure": {
+    "knownMeters": "מרחק אמיתי במטרים",
+    "apply": "חשב קנה מידה",
+    "pickTwo": "בחרו שתי נקודות בתוכנית",
+    "source": "מקור קנה מידה: כיול ידני",
+    "units": "יחידות המדידה: מטר",
+    "manual": "קנה מידה ידני",
+    "verified": "מאומת",
+    "check": "מרחק בדיקה",
+    "exclude": "דחה מסלול",
+    "confirm": "אשר מסלול",
+    "reset": "בטל שינוי",
+    "removePoint": "הסר מקטע",
+    "diameter": "קוטר בממ",
+    "material": "חומר",
+    "system": "סוג מערכת",
+    "auto": "מדידה אוטומטית",
+    "user": "מדידה ידנית"
   },
   "limitations": {
     "partialSheet": "גיליון חלקי: {sheet}",
@@ -794,11 +816,13 @@
     "noFilterMatches": "אין שורות לפי המסנן",
     "qtyChange": "מ-{previous} אל {next}{unit}",
     "unitMeters": " מ\"א",
+    "unitArea": " מ\"ר",
     "kind": {
       "added": "נוסף",
       "removed": "הוסר",
       "qty_changed": "שינוי כמות",
-      "length_changed": "שינוי אורך"
+      "length_changed": "שינוי אורך",
+      "area_changed": "שינוי שטח"
     }
   },
   "exceptionQueue": {

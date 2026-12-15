@@ -117,7 +117,7 @@ export const componentRoleSchema = z.enum([
 ]);
 export type ComponentRole = z.infer<typeof componentRoleSchema>;
 
-export const lineKindSchema = z.enum(['fixture_count', 'device_count', 'equipment_count', 'point_count', 'length', 'manual']);
+export const lineKindSchema = z.enum(['fixture_count', 'device_count', 'equipment_count', 'point_count', 'length', 'area', 'manual']);
 export type BoqLineKind = z.infer<typeof lineKindSchema>;
 
 export const jobStatusSchema = z.enum(['queued', 'running', 'succeeded', 'partial', 'failed', 'cancelled']);
@@ -454,6 +454,9 @@ export const workerLinearSchema = z.object({
   diameterMm: z.number().positive().nullable().optional(),
   attrPresence: z.enum(['not_applicable', 'absent', 'unreadable', 'present']).optional(),
   sourceHandle: z.string().optional(),
+  material: z.string().nullable().optional(),
+  /** `user` after a manual route edit. Absent means the worker measurement. */
+  measureSource: z.enum(['auto', 'user']).optional(),
   reasons: z.array(reviewReasonSchema).optional(),
   candidateSheetKeys: z.array(z.string()).optional(),
 });
@@ -598,6 +601,10 @@ export const areaSchema = z.object({
   sheetKey: z.string(),
   name: z.string(),
   polygon: z.array(z.tuple([z.number(), z.number()])).min(3), // preview px
+  role: z.enum(['region', 'opening']).optional(),
+  parentAreaId: z.string().optional(),
+  typeKey: z.string().nullable().optional(),
+  source: z.enum(['auto', 'user']).optional(),
 });
 export type TakeoffArea = z.infer<typeof areaSchema>;
 
@@ -615,6 +622,8 @@ export const boqLineSchema = z.object({
   quantity: z.number(),
   measuredQuantity: z.number().optional(),
   multiplier: z.number().optional(),
+  /** `user` is a manual measurement. Absent on historical and automatic rows. */
+  measureSource: z.enum(['auto', 'user']).optional(),
   /** Drawn symbols in this line. Differs from `quantity` when an X2 note makes one symbol two devices. */
   symbolCount: z.number().optional(),
   floor: z.string().nullable(),
@@ -828,6 +837,28 @@ export const takeoffEditSchema = z.discriminatedUnion('op', [
   }),
   /** Confirm linear measurements. Does not invent metres or a scale. */
   z.object({ op: z.literal('confirm_linear'), linearIds: z.array(z.string().min(1)).min(1) }),
+  z.object({
+    op: z.literal('calibrate_distance'),
+    sheetKey: z.string().min(1),
+    x1: z.number().finite(),
+    y1: z.number().finite(),
+    x2: z.number().finite(),
+    y2: z.number().finite(),
+    knownMeters: z.number().positive().finite(),
+  }),
+  z.object({ op: z.literal('set_linear_type'), linearId: z.string().min(1), typeKey: z.string().nullable() }),
+  z.object({ op: z.literal('set_linear_diameter'), linearId: z.string().min(1), diameterMm: z.number().positive().finite().nullable() }),
+  z.object({ op: z.literal('set_linear_material'), linearId: z.string().min(1), material: z.string().max(80).nullable() }),
+  z.object({
+    op: z.literal('set_linear_points'),
+    linearId: z.string().min(1),
+    points: z.array(z.tuple([z.number(), z.number()])).min(2),
+  }),
+  z.object({ op: z.literal('append_linear_point'), linearId: z.string().min(1), x: z.number().finite(), y: z.number().finite() }),
+  z.object({ op: z.literal('remove_linear_vertex'), linearId: z.string().min(1), index: z.number().int().nonnegative() }),
+  z.object({ op: z.literal('split_linear'), linearId: z.string().min(1), vertexIndex: z.number().int().positive(), newId: z.string().min(1) }),
+  z.object({ op: z.literal('join_linear'), keepId: z.string().min(1), dropId: z.string().min(1) }),
+  z.object({ op: z.literal('reset_linear'), linearId: z.string().min(1) }),
 ]);
 export type TakeoffEdit = z.infer<typeof takeoffEditSchema>;
 
@@ -877,7 +908,7 @@ export const exceptionQueueItemSchema = z.object({
 });
 export type ExceptionQueueItem = z.infer<typeof exceptionQueueItemSchema>;
 
-export const revisionBoqDiffKindSchema = z.enum(['added', 'removed', 'qty_changed', 'length_changed']);
+export const revisionBoqDiffKindSchema = z.enum(['added', 'removed', 'qty_changed', 'length_changed', 'area_changed']);
 export const revisionBoqDiffRowSchema = z.object({
   kind: revisionBoqDiffKindSchema,
   itemKey: z.string(),
@@ -887,6 +918,8 @@ export const revisionBoqDiffRowSchema = z.object({
   nextQty: z.number().nullable(),
   previousLengthMeters: z.number().nullable().optional(),
   nextLengthMeters: z.number().nullable().optional(),
+  previousAreaM2: z.number().nullable().optional(),
+  nextAreaM2: z.number().nullable().optional(),
 });
 export type RevisionBoqDiffRow = z.infer<typeof revisionBoqDiffRowSchema>;
 

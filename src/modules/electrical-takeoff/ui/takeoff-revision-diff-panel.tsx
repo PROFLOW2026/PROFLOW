@@ -9,11 +9,12 @@ import { TakeoffHelpButton } from './takeoff-help';
 import { useTakeoffApi } from './api-provider';
 import {
   formatRevisionQuantity,
+  revisionRowIsArea,
   revisionRowIsLength,
   revisionRowLabel,
 } from './revision-boq-diff-format';
 
-const KINDS = ['added', 'removed', 'qty_changed', 'length_changed'] as const;
+const KINDS = ['added', 'removed', 'qty_changed', 'length_changed', 'area_changed'] as const;
 
 export function TakeoffRevisionDiffPanel({
   analysisId,
@@ -230,13 +231,20 @@ function TakeoffRevisionDiffPanelInner({
             <ul className="min-w-0 max-w-full space-y-2">
               {filteredRows.map((row, index) => {
                 const length = revisionRowIsLength(row);
+                const area = revisionRowIsArea(row);
                 const { primary, floor } = revisionRowLabel(row, catalog);
                 const prev =
                   length && row.previousLengthMeters != null
                     ? row.previousLengthMeters
-                    : row.previousQty;
+                    : area && row.previousAreaM2 != null
+                      ? row.previousAreaM2
+                      : row.previousQty;
                 const next =
-                  length && row.nextLengthMeters != null ? row.nextLengthMeters : row.nextQty;
+                  length && row.nextLengthMeters != null
+                    ? row.nextLengthMeters
+                    : area && row.nextAreaM2 != null
+                      ? row.nextAreaM2
+                      : row.nextQty;
                 return (
                   <li
                     key={`${row.kind}-${row.itemKey}-${index}`}
@@ -264,9 +272,9 @@ function TakeoffRevisionDiffPanelInner({
                     ) : null}
                     <p className="mt-1 text-xs text-[var(--pf-text-secondary)]">
                       {t('revisions.qtyChange', {
-                        previous: formatRevisionQuantity(prev, length),
-                        next: formatRevisionQuantity(next, length),
-                        unit: length ? t('revisions.unitMeters') : '',
+                        previous: formatRevisionQuantity(prev, length || area),
+                        next: formatRevisionQuantity(next, length || area),
+                        unit: length ? t('revisions.unitMeters') : area ? t('revisions.unitArea') : '',
                       })}
                     </p>
                   </li>

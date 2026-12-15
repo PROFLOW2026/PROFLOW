@@ -147,7 +147,10 @@ export function TakeoffWorkspace({
   const [fullCheckMode, setFullCheckMode] = useState(false);
   const [exceptionFilter, setExceptionFilter] = useState<ExceptionQueueFilter>(emptyExceptionQueueFilter);
   const [activeExceptionId, setActiveExceptionId] = useState<string | null>(null);
-  const [highlightLinearId, setHighlightLinearId] = useState<string | null>(null);
+  const [highlightLinearIds, setHighlightLinearIds] = useState<readonly string[]>([]);
+  const [highlightAreaId, setHighlightAreaId] = useState<string | null>(null);
+  const [calPoints, setCalPoints] = useState<[number, number][]>([]);
+  const [knownMeters, setKnownMeters] = useState('');
   const sheetsPanelRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
@@ -364,7 +367,7 @@ export function TakeoffWorkspace({
   ) => {
     setShownOccurrenceId(detectionId);
     setPlanFocusNonce((value) => value + 1);
-    setHighlightLinearId(options?.linearId ?? null);
+    setHighlightLinearIds(options?.linearId ? [options.linearId] : []);
     const highlightIds = options?.detectionIds?.length ? [...options.detectionIds] : [detectionId];
     setState((current) => {
       const host = current.view?.sheets.find((item) =>
@@ -386,7 +389,7 @@ export function TakeoffWorkspace({
       const host = state.view.sheets.find((sh) => sh.sheetKey === item.sheetKey);
       if (host) setState((s) => ({ ...s, activeSheetKey: sheetRefId(host) }));
     }
-    if (item.linearId) setHighlightLinearId(item.linearId);
+    if (item.linearId) setHighlightLinearIds([item.linearId]);
     if (item.linearId && !item.detectionId) return;
     if (item.detectionId) {
       focusOccurrence(item.detectionId, null, { linearId: item.linearId ?? null });
@@ -441,16 +444,23 @@ export function TakeoffWorkspace({
         if (host) setState((s) => ({ ...s, activeSheetKey: sheetRefId(host) }));
       }
     }
+    if (line?.lineKind === 'area') {
+      setHighlightAreaId(line.areaId ?? line.detectionIds[0] ?? null);
+      setHighlightLinearIds([]);
+      return;
+    }
+    setHighlightAreaId(null);
     if (!focusId && linearIds.length === 0) return;
     const primary = focusId ?? detectionIds[0] ?? detections[0]?.id;
     if (!primary) {
-      setHighlightLinearId(linearIds[0] ?? null);
+      setHighlightLinearIds(linearIds);
       return;
     }
     focusOccurrence(primary, lineKey, {
       detectionIds: detectionIds.length > 0 ? detectionIds : [primary],
       linearId: linearIds[0] ?? null,
     });
+    if (linearIds.length > 0) setHighlightLinearIds(linearIds);
   };
 
   const openCheckAndApprove = (lineKey: string, detectionIds: string[]) => {
@@ -808,6 +818,29 @@ export function TakeoffWorkspace({
               <Pencil className="size-4" />
               {t('tools.area')}
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={state.viewerTool === 'calibrate' ? 'primary' : 'ghost'}
+              className="min-h-11 shrink-0"
+              disabled={readOnly}
+              onClick={() => {
+                setCalPoints([]);
+                setState((s) => ({ ...s, viewerTool: 'calibrate' }));
+              }}
+            >
+              {t('tools.calibrate')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={state.viewerTool === 'extend' ? 'primary' : 'ghost'}
+              className="min-h-11 shrink-0"
+              disabled={readOnly || highlightLinearIds.length === 0}
+              onClick={() => setState((s) => ({ ...s, viewerTool: 'extend' }))}
+            >
+              {t('measure.user')}
+            </Button>
             <Button type="button" size="sm" variant="ghost" className="min-h-11 shrink-0" onClick={() => setRulesOpen(true)}>
               {t('rules.open')}
             </Button>
@@ -895,7 +928,8 @@ export function TakeoffWorkspace({
               areas={state.view.areas.filter((area) => area.sheetKey === sheet.sheetKey)}
               linear={state.view.linear ?? []}
               linearEdits={state.view.appliedEdits ?? []}
-              highlightLinearId={highlightLinearId}
+              highlightLinearId={highlightLinearIds}
+              highlightAreaId={highlightAreaId}
               onUnavailable={() => setDwgDownKey(sheetLiveKey)}
               onSelectMark={(id) => {
                 if (sideTab === 'review') setShownOccurrenceId(id);
@@ -907,6 +941,15 @@ export function TakeoffWorkspace({
                   : (x, y) => {
                       if (state.viewerTool === 'area') {
                         setAreaDraft((pts) => [...pts, [x, y]]);
+                        return;
+                      }
+                      if (state.viewerTool === 'calibrate') {
+                        setCalPoints((pts) => (pts.length >= 2 ? [[x, y]] : [...pts, [x, y]]));
+                        return;
+                      }
+                      if (state.viewerTool === 'extend') {
+                        const linearId = highlightLinearIds[0];
+                        if (linearId) queueEdit({ op: 'append_linear_point', linearId, x, y });
                         return;
                       }
                       if (state.viewerTool !== 'add') return;
@@ -931,9 +974,20 @@ export function TakeoffWorkspace({
             expanded={planExpanded}
             onToggleExpanded={() => setPlanExpanded((open) => !open)}
             areas={state.view.areas}
+            highlightAreaId={highlightAreaId}
             onSelectDetection={(id) => setState((s) => ({ ...s, selectedDetectionId: id }))}
             onPlanClick={(x, y) => {
               if (readOnly) return;
+              if (state.viewerTool === 'calibrate') {
+                setCalPoints((pts) => (pts.length >= 2 ? [[x, y]] : [...pts, [x, y]]));
+                return;
+              }
+              if (state.viewerTool === 'extend') {
+                const linearId = highlightLinearIds[0];
+                if (linearId) queueEdit({ op: 'append_linear_point', linearId, x, y });
+                return;
+              }
+              if (state.viewerTool !== 'add') return;
               const tempId = `user-${Date.now()}`;
               queueEdit({
                 op: 'add',
@@ -963,6 +1017,7 @@ export function TakeoffWorkspace({
                   sheetKey: sheet.sheetKey,
                   name: t('area.defaultName'),
                   polygon: areaDraft,
+                  source: 'user' as const,
                 };
                 queueEdit({ op: 'upsert_area', area });
                 setAreaDraft([]);
@@ -970,6 +1025,113 @@ export function TakeoffWorkspace({
             >
               {t('area.save')}
             </Button>
+          ) : null}
+          {state.viewerTool === 'calibrate' && sheet ? (
+            <div className="flex min-w-0 flex-wrap items-end gap-2 px-2 pb-2">
+              <p className="w-full text-xs text-[var(--pf-text-secondary)]">
+                {calPoints.length < 2 ? t('measure.pickTwo') : t('measure.source')}
+                {sheet.scale.verified ? ` · ${t('measure.verified')}` : ''}
+                {sheet.scale.source === 'user' ? ` · ${t('measure.manual')}` : ''}
+                {sheet.scale.note ? ` · ${sheet.scale.note}` : ''}
+              </p>
+              <label className="min-w-0 flex-1 text-xs">
+                {t('measure.knownMeters')}
+                <input
+                  className="mt-0.5 min-h-11 w-full rounded-md border border-[var(--pf-border-default)] px-2 text-sm"
+                  inputMode="decimal"
+                  value={knownMeters}
+                  disabled={readOnly}
+                  onChange={(event) => setKnownMeters(event.target.value)}
+                />
+              </label>
+              <Button
+                type="button"
+                className="min-h-11"
+                disabled={readOnly || calPoints.length < 2 || !knownMeters.trim()}
+                onClick={() => {
+                  const meters = Number(knownMeters.replace(',', '.'));
+                  const a = calPoints[0];
+                  const b = calPoints[1];
+                  if (!a || !b || !Number.isFinite(meters) || meters <= 0) return;
+                  queueEdit({
+                    op: 'calibrate_distance',
+                    sheetKey: sheet.sheetKey,
+                    x1: a[0],
+                    y1: a[1],
+                    x2: b[0],
+                    y2: b[1],
+                    knownMeters: meters,
+                  });
+                  setCalPoints([]);
+                }}
+              >
+                {t('measure.apply')}
+              </Button>
+            </div>
+          ) : null}
+          {highlightLinearIds.length > 0 && !readOnly ? (
+            <div className="flex min-w-0 flex-wrap gap-1 px-2 pb-2">
+              <Button type="button" size="sm" className="min-h-11" onClick={() => queueEdit({ op: 'confirm_linear', linearIds: [...highlightLinearIds] })}>
+                {t('measure.confirm')}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => highlightLinearIds.forEach((linearId) => queueEdit({ op: 'set_linear_excluded', linearId, excluded: true }))}>
+                {t('measure.exclude')}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => highlightLinearIds.forEach((linearId) => queueEdit({ op: 'reset_linear', linearId }))}>
+                {t('measure.reset')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="min-h-11"
+                onClick={() => {
+                  const linearId = highlightLinearIds[0];
+                  const run = state.view?.linear.find((item) => item.id === linearId);
+                  if (!linearId || !run || run.points.length < 3) return;
+                  queueEdit({ op: 'remove_linear_vertex', linearId, index: run.points.length - 1 });
+                }}
+              >
+                {t('measure.removePoint')}
+              </Button>
+              <input
+                aria-label={t('measure.diameter')}
+                inputMode="decimal"
+                className="min-h-11 w-24 rounded-md border border-[var(--pf-border-default)] px-2 text-sm"
+                placeholder={t('measure.diameter')}
+                onBlur={(event) => {
+                  const linearId = highlightLinearIds[0];
+                  if (!linearId) return;
+                  const raw = event.target.value.trim();
+                  if (!raw) {
+                    queueEdit({ op: 'set_linear_diameter', linearId, diameterMm: null });
+                    return;
+                  }
+                  const parsed = Number(raw.replace(',', '.'));
+                  if (Number.isFinite(parsed) && parsed > 0) queueEdit({ op: 'set_linear_diameter', linearId, diameterMm: parsed });
+                }}
+              />
+              <input
+                aria-label={t('measure.material')}
+                className="min-h-11 w-28 rounded-md border border-[var(--pf-border-default)] px-2 text-sm"
+                placeholder={t('measure.material')}
+                onBlur={(event) => {
+                  const linearId = highlightLinearIds[0];
+                  if (!linearId) return;
+                  queueEdit({ op: 'set_linear_material', linearId, material: event.target.value.trim() || null });
+                }}
+              />
+              <input
+                aria-label={t('measure.system')}
+                className="min-h-11 w-36 rounded-md border border-[var(--pf-border-default)] px-2 text-sm"
+                placeholder={t('measure.system')}
+                onBlur={(event) => {
+                  const linearId = highlightLinearIds[0];
+                  if (!linearId) return;
+                  queueEdit({ op: 'set_linear_type', linearId, typeKey: event.target.value.trim() || null });
+                }}
+              />
+            </div>
           ) : null}
         </section>
 

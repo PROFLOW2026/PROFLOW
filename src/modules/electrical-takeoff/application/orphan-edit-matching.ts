@@ -200,6 +200,16 @@ export function strictRemapEditsToNewDetections(
       case 'confirm_plan_review':
       case 'assign_consultant':
       case 'set_unified_members':
+      case 'calibrate_distance':
+      case 'set_linear_type':
+      case 'set_linear_diameter':
+      case 'set_linear_material':
+      case 'set_linear_points':
+      case 'append_linear_point':
+      case 'remove_linear_vertex':
+      case 'split_linear':
+      case 'join_linear':
+      case 'reset_linear':
         remapped.push(edit);
         break;
       default: {

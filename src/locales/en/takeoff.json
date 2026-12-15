@@ -178,7 +178,8 @@
   "tools": {
     "navigate": "Navigate",
     "add": "Add component",
-    "area": "Draw area"
+    "area": "Draw area",
+    "calibrate": "Calibrate distance"
   },
   "mobile": {
     "plan": "Plan",
@@ -544,7 +545,28 @@
   },
   "area": {
     "defaultName": "Area",
-    "save": "Save area"
+    "save": "Save area",
+    "opening": "Save opening",
+    "needScale": "The area is saved. Square metres appear after calibration."
+  },
+  "measure": {
+    "knownMeters": "True distance in metres",
+    "apply": "Calculate scale",
+    "pickTwo": "Pick two points on the plan",
+    "source": "Scale source: manual calibration",
+    "units": "Measurement unit: metre",
+    "manual": "Manual scale",
+    "verified": "Verified",
+    "check": "Check distance",
+    "exclude": "Reject run",
+    "confirm": "Confirm run",
+    "reset": "Undo change",
+    "removePoint": "Remove segment",
+    "diameter": "Diameter in mm",
+    "material": "Material",
+    "system": "System type",
+    "auto": "Automatic measurement",
+    "user": "Manual measurement"
   },
   "limitations": {
     "partialSheet": "Partial sheet: {sheet}",
@@ -794,11 +816,13 @@
     "noFilterMatches": "No rows match the filter",
     "qtyChange": "{previous} → {next}{unit}",
     "unitMeters": " m",
+    "unitArea": " m2",
     "kind": {
       "added": "Added",
       "removed": "Removed",
       "qty_changed": "Qty changed",
-      "length_changed": "Length changed"
+      "length_changed": "Length changed",
+      "area_changed": "Area changed"
     }
   },
   "exceptionQueue": {
