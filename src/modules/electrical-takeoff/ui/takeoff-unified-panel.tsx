@@ -38,6 +38,20 @@ function draftFrom(view: AnalysisView): MemberDraft[] {
   }));
 }
 
+const ANALYSIS_STATUS: Record<string, string> = {
+  draft: 'טיוטה',
+  processing: 'בעיבוד',
+  in_review: 'בבקרה',
+  approved: 'מאושר',
+  failed: 'נכשל',
+  missing: 'לא התקבל',
+  cancelled: 'בוטל',
+};
+
+function analysisStatusLabel(status: string): string {
+  return ANALYSIS_STATUS[status] ?? status;
+}
+
 function drawingRevision(name: string): string {
   const match = name.match(/(?:rev(?:ision)?|רוויזיה|רויזיה|\br)\s*[\d.]*/i);
   return match?.[0]?.trim() ?? '';
@@ -178,7 +192,7 @@ export function TakeoffUnifiedPanel({
               <p className="break-words text-[var(--pf-text-secondary)]">
                 יועץ: {plan.officeName || plan.plannerKey || 'לא ידוע'} · מקצוע: {plan.trade}
                 {drawingRevision(plan.fileName) ? ` · רוויזיה: ${drawingRevision(plan.fileName)}` : ''}
-                {' · '}ניתוח: {plan.status === 'failed' || plan.status === 'missing' ? 'לא התקבל' : plan.status === 'processing' ? 'בעיבוד' : plan.approved ? 'מאושר' : 'טרם אושר'}
+                {' · '}ניתוח: {plan.status === 'failed' || plan.status === 'missing' ? 'לא התקבל' : analysisStatusLabel(plan.status)}
                 {' · '}אביזרים: {plan.counted} · לבדיקה: {plan.needsReview}
                 {plan.blockedReason ? ' · לא נכלל בספירה' : draft?.included ? ' · כלול' : ' · לא כלול'}
               </p>
@@ -209,7 +223,7 @@ export function TakeoffUnifiedPanel({
                 checked={picked.includes(row.id)}
                 onChange={(event) => setPicked((current) => event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id))}
               />
-              <span className="break-words">{row.name} · {row.officeName || 'יועץ לא ידוע'} · {row.status}</span>
+              <span className="break-words">{row.name} · {row.officeName || 'יועץ לא ידוע'} · {analysisStatusLabel(row.status)}</span>
             </label>
           ))}
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row">

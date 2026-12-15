@@ -369,7 +369,11 @@
     "same_floor_multi_sheet": "Один этаж на нескольких листах — без тихого объединения",
     "overview_viewport": "Общий вид — не основной источник подсчёта",
     "install_unknown": "Статус монтажа неизвестен",
-    "not_on_issued_sheet": "Нет на выпущенном листе"
+    "not_on_issued_sheet": "Нет на выпущенном листе",
+    "geometry_same_candidate": "Подсказка по одинаковой геометрии без смены типа",
+    "geometry_same_conflict": "Одинаковая геометрия с несколькими значениями",
+    "geometry_similar_candidate": "Подсказка по похожей геометрии",
+    "geometry_similar_conflict": "Похожая геометрия с несколькими значениями"
   },
   "catalogCategory": {
     "all": "Все",

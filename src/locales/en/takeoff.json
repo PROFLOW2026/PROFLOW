@@ -369,7 +369,11 @@
     "same_floor_multi_sheet": "Same floor on multiple sheets — no silent merge",
     "overview_viewport": "Overview viewport — not a primary count source",
     "install_unknown": "Installation status unknown",
-    "not_on_issued_sheet": "Not on an issued layout sheet"
+    "not_on_issued_sheet": "Not on an issued layout sheet",
+    "geometry_same_candidate": "Same geometry suggestion — the type is not set",
+    "geometry_same_conflict": "Same geometry matches more than one meaning",
+    "geometry_similar_candidate": "Similar geometry suggestion",
+    "geometry_similar_conflict": "Similar geometry matches more than one meaning"
   },
   "catalogCategory": {
     "all": "All",

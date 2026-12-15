@@ -369,7 +369,11 @@
     "same_floor_multi_sheet": "אותה קומה בכמה גיליונות - אין איחוד שקט",
     "overview_viewport": "מבט כללי - לא מקור ספירה ראשי",
     "install_unknown": "סטטוס התקנה לא ידוע",
-    "not_on_issued_sheet": "לא מופיע בגיליון מאושר להנפקה"
+    "not_on_issued_sheet": "לא מופיע בגיליון מאושר להנפקה",
+    "geometry_same_candidate": "הצעה לפי גיאומטריה זהה — הסוג לא נקבע",
+    "geometry_same_conflict": "גיאומטריה זהה עם יותר ממשמעות אחת",
+    "geometry_similar_candidate": "הצעה לפי גיאומטריה דומה",
+    "geometry_similar_conflict": "גיאומטריה דומה עם יותר ממשמעות אחת"
   },
   "catalogCategory": {
     "all": "הכל",

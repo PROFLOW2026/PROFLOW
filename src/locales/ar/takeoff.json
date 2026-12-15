@@ -369,7 +369,11 @@
     "same_floor_multi_sheet": "نفس الطابق في عدة أوراق — بلا دمج صامت",
     "overview_viewport": "منظور عام — ليس مصدر عدّ رئيسي",
     "install_unknown": "حالة التركيب غير معروفة",
-    "not_on_issued_sheet": "ليس على لوحة صادرة"
+    "not_on_issued_sheet": "ليس على لوحة صادرة",
+    "geometry_same_candidate": "اقتراح لهندسة مطابقة دون تغيير النوع",
+    "geometry_same_conflict": "هندسة مطابقة لأكثر من معنى مهني",
+    "geometry_similar_candidate": "اقتراح لهندسة متشابهة",
+    "geometry_similar_conflict": "هندسة متشابهة لأكثر من معنى مهني"
   },
   "catalogCategory": {
     "all": "الكل",
