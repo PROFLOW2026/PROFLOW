@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { boqSchema } from '@/modules/electrical-takeoff/domain/contracts';
 import { freezeApprovedBoq } from '@/modules/electrical-takeoff/domain/approved-boq';
 import { exportTakeoffBoqXlsx } from '@/modules/electrical-takeoff/application/export-xlsx';
-import { composeUnifiedBoq, type UnifiedPlanInput, type UnifiedPlanLine } from '@/modules/electrical-takeoff/domain/unified-boq';
+import { composeUnifiedBoq, unifiedPdfLines, unifiedPdfSubtitle, type UnifiedPlanInput, type UnifiedPlanLine } from '@/modules/electrical-takeoff/domain/unified-boq';
 
 function line(patch: Partial<UnifiedPlanLine> & Pick<UnifiedPlanLine, 'typeKey' | 'label' | 'unit' | 'quantity'>): UnifiedPlanLine {
   return {
@@ -93,16 +93,18 @@ describe('composeUnifiedBoq', () => {
     const dwg = plan({ analysisId: 'd', fileName: 'A-01.dwg', fileKind: 'dwg', updatedAtIso: '2026-12-02T00:00:00.000Z', lines: [line({ typeKey: 'socket.single', label: 'שקע', unit: 'יח', quantity: 10 })] });
     const pdf = plan({ analysisId: 'p', fileName: 'A-01.pdf', fileKind: 'pdf', fileSha: 'other', updatedAtIso: '2026-12-01T00:00:00.000Z', lines: [line({ typeKey: 'socket.single', label: 'שקע', unit: 'יח', quantity: 10 })] });
     const result = composeUnifiedBoq([dwg, pdf]);
-    expect(totalOf([dwg, pdf])).toBe(10);
-    expect(result.plans.find((item) => item.analysisId === 'p')?.blockedReason).toBe('dwg_pdf_same_sheet');
+    expect(totalOf([dwg, pdf])).toBe(20);
+    expect(result.plans.every((item) => item.blockedReason == null)).toBe(true);
+    expect(result.warnings.some((warning) => warning.includes('DWG'))).toBe(true);
   });
 
   it('counts only the newer revision', () => {
     const old = plan({ analysisId: 'old', fileName: 'A-01.dwg', updatedAtIso: '2026-11-01T00:00:00.000Z', lines: [line({ typeKey: 'socket.single', label: 'שקע', unit: 'יח', quantity: 10 })] });
     const next = plan({ analysisId: 'new', fileName: 'A-01 rev2.dwg', fileSha: 'rev2', updatedAtIso: '2026-12-01T00:00:00.000Z', lines: [line({ typeKey: 'socket.single', label: 'שקע', unit: 'יח', quantity: 12 })] });
     const result = composeUnifiedBoq([old, next]);
-    expect(totalOf([old, next])).toBe(12);
-    expect(result.plans.find((item) => item.analysisId === 'old')?.blockedReason).toBe('revision');
+    expect(totalOf([old, next])).toBe(22);
+    expect(result.plans.every((item) => item.blockedReason == null)).toBe(true);
+    expect(result.warnings.some((warning) => warning.includes('רוויזיות'))).toBe(true);
   });
 
   it('does not merge a different fixture or a different unit', () => {
@@ -179,5 +181,26 @@ describe('composeUnifiedBoq', () => {
     ]);
     expect(result.boq.lines).toHaveLength(2);
     expect(result.warnings.some((warning) => warning.includes('floor2.dwg') || warning.includes('קומה'))).toBe(true);
+  });
+
+  it('keeps two different drawings that only share a file name, and blocks a real hash duplicate', () => {
+    const left = plan({ analysisId: 'a', fileName: 'A-01.dwg', fileSha: 'aaa', lines: [line({ typeKey: 'socket.single', label: 'שקע', unit: 'יח', quantity: 4 })] });
+    const right = plan({ analysisId: 'b', fileName: 'A-01.dwg', fileSha: 'bbb', lines: [line({ typeKey: 'socket.single', label: 'שקע', unit: 'יח', quantity: 6 })] });
+    const same = plan({ analysisId: 'c', fileName: 'copy.dwg', fileSha: 'aaa', updatedAtIso: '2026-11-01T00:00:00.000Z', lines: [line({ typeKey: 'socket.single', label: 'שקע', unit: 'יח', quantity: 9 })] });
+    const named = composeUnifiedBoq([left, right]);
+    expect(named.boq.lines.reduce((sum, row) => sum + row.quantity, 0)).toBe(10);
+    expect(named.warnings.some((warning) => warning.includes('שם קובץ'))).toBe(true);
+    const hashed = composeUnifiedBoq([left, same]);
+    expect(hashed.boq.lines.reduce((sum, row) => sum + row.quantity, 0)).toBe(4);
+  });
+
+  it('puts multipliers and plan names on the PDF lines, not in the warnings', () => {
+    const result = composeUnifiedBoq([
+      plan({ analysisId: 't', fileName: 'typical.dwg', floor: 'טיפוסית', repeat: 8, lines: [line({ typeKey: 'socket.single', label: 'שקע יחיד', unit: 'יח', quantity: 58 })] }),
+    ]);
+    expect(result.warnings.some((warning) => warning.startsWith('תוכניות כלולות'))).toBe(false);
+    expect(unifiedPdfSubtitle(result.boq.lines)).toContain('typical.dwg');
+    expect(unifiedPdfLines(result.boq.lines)[0]?.status).toContain('58 x 8');
+    expect(unifiedPdfLines(result.boq.lines)[0]?.quantity).toBe(464);
   });
 });

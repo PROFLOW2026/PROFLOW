@@ -10,6 +10,7 @@ import {
   undeterminedQuantityRemarkHe,
 } from '../domain/legend-identity';
 import { buildTemplateExportRows, sortBoqLinesByTemplate, type BoqTemplateDocument } from '../domain/boq-template';
+import type { ComparisonReport, ComparisonRow, ComparisonStatus } from '../domain/external-boq';
 
 export type ExportTakeoffXlsxInput = {
   readonly title: string;
@@ -210,6 +211,74 @@ export async function exportTakeoffBoqXlsx(input: ExportTakeoffXlsxInput): Promi
   addLegacySheets(wb, input, summaryLines);
   addUnifiedSourceSheet(wb, input.boq.lines);
 
+  const buf = await wb.xlsx.writeBuffer();
+  return Buffer.from(buf);
+}
+
+const COMPARISON_STATUS_HE: Record<ComparisonStatus, string> = {
+  match: 'כמות תואמת',
+  higher: 'כמות גבוהה יותר ב-EXLFY',
+  lower: 'כמות נמוכה יותר ב-EXLFY',
+  missing_external: 'סעיף חסר בכתב החיצוני',
+  missing_internal: 'סעיף שלא נמצא ב-EXLFY',
+  unit_mismatch: 'יחידת מידה שונה',
+  needs_review: 'התאמה הדורשת בדיקה',
+  insufficient: 'אין מספיק מידע להשוואה',
+};
+
+function addComparisonSheet(wb: ExcelJS.Workbook, name: string, rows: readonly ComparisonRow[]) {
+  const sheet = wb.addWorksheet(name, { views: [{ rightToLeft: true }] });
+  sheet.columns = [
+    { header: 'מספר סעיף', key: 'item', width: 16 },
+    { header: 'תיאור חיצוני', key: 'external', width: 36 },
+    { header: 'תיאור במערכת', key: 'internal', width: 28 },
+    { header: 'יחידה', key: 'unit', width: 10 },
+    { header: 'כמות חיצונית', key: 'externalQty', width: 14 },
+    { header: 'כמות EXLFY', key: 'internalQty', width: 14 },
+    { header: 'פער', key: 'gap', width: 12 },
+    { header: 'פער באחוזים', key: 'percent', width: 14 },
+    { header: 'מקור', key: 'source', width: 36 },
+    { header: 'סטטוס', key: 'status', width: 28 },
+  ];
+  for (const row of rows) {
+    const added = sheet.addRow({
+      item: row.externalItem,
+      external: row.externalDescription,
+      internal: row.internalLabel,
+      unit: row.unit,
+      externalQty: row.externalQuantity,
+      internalQty: row.internalQuantity,
+      gap: row.gap,
+      percent: row.gapPercent,
+      source: row.source,
+      status: COMPARISON_STATUS_HE[row.status],
+    });
+    for (const key of ['externalQty', 'internalQty', 'gap', 'percent'] as const) {
+      added.getCell(key).numFmt = '#,##0.##';
+    }
+  }
+}
+
+export async function exportComparisonXlsx(report: ComparisonReport): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'ProjectFlow';
+  const summary = wb.addWorksheet('סיכום', { views: [{ rightToLeft: true }] });
+  summary.columns = [
+    { header: 'פריט', key: 'item', width: 36 },
+    { header: 'ערך', key: 'value', width: 24 },
+  ];
+  summary.addRow({ item: 'סעיפים שנבדקו', value: report.summary.checked });
+  summary.addRow({ item: 'תואמים', value: report.summary.matched });
+  summary.addRow({ item: 'פערים', value: report.summary.gaps });
+  summary.addRow({ item: 'חסרים', value: report.summary.missing });
+  summary.addRow({ item: 'ממתינים לבדיקה', value: report.summary.review });
+  summary.addRow({ item: 'השוואה', value: report.summary.complete ? 'מלאה' : 'חלקית' });
+  if (report.draft) summary.addRow({ item: 'סטטוס', value: 'הכתב שלנו עדיין טיוטה. פער אינו הוכחה לטעות בכתב החיצוני.' });
+  addComparisonSheet(wb, 'כל הסעיפים', report.rows);
+  addComparisonSheet(wb, 'פערים', report.rows.filter((row) => row.status === 'higher' || row.status === 'lower'));
+  addComparisonSheet(wb, 'חסרים', report.rows.filter((row) => row.status === 'missing_external' || row.status === 'missing_internal'));
+  addComparisonSheet(wb, 'לבדיקה', report.rows.filter((row) => row.status === 'needs_review' || row.status === 'unit_mismatch' || row.status === 'insufficient'));
+  addComparisonSheet(wb, 'מקורות ומכפילים', report.rows.filter((row) => row.source));
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);
 }

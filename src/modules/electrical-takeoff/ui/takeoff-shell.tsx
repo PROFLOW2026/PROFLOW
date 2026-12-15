@@ -71,6 +71,8 @@ export function TakeoffShell({
             listPath={basePath}
             sourceApiBase={sourceBase(surface)}
             libraryImportPath={libraryImportBase(surface)}
+            uploadApiBase={uploadApiBase}
+            cloudBrowserActions={cloudBrowserActions}
           />
         ) : (
           <TakeoffAnalysesList

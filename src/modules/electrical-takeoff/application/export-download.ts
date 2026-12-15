@@ -24,6 +24,8 @@ import { sealJobToken } from './worker-token';
 import { takeoffNotFound } from '../domain/errors';
 import type { OrgContext } from '@/shared/auth/context';
 import { isUndeterminedQuantityLine, undeterminedQuantityRemarkHe, classifyLegendText } from '../domain/legend-identity';
+import { unifiedPdfLines, unifiedPdfSubtitle } from '../domain/unified-boq';
+import type { ComparisonReport } from '../domain/external-boq';
 
 /** Safe Content-Disposition for Hebrew / non-ASCII takeoff export filenames (RFC 5987). */
 const LEGEND_PDF = /מקרא|legend|מפתח/i;
@@ -177,7 +179,9 @@ export async function buildExportBytes(
         area: undefined,
         status: row.verified ? 'verified' : row.note ?? 'draft',
       }))
-    : view.boq.lines.map((l) => {
+    : view.boq.lines.some((line) => (line.sources?.length ?? 0) > 0)
+      ? unifiedPdfLines(view.boq.lines)
+      : view.boq.lines.map((l) => {
         const undetermined = isUndeterminedQuantityLine(l);
         return {
           label: l.label,
@@ -193,10 +197,11 @@ export async function buildExportBytes(
   const boqBody = exportBoqPdfRequestSchema.parse({
     contractVersion: TAKEOFF_CONTRACT_VERSION,
     title: view.summary.name,
+    subtitle: unifiedPdfSubtitle(view.boq.lines),
     approved: view.summary.status === 'approved',
     generatedAtIso: new Date().toISOString(),
     limitations: [
-      ...view.boq.warnings,
+      ...view.boq.warnings.filter((warning) => !warning.startsWith('תוכניות כלולות')),
       ...view.boq.lines
         .filter((l) => !l.excluded && isUndeterminedQuantityLine(l))
         .map((l) =>
@@ -210,6 +215,40 @@ export async function buildExportBytes(
   });
   const bytes = await takeoffDeps.worker.exportBoqPdf(boqBody);
   return { bytes, fileName: `${view.summary.name}-boq.pdf`, mimeType: 'application/pdf' };
+}
+
+const COMPARISON_STATUS_HE: Record<string, string> = {
+  match: 'כמות תואמת',
+  higher: 'כמות גבוהה יותר ב-EXLFY',
+  lower: 'כמות נמוכה יותר ב-EXLFY',
+  missing_external: 'סעיף חסר בכתב החיצוני',
+  missing_internal: 'סעיף שלא נמצא ב-EXLFY',
+  unit_mismatch: 'יחידת מידה שונה',
+  needs_review: 'התאמה הדורשת בדיקה',
+  insufficient: 'אין מספיק מידע להשוואה',
+};
+
+export async function renderComparisonPdf(report: ComparisonReport, title: string): Promise<{ bytes: Buffer; fileName: string; mimeType: string }> {
+  const boqBody = exportBoqPdfRequestSchema.parse({
+    contractVersion: TAKEOFF_CONTRACT_VERSION,
+    title,
+    subtitle: report.draft ? 'טיוטה. פער מול טיוטה אינו הוכחה לטעות בכתב החיצוני.' : 'השוואה לכתב כמויות חיצוני',
+    approved: !report.draft,
+    generatedAtIso: new Date().toISOString(),
+    limitations: [
+      `נבדקו ${report.summary.checked}, תואמים ${report.summary.matched}, פערים ${report.summary.gaps}, חסרים ${report.summary.missing}, לבדיקה ${report.summary.review}.`,
+      report.summary.complete ? 'ההשוואה מלאה.' : 'ההשוואה חלקית.',
+    ],
+    lines: report.rows.slice(0, 200).map((row) => ({
+      label: row.externalDescription || row.internalLabel,
+      category: row.externalItem || row.typeKey || '',
+      unit: row.unit,
+      quantity: row.internalQuantity ?? row.externalQuantity ?? 0,
+      status: `${COMPARISON_STATUS_HE[row.status] ?? row.status}${row.source ? ` | ${row.source}` : ''}`,
+    })),
+  });
+  const bytes = Buffer.from(await takeoffDeps.worker.exportBoqPdf(boqBody));
+  return { bytes, fileName: 'boq-comparison.pdf', mimeType: 'application/pdf' };
 }
 
 /** @deprecated prefer `buildExportBytes(actor, …)` */

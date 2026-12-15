@@ -12,6 +12,7 @@
     "subtitle": "Upload plans, review detections, and approve quantities.",
     "newAnalysis": "New analysis",
     "unified": "Unified quantity takeoff",
+    "externalCompare": "Check an external quantity list",
     "empty": "No analyses yet. Start with a new analysis.",
     "defaultName": "New electrical analysis",
     "showArchived": "Show archive",

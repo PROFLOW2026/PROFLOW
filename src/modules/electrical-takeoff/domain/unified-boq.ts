@@ -139,9 +139,19 @@ export function composeUnifiedBoq(plans: readonly UnifiedPlanInput[]): {
       const right = included[j];
       if (!right || blocked.has(left.index) || blocked.has(right.index)) continue;
       const reason = certainDuplicate(left.plan, right.plan);
-      if (!reason) continue;
-      const older = left.plan.updatedAtIso <= right.plan.updatedAtIso ? left : right;
-      blocked.set(older.index, reason);
+      if (reason) {
+        const older = left.plan.updatedAtIso <= right.plan.updatedAtIso ? left : right;
+        blocked.set(older.index, reason);
+        continue;
+      }
+      const unsure = uncertainPlanOverlap(left.plan, right.plan);
+      if (unsure === 'dwg_pdf_same_sheet') {
+        warnings.push(`${left.plan.fileName} ו-${right.plan.fileName} חולקים שם גיליון, אחד DWG ואחד PDF. שתיהן נספרות עד שתסיר אחת.`);
+      } else if (unsure === 'same_name') {
+        warnings.push(`${left.plan.fileName} ו-${right.plan.fileName} חולקים שם קובץ. הזהות אינה ודאית, ולכן שתיהן נספרות.`);
+      } else if (unsure === 'revision') {
+        warnings.push(`${left.plan.fileName} ו-${right.plan.fileName} נראות כמו רוויזיות. הזהות אינה ודאית, ולכן שתיהן נספרות.`);
+      }
     }
   }
 
@@ -255,12 +265,8 @@ export function composeUnifiedBoq(plans: readonly UnifiedPlanInput[]): {
   for (const view of views) {
     if (view.blockedReason === 'duplicate_analysis') warnings.push(`${view.fileName} נבחר פעמיים. נספר פעם אחת.`);
     if (view.blockedReason === 'same_file') warnings.push(`${view.fileName} הוא אותו קובץ שכבר נכלל. הוא לא נספר שוב.`);
-    if (view.blockedReason === 'dwg_pdf_same_sheet') warnings.push(`${view.fileName} הוא PDF ו־DWG של אותו גיליון. נשמר עותק אחד.`);
-    if (view.blockedReason === 'revision') warnings.push(`${view.fileName} היא רוויזיה של תוכנית שכבר כלולה. רק הרוויזיה החדשה נספרת.`);
     if (view.blockedReason === 'nested') warnings.push(`${view.fileName} הוא כתב מאוחד אחר ולא נוסף לתוך הכתב.`);
   }
-  const includedNames = views.filter((view) => view.included && !view.blockedReason).map((view) => view.fileName);
-  if (includedNames.length > 0) warnings.push(`תוכניות כלולות: ${includedNames.join(' · ')}`);
 
   return {
     plans: views,
@@ -295,10 +301,16 @@ function sourceIds(analysisId: string, ids: readonly string[]): string[] {
 
 function certainDuplicate(a: UnifiedPlanInput, b: UnifiedPlanInput): string | null {
   if (a.fileSha && b.fileSha && a.fileSha === b.fileSha) return 'same_file';
+  return null;
+}
+
+/** Same name or a revision-like name is not proof that two drawings are the same sheet. */
+export function uncertainPlanOverlap(a: UnifiedPlanInput, b: UnifiedPlanInput): string | null {
+  if (a.fileSha && b.fileSha && a.fileSha === b.fileSha) return null;
   const stemA = stemOf(a.fileName);
   const stemB = stemOf(b.fileName);
   if (stemA && stemA === stemB && a.fileKind && b.fileKind && a.fileKind !== b.fileKind) return 'dwg_pdf_same_sheet';
-  if (stemA && stemA === stemB) return 'same_file';
+  if (stemA && stemA === stemB) return 'same_name';
   const revA = revisionKeyOf(a.fileName);
   const revB = revisionKeyOf(b.fileName);
   if (revA && revA === revB && stemA !== stemB) return 'revision';
@@ -307,4 +319,57 @@ function certainDuplicate(a: UnifiedPlanInput, b: UnifiedPlanInput): string | nu
 
 export function blankLabel(value: string | undefined): string {
   return blank(value ?? '');
+}
+
+export type UnifiedPdfLine = {
+  readonly label: string;
+  readonly category: string;
+  readonly unit: string;
+  readonly quantity: number;
+  readonly floor?: string;
+  readonly area?: string;
+  readonly status: string;
+};
+
+export function unifiedPdfSubtitle(lines: readonly BoqLine[]): string | undefined {
+  const plans = new Map<string, string>();
+  for (const line of lines) {
+    for (const source of line.sources ?? []) plans.set(source.analysisId, source.fileName);
+  }
+  const names = [...plans.values()];
+  return names.length > 0 ? `תוכניות: ${names.join(', ')}` : undefined;
+}
+
+/** One PDF row per source, with the multiplier in the status. Not a warning. */
+export function unifiedPdfLines(lines: readonly BoqLine[]): UnifiedPdfLine[] {
+  const out: UnifiedPdfLine[] = [];
+  for (const line of lines) {
+    if (line.excluded) continue;
+    const sources = line.sources ?? [];
+    if (sources.length === 0) {
+      out.push({
+        label: line.label,
+        category: line.category,
+        unit: line.unit,
+        quantity: line.quantity,
+        floor: line.floor ?? undefined,
+        area: line.areaId ?? undefined,
+        status: line.verified ? 'מאושר' : 'טיוטה',
+      });
+      continue;
+    }
+    for (const source of sources) {
+      const multiplier = source.repeat === 1 ? '' : `${source.measured} x ${source.repeat} = `;
+      out.push({
+        label: line.label,
+        category: line.category,
+        unit: line.unit,
+        quantity: source.total,
+        floor: source.floor ?? undefined,
+        area: source.area ?? undefined,
+        status: `${multiplier}${source.total} ${source.approved ? 'מאושר' : 'זמני'} ${source.fileName}`.trim(),
+      });
+    }
+  }
+  return out;
 }

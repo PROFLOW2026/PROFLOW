@@ -12,6 +12,7 @@ import { useTakeoffApi } from './api-provider';
 import type { ProjectCloudFileBrowserActions } from '@/modules/external-storage/client/project-cloud-file-picker-types';
 import { TakeoffHelpButton } from './takeoff-help';
 import { TakeoffUploadWizard } from './takeoff-upload-wizard';
+import { TakeoffExternalCompare } from './takeoff-external-compare';
 import { TakeoffLibraryDialog } from './takeoff-workspace-panels';
 import {
   DropdownMenu,
@@ -48,6 +49,7 @@ export function TakeoffAnalysesList({
   const [libraryPlannerKey, setLibraryPlannerKey] = useState('');
   const [canManageLibrary, setCanManageLibrary] = useState(false);
   const [openingUnified, setOpeningUnified] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const clientReady = useClientReady();
   const dialog = useTakeoffListDialog(initialDialog);
   const wizardOpen = dialog === 'new';
@@ -190,6 +192,16 @@ export function TakeoffAnalysesList({
           </Button>
           <Button
             type="button"
+            variant="secondary"
+            data-testid="takeoff-external-compare-open"
+            className="min-h-11 w-full sm:w-auto"
+            disabled={!clientReady}
+            onClick={() => setCompareOpen(true)}
+          >
+            {t('list.externalCompare')}
+          </Button>
+          <Button
+            type="button"
             data-testid="takeoff-new-analysis"
             className="min-h-11 w-full sm:w-auto"
             disabled={!clientReady}
@@ -325,6 +337,13 @@ export function TakeoffAnalysesList({
             setTakeoffDialog(null);
             router.push(`${basePath}/${analysisId}`);
           }}
+        />
+      ) : null}
+      {compareOpen ? (
+        <TakeoffExternalCompare
+          projectId={projectId}
+          analyses={items.filter((row) => !row.archivedAtIso)}
+          onClose={() => setCompareOpen(false)}
         />
       ) : null}
 

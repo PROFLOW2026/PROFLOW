@@ -26,6 +26,7 @@ interface PendingFile {
   progress: number;
   fileId: string | null;
   error: string | null;
+  analysisId?: string;
 }
 
 export function TakeoffUploadWizard({
@@ -34,12 +35,17 @@ export function TakeoffUploadWizard({
   cloudBrowserActions,
   onClose,
   onStarted,
+  separatePlans = false,
+  onPlansStarted,
 }: {
   projectId: string;
   uploadApiBase: string;
   cloudBrowserActions?: ProjectCloudFileBrowserActions;
   onClose: () => void;
   onStarted: (analysisId: string) => void;
+  /** One analysis per drawing, for adding plans to a unified document. */
+  separatePlans?: boolean;
+  onPlansStarted?: (analysisIds: string[]) => void;
 }) {
   const t = useTranslations('takeoff');
   const api = useTakeoffApi();
@@ -120,8 +126,7 @@ export function TakeoffUploadWizard({
     return true;
   }, [consultantMode, officeId, plannerKey, readPlannerKey, t]);
 
-  const ensureAnalysisId = useCallback(async (): Promise<string> => {
-    if (analysisId) return analysisId;
+  const createAnalysis = useCallback(async (): Promise<string> => {
     let selectedOfficeId: string | null = null;
     if (consultantMode === 'existing') {
       selectedOfficeId = officeId || null;
@@ -137,9 +142,14 @@ export function TakeoffUploadWizard({
       name: t('list.defaultName'),
       ...(selectedOfficeId ? { officeId: selectedOfficeId, useLibrary } : { useLibrary: false }),
     });
-    setAnalysisId(summary.id);
+    if (!separatePlans) setAnalysisId(summary.id);
     return summary.id;
-  }, [analysisId, api, consultantMode, officeId, projectId, readPlannerKey, t, useLibrary]);
+  }, [api, consultantMode, officeId, projectId, readPlannerKey, separatePlans, t, useLibrary]);
+
+  const ensureAnalysisId = useCallback(async (): Promise<string> => {
+    if (analysisId) return analysisId;
+    return createAnalysis();
+  }, [analysisId, createAnalysis]);
 
   const addFiles = useCallback(
     (list: FileList | File[]) => {
@@ -258,6 +268,25 @@ export function TakeoffUploadWizard({
     if (pending !== files) setFiles(pending);
     setBusy(true);
     try {
+      if (separatePlans) {
+        const started: string[] = [];
+        for (const row of pending) {
+          const aid = row.analysisId ?? (await createAnalysis());
+          const fileIds = row.fileId ? [row.fileId] : await uploadAll(aid, [row]);
+          if (fileIds.length === 0) continue;
+          await api.startAnalysis(aid, {
+            fileIds,
+            sheetKeys: fileIds,
+            ruleSetId: ruleSetId || undefined,
+            useAi,
+          });
+          started.push(aid);
+        }
+        onPlansStarted?.(started);
+        setBusy(false);
+        onClose();
+        return;
+      }
       const aid = await ensureAnalysisId();
       const fileIds = await uploadAll(aid, pending);
       const pdfId = pending.find((f) => f.name === pairPdfName)?.fileId;
@@ -317,7 +346,7 @@ export function TakeoffUploadWizard({
     setCloudLinkBusy(true);
     setFormError(null);
     try {
-      const aid = await ensureAnalysisId();
+      const aid = separatePlans ? await createAnalysis() : await ensureAnalysisId();
       const linked = await api.linkCloudFile(aid, {
         providerFileId: ref.providerFileId,
         fileName: ref.fileName,
@@ -333,6 +362,7 @@ export function TakeoffUploadWizard({
           progress: 1,
           fileId: linked.fileId,
           error: null,
+          analysisId: separatePlans ? aid : undefined,
         },
       ]);
       setSelectedSheets((prev) => {

@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 import type { LibraryCandidateSaveResult, LibraryRecoveryView } from './library-candidates';
+import type { ComparisonReport } from './external-boq';
 
 export const TAKEOFF_CONTRACT_VERSION = 2;
 
@@ -1040,6 +1041,10 @@ export interface TakeoffClientApi {
   saveBoqTemplate(input: TakeoffBoqTemplateDraft): Promise<TakeoffBoqTemplateSummary>;
   /** Returns a same-origin download URL (permission-checked route). */
   requestExport(analysisId: string, kind: ExportKind): Promise<{ url: string; fileName: string }>;
+  exportExternalComparison(
+    kind: 'xlsx' | 'boq-pdf',
+    report: ComparisonReport,
+  ): Promise<{ base64: string; fileName: string; mimeType: string }>;
   /** Immutable approval snapshots for this analysis (newest first). */
   listAnalysisApprovals(analysisId: string): Promise<TakeoffApprovalSummary[]>;
   /** Layer-1 BOQ diff between two approval snapshots (previous → next). */

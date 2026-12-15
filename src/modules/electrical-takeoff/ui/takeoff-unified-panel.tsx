@@ -3,8 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from '@/shared/i18n/navigation';
 import { Button } from '@/components/ui/button';
+import type { ProjectCloudFileBrowserActions } from '@/modules/external-storage/client/project-cloud-file-picker-types';
 import type { AnalysisSummary, AnalysisView, BoqLine, TakeoffDesignOffice } from '../domain/contracts';
 import { useTakeoffApi } from './api-provider';
+import { TakeoffUploadWizard } from './takeoff-upload-wizard';
+import { TakeoffExternalCompare } from './takeoff-external-compare';
 
 type MemberDraft = {
   analysisId: string;
@@ -65,11 +68,15 @@ export function TakeoffUnifiedPanel({
   view,
   projectId,
   listPath,
+  uploadApiBase,
+  cloudBrowserActions,
   onChanged,
 }: {
   view: AnalysisView;
   projectId: string;
   listPath: string;
+  uploadApiBase?: string;
+  cloudBrowserActions?: ProjectCloudFileBrowserActions;
   onChanged: () => void;
 }) {
   const api = useTakeoffApi();
@@ -84,6 +91,8 @@ export function TakeoffUnifiedPanel({
   const [group, setGroup] = useState<(typeof GROUPS)[number][0]>('summary');
   const [busy, setBusy] = useState<'save' | 'assign' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +119,36 @@ export function TakeoffUnifiedPanel({
     .filter((line) => !line.excluded)
     .reduce((sum, line) => sum + line.quantity, 0);
 
+  const memberPayload = (drafts: MemberDraft[]) =>
+    drafts.map((member) => ({
+      analysisId: member.analysisId,
+      included: member.included,
+      building: member.building.trim() || undefined,
+      floor: member.floor.trim() || undefined,
+      area: member.area.trim() || undefined,
+      repeat: Math.min(200, Math.max(0.01, Number(member.repeat) || 1)),
+      repeatFloors: member.repeatFloors
+        .split(',')
+        .map((floor) => floor.trim())
+        .filter(Boolean)
+        .slice(0, 200),
+    }));
+
+  const attachPlans = (ids: string[]) => {
+    const added = ids
+      .filter((id) => !members.some((member) => member.analysisId === id) && id !== view.summary.id)
+      .map((analysisId) => ({ analysisId, included: true, building: '', floor: '', area: '', repeat: '1', repeatFloors: '' }));
+    if (added.length === 0 || locked) return;
+    const next = [...members, ...added];
+    setMembers(next);
+    setBusy('save');
+    void api
+      .applyEdits(view.summary.id, [{ op: 'set_unified_members', members: memberPayload(next) }], view.summary.revision)
+      .then(() => onChanged())
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'השמירה נכשלה'))
+      .finally(() => setBusy(null));
+  };
+
   const save = () => {
     if (busy || locked) return;
     setBusy('save');
@@ -120,19 +159,7 @@ export function TakeoffUnifiedPanel({
         [
           {
             op: 'set_unified_members',
-            members: members.map((member) => ({
-              analysisId: member.analysisId,
-              included: member.included,
-              building: member.building.trim() || undefined,
-              floor: member.floor.trim() || undefined,
-              area: member.area.trim() || undefined,
-              repeat: Math.min(200, Math.max(0.01, Number(member.repeat) || 1)),
-              repeatFloors: member.repeatFloors
-                .split(',')
-                .map((floor) => floor.trim())
-                .filter(Boolean)
-                .slice(0, 200),
-            })),
+            members: memberPayload(members),
           },
         ],
         view.summary.revision,
@@ -260,7 +287,32 @@ export function TakeoffUnifiedPanel({
           <Button type="button" className="min-h-11" disabled={busy !== null} onClick={save}>
             {busy === 'save' ? 'שומר…' : 'עדכון הכתב'}
           </Button>
+          {uploadApiBase ? (
+            <Button type="button" variant="secondary" className="min-h-11" disabled={busy !== null} onClick={() => setUploadOpen(true)}>
+              צירוף תוכניות חדשות
+            </Button>
+          ) : null}
         </div>
+      ) : null}
+      <Button type="button" variant="secondary" className="min-h-11 w-full sm:w-auto" onClick={() => setCompareOpen(true)}>
+        בדיקת כתב כמויות חיצוני
+      </Button>
+      {uploadOpen && uploadApiBase ? (
+        <TakeoffUploadWizard
+          projectId={projectId}
+          uploadApiBase={uploadApiBase}
+          cloudBrowserActions={cloudBrowserActions}
+          separatePlans
+          onClose={() => setUploadOpen(false)}
+          onStarted={() => setUploadOpen(false)}
+          onPlansStarted={(ids) => {
+            setUploadOpen(false);
+            attachPlans(ids);
+          }}
+        />
+      ) : null}
+      {compareOpen ? (
+        <TakeoffExternalCompare projectId={projectId} analyses={analyses} initialView={view} onClose={() => setCompareOpen(false)} />
       ) : null}
 
       {(view.unified?.warnings ?? []).map((warning) => (

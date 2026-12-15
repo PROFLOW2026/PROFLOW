@@ -52,6 +52,7 @@ function makeApi(
     updateCatalogType: vi.fn(),
     archiveCatalogType: vi.fn(),
     requestExport: vi.fn(),
+    exportExternalComparison: vi.fn(),
     getTakeoffInputCapabilities: vi.fn(),
     linkCloudFile: vi.fn(),
     purgeEphemeralTakeoff: vi.fn(),

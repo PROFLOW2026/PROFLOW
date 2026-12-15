@@ -5,6 +5,7 @@ import { useRouter } from '@/shared/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { useOptionalToast } from '@/components/ui/toast';
+import type { ProjectCloudFileBrowserActions } from '@/modules/external-storage/client/project-cloud-file-picker-types';
 import {
   Check,
   Download,
@@ -95,6 +96,8 @@ export function TakeoffWorkspace({
   listPath = '/',
   sourceApiBase,
   libraryImportPath = '/api/takeoff/library-import',
+  uploadApiBase,
+  cloudBrowserActions,
   externalPlan,
 }: {
   analysisId: string;
@@ -103,6 +106,8 @@ export function TakeoffWorkspace({
   /** Permission-checked DWG bytes, for example `/api/takeoff/source`. */
   sourceApiBase?: string;
   libraryImportPath?: string;
+  uploadApiBase?: string;
+  cloudBrowserActions?: ProjectCloudFileBrowserActions;
   /** External review only. Project screens omit this. */
   externalPlan?: ExternalPlanSource;
 }) {
@@ -483,6 +488,8 @@ export function TakeoffWorkspace({
           view={state.view}
           projectId={projectId}
           listPath={listPath}
+          uploadApiBase={uploadApiBase}
+          cloudBrowserActions={cloudBrowserActions}
           onChanged={() => void load()}
         />
       </div>
@@ -727,6 +734,8 @@ export function TakeoffWorkspace({
             view={state.view}
             projectId={projectId}
             listPath={listPath}
+            uploadApiBase={uploadApiBase}
+            cloudBrowserActions={cloudBrowserActions}
             onChanged={() => void load()}
           />
         ) : null}

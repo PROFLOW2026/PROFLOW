@@ -641,6 +641,14 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       };
     },
 
+    async exportExternalComparison(kind: 'xlsx' | 'boq-pdf') {
+      return {
+        base64: '',
+        fileName: kind === 'xlsx' ? 'boq-comparison.xlsx' : 'boq-comparison.pdf',
+        mimeType: kind === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf',
+      };
+    },
+
     async requestExport(_analysisId: string, kind: ExportKind) {
       const fileName =
         kind === 'xlsx' ? 'takeoff-boq.xlsx' : kind === 'boq-pdf' ? 'takeoff-boq.pdf' : 'takeoff-annotated.pdf';

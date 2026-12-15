@@ -16,6 +16,7 @@ import {
   saveLibraryCandidatesUseCase,
 } from './application/library-recovery';
 import type { LibraryCandidateSaveResult, LibraryRecoveryView } from './domain/library-candidates';
+import type { ComparisonReport } from './domain/external-boq';
 import {
   createDesignOfficeUseCase,
   listDesignOfficesUseCase,
@@ -259,6 +260,26 @@ export async function archiveCatalogType(input: CatalogTypeArchiveInput): Promis
 
 export async function requestExport(analysisId: string, kind: ExportKind): Promise<{ url: string; fileName: string }> {
   return withOrg((ctx) => requestExportUseCase(ctx, analysisId, kind));
+}
+
+export async function exportExternalComparison(
+  kind: 'xlsx' | 'boq-pdf',
+  report: ComparisonReport,
+): Promise<{ base64: string; fileName: string; mimeType: string }> {
+  return withOrg(async () => {
+    if (kind === 'xlsx') {
+      const { exportComparisonXlsx } = await import('./application/export-xlsx');
+      const bytes = await exportComparisonXlsx(report);
+      return {
+        base64: bytes.toString('base64'),
+        fileName: 'boq-comparison.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      };
+    }
+    const { renderComparisonPdf } = await import('./application/export-download');
+    const pdf = await renderComparisonPdf(report, 'בדיקת כתב כמויות חיצוני');
+    return { base64: pdf.bytes.toString('base64'), fileName: pdf.fileName, mimeType: pdf.mimeType };
+  });
 }
 
 export async function getTakeoffInputCapabilities(projectId: string) {
