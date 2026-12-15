@@ -164,7 +164,7 @@ describe('composeUnifiedBoq', () => {
     });
     const ExcelJS = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(bytes);
+    await (workbook.xlsx.load as unknown as (data: Uint8Array) => Promise<unknown>)(new Uint8Array(bytes));
     const sheet = workbook.getWorksheet('מקורות ומכפילים');
     expect(sheet?.getRow(2).getCell(1).value).toBe('שקע יחיד');
     expect(sheet?.getRow(2).getCell(7).value).toBe(58);
