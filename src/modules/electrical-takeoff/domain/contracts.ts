@@ -611,6 +611,18 @@ export const boqLineSchema = z.object({
   areaId: z.string().nullable(),
   ruleId: z.string().nullable(),
   detectionIds: z.array(z.string()),
+  /** Where a unified line came from. Absent on a single-plan line. */
+  sources: z.array(z.object({
+    analysisId: z.string(),
+    fileName: z.string(),
+    building: z.string().nullable(),
+    floor: z.string().nullable(),
+    area: z.string().nullable(),
+    measured: z.number(),
+    repeat: z.number(),
+    total: z.number(),
+    approved: z.boolean(),
+  })).optional(),
   breakdown: z.object({ high: z.number(), medium: z.number(), low: z.number(), unclassified: z.number(), userAdded: z.number(), userConfirmed: z.number() }),
   /** `verified` is TRUE only for an approved analysis and a line with no unresolved review items. Never invent. */
   verified: z.boolean(),
@@ -718,6 +730,18 @@ export const takeoffEditSchema = z.discriminatedUnion('op', [
     plannerKey: z.string().min(1),
     previousPlannerKey: z.string(),
     useLibrary: z.boolean(),
+  }),
+  z.object({
+    op: z.literal('set_unified_members'),
+    members: z.array(z.object({
+      analysisId: z.string().uuid(),
+      included: z.boolean(),
+      building: z.string().max(80).optional(),
+      floor: z.string().max(80).optional(),
+      area: z.string().max(80).optional(),
+      repeat: z.number().positive().max(200).default(1),
+      repeatFloors: z.array(z.string().min(1).max(80)).max(200).default([]),
+    })).max(200),
   }),
   /** Set or clear an X2 note on one symbol. Null clears the note and leaves the type. */
   z.object({ op: z.literal('set_note'), detectionId: z.string(), tagText: z.string().nullable() }),
@@ -898,6 +922,29 @@ export const analysisViewSchema = z.object({
   appliedEdits: z.array(takeoffEditSchema).optional(),
   /** True only after an explicit plan-completeness confirmation that later quantity edits have not cleared. */
   planReviewConfirmed: z.boolean().optional(),
+  unified: z.object({
+    active: z.boolean(),
+    locked: z.boolean(),
+    plans: z.array(z.object({
+      analysisId: z.string(),
+      fileName: z.string(),
+      plannerKey: z.string(),
+      officeName: z.string().nullable(),
+      trade: z.string(),
+      building: z.string(),
+      floor: z.string(),
+      area: z.string(),
+      repeat: z.number(),
+      repeatFloors: z.array(z.string()),
+      status: z.string(),
+      approved: z.boolean(),
+      counted: z.number(),
+      needsReview: z.number(),
+      included: z.boolean(),
+      blockedReason: z.string().nullable(),
+    })),
+    warnings: z.array(z.string()),
+  }).optional(),
   completeness: completenessSnapshotSchema.optional(),
   exceptionQueue: z.array(exceptionQueueItemSchema).optional(),
   orphanEdits: z.array(takeoffEditSchema).optional(),
@@ -923,6 +970,8 @@ export interface TakeoffClientApi {
     projectId: string,
     input: { name: string; plannerKey?: string; officeId?: string | null; useLibrary?: boolean },
   ): Promise<AnalysisSummary>;
+  /** Open the project's draft unified takeoff, creating it once if needed. */
+  openUnifiedTakeoff(projectId: string): Promise<{ analysisId: string }>;
   assignAnalysisConsultant(
     analysisId: string,
     input: { officeId: string; useLibrary: boolean },

@@ -57,13 +57,18 @@ import { attachSheetPreviewUrls } from './resolve-sheet-previews';
 import { formatTakeoffDisplayName, sanitizeWorkerSheetName } from '../domain/format-display-name';
 import { planReviewConfirmed } from '../domain/plan-review';
 import { sheetMultipliersFromEdits } from '../domain/sheet-multipliers';
+import { blankLabel, composeUnifiedBoq, unifiedMembersFromEdits, type UnifiedPlanInput } from '../domain/unified-boq';
 import {
   sanitizeTakeoffLegendForActor,
   sanitizeTakeoffSheetXrefsForActor,
   sanitizeTakeoffWorkerStatsForActor,
 } from './takeoff-analysis-xref-view';
 
-export async function buildAnalysisView(actor: TakeoffActor, analysisId: string): Promise<AnalysisView> {
+export async function buildAnalysisView(
+  actor: TakeoffActor,
+  analysisId: string,
+  trail: ReadonlySet<string> = new Set(),
+): Promise<AnalysisView> {
   const orgId = actor.kind === 'internal' ? actor.context.organizationId : actor.context.grants[0]?.organizationId;
   if (!orgId) takeoffNotFound();
   const db = actor.kind === 'internal' ? actor.context.db : actor.context.db;
@@ -174,11 +179,13 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     mergeMatchedPairs: mergeMatched,
     sheetMultipliers: sheetMultipliersFromEdits(appliedEdits),
   });
+  const unifiedRollup = await composeUnifiedView(actor, analysisId, appliedEdits, trail);
+  const composedBoq = unifiedRollup?.boq ?? liveBoq;
   const approval =
     approved && analysis.currentApprovalId
       ? await findApproval(db, orgId, analysis.currentApprovalId)
       : null;
-  const boq = approved ? freezeApprovedBoq(approval?.boqJson, liveBoq) : liveBoq;
+  const boq = approved ? freezeApprovedBoq(approval?.boqJson, composedBoq) : composedBoq;
 
   const summary: AnalysisSummary = {
     id: analysis.id,
@@ -317,6 +324,98 @@ export async function buildAnalysisView(actor: TakeoffActor, analysisId: string)
     completeness,
     exceptionQueue,
     planReviewConfirmed: planReviewConfirmed(appliedEdits),
+    ...(unifiedRollup
+      ? { unified: { active: true, locked: approved, plans: unifiedRollup.plans, warnings: unifiedRollup.warnings } }
+      : {}),
+  };
+}
+
+async function composeUnifiedView(
+  actor: TakeoffActor,
+  analysisId: string,
+  edits: AnalysisView['appliedEdits'],
+  trail: ReadonlySet<string>,
+) {
+  const membership = unifiedMembersFromEdits(edits ?? []);
+  if (!membership.active) return null;
+  const nextTrail = new Set(trail);
+  nextTrail.add(analysisId);
+  const plans: UnifiedPlanInput[] = [];
+  for (const member of membership.members) {
+    if (member.analysisId === analysisId || trail.has(member.analysisId)) {
+      plans.push(missingPlan(member, 'nested'));
+      continue;
+    }
+    try {
+      const view = await buildAnalysisView(actor, member.analysisId, nextTrail);
+      const file = view.files[0];
+      const jobStatus = view.lastJob?.status;
+      const status =
+        jobStatus === 'queued' || jobStatus === 'running' || view.summary.status === 'processing'
+          ? 'processing'
+          : jobStatus === 'failed' || jobStatus === 'cancelled'
+            ? 'failed'
+            : view.summary.status;
+      plans.push({
+        analysisId: member.analysisId,
+        fileName: file?.name || view.summary.name,
+        fileSha: file?.sha256 ?? null,
+        fileKind: file?.kind ?? null,
+        plannerKey: view.summary.plannerKey,
+        officeName: view.summary.officeName ?? null,
+        status,
+        approved: view.summary.status === 'approved',
+        counted: view.boq.counting?.countedTotal ?? view.detections.length,
+        needsReview: view.boq.needsReviewCount,
+        updatedAtIso: view.summary.updatedAtIso,
+        nested: view.unified?.active === true,
+        included: member.included,
+        building: blankLabel(member.building),
+        floor: blankLabel(member.floor),
+        area: blankLabel(member.area),
+        repeat: member.repeat && member.repeat > 0 ? member.repeat : 1,
+        repeatFloors: member.repeatFloors ?? [],
+        lines: view.boq.lines.map((line) => ({
+          typeKey: line.typeKey,
+          label: line.label,
+          unit: line.unit,
+          category: line.category,
+          lineKind: line.lineKind,
+          quantity: line.quantity,
+          excluded: line.excluded,
+          verified: line.verified,
+          detectionIds: line.detectionIds,
+          sourceMultiplier: line.multiplier,
+        })),
+      });
+    } catch {
+      plans.push(missingPlan(member, 'missing'));
+    }
+  }
+  return composeUnifiedBoq(plans);
+}
+
+function missingPlan(member: { analysisId: string; included: boolean; building?: string; floor?: string; area?: string; repeat?: number; repeatFloors?: readonly string[] }, status: 'nested' | 'missing'): UnifiedPlanInput {
+  return {
+    analysisId: member.analysisId,
+    fileName: member.analysisId,
+    fileSha: null,
+    fileKind: null,
+    plannerKey: 'unknown',
+    officeName: null,
+    status,
+    approved: false,
+    counted: 0,
+    needsReview: 0,
+    updatedAtIso: '',
+    nested: status === 'nested',
+    included: member.included,
+    building: blankLabel(member.building),
+    floor: blankLabel(member.floor),
+    area: blankLabel(member.area),
+    repeat: member.repeat && member.repeat > 0 ? member.repeat : 1,
+    repeatFloors: member.repeatFloors ?? [],
+    lines: [],
   };
 }
 

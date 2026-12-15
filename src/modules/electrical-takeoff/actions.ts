@@ -51,6 +51,7 @@ import {
   beginFileUploadUseCase,
   cancelJobUseCase,
   createAnalysisUseCase,
+  openUnifiedTakeoffUseCase,
   getAnalysisViewUseCase,
   getJobProgressUseCase,
   listAnalysesUseCase,
@@ -107,6 +108,10 @@ export async function restoreAnalysis(analysisId: string): Promise<void> {
 
 export async function deleteAnalysisAction(analysisId: string): Promise<void> {
   return withOrg((ctx) => deleteAnalysisUseCase(ctx, analysisId));
+}
+
+export async function openUnifiedTakeoff(projectId: string): Promise<{ analysisId: string }> {
+  return withOrg((ctx) => openUnifiedTakeoffUseCase(ctx, projectId));
 }
 
 export async function createAnalysis(

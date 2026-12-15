@@ -57,6 +57,34 @@ export async function listAnalysesForProject(
   return rows.filter((row) => !isTakeoffAnalysisArchived(row));
 }
 
+/** The newest unapproved unified takeoff in the project, so a second click reopens it. */
+export async function findOpenUnifiedAnalysisId(
+  db: DbExecutor,
+  organizationId: string,
+  projectId: string,
+): Promise<string | null> {
+  const rows = await db
+    .select({
+      id: takeoffAnalyses.id,
+      name: takeoffAnalyses.name,
+      approvedAt: takeoffAnalyses.approvedAt,
+      archivedAt: takeoffAnalyses.archivedAt,
+      updatedAt: takeoffAnalyses.updatedAt,
+    })
+    .from(takeoffEdits)
+    .innerJoin(takeoffAnalyses, eq(takeoffAnalyses.id, takeoffEdits.analysisId))
+    .where(
+      and(
+        eq(takeoffAnalyses.organizationId, organizationId),
+        eq(takeoffAnalyses.projectId, projectId),
+        sql`${takeoffEdits.op}->>'op' = 'set_unified_members'`,
+      ),
+    )
+    .orderBy(desc(takeoffAnalyses.updatedAt));
+  const open = rows.find((row) => row.approvedAt == null && !isTakeoffAnalysisArchived(row));
+  return open?.id ?? null;
+}
+
 export async function updateAnalysisName(
   db: DbExecutor,
   organizationId: string,

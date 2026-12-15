@@ -227,6 +227,33 @@ export function createMockTakeoffApi(fixture: TakeoffMockFixture = 'default'): T
       return summary;
     },
 
+    async openUnifiedTakeoff(projectId: string) {
+      const existing = [...(store.projectIndex.get(projectId) ?? [])]
+        .map((id) => store.analyses.get(id))
+        .find((record) => record?.view.unified?.active && record.view.summary.status !== 'approved');
+      if (existing) return { analysisId: existing.view.summary.id };
+      const summary = buildEmptyAnalysisSummary('כתב כמויות מאוחד');
+      const emptyBase = buildDemoAnalysisView(buildDemoDetections(0));
+      const record: AnalysisRecord = {
+        view: {
+          ...emptyBase,
+          summary,
+          detections: [],
+          files: [],
+          sheets: [],
+          unified: { active: true, locked: false, plans: [], warnings: [] },
+          appliedEdits: [{ op: 'set_unified_members', members: [] }],
+        },
+        workerBase: [],
+        edits: [{ op: 'set_unified_members', members: [] }],
+        approvals: [],
+      };
+      store.analyses.set(summary.id, record);
+      const list = store.projectIndex.get(projectId) ?? [];
+      store.projectIndex.set(projectId, [summary.id, ...list]);
+      return { analysisId: summary.id };
+    },
+
     async assignAnalysisConsultant(analysisId: string, input: { officeId: string; useLibrary: boolean }) {
       const record = store.analyses.get(analysisId);
       const office = store.offices.find((row) => row.id === input.officeId);

@@ -11,6 +11,7 @@ export function createProductionTakeoffApi(): TakeoffClientApi {
     restoreAnalysis: (analysisId) => wrapTakeoffAction(() => actions.restoreAnalysis(analysisId)),
     deleteAnalysis: (analysisId) => wrapTakeoffAction(() => actions.deleteAnalysisAction(analysisId)),
     createAnalysis: (projectId, input) => wrapTakeoffAction(() => actions.createAnalysis(projectId, input)),
+    openUnifiedTakeoff: (projectId) => wrapTakeoffAction(() => actions.openUnifiedTakeoff(projectId)),
     assignAnalysisConsultant: (analysisId, input, expectedRevision) =>
       wrapTakeoffAction(() => actions.assignAnalysisConsultant(analysisId, input, expectedRevision)),
     getLibraryRecovery: (analysisId) => wrapTakeoffAction(() => actions.getLibraryRecovery(analysisId)),

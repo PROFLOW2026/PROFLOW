@@ -22,6 +22,43 @@ export type ExportTakeoffXlsxInput = {
   readonly template?: BoqTemplateDocument | null;
 };
 
+function addUnifiedSourceSheet(wb: ExcelJS.Workbook, lines: ExportTakeoffXlsxInput['boq']['lines']) {
+  const sourced = lines.filter((line) => (line.sources?.length ?? 0) > 0);
+  if (sourced.length === 0) return;
+  const sheet = wb.addWorksheet('מקורות ומכפילים', { views: [{ rightToLeft: true }] });
+  sheet.columns = [
+    { header: 'תיאור', key: 'label', width: 32 },
+    { header: 'יחידה', key: 'unit', width: 10 },
+    { header: 'תוכנית', key: 'fileName', width: 32 },
+    { header: 'מבנה', key: 'building', width: 16 },
+    { header: 'קומה', key: 'floor', width: 16 },
+    { header: 'אזור', key: 'area', width: 16 },
+    { header: 'כמות מקור', key: 'measured', width: 14 },
+    { header: 'מכפיל', key: 'repeat', width: 10 },
+    { header: 'כמות כוללת', key: 'total', width: 14 },
+    { header: 'סטטוס', key: 'status', width: 16 },
+  ];
+  for (const line of sourced) {
+    for (const source of line.sources ?? []) {
+      const row = sheet.addRow({
+        label: line.label,
+        unit: line.unit,
+        fileName: source.fileName,
+        building: source.building ?? '',
+        floor: source.floor ?? '',
+        area: source.area ?? '',
+        measured: source.measured,
+        repeat: source.repeat,
+        total: source.total,
+        status: source.approved ? 'מאושר' : 'זמני',
+      });
+      row.getCell('measured').numFmt = '#,##0.##';
+      row.getCell('repeat').numFmt = '#,##0.##';
+      row.getCell('total').numFmt = '#,##0.##';
+    }
+  }
+}
+
 function addLegacySheets(
   wb: ExcelJS.Workbook,
   input: ExportTakeoffXlsxInput,
@@ -171,6 +208,7 @@ export async function exportTakeoffBoqXlsx(input: ExportTakeoffXlsxInput): Promi
   }
 
   addLegacySheets(wb, input, summaryLines);
+  addUnifiedSourceSheet(wb, input.boq.lines);
 
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);

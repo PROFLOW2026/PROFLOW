@@ -47,6 +47,7 @@ export function TakeoffAnalysesList({
   const [listError, setListError] = useState<string | null>(null);
   const [libraryPlannerKey, setLibraryPlannerKey] = useState('');
   const [canManageLibrary, setCanManageLibrary] = useState(false);
+  const [openingUnified, setOpeningUnified] = useState(false);
   const clientReady = useClientReady();
   const dialog = useTakeoffListDialog(initialDialog);
   const wizardOpen = dialog === 'new';
@@ -126,6 +127,19 @@ export function TakeoffAnalysesList({
     setTakeoffDialog('new');
   };
 
+  const openUnified = () => {
+    if (openingUnified) return;
+    setOpeningUnified(true);
+    setListError(null);
+    void api
+      .openUnifiedTakeoff(projectId)
+      .then((opened) => router.push(`${basePath}/${opened.analysisId}`))
+      .catch((error: unknown) => {
+        setListError(error instanceof Error ? error.message : 'unified_failed');
+        setOpeningUnified(false);
+      });
+  };
+
   const statusLabel = (status: AnalysisSummary['status']) => t(`status.${status}`);
 
   return (
@@ -162,6 +176,17 @@ export function TakeoffAnalysesList({
           >
             <Library className="size-4 shrink-0" aria-hidden />
             {t('library.open')}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            data-testid="takeoff-open-unified"
+            className="min-h-11 w-full sm:w-auto"
+            disabled={!clientReady || openingUnified}
+            onClick={openUnified}
+          >
+            <FileSpreadsheet className="size-4 shrink-0" aria-hidden />
+            {openingUnified ? t('common.loading') : t('list.unified')}
           </Button>
           <Button
             type="button"

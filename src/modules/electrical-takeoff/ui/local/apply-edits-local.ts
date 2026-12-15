@@ -178,6 +178,7 @@ function applyOne(base: EffectiveDetection[], edit: TakeoffEdit): EffectiveDetec
     case 'unpair_sheets':
     case 'confirm_plan_review':
     case 'assign_consultant':
+    case 'set_unified_members':
     case 'set_linear_excluded':
     case 'set_linear_length':
     case 'confirm_linear':

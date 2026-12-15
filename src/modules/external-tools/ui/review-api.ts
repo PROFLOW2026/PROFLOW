@@ -23,6 +23,7 @@ export function externalReviewApi(sessionId: string): TakeoffClientApi {
     restoreAnalysis: async () => undefined,
     deleteAnalysis: async () => undefined,
     createAnalysis: unavailable,
+    openUnifiedTakeoff: unavailable,
     assignAnalysisConsultant: unavailable,
     getLibraryRecovery: unavailable,
     saveLibraryCandidates: unavailable,

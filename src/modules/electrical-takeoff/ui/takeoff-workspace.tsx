@@ -72,6 +72,7 @@ import {
 import { buildReviewGroups, nextReviewFocusAfterExclude, typeSuggestions } from './review-guide';
 import { TakeoffReviewGuide } from './takeoff-review-guide';
 import { TakeoffLibraryRecoveryPanel } from './takeoff-library-recovery-panel';
+import { TakeoffUnifiedPanel } from './takeoff-unified-panel';
 import { TakeoffCompletenessSummary } from './takeoff-completeness-summary';
 import { TakeoffExceptionQueuePanel } from './takeoff-exception-queue';
 import { TakeoffRevisionDiffPanel } from './takeoff-revision-diff-panel';
@@ -707,6 +708,15 @@ export function TakeoffWorkspace({
             }
           />
         </div>
+        {state.view.unified?.active ? (
+          <TakeoffUnifiedPanel
+            key={state.view.summary.revision}
+            view={state.view}
+            projectId={projectId}
+            listPath={listPath}
+            onChanged={() => void load()}
+          />
+        ) : null}
         <TakeoffLibraryRecoveryPanel
           analysisId={state.view.summary.id}
           revision={state.view.summary.revision}

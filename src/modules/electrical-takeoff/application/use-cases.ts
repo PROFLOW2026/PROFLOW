@@ -20,6 +20,7 @@ import {
   findAnalysis,
   findJob,
   insertAnalysis,
+  findOpenUnifiedAnalysisId,
   findDesignOffice,
   findOfficeIdByPlannerKey,
   insertApproval,
@@ -217,6 +218,32 @@ export async function createAnalysisUseCase(
     persistenceMode: row.persistenceMode as AnalysisSummary['persistenceMode'],
     officeId: row.officeId ?? null,
   };
+}
+
+export async function openUnifiedTakeoffUseCase(
+  context: OrgContext,
+  projectId: string,
+): Promise<{ analysisId: string }> {
+  await authorizeTakeoffProject(internalActor(context), projectId, 'manage');
+  const existing = await findOpenUnifiedAnalysisId(context.db, context.organizationId, projectId);
+  if (existing) return { analysisId: existing };
+  const created = await createAnalysisUseCase(context, projectId, {
+    name: 'כתב כמויות מאוחד',
+    useLibrary: false,
+  });
+  await appendEdits(context.db, [
+    {
+      organizationId: context.organizationId,
+      projectId,
+      analysisId: created.id,
+      seq: await nextEditSeq(context.db, created.id),
+      actorUserId: context.userId,
+      actorType: 'internal',
+      op: { op: 'set_unified_members', members: [] },
+    },
+  ]);
+  await bumpAnalysisRevision(context.db, context.organizationId, created.id, created.revision);
+  return { analysisId: created.id };
 }
 
 export async function linkTakeoffCloudFile(

@@ -19,6 +19,7 @@ function makeApi(
   return {
     listAnalyses: vi.fn(),
     createAnalysis: vi.fn(),
+    openUnifiedTakeoff: vi.fn(),
     assignAnalysisConsultant: vi.fn(),
     getLibraryRecovery: vi.fn(),
     saveLibraryCandidates: vi.fn(),
