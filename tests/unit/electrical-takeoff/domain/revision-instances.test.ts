@@ -138,4 +138,26 @@ describe('revision instance comparison', () => {
     expect(Number(row?.getCell(9).value)).toBe(1);
     expect(Number(row?.getCell(11).value)).toBe(8);
   });
+
+  it('keeps the original position when two identical devices are closer than the alignment tolerance', () => {
+    const previous = [mark({ id: 'a', x: 0, y: 0 }), mark({ id: 'b', x: 8, y: 0, sourceHandle: 'B' })];
+    const next = previous.map((item) => ({ ...item, id: `${item.id}n` }));
+    const result = compareRevisionMarks({ previous, next });
+    expect(result.alignment.dx).toBe(0);
+    expect(result.pairs.every((pair) => pair.kind === 'unchanged')).toBe(true);
+    unique(result);
+  });
+
+  it('keeps a cluster of identical devices unchanged on a large sheet', () => {
+    const previous = [
+      mark({ id: 'far', x: 0, y: 0 }),
+      mark({ id: 'far2', x: 4000, y: 0, sourceHandle: 'H2' }),
+      ...[0, 1, 2, 3].map((index) => mark({ id: `c${index}`, x: 2000 + index * 30, y: 2000, sourceHandle: '' })),
+    ];
+    const next = previous.map((item) => ({ ...item, id: `${item.id}-n` }));
+    const result = compareRevisionMarks({ previous, next });
+    expect(result.quantities.every((row) => row.added === 0 && row.removed === 0 && row.net === 0)).toBe(true);
+    expect(result.pairs.filter((pair) => pair.kind === 'added' || pair.kind === 'removed')).toHaveLength(0);
+    unique(result);
+  });
 });

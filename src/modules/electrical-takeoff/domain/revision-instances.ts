@@ -186,7 +186,9 @@ function estimateAlignment(previous: readonly RevisionMark[], next: readonly Rev
         const point = { x: turned.x + candidate.dx, y: turned.y + candidate.dy };
         if (next.some((right) => Math.hypot(point.x - right.x, point.y - right.y) <= tolerance && featureScore(left, right) >= 30)) inliers += 1;
       }
-      if (inliers > bestInliers) {
+      const shift = Math.hypot(candidate.dx, candidate.dy);
+      const bestShift = Math.hypot(best.dx, best.dy);
+      if (bestInliers < 0 || inliers > bestInliers || (inliers === bestInliers && shift + 0.01 < bestShift)) {
         bestInliers = inliers;
         const verified = inliers >= 2 && inliers / Math.max(1, Math.min(previous.length, next.length)) >= 0.5;
         best = {
@@ -243,11 +245,18 @@ export function compareRevisionMarks(input: {
   edges.sort((a, b) => b.score - a.score);
   const usedLeft = new Set<number>();
   const usedRight = new Set<number>();
+  const ambiguousLeft = new Set<number>();
+  const ambiguousRight = new Set<number>();
   const chosen = new Map<number, Edge>();
+  const localRival = Math.max(6, tolerance * 0.15);
   for (const edge of edges) {
     if (usedLeft.has(edge.left) || usedRight.has(edge.right)) continue;
-    const rival = edges.find((other) => other !== edge && !usedLeft.has(other.left) && !usedRight.has(other.right) && (other.left === edge.left || other.right === edge.right) && other.score >= edge.score * 0.9 && Math.abs(other.distance - edge.distance) <= tolerance);
-    if (rival) continue;
+    const rival = edges.find((other) => other !== edge && !usedLeft.has(other.left) && !usedRight.has(other.right) && (other.left === edge.left || other.right === edge.right) && other.score >= edge.score * 0.9 && other.distance <= edge.distance + localRival);
+    if (rival) {
+      ambiguousLeft.add(edge.left);
+      ambiguousRight.add(edge.right);
+      continue;
+    }
     usedLeft.add(edge.left);
     usedRight.add(edge.right);
     chosen.set(edge.left, edge);
@@ -257,11 +266,12 @@ export function compareRevisionMarks(input: {
     const edge = chosen.get(index);
     const next = edge ? input.next[edge.right] : undefined;
     if (!edge || !next) {
+      const certain = alignment.verified && !ambiguousLeft.has(index);
       pairs.push({
         previousId: row.mark.id,
         nextId: null,
-        kind: alignment.verified ? 'removed' : 'uncertain',
-        certainty: alignment.verified ? 'certain' : 'suggested',
+        kind: certain ? 'removed' : 'uncertain',
+        certainty: certain ? 'certain' : 'suggested',
         x: row.point.x,
         y: row.point.y,
       });
@@ -272,11 +282,12 @@ export function compareRevisionMarks(input: {
   });
   input.next.forEach((mark, index) => {
     if (usedRight.has(index)) return;
+    const certain = alignment.verified && !ambiguousRight.has(index);
     pairs.push({
       previousId: null,
       nextId: mark.id,
-      kind: alignment.verified ? 'added' : 'uncertain',
-      certainty: alignment.verified ? 'certain' : 'suggested',
+      kind: certain ? 'added' : 'uncertain',
+      certainty: certain ? 'certain' : 'suggested',
       x: mark.x,
       y: mark.y,
     });
