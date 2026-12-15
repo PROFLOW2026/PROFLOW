@@ -136,19 +136,24 @@ function draftFrom(item: WorkerLinear): RunDraft {
   };
 }
 
-function metersFor(draft: RunDraft, metersPerPx: number | undefined): { lengthMeters: number | null; scaleVerified: boolean } {
-  if (draft.userLength != null && (metersPerPx != null || draft.item.scaleVerified)) {
-    return { lengthMeters: draft.userLength, scaleVerified: true };
+function metersFor(
+  draft: RunDraft,
+  metersPerPx: number | undefined,
+  sheetVerified: boolean,
+): { lengthMeters: number | null; scaleVerified: boolean } {
+  const verified = draft.item.scaleVerified || sheetVerified;
+  if (draft.userLength != null) {
+    return { lengthMeters: draft.userLength, scaleVerified: verified };
   }
   if (metersPerPx != null) {
     return { lengthMeters: polylineLengthPx(draft.points) * metersPerPx, scaleVerified: true };
   }
-  if (draft.pointsChanged) return { lengthMeters: null, scaleVerified: draft.item.scaleVerified };
-  return { lengthMeters: draft.item.lengthMeters, scaleVerified: draft.item.scaleVerified };
+  if (draft.pointsChanged && !verified) return { lengthMeters: null, scaleVerified: false };
+  return { lengthMeters: draft.item.lengthMeters, scaleVerified: verified };
 }
 
-function toLinear(draft: RunDraft, metersPerPx: number | undefined): WorkerLinear {
-  const measured = metersFor(draft, metersPerPx);
+function toLinear(draft: RunDraft, metersPerPx: number | undefined, sheetVerified: boolean): WorkerLinear {
+  const measured = metersFor(draft, metersPerPx, sheetVerified);
   return {
     ...draft.item,
     points: draft.points,
@@ -165,6 +170,7 @@ function toLinear(draft: RunDraft, metersPerPx: number | undefined): WorkerLinea
 /** Replay route edits onto the worker runs. A joined run is excluded so it is not measured twice. */
 export function resolveLinearRuns(items: readonly WorkerLinear[], edits: readonly TakeoffEdit[]): WorkerLinear[] {
   const calibrations = calibrationsFromEdits(edits);
+  const verifiedSheets = new Set([...scaleRatiosFromEdits(edits).keys(), ...calibrations.keys()]);
   const byId = new Map<string, RunDraft>();
   const order: string[] = [];
   for (const item of items) {
@@ -286,7 +292,7 @@ export function resolveLinearRuns(items: readonly WorkerLinear[], edits: readonl
     const draft = byId.get(id);
     if (!draft) return [];
     const metersPerPx = calibrations.get(draft.item.sheetKey)?.metersPerPreviewPx;
-    const linear = toLinear(draft, metersPerPx);
+    const linear = toLinear(draft, metersPerPx, verifiedSheets.has(draft.item.sheetKey));
     if (draft.excluded) return [{ ...linear, lengthMeters: null, reasons: [...(linear.reasons ?? []), 'user_excluded' as const] }];
     return [linear];
   });
@@ -304,9 +310,12 @@ export function applyLinearEdits(items: readonly WorkerLinear[], edits: readonly
  */
 export function linearForBoq(items: readonly WorkerLinear[], edits: readonly TakeoffEdit[]): WorkerLinear[] {
   const { excluded } = foldLinearEdits(edits);
+  const originals = new Map(items.map((item) => [item.id, item]));
   const out: WorkerLinear[] = [];
   for (const item of resolveLinearRuns(items, edits)) {
     if (excluded.get(item.id) === true || item.reasons?.includes('user_excluded')) continue;
+    const original = originals.get(item.id);
+    if (original && isLegendLinearHold(original)) continue;
     if (isLegendLinearHold(item)) continue;
     if (!item.scaleVerified || item.lengthMeters == null) {
       out.push({ ...item, lengthMeters: null });
