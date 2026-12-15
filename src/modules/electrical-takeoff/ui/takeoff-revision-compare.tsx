@@ -65,8 +65,8 @@ export function TakeoffRevisionCompare({
   const [nextId, setNextId] = useState('');
   const [previous, setPrevious] = useState<AnalysisView | null>(null);
   const [next, setNext] = useState<AnalysisView | null>(null);
-  const [kind, setKind] = useState<string>('changes');
-  const [mode, setMode] = useState<'old' | 'new' | 'both' | 'changes'>('changes');
+  const [kind, setKind] = useState<string>('');
+  const [mode, setMode] = useState<'old' | 'new' | 'both' | 'changes'>('new');
   const [typeKey, setTypeKey] = useState('');
   const [focus, setFocus] = useState<string | null>(null);
   const [repeat, setRepeat] = useState('8');
@@ -102,7 +102,7 @@ export function TakeoffRevisionCompare({
 
   const result = useMemo(() => {
     if (saved) return saved;
-    if (!previous || !next || previous.summary.id === next.summary.id) return null;
+    if (!previous || !next) return null;
     const labels: Record<string, { label: string; unit: string }> = {};
     for (const type of [...previous.catalog, ...next.catalog]) labels[type.key] = { label: type.nameHe, unit: type.unit };
     const partial = previous.summary.status !== 'approved' || next.summary.status !== 'approved';
