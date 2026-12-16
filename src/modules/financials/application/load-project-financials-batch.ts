@@ -31,6 +31,8 @@ import { actualRecognitionThroughYearMonth } from '../domain/general-cost-actual
 import type { ProjectExpenseContribution } from '../domain/cost-aggregation';
 import { loadPrivateBillingNetByProject, loadPrivateWorkAgreedNetByProject } from '@/modules/private-works';
 import { composeProjectFinancials } from './compose-project-financials';
+import type { ProjectProfitabilityMode } from '@/modules/tenancy/domain/project-profitability-mode';
+import type { MoneyValue } from '@/shared/money';
 
 export interface ProjectForecastMeta {
   readonly currency: string;
@@ -61,6 +63,8 @@ export async function loadProjectFinancialsBatch(
      */
     readonly omitGeneralAllocation?: boolean;
     readonly directActualBasisOnly?: boolean;
+  readonly overrideGeneralAllocationByProject?: ReadonlyMap<string, MoneyValue>;
+  readonly projectProfitabilityDisplayMode?: ProjectProfitabilityMode;
   } = {},
 ): Promise<Map<string, ProjectFinancials>> {
   const result = new Map<string, ProjectFinancials>();
@@ -283,8 +287,10 @@ export async function loadProjectFinancialsBatch(
       monthCloseEconomic: monthCloseByProject.get(projectId),
       allocatedGeneralBusinessCost: options.omitGeneralAllocation
         ? zeroMoney(projectCurrency)
-        : (fromNumericString(generalByProject.get(projectId) ?? '0', projectCurrency) ??
+        : (options.overrideGeneralAllocationByProject?.get(projectId) ??
+          fromNumericString(generalByProject.get(projectId) ?? '0', projectCurrency) ??
           zeroMoney(projectCurrency)),
+      projectProfitabilityMode: options.projectProfitabilityDisplayMode,
       sliceAvailability: projectSliceAvailability,
       privateWorksAgreedNet: privateByProject.get(projectId) ?? null,
       privateWorksBilling: privateBillingByProject.get(projectId) ?? null,

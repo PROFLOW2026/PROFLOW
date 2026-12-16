@@ -5,7 +5,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { buildBusinessProfitabilityPrintPayload } from '@/modules/financials/application/build-financial-print-reports';
 import { getBusinessProfitability } from '@/modules/financials/application/get-business-profitability';
+import { resolveBusinessProfitabilityAllocationMode } from '@/modules/financials/application/business-profitability-allocation-mode-preference';
 import { BusinessProfitabilityView } from '@/modules/financials/ui/business-profitability-view';
+import { BusinessProfitabilityAllocationToggle } from '@/modules/financials/ui/business-profitability-allocation-toggle';
 import { withOrgContext } from '@/shared/auth/session';
 
 export async function generateMetadata({
@@ -30,14 +32,17 @@ export default async function BusinessProfitabilityPage({
   ]);
 
   const loaded = await withOrgContext(async (context) => {
-    const data = await getBusinessProfitability(context);
+    const [data, allocationMode] = await Promise.all([
+      getBusinessProfitability(context),
+      resolveBusinessProfitabilityAllocationMode(context),
+    ]);
     if (!data) return null;
     const printPayload = await buildBusinessProfitabilityPrintPayload(
       locale,
       context.organization.name,
       data,
     );
-    return { data, printPayload };
+    return { data, printPayload, allocationMode };
   });
 
   if (!loaded) {
@@ -66,8 +71,10 @@ export default async function BusinessProfitabilityPage({
         }
       />
       <MainAppSection>
+        <div className="mb-4 min-w-0">
+          <BusinessProfitabilityAllocationToggle activeMode={loaded.allocationMode} />
+        </div>
         <BusinessProfitabilityView data={loaded.data} printPayload={loaded.printPayload} />
-    
       </MainAppSection>
     </MainAppPage>
   );

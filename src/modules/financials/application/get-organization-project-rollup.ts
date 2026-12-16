@@ -31,6 +31,13 @@ import {
   type OrganizationRollupTotals,
 } from '../domain/organization-rollup-page';
 import { DEFAULT_PROJECT_PROFITABILITY_MODE } from '@/modules/tenancy/domain/project-profitability-mode';
+import type { BusinessProfitabilityAllocationMode } from '../domain/business-profitability-allocation-mode';
+import {
+  isLiveBusinessProfitabilityAllocationMode,
+  shouldIncludeGeneralAllocationInProjectDisplay,
+} from '../domain/business-profitability-allocation-mode';
+import { resolveBusinessProfitabilityAllocationMode } from './business-profitability-allocation-mode-preference';
+import { sumRecognizedBusinessProfitabilityGeneralAllocationsByProject } from './compute-business-profitability-general-allocations';
 import {
   loadProjectFinancialsBatch,
   type ProjectForecastMeta,
@@ -109,6 +116,8 @@ export interface OrganizationProjectRollupOptions {
    * When set, batch financials skip a second expense query.
    */
   readonly expenseContributions?: readonly ProjectExpenseContribution[];
+  /** Profitability display allocation mode; defaults to the viewer's saved preference. */
+  readonly businessProfitabilityAllocationMode?: BusinessProfitabilityAllocationMode;
 }
 
 export interface OrganizationProjectRollup {
@@ -176,6 +185,7 @@ function rollupMemoKey(options: OrganizationProjectRollupOptions): string | null
     limit: options.limit ?? null,
     offset: options.offset ?? null,
     workKindFilter: options.workKindFilter ?? null,
+    businessProfitabilityAllocationMode: options.businessProfitabilityAllocationMode ?? null,
   });
 }
 
@@ -196,7 +206,11 @@ export async function getOrganizationProjectRollup(
   context: OrgContext,
   options: OrganizationProjectRollupOptions = {},
 ): Promise<OrganizationProjectRollup> {
-  const memoKey = rollupMemoKey(options);
+  const allocationMode =
+    options.businessProfitabilityAllocationMode ??
+    (await resolveBusinessProfitabilityAllocationMode(context));
+  const resolvedOptions = { ...options, businessProfitabilityAllocationMode: allocationMode };
+  const memoKey = rollupMemoKey(resolvedOptions);
   if (memoKey) {
     let byKey = rollupMemoByContext.get(context);
     if (!byKey) {
@@ -205,11 +219,11 @@ export async function getOrganizationProjectRollup(
     }
     const existing = byKey.get(memoKey);
     if (existing) return existing;
-    const pending = computeOrganizationProjectRollup(context, options);
+    const pending = computeOrganizationProjectRollup(context, resolvedOptions);
     byKey.set(memoKey, pending);
     return pending;
   }
-  return computeOrganizationProjectRollup(context, options);
+  return computeOrganizationProjectRollup(context, resolvedOptions);
 }
 
 async function computeOrganizationProjectRollup(
@@ -276,11 +290,35 @@ async function computeOrganizationProjectRollup(
     });
   }
 
+  const allocationMode = options.businessProfitabilityAllocationMode ?? 'direct_only';
+  let overrideGeneralAllocationByProject:
+    | ReadonlyMap<string, import('@/shared/money').MoneyValue>
+    | undefined;
+  const omitGeneralAllocation = allocationMode === 'direct_only';
+  if (isLiveBusinessProfitabilityAllocationMode(allocationMode)) {
+    overrideGeneralAllocationByProject =
+      await sumRecognizedBusinessProfitabilityGeneralAllocationsByProject(
+        context,
+        allocationMode,
+        eligibleIds,
+      );
+  }
+  const projectProfitabilityDisplayMode = shouldIncludeGeneralAllocationInProjectDisplay(
+    allocationMode,
+  )
+    ? 'include_general'
+    : 'direct';
+
   const financialsByProject = await loadProjectFinancialsBatch(
     context,
     eligibleIds,
     forecastByProject,
-    { expenseContributions: options.expenseContributions },
+    {
+      expenseContributions: options.expenseContributions,
+      omitGeneralAllocation,
+      overrideGeneralAllocationByProject,
+      projectProfitabilityDisplayMode,
+    },
   );
 
   const builtRows: ProjectRollupRow[] = [];

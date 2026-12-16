@@ -22,6 +22,8 @@ import { DataConfidenceBadge } from './data-confidence-badge';
 import { pressableCardLinkClassName, textNavLinkClassName } from '@/components/ui/pressable';
 import { cn } from '@/shared/ui/cn';
 import { PrivateValueNote, PrivateWorksSummaryLines } from './private-value-note';
+import { BusinessProfitabilityAllocationToggle } from './business-profitability-allocation-toggle';
+import type { BusinessProfitabilityAllocationMode } from '../domain/business-profitability-allocation-mode';
 
 function natureKey(kind: ReportMetricKind | 'operational'): string {
   if (kind === 'commercial') return 'commercial';
@@ -33,9 +35,11 @@ function natureKey(kind: ReportMetricKind | 'operational'): string {
 export async function ReportsAnalyticsView({
   analytics,
   focusSection = null,
+  allocationMode = 'direct_only',
 }: {
   readonly analytics: OrganizationReportsAnalytics;
   readonly focusSection?: ReportsSection | null;
+  readonly allocationMode?: BusinessProfitabilityAllocationMode;
 }) {
   const t = await getTranslations('dashboard.reports');
   const tDashboard = await getTranslations('dashboard');
@@ -94,6 +98,9 @@ export async function ReportsAnalyticsView({
 
   return (
     <div className="flex min-w-0 w-full max-w-full flex-col gap-3 text-start">
+      {rollup.canReadProfit ? (
+        <BusinessProfitabilityAllocationToggle activeMode={allocationMode} />
+      ) : null}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <ul className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-[var(--pf-text-secondary)]">
           {analytics.disclosures.map((key) => (

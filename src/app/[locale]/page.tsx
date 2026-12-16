@@ -223,8 +223,17 @@ async function HomeDashboardSection({
   workKindFilter: string;
   selectedMonth?: string;
 }) {
-  const data = await withOrgContext((context) =>
-    getHomeDashboard(context, { workKindFilter, selectedMonth }),
+  const loaded = await withOrgContext(async (context) => {
+    const { resolveBusinessProfitabilityAllocationMode } = await import(
+      '@/modules/financials/application/business-profitability-allocation-mode-preference'
+    );
+    const [data, allocationMode] = await Promise.all([
+      getHomeDashboard(context, { workKindFilter, selectedMonth }),
+      resolveBusinessProfitabilityAllocationMode(context),
+    ]);
+    return { data, allocationMode };
+  });
+  return (
+    <HomeDashboardContent data={loaded.data} allocationMode={loaded.allocationMode} />
   );
-  return <HomeDashboardContent data={data} />;
 }

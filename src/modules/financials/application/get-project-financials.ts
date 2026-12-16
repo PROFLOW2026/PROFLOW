@@ -18,6 +18,7 @@ import {
   loadProjectFinancialsReadBundle,
   mergeBundleCommitted,
 } from './load-project-financials-read-bundle';
+import { resolveBusinessProfitabilityProjectAllocation } from './resolve-business-profitability-project-allocation';
 
 const financialsByTx = new WeakMap<object, Map<string, Promise<ProjectFinancials>>>();
 
@@ -85,6 +86,12 @@ async function getProjectFinancialsUncached(
     laborLoaded: bundle.laborInput?.hasWorkforceData === true,
   });
 
+  const allocationDisplay = await resolveBusinessProfitabilityProjectAllocation(
+    context,
+    projectId,
+    bundle.generalResolved.recognizedActual,
+  );
+
   const composed = composeProjectFinancials({
     projectId,
     currency,
@@ -107,9 +114,9 @@ async function getProjectFinancialsUncached(
     recognizedVendor: bundle.recognizedVendor,
     monthCloseEconomic: bundle.monthCloseEconomic,
     incompleteness: bundle.incompleteness,
-    allocatedGeneralBusinessCost: bundle.generalResolved.recognizedActual,
+    allocatedGeneralBusinessCost: allocationDisplay.allocatedGeneralBusinessCost,
     futureGeneralAllocatedForecast: bundle.generalResolved.futureForecast,
-    projectProfitabilityMode: bundle.projectProfitabilityMode,
+    projectProfitabilityMode: allocationDisplay.projectProfitabilityDisplayMode,
     sliceAvailability: sliceAvailabilityFinal,
     privateWorksAgreedNet,
     privateWorksBilling,

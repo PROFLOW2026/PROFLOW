@@ -15,6 +15,8 @@ import { DashboardMissingDataTrigger } from './dashboard-missing-data-trigger';
 import { mapDashboardMissingDataToView } from './map-dashboard-missing-data-view';
 import { partitionDashboardCompletenessItems } from '../domain/dashboard-missing-data';
 import { HomeDashboardOwnerView } from './home-dashboard-owner-view';
+import { BusinessProfitabilityAllocationToggle } from './business-profitability-allocation-toggle';
+import type { BusinessProfitabilityAllocationMode } from '../domain/business-profitability-allocation-mode';
 import { HomeLaborReconciliation, HomePendingTimeAlert } from './home-labor-alerts';
 import { DashboardQuickAccessSection } from './dashboard-quick-access-section';
 import { DashboardAttentionCards } from './dashboard-attention-cards';
@@ -73,13 +75,17 @@ function showDashboardUi(data: HomeDashboardData, id: ExperienceUiToggleId): boo
 
 interface HomeDashboardContentProps {
   data: HomeDashboardData;
+  readonly allocationMode?: BusinessProfitabilityAllocationMode;
 }
 
 function shouldUseOwnerDashboard(data: HomeDashboardData): boolean {
   return usesOwnerDashboardLayout(data.dashboardLayoutMode);
 }
 
-export async function HomeDashboardContent({ data }: HomeDashboardContentProps) {
+export async function HomeDashboardContent({
+  data,
+  allocationMode = 'direct_only',
+}: HomeDashboardContentProps) {
   const [t, locale] = await Promise.all([getTranslations('dashboard'), getLocale()]);
   const tFinancial = await getTranslations('financial');
   const tNav = await getTranslations('nav');
@@ -151,6 +157,7 @@ export async function HomeDashboardContent({ data }: HomeDashboardContentProps) 
       data.dashboardLayoutMode === 'all_capabilities' ? data.allCapabilitiesSupplements : [];
     return (
       <div className="flex min-w-0 flex-col gap-6">
+        <BusinessProfitabilityAllocationToggle activeMode={allocationMode} />
         <HomeDashboardOwnerView data={data} />
         {supplementCards.length > 0 ? (
           <HomeDashboardCardSupplements data={data} cards={supplementCards} />

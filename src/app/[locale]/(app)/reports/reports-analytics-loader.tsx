@@ -14,9 +14,22 @@ export async function ReportsAnalyticsLoader({
   fromDate?: string;
   toDate?: string;
 }) {
-  const analytics = await withOrgContext(async (context) =>
-    getOrganizationReportsAnalytics(context, { workKindFilter, fromDate, toDate }),
-  );
+  const loaded = await withOrgContext(async (context) => {
+    const { resolveBusinessProfitabilityAllocationMode } = await import(
+      '@/modules/financials/application/business-profitability-allocation-mode-preference'
+    );
+    const [analytics, allocationMode] = await Promise.all([
+      getOrganizationReportsAnalytics(context, { workKindFilter, fromDate, toDate }),
+      resolveBusinessProfitabilityAllocationMode(context),
+    ]);
+    return { analytics, allocationMode };
+  });
 
-  return <ReportsAnalyticsView analytics={analytics} focusSection={section} />;
+  return (
+    <ReportsAnalyticsView
+      analytics={loaded.analytics}
+      focusSection={section}
+      allocationMode={loaded.allocationMode}
+    />
+  );
 }

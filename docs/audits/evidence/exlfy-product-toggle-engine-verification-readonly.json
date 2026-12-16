@@ -1,0 +1,399 @@
+{
+  "generatedAt": "2026-12-16T05:39:06.399Z",
+  "organizationId": "8ef9e353-ca0c-4cad-b0c7-c2de612eb1ec",
+  "poolTotalsLive": {
+    "pool": 355293.07,
+    "allocated": 71827.44,
+    "unallocatable": 283465.63
+  },
+  "referenceTargets": {
+    "directFourProjects": 883801.18,
+    "generalPool": 355293.07,
+    "companyActual": 1239094.25,
+    "internalValueFour": 2671100,
+    "internalMarginFourPlusUnalloc": 1432005.75
+  },
+  "byMode": {
+    "direct_only": {
+      "projects": [
+        {
+          "projectId": "f3f79519-fed6-4307-81ac-0a7bd11df986",
+          "name": "ברנדייס 6 תל אביב",
+          "internalValue": 391100,
+          "directCost": 246828.84,
+          "generalAllocated": 0,
+          "totalCost": 246828.84,
+          "internalMargin": 144271.16,
+          "marginPercent": 36.89
+        },
+        {
+          "projectId": "13e2886d-8fe3-47fd-be89-f9c66cbd4c71",
+          "name": "ויתקין 28 תל אביב",
+          "internalValue": 820000,
+          "directCost": 43285.23,
+          "generalAllocated": 0,
+          "totalCost": 43285.23,
+          "internalMargin": 776714.77,
+          "marginPercent": 94.72
+        },
+        {
+          "projectId": "685e5343-606e-43fb-b5b2-d2b3bc2f9662",
+          "name": "חורגין 36 רמת גן",
+          "internalValue": 990000,
+          "directCost": 352759.75,
+          "generalAllocated": 0,
+          "totalCost": 352759.75,
+          "internalMargin": 637240.25,
+          "marginPercent": 64.37
+        },
+        {
+          "projectId": "ee7cb842-bbd1-4188-b95e-9f98446c92aa",
+          "name": "פינס 16 פתח תקוה",
+          "internalValue": 470000,
+          "directCost": 240927.36,
+          "generalAllocated": 0,
+          "totalCost": 240927.36,
+          "internalMargin": 229072.64,
+          "marginPercent": 48.74
+        }
+      ],
+      "totals": {
+        "internalValue": 2671100,
+        "directCost": 883801.18,
+        "generalAllocated": 0,
+        "totalCostProjects": 883801.18,
+        "internalMargin": 1787298.82,
+        "unallocatableOrg": 283465.63,
+        "companyActualCanonical": 1239094.25
+      }
+    },
+    "labor_work_cost": {
+      "projects": [
+        {
+          "projectId": "f3f79519-fed6-4307-81ac-0a7bd11df986",
+          "name": "ברנדייס 6 תל אביב",
+          "internalValue": 391100,
+          "directCost": 246828.84,
+          "generalAllocated": 108635.99,
+          "totalCost": 355464.83,
+          "internalMargin": 35635.17,
+          "marginPercent": 9.11
+        },
+        {
+          "projectId": "13e2886d-8fe3-47fd-be89-f9c66cbd4c71",
+          "name": "ויתקין 28 תל אביב",
+          "internalValue": 820000,
+          "directCost": 43285.23,
+          "generalAllocated": 6610.45,
+          "totalCost": 49895.68,
+          "internalMargin": 770104.32,
+          "marginPercent": 93.92
+        },
+        {
+          "projectId": "685e5343-606e-43fb-b5b2-d2b3bc2f9662",
+          "name": "חורגין 36 רמת גן",
+          "internalValue": 990000,
+          "directCost": 352759.75,
+          "generalAllocated": 121573.89,
+          "totalCost": 474333.64,
+          "internalMargin": 515666.36,
+          "marginPercent": 52.09
+        },
+        {
+          "projectId": "ee7cb842-bbd1-4188-b95e-9f98446c92aa",
+          "name": "פינס 16 פתח תקוה",
+          "internalValue": 470000,
+          "directCost": 240927.36,
+          "generalAllocated": 118472.74,
+          "totalCost": 359400.1,
+          "internalMargin": 110599.9,
+          "marginPercent": 23.53
+        }
+      ],
+      "totals": {
+        "internalValue": 2671100,
+        "directCost": 883801.18,
+        "generalAllocated": 355293.07,
+        "totalCostProjects": 1239094.25,
+        "internalMargin": 1432005.75,
+        "unallocatableOrg": 283465.63,
+        "companyActualCanonical": 1239094.25
+      }
+    },
+    "contract_ccv": {
+      "projects": [
+        {
+          "projectId": "f3f79519-fed6-4307-81ac-0a7bd11df986",
+          "name": "ברנדייס 6 תל אביב",
+          "internalValue": 391100,
+          "directCost": 246828.84,
+          "generalAllocated": 77419.39,
+          "totalCost": 324248.23,
+          "internalMargin": 66851.77,
+          "marginPercent": 17.09
+        },
+        {
+          "projectId": "13e2886d-8fe3-47fd-be89-f9c66cbd4c71",
+          "name": "ויתקין 28 תל אביב",
+          "internalValue": 820000,
+          "directCost": 43285.23,
+          "generalAllocated": 84732.99,
+          "totalCost": 128018.22,
+          "internalMargin": 691981.78,
+          "marginPercent": 84.39
+        },
+        {
+          "projectId": "685e5343-606e-43fb-b5b2-d2b3bc2f9662",
+          "name": "חורגין 36 רמת גן",
+          "internalValue": 990000,
+          "directCost": 352759.75,
+          "generalAllocated": 110796.72,
+          "totalCost": 463556.47,
+          "internalMargin": 526443.53,
+          "marginPercent": 53.18
+        },
+        {
+          "projectId": "ee7cb842-bbd1-4188-b95e-9f98446c92aa",
+          "name": "פינס 16 פתח תקוה",
+          "internalValue": 470000,
+          "directCost": 240927.36,
+          "generalAllocated": 82343.97,
+          "totalCost": 323271.33,
+          "internalMargin": 146728.67,
+          "marginPercent": 31.22
+        }
+      ],
+      "totals": {
+        "internalValue": 2671100,
+        "directCost": 883801.18,
+        "generalAllocated": 355293.07,
+        "totalCostProjects": 1239094.25,
+        "internalMargin": 1432005.75,
+        "unallocatableOrg": 283465.63,
+        "companyActualCanonical": 1239094.25
+      }
+    },
+    "direct_cost_weight": {
+      "projects": [
+        {
+          "projectId": "f3f79519-fed6-4307-81ac-0a7bd11df986",
+          "name": "ברנדייס 6 תל אביב",
+          "internalValue": 391100,
+          "directCost": 246828.84,
+          "generalAllocated": 111235.21,
+          "totalCost": 358064.05,
+          "internalMargin": 33035.95,
+          "marginPercent": 8.45
+        },
+        {
+          "projectId": "13e2886d-8fe3-47fd-be89-f9c66cbd4c71",
+          "name": "ויתקין 28 תל אביב",
+          "internalValue": 820000,
+          "directCost": 43285.23,
+          "generalAllocated": 5766.41,
+          "totalCost": 49051.64,
+          "internalMargin": 770948.36,
+          "marginPercent": 94.02
+        },
+        {
+          "projectId": "685e5343-606e-43fb-b5b2-d2b3bc2f9662",
+          "name": "חורגין 36 רמת גן",
+          "internalValue": 990000,
+          "directCost": 352759.75,
+          "generalAllocated": 118522.44,
+          "totalCost": 471282.19,
+          "internalMargin": 518717.81,
+          "marginPercent": 52.4
+        },
+        {
+          "projectId": "ee7cb842-bbd1-4188-b95e-9f98446c92aa",
+          "name": "פינס 16 פתח תקוה",
+          "internalValue": 470000,
+          "directCost": 240927.36,
+          "generalAllocated": 119769.01,
+          "totalCost": 360696.37,
+          "internalMargin": 109303.63,
+          "marginPercent": 23.26
+        }
+      ],
+      "totals": {
+        "internalValue": 2671100,
+        "directCost": 883801.18,
+        "generalAllocated": 355293.07,
+        "totalCostProjects": 1239094.25,
+        "internalMargin": 1432005.75,
+        "unallocatableOrg": 283465.63,
+        "companyActualCanonical": 1239094.25
+      }
+    },
+    "equal_split": {
+      "projects": [
+        {
+          "projectId": "f3f79519-fed6-4307-81ac-0a7bd11df986",
+          "name": "ברנדייס 6 תל אביב",
+          "internalValue": 391100,
+          "directCost": 246828.84,
+          "generalAllocated": 88823.2,
+          "totalCost": 335652.04,
+          "internalMargin": 55447.96,
+          "marginPercent": 14.18
+        },
+        {
+          "projectId": "13e2886d-8fe3-47fd-be89-f9c66cbd4c71",
+          "name": "ויתקין 28 תל אביב",
+          "internalValue": 820000,
+          "directCost": 43285.23,
+          "generalAllocated": 88823.29,
+          "totalCost": 132108.52,
+          "internalMargin": 687891.48,
+          "marginPercent": 83.89
+        },
+        {
+          "projectId": "685e5343-606e-43fb-b5b2-d2b3bc2f9662",
+          "name": "חורגין 36 רמת גן",
+          "internalValue": 990000,
+          "directCost": 352759.75,
+          "generalAllocated": 88823.29,
+          "totalCost": 441583.04,
+          "internalMargin": 548416.96,
+          "marginPercent": 55.4
+        },
+        {
+          "projectId": "ee7cb842-bbd1-4188-b95e-9f98446c92aa",
+          "name": "פינס 16 פתח תקוה",
+          "internalValue": 470000,
+          "directCost": 240927.36,
+          "generalAllocated": 88823.29,
+          "totalCost": 329750.65,
+          "internalMargin": 140249.35,
+          "marginPercent": 29.84
+        }
+      ],
+      "totals": {
+        "internalValue": 2671100,
+        "directCost": 883801.18,
+        "generalAllocated": 355293.07,
+        "totalCostProjects": 1239094.25,
+        "internalMargin": 1432005.75,
+        "unallocatableOrg": 283465.63,
+        "companyActualCanonical": 1239094.25
+      }
+    },
+    "gcm_existing": {
+      "projects": [
+        {
+          "projectId": "f3f79519-fed6-4307-81ac-0a7bd11df986",
+          "name": "ברנדייס 6 תל אביב",
+          "internalValue": 391100,
+          "directCost": 246828.84,
+          "generalAllocated": 19525.25,
+          "totalCost": 266354.09,
+          "internalMargin": 124745.91,
+          "marginPercent": 31.9
+        },
+        {
+          "projectId": "13e2886d-8fe3-47fd-be89-f9c66cbd4c71",
+          "name": "ויתקין 28 תל אביב",
+          "internalValue": 820000,
+          "directCost": 43285.23,
+          "generalAllocated": 2929.72,
+          "totalCost": 46214.95,
+          "internalMargin": 773785.05,
+          "marginPercent": 94.36
+        },
+        {
+          "projectId": "685e5343-606e-43fb-b5b2-d2b3bc2f9662",
+          "name": "חורגין 36 רמת גן",
+          "internalValue": 990000,
+          "directCost": 352759.75,
+          "generalAllocated": 25756.68,
+          "totalCost": 378516.43,
+          "internalMargin": 611483.57,
+          "marginPercent": 61.77
+        },
+        {
+          "projectId": "ee7cb842-bbd1-4188-b95e-9f98446c92aa",
+          "name": "פינס 16 פתח תקוה",
+          "internalValue": 470000,
+          "directCost": 240927.36,
+          "generalAllocated": 23615.79,
+          "totalCost": 264543.15,
+          "internalMargin": 205456.85,
+          "marginPercent": 43.71
+        }
+      ],
+      "totals": {
+        "internalValue": 2671100,
+        "directCost": 883801.18,
+        "generalAllocated": 71827.44,
+        "totalCostProjects": 955628.62,
+        "internalMargin": 1715471.38,
+        "unallocatableOrg": 283465.63,
+        "companyActualCanonical": 1239094.25
+      }
+    }
+  },
+  "conservation": {
+    "direct_only": {
+      "allocatedSumFour": 0,
+      "poolAllocatedStored": 71827.44,
+      "poolUnallocatable": 283465.63,
+      "directMatchesReference": true
+    },
+    "labor_work_cost": {
+      "allocatedSumFour": 355293.07,
+      "poolAllocatedStored": 71827.44,
+      "poolUnallocatable": 283465.63,
+      "directMatchesReference": true
+    },
+    "contract_ccv": {
+      "allocatedSumFour": 355293.07,
+      "poolAllocatedStored": 71827.44,
+      "poolUnallocatable": 283465.63,
+      "directMatchesReference": true
+    },
+    "direct_cost_weight": {
+      "allocatedSumFour": 355293.07,
+      "poolAllocatedStored": 71827.44,
+      "poolUnallocatable": 283465.63,
+      "directMatchesReference": true
+    },
+    "equal_split": {
+      "allocatedSumFour": 355293.07,
+      "poolAllocatedStored": 71827.44,
+      "poolUnallocatable": 283465.63,
+      "directMatchesReference": true
+    },
+    "gcm_existing": {
+      "allocatedSumFour": 71827.44,
+      "poolAllocatedStored": 71827.44,
+      "poolUnallocatable": 283465.63,
+      "directMatchesReference": true
+    }
+  },
+  "fullModeBusinessCostCheck": [
+    {
+      "mode": "labor_work_cost",
+      "fourProjectTotalPlusUnalloc": 1522559.88
+    },
+    {
+      "mode": "contract_ccv",
+      "fourProjectTotalPlusUnalloc": 1522559.88
+    },
+    {
+      "mode": "direct_cost_weight",
+      "fourProjectTotalPlusUnalloc": 1522559.88
+    },
+    {
+      "mode": "equal_split",
+      "fourProjectTotalPlusUnalloc": 1522559.88
+    },
+    {
+      "mode": "gcm_existing",
+      "fourProjectTotalPlusUnalloc": 1239094.25
+    }
+  ],
+  "duplicateGcmCheck": {
+    "laborVsGcmAllocatedGap": 283465.63
+  }
+}

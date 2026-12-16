@@ -619,7 +619,20 @@
     "noAccessTitle": "No access to business profitability",
     "noAccessBody": "Project financials, billing, or contract permission is required.",
     "disclaimer": "Contract value, billed amounts, and collected cash are separate metrics. Collected cash is not revenue. VAT is excluded from profitability.",
-    "scopeNote": "Cumulative contractual business picture — not “this month’s profit”. There is no month picker; figures use existing report engines.",
+    "scopeNote": "Cumulative contractual business picture — not “this month’s profit”. General-expense allocation mode is saved per user and syncs profitability screens.",
+    "allocationMode": {
+      "label": "Business expense allocation",
+      "loading": "Recalculating…",
+      "activeOnScreen": "Active allocation: {mode}",
+      "modes": {
+        "direct_only": "Direct costs only",
+        "labor_work_cost": "By labor & subcontractor cost",
+        "contract_ccv": "By contract value (CCV)",
+        "direct_cost_weight": "By all direct costs",
+        "equal_split": "Equal split",
+        "gcm_existing": "Existing GCM mechanism"
+      }
+    },
     "billingNote": "Billing and collections are cash-flow metrics — not revenue recognition.",
     "forecastFormula": "Forecast final cost = actual to date + open commitments + expected remaining cost (+ general allocation where applicable).",
     "unavailable": "No permission",

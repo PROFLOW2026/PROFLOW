@@ -23,6 +23,12 @@ import { ProjectVendorActualPanel } from './project-vendor-actual-panel';
 import { ProjectApPaymentStatusPanel } from './project-ap-payment-status-panel';
 import { resolveDisplayedForecastFinalCost } from './resolve-displayed-forecast-cost';
 import { ProjectFinancialsWorkspaceExtras } from '@/app/[locale]/(app)/projects/[projectId]/project-financials-workspace-extras';
+import {
+  canUseBusinessProfitabilityAllocationMode,
+  resolveBusinessProfitabilityAllocationMode,
+} from '../application/business-profitability-allocation-mode-preference';
+import { BusinessProfitabilityAllocationModeNotice } from './business-profitability-allocation-mode-notice';
+import { BusinessProfitabilityAllocationToggle } from './business-profitability-allocation-toggle';
 
 export interface ProjectFinancialsPanelProps {
   readonly projectId: string;
@@ -42,6 +48,10 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
     loadCachedProjectFinancials(projectId),
     withOrgContext(async (context) => {
       const cashFlowResult = await getProjectCashFlowOutlook(context, projectId);
+      const canAllocate = canUseBusinessProfitabilityAllocationMode(context);
+      const allocationMode = canAllocate
+        ? await resolveBusinessProfitabilityAllocationMode(context)
+        : null;
       return {
         cashFlow: cashFlowResult,
         canReadProfit: hasPermission(context, PERMISSIONS.PROJECT_PROFIT_READ),
@@ -49,11 +59,21 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
         canReadCommercial: hasPermission(context, PERMISSIONS.CONTRACTS_READ),
         canUpdateProject: hasPermission(context, PERMISSIONS.PROJECTS_UPDATE),
         canReadAp: hasPermission(context, PERMISSIONS.AP_READ),
+        canAllocate,
+        allocationMode,
       };
     }),
   ]);
-  const { cashFlow, canReadProfit, canReadBilling, canReadCommercial, canUpdateProject, canReadAp } =
-    extras;
+  const {
+    cashFlow,
+    canReadProfit,
+    canReadBilling,
+    canReadCommercial,
+    canUpdateProject,
+    canReadAp,
+    canAllocate,
+    allocationMode,
+  } = extras;
   const displayedForecastFinalCost = resolveDisplayedForecastFinalCost(
     financials.projectProfitabilityMode,
     financials.cost,
@@ -76,6 +96,12 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-4">
+      {canAllocate && allocationMode ? (
+        <div className="flex min-w-0 flex-col gap-1">
+          <BusinessProfitabilityAllocationToggle activeMode={allocationMode} />
+          <BusinessProfitabilityAllocationModeNotice mode={allocationMode} />
+        </div>
+      ) : null}
       <ProjectFinancialsWorkspaceExtras projectId={projectId} />
       <MainAppSection title={t('panelTitle')} description={t('profitVsCash')}>
         {canReadBilling ? <BillingPlanStatusStrip projectId={projectId} /> : null}
