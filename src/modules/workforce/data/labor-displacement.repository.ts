@@ -14,6 +14,63 @@ export interface MonthlyAllocatedLaborAggregate {
   readonly currency: string;
 }
 
+/** Monthly allocated labor per project for specific GCM months (weight basis). */
+export async function sumMonthlyAllocatedLaborByProjectAndYearMonth(
+  db: DbExecutor,
+  organizationId: string,
+  projectIds: readonly string[],
+  currency: string,
+  yearMonths: readonly string[],
+): Promise<Map<string, Map<string, MonthlyAllocatedLaborAggregate>>> {
+  const byMonth = new Map<string, Map<string, MonthlyAllocatedLaborAggregate>>();
+  if (projectIds.length === 0 || yearMonths.length === 0) return byMonth;
+
+  const rows = await db
+    .select({
+      yearMonth: employeeMonthCosts.yearMonth,
+      projectId: laborAllocationRunLines.projectId,
+      totalAmount: sql<string>`coalesce(sum(${laborAllocationRunLines.amount}), 0)::text`,
+    })
+    .from(laborAllocationRunLines)
+    .innerJoin(
+      laborAllocationRuns,
+      and(
+        eq(laborAllocationRunLines.laborAllocationRunId, laborAllocationRuns.id),
+        eq(laborAllocationRunLines.organizationId, laborAllocationRuns.organizationId),
+      ),
+    )
+    .innerJoin(
+      employeeMonthCosts,
+      and(
+        eq(laborAllocationRuns.employeeMonthCostId, employeeMonthCosts.id),
+        eq(laborAllocationRuns.organizationId, employeeMonthCosts.organizationId),
+      ),
+    )
+    .where(
+      and(
+        monthlyAllocatedJoinConditions(organizationId, currency),
+        inArray(laborAllocationRunLines.projectId, [...projectIds]),
+        inArray(employeeMonthCosts.yearMonth, [...yearMonths]),
+      ),
+    )
+    .groupBy(employeeMonthCosts.yearMonth, laborAllocationRunLines.projectId);
+
+  const normalized = currency.toUpperCase();
+  for (const row of rows) {
+    let byProject = byMonth.get(row.yearMonth);
+    if (!byProject) {
+      byProject = new Map();
+      byMonth.set(row.yearMonth, byProject);
+    }
+    byProject.set(row.projectId, {
+      projectId: row.projectId,
+      totalAmount: row.totalAmount,
+      currency: normalized,
+    });
+  }
+  return byMonth;
+}
+
 const appliedClosedStatuses = ['applied', 'closed'] as const;
 
 function monthlyAllocatedJoinConditions(organizationId: string, currency: string) {

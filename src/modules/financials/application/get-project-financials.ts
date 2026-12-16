@@ -18,7 +18,13 @@ import {
   loadProjectFinancialsReadBundle,
   mergeBundleCommitted,
 } from './load-project-financials-read-bundle';
+import {
+  canUseBusinessProfitabilityAllocationMode,
+  resolveBusinessProfitabilityAllocationMode,
+} from './business-profitability-allocation-mode-preference';
+import { isLiveBusinessProfitabilityAllocationMode } from '../domain/business-profitability-allocation-mode';
 import { resolveBusinessProfitabilityProjectAllocation } from './resolve-business-profitability-project-allocation';
+import { zeroMoney } from '@/shared/money';
 
 const financialsByTx = new WeakMap<object, Map<string, Promise<ProjectFinancials>>>();
 
@@ -34,8 +40,8 @@ export async function getProjectFinancials(
     byProject = new Map();
     financialsByTx.set(txKey, byProject);
   }
-  const hit = byProject.get(projectId);
-  if (hit) return hit;
+  const existing = byProject.get(projectId);
+  if (existing) return existing;
   const pending = getProjectFinancialsUncached(context, projectId);
   byProject.set(projectId, pending);
   return pending;
@@ -46,6 +52,19 @@ async function getProjectFinancialsUncached(
   projectId: string,
 ): Promise<ProjectFinancials> {
   const t0 = performance.now();
+  const canUseAllocationMode = canUseBusinessProfitabilityAllocationMode(context);
+  const preferredMode = canUseAllocationMode
+    ? await resolveBusinessProfitabilityAllocationMode(context)
+    : null;
+  const liveAllocationPromise =
+    preferredMode && isLiveBusinessProfitabilityAllocationMode(preferredMode)
+      ? resolveBusinessProfitabilityProjectAllocation(
+          context,
+          projectId,
+          zeroMoney(context.organization.baseCurrency),
+        )
+      : null;
+
   const bundle = await loadProjectFinancialsReadBundle(context, projectId);
   if (process.env.PF_TAB_PROFILE === '1') {
     console.error(`[getProjectFinancials] bundleMs=${Math.round(performance.now() - t0)}`);
@@ -86,11 +105,13 @@ async function getProjectFinancialsUncached(
     laborLoaded: bundle.laborInput?.hasWorkforceData === true,
   });
 
-  const allocationDisplay = await resolveBusinessProfitabilityProjectAllocation(
-    context,
-    projectId,
-    bundle.generalResolved.recognizedActual,
-  );
+  const allocationDisplay = liveAllocationPromise
+    ? await liveAllocationPromise
+    : await resolveBusinessProfitabilityProjectAllocation(
+        context,
+        projectId,
+        bundle.generalResolved.recognizedActual,
+      );
 
   const composed = composeProjectFinancials({
     projectId,

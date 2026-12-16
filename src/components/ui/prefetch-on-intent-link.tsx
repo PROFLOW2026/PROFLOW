@@ -35,7 +35,11 @@ export function PrefetchOnIntentLink({
         onMouseEnter?.(event);
       }}
       onPointerDown={(event) => {
-        maybePrefetch();
+        // Mobile fires pointerDown right before navigation; prefetch here doubles the
+        // server flight (project layouts are heavy after profitability allocation work).
+        if (event.pointerType === 'mouse') {
+          maybePrefetch();
+        }
         onPointerDown?.(event);
       }}
       {...rest}

@@ -37,18 +37,21 @@ import {
   gatherGeneralCostSourcesByMonths,
   loadDirectActualAllocationBases,
 } from './preview-general-cost-month';
-import { loadExpenseContributionsForProjectsInMonth } from '../data/expenses.repository';
+import {
+  loadExpenseContributionsForProjectsInMonth,
+  loadExpenseContributionsForProjectsInYearMonths,
+} from '../data/expenses.repository';
 import { loadRecognizedVendorBillsForProjects } from '../data/committed-costs.repository';
 import {
   hasWorkforceLaborData,
   mergeResidualTimeAndMonthlyAllocatedLabor,
-  sumMonthlyAllocatedLaborByProject,
+  sumMonthlyAllocatedLaborByProjectAndYearMonth,
 } from '@/modules/workforce';
 import { yearMonthBounds } from '@/modules/month-close/domain/year-month';
 
 const allocationMemoByContext = new WeakMap<
   object,
-  Map<string, ReadonlyMap<string, MoneyValue>>
+  Map<string, Promise<ReadonlyMap<string, MoneyValue>>>
 >();
 
 export async function sumRecognizedBusinessProfitabilityGeneralAllocationsByProject(
@@ -70,9 +73,184 @@ export async function sumRecognizedBusinessProfitabilityGeneralAllocationsByProj
   const hit = byKey.get(cacheKey);
   if (hit) return hit;
 
-  const result = await computeRecognizedAllocations(context, mode, projectIds, currency);
-  byKey.set(cacheKey, result);
-  return result;
+  const pending = computeRecognizedAllocations(context, mode, projectIds, currency);
+  byKey.set(cacheKey, pending);
+  return pending;
+}
+
+type LaborWorkCostWeightPreload = {
+  readonly timeByMonthProject: ReadonlyMap<
+    string,
+    ReadonlyMap<string, { readonly totalAmount: string; readonly entryCount: number }>
+  >;
+  readonly monthlyLaborByMonthProject: ReadonlyMap<
+    string,
+    ReadonlyMap<string, { readonly totalAmount: string }>
+  >;
+  readonly subcontractorByMonthProject: ReadonlyMap<string, ReadonlyMap<string, MoneyValue>>;
+};
+
+const laborPreloadByContext = new WeakMap<
+  object,
+  Map<string, Promise<LaborWorkCostWeightPreload>>
+>();
+
+async function preloadLaborWorkCostWeights(
+  context: OrgContext,
+  yearMonths: readonly string[],
+  projectIds: readonly string[],
+  currency: string,
+): Promise<LaborWorkCostWeightPreload> {
+  const txKey = context.db as object;
+  const cacheKey = `${currency}:${[...projectIds].sort().join(',')}:${yearMonths.join(',')}`;
+  let byKey = laborPreloadByContext.get(txKey);
+  if (!byKey) {
+    byKey = new Map();
+    laborPreloadByContext.set(txKey, byKey);
+  }
+  const hit = byKey.get(cacheKey);
+  if (hit) return hit;
+
+  const pending = buildLaborWorkCostWeightPreload(context, yearMonths, projectIds, currency);
+  byKey.set(cacheKey, pending);
+  return pending;
+}
+
+async function buildLaborWorkCostWeightPreload(
+  context: OrgContext,
+  yearMonths: readonly string[],
+  projectIds: readonly string[],
+  currency: string,
+): Promise<LaborWorkCostWeightPreload> {
+  const boundsList = yearMonths.map((ym) => yearMonthBounds(ym));
+  const startDate = boundsList.reduce(
+    (min, bounds) => (bounds.startDate < min ? bounds.startDate : min),
+    boundsList[0]?.startDate ?? '1970-01-01',
+  );
+  const endDate = boundsList.reduce(
+    (max, bounds) => (bounds.endDate > max ? bounds.endDate : max),
+    boundsList[0]?.endDate ?? '1970-01-01',
+  );
+  const yearMonthExpr = sql<string>`to_char(${timeEntries.workDate}, 'YYYY-MM')`;
+  const yearMonthSet = new Set(yearMonths);
+
+  const [timeRows, monthlyLaborByMonth, expenseContributionsByMonth] = await Promise.all([
+    context.db
+      .select({
+        yearMonth: yearMonthExpr,
+        projectId: timeEntries.projectId,
+        totalAmount: sql<string>`coalesce(sum(${timeEntries.costAmount}), 0)::text`,
+        entryCount: sql<number>`count(*)::int`,
+      })
+      .from(timeEntries)
+      .innerJoin(employees, eq(timeEntries.employeeId, employees.id))
+      .where(
+        and(
+          eq(timeEntries.organizationId, context.organizationId),
+          inArray(timeEntries.projectId, [...projectIds]),
+          eq(timeEntries.kind, 'project'),
+          eq(timeEntries.status, 'recorded'),
+          eq(timeEntries.approvalStatus, 'approved'),
+          isNull(timeEntries.archivedAt),
+          gte(timeEntries.workDate, startDate),
+          lte(timeEntries.workDate, endDate),
+          ne(employees.compensationClass, 'owner_manager'),
+        ),
+      )
+      .groupBy(yearMonthExpr, timeEntries.projectId),
+    sumMonthlyAllocatedLaborByProjectAndYearMonth(
+      context.db,
+      context.organizationId,
+      projectIds,
+      currency,
+      yearMonths,
+    ),
+    loadExpenseContributionsForProjectsInYearMonths(
+      context.db,
+      context.organizationId,
+      projectIds,
+      yearMonths,
+    ),
+  ]);
+
+  const subcontractorByMonth = await mapWithConcurrency(yearMonths, 6, async (yearMonth) => {
+    const fromExpenses = subcontractorLaborFromExpenseLines(
+      expenseContributionsByMonth.get(yearMonth) ?? [],
+      currency,
+      projectIds,
+    );
+    const fromAp = await loadRecognizedVendorBillsForProjects(
+      context.db,
+      context.organizationId,
+      projectIds,
+      currency,
+      { yearMonth },
+    );
+    const merged = new Map(projectIds.map((id) => [id, zeroMoney(currency)]));
+    for (const projectId of projectIds) {
+      merged.set(
+        projectId,
+        roundMoney(
+          addMoney(
+            fromExpenses.get(projectId) ?? zeroMoney(currency),
+            fromAp.get(projectId)?.total ?? zeroMoney(currency),
+          ),
+        ),
+      );
+    }
+    return [yearMonth, merged] as const;
+  });
+
+  const timeByMonthProject = new Map<
+    string,
+    Map<string, { totalAmount: string; entryCount: number }>
+  >();
+  for (const row of timeRows) {
+    if (!row.projectId || !yearMonthSet.has(row.yearMonth)) continue;
+    let byProject = timeByMonthProject.get(row.yearMonth);
+    if (!byProject) {
+      byProject = new Map();
+      timeByMonthProject.set(row.yearMonth, byProject);
+    }
+    byProject.set(row.projectId, {
+      totalAmount: row.totalAmount,
+      entryCount: row.entryCount,
+    });
+  }
+
+  const monthlyLaborByMonthProject = new Map<string, Map<string, { totalAmount: string }>>();
+  for (const [yearMonth, byProject] of monthlyLaborByMonth) {
+    const mapped = new Map<string, { totalAmount: string }>();
+    for (const [projectId, agg] of byProject) {
+      mapped.set(projectId, { totalAmount: agg.totalAmount });
+    }
+    monthlyLaborByMonthProject.set(yearMonth, mapped);
+  }
+
+  const subcontractorByMonthProject = new Map(subcontractorByMonth);
+
+  return { timeByMonthProject, monthlyLaborByMonthProject, subcontractorByMonthProject };
+}
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results: R[] = new Array(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      const item = items[index];
+      if (item === undefined) return;
+      results[index] = await fn(item);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
 async function computeRecognizedAllocations(
@@ -112,6 +290,10 @@ async function computeRecognizedAllocations(
 
   const sourcesByMonth = await gatherGeneralCostSourcesByMonths(context, yearMonths);
   const contractEvents = await loadContractValueEvents(context, projectIds);
+  const laborPreload =
+    mode === 'labor_work_cost'
+      ? await preloadLaborWorkCostWeights(context, yearMonths, projectIds, currency)
+      : null;
   const totals = new Map(projectIds.map((id) => [id, zeroMoney(currency)]));
   const unitWeight = money('1', currency);
 
@@ -133,6 +315,7 @@ async function computeRecognizedAllocations(
       projectIds,
       eligibleIds,
       contractEvents,
+      laborPreload,
     });
 
     const monthResult = allocateBusinessGeneralPoolForMonth({
@@ -161,9 +344,11 @@ async function loadWeightsForMode(
     readonly projectIds: readonly string[];
     readonly eligibleIds: readonly string[];
     readonly contractEvents: readonly ContractEventRow[];
+    readonly laborPreload: LaborWorkCostWeightPreload | null;
   },
 ): Promise<Map<string, MoneyValue>> {
-  const { mode, yearMonth, currency, projectIds, eligibleIds, contractEvents } = input;
+  const { mode, yearMonth, currency, projectIds, eligibleIds, contractEvents, laborPreload } =
+    input;
   const weights = new Map<string, MoneyValue>();
   for (const projectId of projectIds) {
     weights.set(projectId, zeroMoney(currency));
@@ -196,13 +381,13 @@ async function loadWeightsForMode(
   }
 
   if (mode === 'labor_work_cost') {
-    const laborWeights = await laborWorkCostWeights(
-      context,
+    const laborWeights = laborWorkCostWeights({
       yearMonth,
       currency,
       projectIds,
       eligibleIds,
-    );
+      laborPreload,
+    });
     for (const [projectId, amount] of laborWeights) {
       weights.set(projectId, amount);
     }
@@ -281,59 +466,32 @@ function ccvAtMonthEnd(
   }
 }
 
-async function laborWorkCostWeights(
-  context: OrgContext,
-  yearMonth: string,
-  currency: string,
-  projectIds: readonly string[],
-  eligibleIds: readonly string[],
-): Promise<Map<string, MoneyValue>> {
+function laborWorkCostWeights(input: {
+  readonly yearMonth: string;
+  readonly currency: string;
+  readonly projectIds: readonly string[];
+  readonly eligibleIds: readonly string[];
+  readonly laborPreload: LaborWorkCostWeightPreload | null;
+}): Map<string, MoneyValue> {
+  const { yearMonth, currency, projectIds, eligibleIds, laborPreload } = input;
   const out = new Map<string, MoneyValue>();
   const eligibleSet = new Set(eligibleIds);
-  const bounds = yearMonthBounds(yearMonth);
-
-  const timeRows = await context.db
-    .select({
-      projectId: timeEntries.projectId,
-      totalAmount: sql<string>`coalesce(sum(${timeEntries.costAmount}), 0)::text`,
-      entryCount: sql<number>`count(*)::int`,
-    })
-    .from(timeEntries)
-    .innerJoin(employees, eq(timeEntries.employeeId, employees.id))
-    .where(
-      and(
-        eq(timeEntries.organizationId, context.organizationId),
-        inArray(timeEntries.projectId, [...projectIds]),
-        eq(timeEntries.kind, 'project'),
-        eq(timeEntries.status, 'recorded'),
-        eq(timeEntries.approvalStatus, 'approved'),
-        isNull(timeEntries.archivedAt),
-        gte(timeEntries.workDate, bounds.startDate),
-        lte(timeEntries.workDate, bounds.endDate),
-        ne(employees.compensationClass, 'owner_manager'),
-      ),
-    )
-    .groupBy(timeEntries.projectId);
-
-  const monthlyLaborByProject = await sumMonthlyAllocatedLaborByProject(
-    context.db,
-    context.organizationId,
-    [...projectIds],
-    currency,
-    { onlyYearMonths: [yearMonth] },
-  );
 
   for (const projectId of projectIds) {
     if (!eligibleSet.has(projectId)) {
       out.set(projectId, zeroMoney(currency));
       continue;
     }
-    const timeRow = timeRows.find((row) => row.projectId === projectId);
+
+    const timeRow = laborPreload?.timeByMonthProject.get(yearMonth)?.get(projectId);
     const residual =
       fromNumericString(timeRow?.totalAmount ?? '0', currency) ?? zeroMoney(currency);
     const monthly =
-      fromNumericString(monthlyLaborByProject.get(projectId)?.totalAmount ?? '0', currency) ??
-      zeroMoney(currency);
+      fromNumericString(
+        laborPreload?.monthlyLaborByMonthProject.get(yearMonth)?.get(projectId)?.totalAmount ??
+          '0',
+        currency,
+      ) ?? zeroMoney(currency);
     const hasLabor = hasWorkforceLaborData({
       residualEntryCount: timeRow?.entryCount ?? 0,
       monthlyAllocatedLabor: monthly,
@@ -347,14 +505,33 @@ async function laborWorkCostWeights(
         )
       : zeroMoney(currency);
 
-    const sub = await subcontractorLaborFromExpensesAndAp(
-      context,
-      yearMonth,
-      currency,
-      [projectId],
-    );
-    labor = roundMoney(addMoney(labor, sub.get(projectId) ?? zeroMoney(currency)));
+    const subcontractor = laborPreload?.subcontractorByMonthProject.get(yearMonth);
+    labor = roundMoney(addMoney(labor, subcontractor?.get(projectId) ?? zeroMoney(currency)));
     out.set(projectId, labor);
+  }
+  return out;
+}
+
+function subcontractorLaborFromExpenseLines(
+  expenses: readonly {
+    readonly projectId?: string | null;
+    readonly amount: string;
+    readonly categoryKey?: string | null;
+    readonly costCategoryKey?: string | null;
+    readonly isSubcontractor?: boolean;
+  }[],
+  currency: string,
+  projectIds: readonly string[],
+): Map<string, MoneyValue> {
+  const out = new Map(projectIds.map((id) => [id, zeroMoney(currency)]));
+  for (const line of expenses) {
+    if (!line.projectId) continue;
+    const cls = classifyExpenseLine(line);
+    const amt = fromNumericString(line.amount, currency) ?? zeroMoney(currency);
+    if (cls === 'subcontractor' || cls === 'external') {
+      const prior = out.get(line.projectId) ?? zeroMoney(currency);
+      out.set(line.projectId, roundMoney(addMoney(prior, amt)));
+    }
   }
   return out;
 }
@@ -365,22 +542,16 @@ async function subcontractorLaborFromExpensesAndAp(
   currency: string,
   projectIds: readonly string[],
 ): Promise<Map<string, MoneyValue>> {
-  const out = new Map(projectIds.map((id) => [id, zeroMoney(currency)]));
-  const expenses = await loadExpenseContributionsForProjectsInMonth(
-    context.db,
-    context.organizationId,
+  const out = subcontractorLaborFromExpenseLines(
+    await loadExpenseContributionsForProjectsInMonth(
+      context.db,
+      context.organizationId,
+      projectIds,
+      yearMonth,
+    ),
+    currency,
     projectIds,
-    yearMonth,
   );
-  for (const line of expenses) {
-    if (!line.projectId) continue;
-    const cls = classifyExpenseLine(line);
-    const amt = fromNumericString(line.amount, currency) ?? zeroMoney(currency);
-    if (cls === 'subcontractor' || cls === 'external') {
-      const prior = out.get(line.projectId) ?? zeroMoney(currency);
-      out.set(line.projectId, roundMoney(addMoney(prior, amt)));
-    }
-  }
 
   const rollupMap = await loadRecognizedVendorBillsForProjects(
     context.db,

@@ -107,6 +107,44 @@ export async function loadExpenseContributionsForProjectsInMonth(
 }
 
 /**
+ * Same month semantics as {@link loadExpenseContributionsForProjectsInMonth}, but
+ * one round-trip for expense rows + payment fields, then in-memory per month.
+ */
+export async function loadExpenseContributionsForProjectsInYearMonths(
+  db: DbExecutor,
+  organizationId: string,
+  projectIds: readonly string[],
+  yearMonths: readonly string[],
+): Promise<Map<string, ProjectExpenseContribution[]>> {
+  const out = new Map<string, ProjectExpenseContribution[]>();
+  if (projectIds.length === 0 || yearMonths.length === 0) return out;
+
+  const rows = await fetchExpenseContributionProjectRows(db, organizationId, projectIds);
+  const allExpenseIds = [
+    ...new Set([...rows.directRows, ...rows.allocationRows].map((row) => row.expenseId)),
+  ];
+  const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(
+    db,
+    organizationId,
+    allExpenseIds,
+  );
+
+  for (const yearMonth of yearMonths) {
+    const monthInstallmentByExpense = new Map<string, MonthInstallmentSlice>();
+    for (const [expenseId, fields] of fieldsById) {
+      const slice = recognizedExpenseNetInYearMonth(fields, yearMonth);
+      if (!slice || isZeroMoney(slice)) continue;
+      monthInstallmentByExpense.set(expenseId, { hasActiveLines: true, lineAmount: slice.amount });
+    }
+    out.set(
+      yearMonth,
+      buildProjectExpenseContributionsForMonth(rows, yearMonth, monthInstallmentByExpense),
+    );
+  }
+  return out;
+}
+
+/**
  * Project Actual expense contributions.
  *
  * Installment expenses (`installment_count` > 1): NET recognized from payments made
@@ -116,6 +154,186 @@ export async function loadExpenseContributionsForProjectsInMonth(
  * Excludes `inventory_stock_purchase` — those book to inventory cost layers (stock
  * state), not operating Actual. Project material Actual comes from consumptions.
  */
+type ExpenseContributionProjectRowSet = Awaited<
+  ReturnType<typeof fetchExpenseContributionProjectRows>
+>;
+
+async function fetchExpenseContributionProjectRows(
+  db: DbExecutor,
+  organizationId: string,
+  projectIds: readonly string[],
+) {
+  const directFilters = [
+    eq(expenses.organizationId, organizationId),
+    eq(expenses.status, 'finalized'),
+    isNull(expenses.archivedAt),
+    eq(expenses.inventoryStockPurchase, false),
+    inArray(expenses.projectId, [...projectIds]),
+  ];
+
+  const directRows = await db
+    .select({
+      expenseId: expenses.id,
+      netAmount: expenses.netAmount,
+      currency: expenses.currency,
+      costFamily: expenses.costFamily,
+      vendorId: expenses.vendorId,
+      vendorName: vendors.name,
+      vendorType: vendors.type,
+      projectId: expenses.projectId,
+      categoryKey: costCategories.key,
+      classificationStatus: expenses.classificationStatus,
+      workPackageId: expenses.workPackageId,
+      installmentCount: expenses.installmentCount,
+      expenseDate: expenses.expenseDate,
+      costCodeId: expenses.costCodeId,
+      ilsEquivalentNetAmount: expenses.ilsEquivalentNetAmount,
+    })
+    .from(expenses)
+    .leftJoin(vendors, eq(vendors.id, expenses.vendorId))
+    .leftJoin(costCategories, eq(costCategories.id, expenses.costCategoryId))
+    .where(and(...directFilters));
+
+  const allocationFilters = [
+    eq(expenseAllocations.organizationId, organizationId),
+    eq(expenses.status, 'finalized'),
+    isNull(expenses.archivedAt),
+    eq(expenses.inventoryStockPurchase, false),
+    inArray(expenseAllocations.projectId, [...projectIds]),
+  ];
+
+  const lineCategories = alias(costCategories, 'expense_alloc_line_cat');
+
+  const allocationRows = await db
+    .select({
+      expenseId: expenses.id,
+      amount: expenseAllocations.amount,
+      currency: expenseAllocations.currency,
+      amountBasis: expenseAllocations.amountBasis,
+      costFamily: expenses.costFamily,
+      vendorId: expenses.vendorId,
+      vendorName: vendors.name,
+      vendorType: vendors.type,
+      parentNetAmount: expenses.netAmount,
+      parentGrossAmount: expenses.grossAmount,
+      installmentCount: expenses.installmentCount,
+      projectId: expenseAllocations.projectId,
+      parentCategoryKey: costCategories.key,
+      lineCategoryKey: lineCategories.key,
+      classificationStatus: expenses.classificationStatus,
+      workPackageId: expenseAllocations.workPackageId,
+      allocationLineCostCodeId: expenseAllocations.costCodeId,
+      parentCostCodeId: expenses.costCodeId,
+      parentExpenseDate: expenses.expenseDate,
+    })
+    .from(expenseAllocations)
+    .innerJoin(expenses, eq(expenses.id, expenseAllocations.expenseId))
+    .leftJoin(vendors, eq(vendors.id, expenses.vendorId))
+    .leftJoin(costCategories, eq(costCategories.id, expenses.costCategoryId))
+    .leftJoin(lineCategories, eq(lineCategories.id, expenseAllocations.costCategoryId))
+    .where(and(...allocationFilters));
+
+  return { directRows, allocationRows };
+}
+
+function buildProjectExpenseContributionsForMonth(
+  rows: ExpenseContributionProjectRowSet,
+  yearMonth: string,
+  monthInstallmentByExpense: ReadonlyMap<string, MonthInstallmentSlice>,
+): ProjectExpenseContribution[] {
+  const { directRows, allocationRows } = rows;
+  const contributions: ProjectExpenseContribution[] = [];
+  const expenseIdsWithProjectAllocation = new Set(
+    allocationRows
+      .filter((row) => row.projectId)
+      .map((row) => `${row.expenseId}:${row.projectId}`),
+  );
+
+  for (const row of directRows) {
+    if (
+      row.projectId &&
+      expenseIdsWithProjectAllocation.has(`${row.expenseId}:${row.projectId}`)
+    ) {
+      continue;
+    }
+    const amount = resolveExpenseContributionAmountForMonth({
+      fullAmount: row.netAmount,
+      currency: row.currency,
+      installmentCount: row.installmentCount,
+      parentNet: row.netAmount,
+      expenseDate: row.expenseDate,
+      yearMonth,
+      monthInstallment: monthInstallmentByExpense.get(row.expenseId),
+    });
+    if (amount == null) continue;
+    contributions.push({
+      amount,
+      currency: row.currency,
+      costFamily: row.costFamily as DbCostFamily,
+      isDirectOnProject: true,
+      isAllocated: false,
+      isSubcontractor: isSubcontractorVendor(row.vendorType),
+      projectId: row.projectId,
+      isLaborCategory: isInternalEmployeePayrollCategoryKey(row.categoryKey),
+      expenseId: row.expenseId,
+      categoryKey: row.categoryKey,
+      classificationStatus: row.classificationStatus,
+      workPackageId: row.workPackageId,
+      vendorId: row.vendorId,
+      vendorName: row.vendorName,
+      vendorType: row.vendorType,
+      costCodeId: row.costCodeId ?? null,
+      ilsEquivalentNetAmount: row.ilsEquivalentNetAmount ?? null,
+    });
+  }
+
+  for (const row of allocationRows) {
+    const amountBasis = row.amountBasis === 'net' ? 'net' : 'gross';
+    const allocatedNet =
+      amountBasis === 'net'
+        ? row.amount
+        : netShareOfAllocationLine(
+            row.amount,
+            row.parentNetAmount,
+            row.parentGrossAmount,
+            row.currency,
+          );
+    const amount = resolveExpenseContributionAmountForMonth({
+      fullAmount: allocatedNet,
+      currency: row.currency,
+      installmentCount: row.installmentCount,
+      parentNet: row.parentNetAmount,
+      expenseDate: row.parentExpenseDate,
+      yearMonth,
+      monthInstallment: monthInstallmentByExpense.get(row.expenseId),
+    });
+    if (amount == null) continue;
+    contributions.push({
+      amount,
+      currency: row.currency,
+      costFamily: row.costFamily as DbCostFamily,
+      isDirectOnProject: false,
+      isAllocated: true,
+      isSubcontractor: isSubcontractorVendor(row.vendorType),
+      projectId: row.projectId,
+      isLaborCategory: isInternalEmployeePayrollCategoryKey(
+        row.lineCategoryKey ?? row.parentCategoryKey,
+      ),
+      expenseId: row.expenseId,
+      categoryKey: row.lineCategoryKey ?? row.parentCategoryKey,
+      classificationStatus: row.classificationStatus,
+      workPackageId: row.workPackageId,
+      vendorId: row.vendorId,
+      vendorName: row.vendorName,
+      vendorType: row.vendorType,
+      costCodeId: row.allocationLineCostCodeId ?? row.parentCostCodeId ?? null,
+      ilsEquivalentNetAmount: null,
+    });
+  }
+
+  return contributions;
+}
+
 async function loadExpenseContributions(
   db: DbExecutor,
   organizationId: string,
@@ -127,6 +345,27 @@ async function loadExpenseContributions(
   },
 ): Promise<ProjectExpenseContribution[]> {
   const { yearMonth } = scope;
+  const scopedProjectIds =
+    scope.projectId != null
+      ? [scope.projectId]
+      : scope.projectIds && scope.projectIds.length > 0
+        ? [...scope.projectIds]
+        : null;
+
+  if (scopedProjectIds && yearMonth) {
+    const rows = await fetchExpenseContributionProjectRows(db, organizationId, scopedProjectIds);
+    const allExpenseIds = [
+      ...new Set([...rows.directRows, ...rows.allocationRows].map((row) => row.expenseId)),
+    ];
+    const monthInstallmentByExpense = await loadInstallmentAmountByExpenseForMonth(
+      db,
+      organizationId,
+      allExpenseIds,
+      yearMonth,
+    );
+    return buildProjectExpenseContributionsForMonth(rows, yearMonth, monthInstallmentByExpense);
+  }
+
   const directFilters = [
     eq(expenses.organizationId, organizationId),
     eq(expenses.status, 'finalized'),
@@ -268,8 +507,6 @@ async function loadExpenseContributions(
         );
     if (yearMonth && amount == null) continue;
     contributions.push({
-      // Profitability uses NET - VAT must not inflate Actual Cost / margin.
-      // Multi-month managerial schedules contribute recognized-to-date, not future lines.
       amount: amount ?? row.netAmount,
       currency: row.currency,
       costFamily: row.costFamily as DbCostFamily,
@@ -277,7 +514,6 @@ async function loadExpenseContributions(
       isAllocated: false,
       isSubcontractor: isSubcontractorVendor(row.vendorType),
       projectId: row.projectId,
-      // Exclusion flag: internal employee payroll only (generic `labor` stays in Actual).
       isLaborCategory: isInternalEmployeePayrollCategoryKey(row.categoryKey),
       expenseId: row.expenseId,
       categoryKey: row.categoryKey,
@@ -286,7 +522,6 @@ async function loadExpenseContributions(
       vendorId: row.vendorId,
       vendorName: row.vendorName,
       vendorType: row.vendorType,
-      // FX + cost-code (0141)
       costCodeId: row.costCodeId ?? null,
       ilsEquivalentNetAmount: row.ilsEquivalentNetAmount ?? null,
     });
@@ -329,7 +564,6 @@ async function loadExpenseContributions(
       isAllocated: true,
       isSubcontractor: isSubcontractorVendor(row.vendorType),
       projectId: row.projectId,
-      // Line category overrides parent when set; exclusion is internal payroll only.
       isLaborCategory: isInternalEmployeePayrollCategoryKey(
         row.lineCategoryKey ?? row.parentCategoryKey,
       ),
@@ -340,8 +574,6 @@ async function loadExpenseContributions(
       vendorId: row.vendorId,
       vendorName: row.vendorName,
       vendorType: row.vendorType,
-      // Line-level cost code overrides header; FX equivalent is not propagated to
-      // allocation slices (no reliable proportional ILS split without rate per slice).
       costCodeId: row.allocationLineCostCodeId ?? row.parentCostCodeId ?? null,
       ilsEquivalentNetAmount: null,
     });

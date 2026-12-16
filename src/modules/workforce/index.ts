@@ -395,6 +395,7 @@ export type {
 export {
   listDisplacedEmployeeMonthKeys,
   sumMonthlyAllocatedLaborByProject,
+  sumMonthlyAllocatedLaborByProjectAndYearMonth,
   sumMonthlyAllocatedLaborForProject,
   sumOrganizationMonthlyLaborCompanyOnly,
   sumOrganizationMonthlyLaborUnallocated,
