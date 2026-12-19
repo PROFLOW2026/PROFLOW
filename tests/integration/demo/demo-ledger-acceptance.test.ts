@@ -146,9 +146,11 @@ describe('demo ledger acceptance A1–A15', () => {
       const months = engine.dashboard.monthlyLedger?.months ?? [];
       expect(months.length).toBeGreaterThanOrEqual(6);
 
-      // A1 / A12
+      // A1 / A12 — fixture activity ends at ANCHOR; later calendar months stay on the live ledger.
+      const fixtureEndYm = fixture.anchorDay.slice(0, 7);
       for (const month of months) {
         if (quiet.has(month.yearMonth)) continue;
+        if (month.yearMonth > fixtureEndYm) continue;
         const collected = Number(month.collected?.gross?.amount ?? 0);
         const expensesPaid = Number(month.expensesPaid?.gross?.amount ?? 0);
         const payrollPaid = Number(month.payrollPaid?.gross?.amount ?? 0);

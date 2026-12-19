@@ -1,6 +1,6 @@
 /**
  * Recompute general business cost pool and auto project allocations for one month.
- * Canonical inputs refresh frozen months in place (status stays frozen; children replaced).
+ * Frozen months stay immutable (Model A / DB trigger); preview already skips them.
  */
 
 import { and, eq, isNull } from 'drizzle-orm';
@@ -72,7 +72,7 @@ function observeGeneralCostRecomputeFailure(
 export interface RecomputeGeneralCostMonthResult {
   readonly yearMonth: string;
   readonly skipped: boolean;
-  readonly reason: null | 'month_closed_without_row' | 'future_economic_period';
+  readonly reason: null | 'month_closed_without_row' | 'future_economic_period' | 'frozen';
   readonly poolAmount: string;
   readonly allocatedAmount: string;
   readonly unallocatableAmount: string;
@@ -118,6 +118,18 @@ export async function recomputeGeneralCostMonth(
       poolAmount: '0',
       allocatedAmount: '0',
       unallocatableAmount: '0',
+      projectCount: 0,
+    };
+  }
+  if (existing?.status === 'frozen') {
+    // Month-close freezes GCM; rewriting it raises general_cost_month_frozen_immutable.
+    return {
+      yearMonth,
+      skipped: true,
+      reason: 'frozen',
+      poolAmount: existing.poolAmount,
+      allocatedAmount: existing.allocatedAmount,
+      unallocatableAmount: existing.unallocatableAmount,
       projectCount: 0,
     };
   }
@@ -288,7 +300,7 @@ export async function recomputeGeneralCostMonth(
     allocatedAmount: toNumericString(allocation.allocated),
     unallocatableAmount: toNumericString(unallocatableWithCompanyOnly),
     basisMode: allocation.basisMode,
-    allowFrozenReplace: true,
+    allowFrozenReplace: false,
     allocations: allocation.lines.map((line) => ({
       projectId: line.projectId,
       directActualBasis: toNumericString(line.directActualBasis),

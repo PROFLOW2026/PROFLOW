@@ -81,7 +81,7 @@ describe('GCM monthly Direct Actual weight basis', () => {
     expect(allocated).toBeCloseTo(Number(pool.amount), 2);
   });
 
-  it('recomputes frozen months with allowFrozenReplace', async () => {
+  it('skips frozen months instead of rewriting immutable GCM rows', async () => {
     vi.spyOn(monthClose, 'isMonthClosed').mockResolvedValue(true);
     vi.spyOn(generalCostMonthsRepo, 'findGeneralCostMonth').mockResolvedValue({
       id: 'gcm-1',
@@ -146,11 +146,10 @@ describe('GCM monthly Direct Actual weight basis', () => {
     });
 
     const result = await recomputeGeneralCostMonth(context, '2026-01');
-    expect(result.skipped).toBe(false);
-    expect(persistSpy).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ allowFrozenReplace: true, yearMonth: '2026-01' }),
-    );
+    expect(result.skipped).toBe(true);
+    expect(result.reason).toBe('frozen');
+    expect(result.poolAmount).toBe('100');
+    expect(persistSpy).not.toHaveBeenCalled();
 
     vi.restoreAllMocks();
   });

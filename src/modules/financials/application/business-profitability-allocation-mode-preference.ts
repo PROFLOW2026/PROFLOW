@@ -1,13 +1,13 @@
 import 'server-only';
 
 import { ValidationError } from '@/shared/errors';
-import { assertPermission, hasPermission } from '@/shared/permissions/assert';
+import { hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import type { OrgContext } from '@/shared/auth/context';
 import {
   getOrganizationSettingValue,
   upsertOrganizationSettingValue,
-} from '@/modules/tenancy/data/organization-settings.repository';
+} from '@/modules/tenancy';
 import {
   BUSINESS_PROFITABILITY_ALLOCATION_MODE_SETTING_KEY,
   DEFAULT_BUSINESS_PROFITABILITY_ALLOCATION_MODE,

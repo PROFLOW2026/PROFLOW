@@ -37,10 +37,7 @@ import {
   gatherGeneralCostSourcesByMonths,
   loadDirectActualAllocationBases,
 } from './preview-general-cost-month';
-import {
-  loadExpenseContributionsForProjectsInMonth,
-  loadExpenseContributionsForProjectsInYearMonths,
-} from '../data/expenses.repository';
+import { loadExpenseContributionsForProjectsInYearMonths } from '../data/expenses.repository';
 import { loadRecognizedVendorBillsForProjects } from '../data/committed-costs.repository';
 import {
   hasWorkforceLaborData,
@@ -532,39 +529,6 @@ function subcontractorLaborFromExpenseLines(
       const prior = out.get(line.projectId) ?? zeroMoney(currency);
       out.set(line.projectId, roundMoney(addMoney(prior, amt)));
     }
-  }
-  return out;
-}
-
-async function subcontractorLaborFromExpensesAndAp(
-  context: OrgContext,
-  yearMonth: string,
-  currency: string,
-  projectIds: readonly string[],
-): Promise<Map<string, MoneyValue>> {
-  const out = subcontractorLaborFromExpenseLines(
-    await loadExpenseContributionsForProjectsInMonth(
-      context.db,
-      context.organizationId,
-      projectIds,
-      yearMonth,
-    ),
-    currency,
-    projectIds,
-  );
-
-  const rollupMap = await loadRecognizedVendorBillsForProjects(
-    context.db,
-    context.organizationId,
-    projectIds,
-    currency,
-    { yearMonth },
-  );
-  for (const projectId of projectIds) {
-    const rollup = rollupMap.get(projectId);
-    if (!rollup) continue;
-    const prior = out.get(projectId) ?? zeroMoney(currency);
-    out.set(projectId, roundMoney(addMoney(prior, rollup.total)));
   }
   return out;
 }

@@ -291,9 +291,7 @@ async function computeOrganizationProjectRollup(
   }
 
   const allocationMode = options.businessProfitabilityAllocationMode ?? 'direct_only';
-  let overrideGeneralAllocationByProject:
-    | ReadonlyMap<string, import('@/shared/money').MoneyValue>
-    | undefined;
+  let overrideGeneralAllocationByProject: ReadonlyMap<string, MoneyValue> | undefined;
   const omitGeneralAllocation = allocationMode === 'direct_only';
   if (isLiveBusinessProfitabilityAllocationMode(allocationMode)) {
     overrideGeneralAllocationByProject =

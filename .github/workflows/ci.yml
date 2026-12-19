@@ -247,7 +247,8 @@ jobs:
     name: Integration tests (full)
     if: (github.event_name == 'schedule' && github.event.schedule == '0 1 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_integration_tests == true)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The serial PGlite suite takes ~58 minutes locally; 25 cancelled it on every recent nightly.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4

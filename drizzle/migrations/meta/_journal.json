@@ -1562,6 +1562,13 @@
             "when": 1796544000000,
             "tag": "0227_takeoff_discipline_meanings",
             "breakpoints": true
+        },
+        {
+            "idx": 223,
+            "version": "7",
+            "when": 1796630400000,
+            "tag": "0228_takeoff_library_meanings_force_rls",
+            "breakpoints": true
         }
     ]
 }
