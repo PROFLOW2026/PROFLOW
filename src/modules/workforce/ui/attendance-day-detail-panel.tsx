@@ -1,5 +1,5 @@
 ﻿import { getLocale, getTranslations } from 'next-intl/server';
-import { intlDateTimeFormat } from '@/shared/i18n/intl-locale';
+import { formatAttendanceClockDateTime } from '@/modules/workforce/domain/format-attendance-clock';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { AttendanceDayDetail } from '@/modules/workforce';
@@ -17,18 +17,13 @@ import { AttendanceVoidDayButton } from './attendance-void-day-button';
 interface AttendanceDayDetailPanelProps {
   readonly detail: AttendanceDayDetail;
   readonly canManage: boolean;
-}
-
-function formatInstant(value: Date, locale: string): string {
-  return intlDateTimeFormat(locale, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(value instanceof Date ? value : new Date(value));
+  readonly timeZone: string;
 }
 
 export async function AttendanceDayDetailPanel({
   detail,
   canManage,
+  timeZone,
 }: AttendanceDayDetailPanelProps) {
   const [t, locale] = await Promise.all([
     getTranslations('workforce.attendance'),
@@ -98,7 +93,7 @@ export async function AttendanceDayDetailPanel({
           <TableBody>
             {detail.events.map((event) => (
               <TableRow key={event.id} className={event.voidedAt ? 'opacity-50' : undefined}>
-                <TableCell>{formatInstant(event.occurredAt, locale)}</TableCell>
+                <TableCell>{formatAttendanceClockDateTime(event.occurredAt, locale, timeZone)}</TableCell>
                 <TableCell>
                   {t(`eventTypes.${event.eventType}`)}
                   {event.voidedAt ? ` (${t('events.voided')})` : ''}

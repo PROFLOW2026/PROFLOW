@@ -74,6 +74,9 @@ export interface OrgPrivateWorksSummary {
   readonly billedNet: MoneyValue;
   readonly collectedNet: MoneyValue;
   readonly openNet: MoneyValue;
+  readonly collectedGross: MoneyValue;
+  readonly billedGross: MoneyValue;
+  readonly openGross: MoneyValue;
   readonly projectValueNet: MoneyValue;
   readonly totalUnbilledNet: MoneyValue | null;
   /** Client contract plus private agreed that profit already uses. Margin denominator only. */
@@ -138,9 +141,26 @@ export function summarizeOrgPrivateWorks(input: {
     billedNet,
     collectedNet,
     openNet,
+    collectedGross: collectedNet,
+    billedGross: billedNet,
+    openGross: openNet,
     projectValueNet: contract ? addMoney(contract, agreedNet) : agreedNet,
     totalUnbilledNet: contractUnbilled ? addMoney(contractUnbilled, unbilledNet) : null,
     marginRevenueNet: contract ? addMoney(contract, includedNet) : includedNet,
+  };
+}
+
+/** Overlay stored private gross onto the org private-works summary. Net fields stay unchanged. */
+export function withPrivateWorksGross(
+  summary: OrgPrivateWorksSummary,
+  collectedGross: MoneyValue,
+  billedGross: MoneyValue,
+): OrgPrivateWorksSummary {
+  return {
+    ...summary,
+    collectedGross,
+    billedGross,
+    openGross: subtractMoney(billedGross, collectedGross),
   };
 }
 

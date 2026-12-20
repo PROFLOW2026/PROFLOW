@@ -33,7 +33,7 @@ import {
 import { formatPayrollPeriodDocument } from '../domain/payroll-cash-display';
 import { MonthCashMonthPicker } from './month-cash-month-picker';
 import type { RevenueTriplet } from '@/modules/billing/domain/revenue-position';
-import { isZeroMoney, subtractMoney } from '@/shared/money';
+import { compareMoney, isZeroMoney, subtractMoney } from '@/shared/money';
 import { addPrivateComponent } from '../domain/dashboard-contract-summary';
 import {
   billingCollectedMonthHref,
@@ -643,18 +643,22 @@ export async function HomeDashboardContent({
               <DashboardKpiCard
                 title={tFinancial('kpis.paid')}
                 money={addPrivateComponent(data.billing.netPaid, data.privateWorks?.collectedNet)}
-                grossMoney={
-                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
-                    ? undefined
-                    : data.billing.paid
-                }
+                grossMoney={(() => {
+                  const paidNet = addPrivateComponent(
+                    data.billing.netPaid,
+                    data.privateWorks?.collectedNet,
+                  );
+                  const paidGross = addPrivateComponent(
+                    data.billing.paid,
+                    data.privateWorks?.collectedGross,
+                  );
+                  return compareMoney(paidNet, paidGross) === 0 ? undefined : paidGross;
+                })()}
                 grossLabel={tFinancial('kpis.includingVat')}
                 hint={tFinancial('kpis.paidHint')}
                 detail={buildBillingPaidDetail(
                   addPrivateComponent(data.billing.netPaid, data.privateWorks?.collectedNet),
-                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
-                    ? addPrivateComponent(data.billing.netPaid, data.privateWorks.collectedNet)
-                    : data.billing.paid,
+                  addPrivateComponent(data.billing.paid, data.privateWorks?.collectedGross),
                   tFinancial('kpis.paid'),
                   detailCopy,
                 )}

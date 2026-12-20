@@ -147,6 +147,7 @@ export async function confirmTodayPaymentAction(input: {
     revalidatePath('/notifications');
     revalidatePath('/financial');
     revalidatePath('/financials/overview');
+    revalidatePath('/', 'layout');
     return {};
   } catch (error) {
     if (error instanceof DomainRuleError) {

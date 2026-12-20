@@ -6,7 +6,7 @@ import { recordAuditEvent } from '@/shared/audit';
 import { AUDIT_ACTIONS } from '@/shared/audit/actions';
 import { DomainRuleError, NotFoundError, ValidationError } from '@/shared/errors';
 import { fromNumericString, isPositiveMoney } from '@/shared/money';
-import { assertPermission } from '@/shared/permissions/assert';
+import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import {
   assertMonthOpenForRewrite,
@@ -788,6 +788,57 @@ export async function getPayrollPayment(
     .limit(1);
 
   return row ?? null;
+}
+
+/**
+ * Owner/manager salary is stored on the same employee payroll rows as staff.
+ * Attendance exemption does not skip payment confirmation, but owner months are
+ * not created by attendance saves. Insert a missing current/prior obligation
+ * from the existing month-cost amount only. Existing unpaid or paid rows stay
+ * unchanged; this path never recomputes labor or rewrites payments.
+ */
+export async function ensureOwnerManagerPayrollObligationsForAlerts(
+  context: OrgContext,
+  today: BusinessDate,
+): Promise<void> {
+  if (!hasPermission(context, PERMISSIONS.WORKFORCE_READ)) return;
+
+  const { listEmployees } = await import('../data/employees.repository');
+  const { findEmployeeMonthCostByEmployeeMonth } = await import(
+    '../data/employee-month-costs.repository'
+  );
+  const { priorCalendarYearMonth } = await import('../domain/payroll-obligation');
+
+  const currentYearMonth = today.slice(0, 7);
+  const months = [priorCalendarYearMonth(currentYearMonth), currentYearMonth];
+  const owners = (
+    await listEmployees(context.db, context.organizationId, {
+      status: 'active',
+      asOfDate: today,
+    })
+  ).filter((employee) => employee.compensationClass === 'owner_manager' && !employee.archivedAt);
+
+  for (const owner of owners) {
+    for (const yearMonth of months) {
+      try {
+        const month = await findEmployeeMonthCostByEmployeeMonth(
+          context.db,
+          context.organizationId,
+          owner.id,
+          yearMonth,
+        );
+        if (!month?.knownAmount) continue;
+        await ensurePayrollObligationFromAccrual(context, {
+          employeeId: owner.id,
+          yearMonth,
+          expectedAmount: month.knownAmount,
+          currency: month.currency,
+        });
+      } catch {
+        // One owner-month must not hide staff payroll alerts.
+      }
+    }
+  }
 }
 
 export async function listUnpaidPayrollPayments(context: OrgContext) {

@@ -1,28 +1,17 @@
 ﻿import { getLocale, getTranslations } from 'next-intl/server';
-import { intlDateTimeFormat } from '@/shared/i18n/intl-locale';
 import { Clock } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
-import { pressableCardLinkClassName } from '@/components/ui/pressable';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { MainAppTableShell } from '@/components/patterns/main-app';
-import { ResponsiveTable } from '@/components/patterns/responsive-table';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { AttendanceDayListItem } from '@/modules/workforce';
+import { formatAttendanceClockTime } from '@/modules/workforce/domain/format-attendance-clock';
 import { Link } from '@/shared/i18n/navigation';
-import { cn } from '@/shared/ui/cn';
 import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 interface AttendanceDaysTableProps {
   readonly days: readonly AttendanceDayListItem[];
-}
-
-function formatInstant(value: Date | null, locale: string): string {
-  if (!value) return '-';
-  const date = value instanceof Date ? value : new Date(value);
-  return intlDateTimeFormat(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  readonly timeZone: string;
 }
 
 function dayShape(status: AttendanceDayListItem['status']) {
@@ -31,7 +20,7 @@ function dayShape(status: AttendanceDayListItem['status']) {
   return 'active' as const;
 }
 
-export async function AttendanceDaysTable({ days }: AttendanceDaysTableProps) {
+export async function AttendanceDaysTable({ days, timeZone }: AttendanceDaysTableProps) {
   const [t, locale] = await Promise.all([
     getTranslations('workforce.attendance'),
     getLocale(),
@@ -52,12 +41,8 @@ export async function AttendanceDaysTable({ days }: AttendanceDaysTableProps) {
   return (
     <WorkforcePeopleViewRoot className="gap-4">
       <div data-pf-block="table" className="min-w-0 max-w-full">
-    <ResponsiveTable
-      items={days}
-      getRowKey={(day) => day.id}
-      desktop={
         <MainAppTableShell>
-          <Table>
+          <Table layout="scroll">
             <TableHeader>
               <TableRow>
                 <TableHead>{t('list.columns.date')}</TableHead>
@@ -81,8 +66,12 @@ export async function AttendanceDaysTable({ days }: AttendanceDaysTableProps) {
                     </Link>
                   </TableCell>
                   <TableCell>{day.employeeName}</TableCell>
-                  <TableCell>{formatInstant(day.clockInAt, locale)}</TableCell>
-                  <TableCell>{formatInstant(day.clockOutAt, locale)}</TableCell>
+                  <TableCell className="whitespace-nowrap" dir="ltr">
+                    {day.clockInAt ? formatAttendanceClockTime(day.clockInAt, locale, timeZone) : '—'}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap" dir="ltr">
+                    {day.clockOutAt ? formatAttendanceClockTime(day.clockOutAt, locale, timeZone) : '—'}
+                  </TableCell>
                   <TableCell>
                     <StatusBadge shape={dayShape(day.status)} label={t(`dayStatus.${day.status}`)} />
                   </TableCell>
@@ -100,34 +89,6 @@ export async function AttendanceDaysTable({ days }: AttendanceDaysTableProps) {
             </TableBody>
           </Table>
         </MainAppTableShell>
-      }
-      renderMobileCard={(day) => (
-        <div className={cn(pressableCardLinkClassName, 'flex flex-col gap-2')}>
-          <Link
-            href={`/workforce/attendance?dayId=${day.id}&employeeId=${day.employeeId}`}
-            className="hover:bg-[var(--pf-bg-subtle)]"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1 text-start">
-                <p className="truncate font-medium">{day.employeeName}</p>
-                <p className="text-xs text-[var(--pf-text-muted)]">{day.workDate}</p>
-              </div>
-              <StatusBadge shape={dayShape(day.status)} label={t(`dayStatus.${day.status}`)} />
-            </div>
-            <p className="mt-2 text-start text-sm text-[var(--pf-text-secondary)]">
-              {t('clock.in')}: {formatInstant(day.clockInAt, locale)} · {t('clock.out')}:{' '}
-              {formatInstant(day.clockOutAt, locale)}
-            </p>
-          </Link>
-          <Link
-            href={`/workforce/attendance?employeeId=${day.employeeId}&workDate=${day.workDate}&dayId=${day.id}&update=1`}
-            className="text-sm font-medium underline-offset-2 hover:underline"
-          >
-            {t('list.correct')}
-          </Link>
-        </div>
-      )}
-    />
       </div>
     </WorkforcePeopleViewRoot>
   );

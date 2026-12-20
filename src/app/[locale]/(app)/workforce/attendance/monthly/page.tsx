@@ -72,6 +72,7 @@ export default async function AttendanceMonthlyPage({
       employees,
       grid,
       detail,
+      timeZone: context.organization.timezone,
     };
   });
 
@@ -118,7 +119,9 @@ export default async function AttendanceMonthlyPage({
         selectedDay={raw.day}
       />
 
-      {data.detail ? <AttendanceDayDetailPanel detail={data.detail} canManage /> : null}
+      {data.detail ? (
+        <AttendanceDayDetailPanel detail={data.detail} canManage timeZone={data.timeZone} />
+      ) : null}
     
       </MainAppSection>
     </MainAppPage>

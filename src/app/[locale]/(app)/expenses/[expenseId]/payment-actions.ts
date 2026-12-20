@@ -36,6 +36,7 @@ function revalidateExpensePayment(expenseId: string) {
   revalidatePath('/employee/expenses');
   revalidatePath('/today');
   revalidatePath('/financial');
+  revalidatePath('/', 'layout');
 }
 
 export async function correctExpensePaymentAction(

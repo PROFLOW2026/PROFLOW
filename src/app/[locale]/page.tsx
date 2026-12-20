@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { AppShell } from '@/components/shell/app-shell';
 import { UnusedCapabilityDashboardTip } from '@/components/shell/unused-capability-dashboard-tip';
 import { ProductMark } from '@/components/brand/product-mark';
 import { PageHeader } from '@/components/ui/page-header';
@@ -128,19 +127,13 @@ export default async function LocaleRootPage({
   // without waiting for org financial rollup — PWA splash dismisses on shell paint.
   const tCommon = await getTranslations('common');
   return (
-    <WithAppClientMessages extra={['dashboard']}>
-      <AppShell>
-        <Suspense
-          fallback={<DashboardSkeleton showTitle label={tCommon('states.loading')} />}
-        >
-          <AuthenticatedDashboardHome
-            workKind={query.workKind}
-            month={query.month}
-            displayName={session.user.displayName}
-          />
-        </Suspense>
-      </AppShell>
-    </WithAppClientMessages>
+    <Suspense fallback={<DashboardSkeleton showTitle label={tCommon('states.loading')} />}>
+      <AuthenticatedDashboardHome
+        workKind={query.workKind}
+        month={query.month}
+        displayName={session.user.displayName}
+      />
+    </Suspense>
   );
 }
 

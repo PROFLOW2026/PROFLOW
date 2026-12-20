@@ -111,6 +111,9 @@ function incomingFromBilling(
       href: `/billing/${record.id}`,
       label: billingLabel(record),
       amount: record.outstandingNet,
+      ...(record.outstandingGross.amount !== record.outstandingNet.amount
+        ? { grossAmount: record.outstandingGross }
+        : {}),
       dueDate: record.dueDate,
       certainty: certaintyForDatedSource({
         dueDate: record.dueDate,

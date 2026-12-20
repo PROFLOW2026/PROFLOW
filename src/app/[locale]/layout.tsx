@@ -4,6 +4,7 @@ import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { OwnerProductShell } from '@/components/shell/owner-product-shell';
 import { ToastProvider } from '@/components/ui/toast';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { PwaBootstrap } from '@/modules/offline/ui/pwa-bootstrap';
@@ -95,7 +96,9 @@ export default async function LocaleLayout({
         <LocaleDocumentAttributes />
         <PwaBootstrap />
         <TooltipProvider delayDuration={200}>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <OwnerProductShell>{children}</OwnerProductShell>
+          </ToastProvider>
         </TooltipProvider>
         </DsProvider>
         </DesignProvider>

@@ -75,10 +75,11 @@ describe('responsive table cards', () => {
       ),
     );
 
-    expect(markup).toContain('data-pf-responsive-table');
-    expect(markup).toContain('md:overflow-x-auto');
+    expect(markup).toContain('data-pf-table-scroll');
+    expect(markup).toContain('overflow-x-auto');
     expect(markup).toContain('data-label="Employee"');
     expect(markup).toContain('Dana');
+    expect(markup).not.toContain('data-pf-responsive-table');
   });
 
   it('joins labels when a cell spans columns', () => {

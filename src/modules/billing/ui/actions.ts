@@ -257,6 +257,7 @@ export async function createPaymentAction(
         }),
       );
       revalidatePath('/billing');
+      revalidatePath('/', 'layout');
       redirect({
         href: `/billing/payments/${result.paymentId}/allocate`,
         locale,
@@ -287,6 +288,7 @@ export async function createPaymentAction(
       );
 
       revalidatePath('/billing');
+      revalidatePath('/', 'layout');
       for (const record of result.billingRecords) {
         revalidatePath(`/billing/${record.id}`);
         if (record.projectId) revalidatePath(`/projects/${record.projectId}`);
@@ -310,6 +312,7 @@ export async function createPaymentAction(
     const result = await withOrgContext((context) => recordPayment(context, input));
     revalidatePath(`/billing/${result.billingRecord.id}`);
     revalidatePath('/billing');
+    revalidatePath('/', 'layout');
     if (result.billingRecord.projectId) {
       revalidatePath(`/projects/${result.billingRecord.projectId}`);
     }
@@ -365,6 +368,7 @@ async function runAllocatePaymentAction(
     );
 
     revalidatePath(routeBase);
+    revalidatePath('/', 'layout');
     revalidatePath(`${routeBase}/payments/${paymentId}/allocate`);
     for (const record of result.billingRecords) {
       revalidatePath(`${routeBase}/${record.id}`);
@@ -401,6 +405,7 @@ export async function restorePaymentAction(
       }),
     );
     revalidatePath('/billing');
+    revalidatePath('/', 'layout');
     const ids = new Set<string>([
       billingRecordId,
       ...result.billingRecords.map((record) => record.id),

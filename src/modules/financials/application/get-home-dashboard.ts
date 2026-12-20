@@ -119,9 +119,11 @@ import {
 import {
   buildOrgContractSummary,
   summarizeOrgPrivateWorks,
+  withPrivateWorksGross,
   type OrgContractSummary,
   type OrgPrivateWorksSummary,
 } from '../domain/dashboard-contract-summary';
+import { loadPrivateBillingNetByProject } from '@/modules/private-works';
 import { getDashboardQuickAccessShortcuts } from '@/modules/tenancy/application/dashboard-quick-access';
 import type { DashboardQuickAccessDefinition } from '@/modules/tenancy/domain/dashboard-quick-access';
 import {
@@ -949,7 +951,7 @@ export async function getHomeDashboard(
     contractSummary = buildOrgContractSummary(orgCommercial, contractNetInvoiced);
   }
 
-  const privateWorks =
+  let privateWorks =
     rollup && rollup.totalEligibleProjectCount > 0
       ? summarizeOrgPrivateWorks({
           currency,
@@ -958,6 +960,24 @@ export async function getHomeDashboard(
           rows: rollup.eligibleRows,
         })
       : null;
+  if (
+    privateWorks &&
+    canReadBilling &&
+    hasPermission(context, PERMISSIONS.PRIVATE_WORKS_READ)
+  ) {
+    const privateBilling = await loadPrivateBillingNetByProject(
+      context.db,
+      context.organizationId,
+    );
+    let collectedGross = zeroMoney(currency);
+    let billedGross = zeroMoney(currency);
+    for (const row of privateBilling.values()) {
+      if (row.grossPaid.currency.toUpperCase() !== currency.toUpperCase()) continue;
+      collectedGross = addMoney(collectedGross, row.grossPaid);
+      billedGross = addMoney(billedGross, row.grossInvoiced);
+    }
+    privateWorks = withPrivateWorksGross(privateWorks, collectedGross, billedGross);
+  }
 
   const dataConfidencePieces: DataConfidence[] = [];
   if (rollup?.dataConfidence) {

@@ -6,10 +6,8 @@ import './main-app-list.css';
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
-import { AppShell } from '@/components/shell/app-shell';
 import { assertOwnerAppSurface } from '@/modules/employee-app/application/session-guard';
 import { withOrgContext } from '@/shared/auth/session';
-import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 
 /**
  * Authenticated application frame for all product routes under (app).
@@ -24,11 +22,5 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     assertOwnerAppSurface(context);
   });
 
-  return (
-    <WithAppClientMessages>
-      <div data-pf-owner-app="" className="contents">
-        <AppShell contentClassName="mx-auto w-full min-w-0 max-w-[88rem]">{children}</AppShell>
-      </div>
-    </WithAppClientMessages>
-  );
+  return children;
 }

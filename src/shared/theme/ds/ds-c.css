@@ -1227,8 +1227,11 @@ html.dark[data-pf-ds='c'] .pf-design-month-row:nth-of-type(2) > span:first-child
 
   html[data-pf-ds='c'] [data-pf-slot='table-shell']:not([data-pf-region='field'] *),
   html[data-pf-ds='c'] [data-pf-block='table']:not([data-pf-region='field'] *) {
-    overflow-x: visible;
     min-width: 0;
     max-width: 100%;
+  }
+
+  html[data-pf-ds='c'] [data-pf-table-scroll] {
+    overflow-x: auto;
   }
 }

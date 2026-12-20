@@ -328,7 +328,7 @@ export default async function AttendancePage({
 
       <div className="flex flex-col gap-6">
         {data.allowManage && data.todayOverview ? (
-          <AttendanceDailyRoster overview={data.todayOverview} />
+          <AttendanceDailyRoster overview={data.todayOverview} timeZone={data.timeZone} />
         ) : null}
 
         {data.allowManage ? (
@@ -395,7 +395,11 @@ export default async function AttendancePage({
         ) : null}
 
         {data.detail ? (
-          <AttendanceDayDetailPanel detail={data.detail} canManage={data.allowManage} />
+          <AttendanceDayDetailPanel
+            detail={data.detail}
+            canManage={data.allowManage}
+            timeZone={data.timeZone}
+          />
         ) : null}
 
         <section id="attendance-history" className="flex flex-col gap-3">
@@ -463,7 +467,7 @@ export default async function AttendancePage({
             </button>
             </div>
           </form>
-          <AttendanceDaysTable days={data.days} />
+          <AttendanceDaysTable days={data.days} timeZone={data.timeZone} />
         </section>
       </div>
     

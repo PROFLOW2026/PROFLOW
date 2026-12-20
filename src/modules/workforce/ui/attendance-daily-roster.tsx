@@ -1,24 +1,16 @@
 import { getLocale, getTranslations } from 'next-intl/server';
-import { intlDateTimeFormat } from '@/shared/i18n/intl-locale';
 import { formatDecimalDisplay } from '@/shared/number/display';
 import { AlertCircle, CheckCircle2, Clock, UserPlus } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Link } from '@/shared/i18n/navigation';
 import type { TodayAttendanceOverview } from '../application/attendance-owner-views';
+import { formatAttendanceClockTime } from '../domain/format-attendance-clock';
 import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 
 interface AttendanceDailyRosterProps {
   readonly overview: TodayAttendanceOverview;
-}
-
-function formatStartTime(value: Date | null, locale: string): string {
-  if (!value) return '—';
-  const date = value instanceof Date ? value : new Date(value);
-  return intlDateTimeFormat(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  readonly timeZone: string;
 }
 
 function formatHours(hours: number | null, locale?: string): string {
@@ -26,7 +18,7 @@ function formatHours(hours: number | null, locale?: string): string {
   return formatDecimalDisplay(hours, locale);
 }
 
-export async function AttendanceDailyRoster({ overview }: AttendanceDailyRosterProps) {
+export async function AttendanceDailyRoster({ overview, timeZone }: AttendanceDailyRosterProps) {
   const [t, locale] = await Promise.all([
     getTranslations('workforce.attendance'),
     getLocale(),
@@ -111,7 +103,7 @@ export async function AttendanceDailyRoster({ overview }: AttendanceDailyRosterP
                       : '—'}
                 </TableCell>
                 <TableCell className="whitespace-nowrap" dir="ltr">
-                  {formatStartTime(row.startTime, locale)}
+                  {formatAttendanceClockTime(row.startTime, locale, timeZone)}
                 </TableCell>
                 <TableCell className="whitespace-nowrap" dir="ltr">
                   {formatHours(row.hours, locale)}

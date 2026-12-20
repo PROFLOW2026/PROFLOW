@@ -324,6 +324,10 @@ export async function collectPayrollDueToday(ctx: CollectContext): Promise<Comma
   if (!hasPermission(ctx.context, PERMISSIONS.WORKFORCE_READ)) return [];
 
   await syncAutomaticPayrollPayments(ctx.context, ctx.today);
+  const { ensureOwnerManagerPayrollObligationsForAlerts } = await import(
+    '@/modules/workforce/application/payroll-payments'
+  );
+  await ensureOwnerManagerPayrollObligationsForAlerts(ctx.context, ctx.today);
 
   const policies = await getOrgFinancialPolicies(ctx.context);
   const manualConfirm = policies.salaryPaymentConfirmationMode === 'manual';

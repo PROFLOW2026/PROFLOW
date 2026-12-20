@@ -222,6 +222,9 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
   const receivedNet = data.billing?.netPaid
     ? addPrivateComponent(data.billing.netPaid, data.privateWorks?.collectedNet)
     : null;
+  const receivedGross = data.billing?.paid
+    ? addPrivateComponent(data.billing.paid, data.privateWorks?.collectedGross)
+    : null;
   const receivableNet = data.billing?.netOutstanding
     ? addPrivateComponent(data.billing.netOutstanding, data.privateWorks?.openNet)
     : null;
@@ -229,7 +232,7 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
     receivedNet && paidNet && paidGross
       ? lifetimeCashDifference({
           receivedNet,
-          receivedGross: data.billing?.paid ?? receivedNet,
+          receivedGross: receivedGross ?? data.billing?.paid ?? receivedNet,
           paidNet,
           paidGross,
         })
@@ -339,18 +342,15 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
               <KpiTile
                 title={t('ownerHeadline.cashReceived')}
                 money={receivedNet ?? data.billing.netPaid}
-                grossMoney={
-                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
-                    ? undefined
-                    : grossWhenVatExists(data.billing.netPaid, data.billing.paid)
-                }
+                grossMoney={grossWhenVatExists(
+                  receivedNet ?? data.billing.netPaid,
+                  receivedGross ?? data.billing.paid,
+                )}
                 grossLabel={tFinancial('kpis.includingVat')}
                 hint={t('ownerHeadline.cashReceivedHint')}
                 detail={buildBillingPaidDetail(
                   receivedNet ?? data.billing.netPaid,
-                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
-                    ? (receivedNet ?? data.billing.netPaid)
-                    : data.billing.paid,
+                  receivedGross ?? data.billing.paid,
                   t('ownerHeadline.cashReceived'),
                   detailCopy,
                 )}
@@ -393,9 +393,7 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
                 colorizeResult
                 detail={buildCashDifferenceDetail(
                   receivedNet ?? data.billing!.netPaid,
-                  data.privateWorks && !isZeroMoney(data.privateWorks.collectedNet)
-                    ? (receivedNet ?? data.billing!.netPaid)
-                    : data.billing!.paid,
+                  receivedGross ?? data.billing!.paid,
                   paidNet,
                   paidGross,
                   t('ownerHeadline.cashDifference'),

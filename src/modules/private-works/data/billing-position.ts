@@ -4,11 +4,29 @@ import { withPrivateBillingVisible } from '@/modules/billing/application/private
 import { PRIVATE_WORK_BILLING_SOURCE } from '@/modules/private-works/domain/money';
 import type { DbExecutor } from '@/shared/db/types';
 import { resolvePaymentTriplet } from '@/modules/billing/domain/revenue-position';
-import { fromNumericString, money, type MoneyValue } from '@/shared/money';
+import {
+  addMoney,
+  fromNumericString,
+  isZeroMoney,
+  negateMoney,
+  zeroMoney,
+  type MoneyValue,
+} from '@/shared/money';
 
 export interface PrivateBillingNet {
   readonly netInvoiced: MoneyValue;
   readonly netPaid: MoneyValue;
+  readonly grossInvoiced: MoneyValue;
+  readonly grossPaid: MoneyValue;
+}
+
+function billGrossAmount(
+  subtotal: MoneyValue,
+  taxAmount: MoneyValue | null,
+  total: MoneyValue,
+): MoneyValue {
+  if (taxAmount && !isZeroMoney(taxAmount)) return addMoney(subtotal, taxAmount);
+  return total;
 }
 
 function missing(error: unknown): boolean {
@@ -36,6 +54,8 @@ export async function loadPrivateBillingNetByProject(
           projectId: billingRecords.projectId,
           kind: billingRecords.kind,
           subtotal: billingRecords.subtotalAmount,
+          taxAmount: billingRecords.taxAmount,
+          totalAmount: billingRecords.totalAmount,
           billCurrency: billingRecords.currency,
         })
         .from(billingRecords)
@@ -71,20 +91,48 @@ export async function loadPrivateBillingNetByProject(
           ),
         );
 
-      const map = new Map<string, { invoiced: number; paid: number; currency: string }>();
+      const map = new Map<
+        string,
+        {
+          invoiced: MoneyValue;
+          paid: MoneyValue;
+          grossInvoiced: MoneyValue;
+          grossPaid: MoneyValue;
+          currency: string;
+        }
+      >();
       for (const bill of bills) {
         if (!bill.projectId) continue;
         const billCurrency = bill.billCurrency.trim().toUpperCase();
-        const current = map.get(bill.projectId) ?? { invoiced: 0, paid: 0, currency: billCurrency };
+        const current = map.get(bill.projectId) ?? {
+          invoiced: zeroMoney(billCurrency),
+          paid: zeroMoney(billCurrency),
+          grossInvoiced: zeroMoney(billCurrency),
+          grossPaid: zeroMoney(billCurrency),
+          currency: billCurrency,
+        };
         if (current.currency !== billCurrency) continue;
-        const amount = Number(bill.subtotal);
-        current.invoiced += bill.kind === 'credit_note' ? -amount : amount;
+        const subtotal = fromNumericString(bill.subtotal, billCurrency);
+        const total = fromNumericString(bill.totalAmount, billCurrency);
+        if (!subtotal || !total) continue;
+        const tax = bill.taxAmount ? fromNumericString(bill.taxAmount, billCurrency) : null;
+        const gross = billGrossAmount(subtotal, tax, total);
+        const signedNet = bill.kind === 'credit_note' ? negateMoney(subtotal) : subtotal;
+        const signedGross = bill.kind === 'credit_note' ? negateMoney(gross) : gross;
+        current.invoiced = addMoney(current.invoiced, signedNet);
+        current.grossInvoiced = addMoney(current.grossInvoiced, signedGross);
         map.set(bill.projectId, current);
       }
       for (const row of paid) {
         if (!row.projectId) continue;
         const payCurrency = row.payCurrency.trim().toUpperCase();
-        const current = map.get(row.projectId) ?? { invoiced: 0, paid: 0, currency: payCurrency };
+        const current = map.get(row.projectId) ?? {
+          invoiced: zeroMoney(payCurrency),
+          paid: zeroMoney(payCurrency),
+          grossInvoiced: zeroMoney(payCurrency),
+          grossPaid: zeroMoney(payCurrency),
+          currency: payCurrency,
+        };
         if (current.currency !== payCurrency) continue;
         const applied = fromNumericString(row.amount, row.payCurrency);
         const subtotal = fromNumericString(row.subtotalAmount, row.recordCurrency);
@@ -95,14 +143,17 @@ export async function loadPrivateBillingNetByProject(
           taxAmount: row.taxAmount ? fromNumericString(row.taxAmount, row.recordCurrency) : null,
           totalAmount: total,
         });
-        current.paid += Number(triplet.net.amount);
+        current.paid = addMoney(current.paid, triplet.net);
+        current.grossPaid = addMoney(current.grossPaid, triplet.gross);
         map.set(row.projectId, current);
       }
       const result = new Map<string, PrivateBillingNet>();
       for (const [projectId, totals] of map) {
         result.set(projectId, {
-          netInvoiced: money(totals.invoiced.toFixed(2), totals.currency),
-          netPaid: money(totals.paid.toFixed(2), totals.currency),
+          netInvoiced: totals.invoiced,
+          netPaid: totals.paid,
+          grossInvoiced: totals.grossInvoiced,
+          grossPaid: totals.grossPaid,
         });
       }
       return result;

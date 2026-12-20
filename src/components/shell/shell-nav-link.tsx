@@ -21,8 +21,8 @@ export interface ShellNavLinkProps {
   /** Soften the icon color (overflow sheet idle rows). */
   muteIcon?: boolean;
   /**
-   * Next.js Link prefetch. Default false - shell destinations must not
-   * storm RSC on dashboard mount. Opt in only for high-probability next hops.
+   * Next.js Link prefetch. Default follows the framework so returning to a
+   * visited shell destination can reuse the cached RSC payload.
    */
   prefetch?: boolean;
 }
@@ -43,7 +43,7 @@ export function ShellNavLink({
   onNavigate,
   className,
   muteIcon = false,
-  prefetch = false,
+  prefetch,
 }: ShellNavLinkProps) {
   const pathname = usePathname();
   const t = useTranslations('common');

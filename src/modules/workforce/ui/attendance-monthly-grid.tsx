@@ -130,11 +130,11 @@ export async function AttendanceMonthlyGrid({
         <p className="text-sm text-[var(--pf-text-secondary)]">{t('empty')}</p>
       ) : (
         <>
-        <div className="flex min-w-0 flex-col gap-3 md:hidden">
+        <div className="flex min-h-0 min-w-0 flex-col content-start gap-2 md:hidden">
           {grid.rows.map((row) => (
             <article
               key={row.employeeId}
-              className="min-w-0 rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-3"
+              className="h-auto min-h-0 min-w-0 rounded-xl border border-[var(--pf-border-default)] bg-[var(--pf-bg-surface)] p-3"
             >
               <div className="mb-2 font-medium">{row.employeeName}</div>
               {row.missingCount > 0 ? (
@@ -172,7 +172,11 @@ export async function AttendanceMonthlyGrid({
             </article>
           ))}
         </div>
-        <div data-pf-block="table" className="hidden min-w-0 max-w-full overflow-x-auto rounded-xl border border-[var(--pf-border-default)] md:block">
+        <div
+          data-pf-block="table"
+          data-pf-table-scroll=""
+          className="hidden min-w-0 max-w-full overflow-x-auto rounded-xl border border-[var(--pf-border-default)] md:block"
+        >
           <table className="min-w-max border-collapse text-xs">
             <thead>
               <tr className="bg-[var(--pf-bg-subtle)]">

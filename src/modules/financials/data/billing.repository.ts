@@ -17,7 +17,7 @@ import {
 } from '@/modules/billing/domain/revenue-position';
 import { listPaidAmountRowsByBillingRecordIds } from '@/modules/billing';
 import { addDays, businessDate, compareBusinessDates, type BusinessDate } from '@/shared/dates';
-import { fromNumericString, isZeroMoney, money, type MoneyValue } from '@/shared/money';
+import { divideMoney, fromNumericString, isZeroMoney, money, type MoneyValue } from '@/shared/money';
 import type { DbExecutor } from '@/shared/db/types';
 import { CASH_FLOW_HORIZON_DAYS } from '../domain/cash-flow';
 import { sqlFirstRow, sqlRows } from './sql-rows';
@@ -1038,6 +1038,7 @@ export interface CashFlowOpenBillingRow {
   readonly dueDate: BusinessDate | null;
   readonly kind: string;
   readonly outstandingNet: MoneyValue;
+  readonly outstandingGross: MoneyValue;
 }
 
 /**
@@ -1058,6 +1059,7 @@ export async function loadCashFlowOpenBillingRows(
     due_date: string | null;
     kind: string;
     open_net: string;
+    net_to_gross: string;
   }>(
     await db.execute(sql`
       WITH billed AS (
@@ -1149,7 +1151,8 @@ export async function loadCashFlowOpenBillingRows(
           WHEN ROUND(b.billed_net - COALESCE(p.paid_net, 0) - b.retention_net, 2) = 0
             THEN 0
           ELSE ROUND(b.billed_net - COALESCE(p.paid_net, 0) - b.retention_net, 6)
-        END AS open_net
+        END AS open_net,
+        b.net_to_gross
       FROM billed b
       LEFT JOIN paid p ON p.billing_record_id = b.id
     `),
@@ -1159,6 +1162,11 @@ export async function loadCashFlowOpenBillingRows(
   for (const row of rows) {
     const outstandingNet = fromNumericString(row.open_net, normalized) ?? money('0', normalized);
     if (isZeroMoney(outstandingNet)) continue;
+    const netToGross = row.net_to_gross?.trim() ?? '';
+    const outstandingGross =
+      netToGross && netToGross !== '1' && netToGross !== '1.0'
+        ? divideMoney(outstandingNet, netToGross)
+        : outstandingNet;
     open.push({
       id: row.id,
       reference: row.reference,
@@ -1166,6 +1174,7 @@ export async function loadCashFlowOpenBillingRows(
       dueDate: row.due_date ? businessDate(row.due_date) : null,
       kind: row.kind,
       outstandingNet,
+      outstandingGross,
     });
   }
   return open;
