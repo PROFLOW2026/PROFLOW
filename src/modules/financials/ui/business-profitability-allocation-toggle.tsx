@@ -13,6 +13,7 @@ import {
 import { BUSINESS_PROFITABILITY_ALLOCATION_MODES } from '../domain/business-profitability-allocation-mode';
 import type { BusinessProfitabilityAllocationMode } from '../domain/business-profitability-allocation-mode';
 import { saveBusinessProfitabilityAllocationModeAction } from '../application/save-business-profitability-allocation-mode-action';
+import { useDelayedPending } from '@/components/ui/use-delayed-pending';
 
 export function BusinessProfitabilityAllocationToggle({
   activeMode,
@@ -24,6 +25,7 @@ export function BusinessProfitabilityAllocationToggle({
   const t = useTranslations('financial.businessProfitability.allocationMode');
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const showPending = useDelayedPending(pending);
 
   return (
     <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
@@ -49,7 +51,7 @@ export function BusinessProfitabilityAllocationToggle({
           ))}
         </SelectContent>
       </Select>
-      {pending ? (
+      {showPending ? (
         <span className="text-xs text-[var(--pf-text-muted)]">{t('loading')}</span>
       ) : null}
     </div>

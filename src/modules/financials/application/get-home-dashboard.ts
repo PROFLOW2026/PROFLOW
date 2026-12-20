@@ -34,6 +34,7 @@ import {
   resolveExperiencePreview,
 } from '@/modules/tenancy/domain/experience-preview';
 import { readExperiencePreviewCookie } from '@/modules/tenancy/application/experience-preview';
+import type { ExperiencePreviewSelection } from '@/modules/tenancy/domain/experience-preview';
 import { serverEnv } from '@/shared/env/server';
 import type { CostSourceKey, FinancialCoverage } from '@/modules/financials/domain/types';
 import type { OrgContext } from '@/shared/auth/context';
@@ -343,6 +344,11 @@ export interface HomeDashboardOptions {
    * Format: "YYYY-MM". Defaults to the current month when omitted or invalid.
    */
   readonly selectedMonth?: string | null;
+  /**
+   * When set, skip the request cookie. Cached dashboard loads must pass
+   * `actual` because `cookies()` cannot run inside `unstable_cache`.
+   */
+  readonly previewSelection?: ExperiencePreviewSelection;
 }
 
 function emptyMonthCash(currency: string, collections?: RevenueTriplet | null): MonthCashFlow {
@@ -403,7 +409,7 @@ export async function getHomeDashboard(
       getSuggestedDefaultsForOrg(context.db, context.organizationId),
       getModuleVisibility(context),
       getBusinessProfileKeyForOrg(context.db, context.organizationId),
-      readExperiencePreviewCookie(),
+      options.previewSelection ?? readExperiencePreviewCookie(),
     ]);
 
   const env = serverEnv();

@@ -7,6 +7,7 @@ import * as React from 'react';
 import { pressableChromeClassName } from '@/components/ui/pressable';
 import { Link, usePathname } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
+import { useDelayedPending } from '@/components/ui/use-delayed-pending';
 
 /**
  * Compact chrome link (bottom nav / portal tabs) with immediate pending feedback
@@ -80,7 +81,7 @@ function PendingChromeLinkBody({
   children: React.ReactNode;
 }) {
   const { pending: linkPending } = useLinkStatus();
-  const pending = forcePending || linkPending;
+  const pending = useDelayedPending(forcePending || linkPending);
 
   return (
     <>

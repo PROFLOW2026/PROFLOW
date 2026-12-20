@@ -11,6 +11,7 @@ import { DeliveryCreateForm } from '@/modules/deliveries/ui/delivery-create-form
 import { PROJECT_CAPABILITIES } from '@/modules/project-team/domain/capabilities';
 import { requireProjectCapabilityPage } from '@/modules/project-team/server';
 import { withOrgContext } from '@/shared/auth/session';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 import { cn } from '@/shared/ui/cn';
@@ -66,16 +67,16 @@ export async function ProjectDeliveriesScreen({ surfaceRoot,
         {wantsCreate && board.canManage ? <DeliveryCreateForm projectId={projectId} cancelHref={base} /> : null}
 
         <nav data-pf-slot="tabs-list" className="flex gap-1" aria-label={t('title')}>
-          <Link data-pf-slot="tab" href={base} className={tabClass(scope === 'open')} aria-current={scope === 'open' ? 'page' : undefined}>
+          <PrefetchOnIntentLink data-pf-slot="tab" href={base} className={tabClass(scope === 'open')} aria-current={scope === 'open' ? 'page' : undefined}>
             {t('filters.open')}
-          </Link>
-          <Link data-pf-slot="tab"
+          </PrefetchOnIntentLink>
+          <PrefetchOnIntentLink data-pf-slot="tab"
             href={`${base}?scope=all`}
             className={tabClass(scope === 'all')}
             aria-current={scope === 'all' ? 'page' : undefined}
           >
             {t('filters.all')}
-          </Link>
+          </PrefetchOnIntentLink>
         </nav>
 
         {board.items.length === 0 ? (

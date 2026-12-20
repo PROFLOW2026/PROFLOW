@@ -13,6 +13,9 @@ import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 import { withOrgContext } from '@/shared/auth/session';
 import { EmployeeProjectWorkspaceShell } from './employee-project-workspace-shell';
 
+/** Keep a just-opened employee project chrome in the client router cache for instant return visits. */
+export const unstable_dynamicStaleTime = 30;
+
 export default async function EmployeeProjectLayout({
   children,
   params,

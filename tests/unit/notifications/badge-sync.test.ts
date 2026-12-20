@@ -203,6 +203,11 @@ describe('notification badge sync rules', () => {
     expect(notificationFamiliesForAudit('vendor_contact.deleted')).toEqual([]);
     expect(notificationFamiliesForAudit('attendance.clocked')).toEqual(['attendance']);
     expect(notificationFamiliesForAudit('expense.finalized')).toEqual(['expenses', 'projects_budget']);
+    expect(notificationFamiliesForAudit('private_work.recorded')).toEqual(['finance_ar']);
+    expect(notificationFamiliesForAudit('change_order.created')).toEqual(['projects_budget']);
+    expect(notificationFamiliesForAudit('business_profitability.allocation_mode_saved')).toEqual([
+      'projects_budget',
+    ]);
     expect(notificationFamiliesForAudit('collab_comment.posted')).toEqual([]);
     const activity = readFileSync(
       path.join(process.cwd(), 'src/modules/tasks/data/tasks.repository.ts'),

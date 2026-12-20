@@ -2,12 +2,23 @@
 
 import { useFormStatus } from 'react-dom';
 import { Button, type ButtonProps } from '@/components/ui/button';
+import { useDelayedPending } from '@/components/ui/use-delayed-pending';
 
 /**
  * Submit control for server-action forms (`<form action={…}>`).
- * Shows the shared Button spinner while the form request is pending.
+ * Disables immediately to prevent a second submit, and shows the shared
+ * Button spinner only if the request lasts longer than ~300ms.
  */
 export function SubmitButton({ loading, disabled, ...props }: ButtonProps) {
   const { pending } = useFormStatus();
-  return <Button {...props} type="submit" loading={Boolean(loading) || pending} disabled={disabled} />;
+  const busy = Boolean(loading) || pending;
+  const showSpinner = useDelayedPending(busy);
+  return (
+    <Button
+      {...props}
+      type="submit"
+      loading={showSpinner}
+      disabled={Boolean(disabled) || busy}
+    />
+  );
 }

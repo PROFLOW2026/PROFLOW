@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePathname } from '@/shared/i18n/navigation';
 import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 import { pressableCardLinkClassName } from '@/components/ui/pressable';
 import {
@@ -61,7 +62,7 @@ export function SettingsNavShell({ items }: { readonly items: readonly SettingsN
           {groupsPresent.map((group) => {
             const active = group === activeGroup;
             return (
-              <Link
+              <PrefetchOnIntentLink
                 key={group}
                 href={firstHrefInGroup(items, group)}
                 role="tab"
@@ -75,7 +76,7 @@ export function SettingsNavShell({ items }: { readonly items: readonly SettingsN
                 )}
               >
                 {tGroups(group)}
-              </Link>
+              </PrefetchOnIntentLink>
             );
           })}
         </div>

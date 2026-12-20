@@ -28,6 +28,9 @@ import { WithAppClientMessages, WithClientMessages } from '@/shared/i18n/with-cl
 import { DashboardSkeleton } from './(app)/(home)/dashboard-skeleton';
 import { listModulePreferencesForOrg } from './(app)/settings/_lib/module-preferences';
 
+/** Keep a just-loaded dashboard in the client router cache for instant return visits. */
+export const unstable_dynamicStaleTime = 30;
+
 export async function generateMetadata({
   params,
 }: {

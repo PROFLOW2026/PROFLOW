@@ -37,6 +37,7 @@ import { getShellContext, withOrgContext } from '@/shared/auth/session';
 import { fromNumericString } from '@/shared/money';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 import { ProjectStatusBadge } from '../projects/project-status-badge';
 import { JobListFilters } from './job-list-filters';
@@ -208,9 +209,9 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
                     <TableRow key={job.id}>
                       <TableCell>{job.clientName ?? t('list.columns.noClient')}</TableCell>
                       <TableCell>
-                        <Link href={`/jobs/${job.id}`} className={cn(textNavLinkClassName, 'font-medium')}>
+                        <PrefetchOnIntentLink href={`/jobs/${job.id}`} className={cn(textNavLinkClassName, 'font-medium')}>
                           {titleWithDocumentNumber(job.name, job.documentNumber ?? '')}
-                        </Link>
+                        </PrefetchOnIntentLink>
                       </TableCell>
                       <TableCell className="pf-ltr-island" dir="ltr">
                         {job.startDate ?? '-'}
@@ -272,7 +273,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
                 : null;
 
             return (
-              <Link
+              <PrefetchOnIntentLink
                 href={`/jobs/${job.id}`}
                 className={cn(pressableCardLinkClassName, 'min-w-0 max-w-full')}
               >
@@ -309,7 +310,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
                   privateLabel={t('list.columns.privateWorks')}
                   totalLabel={t('list.columns.projectValue')}
                 />
-              </Link>
+              </PrefetchOnIntentLink>
             );
           }}
         />

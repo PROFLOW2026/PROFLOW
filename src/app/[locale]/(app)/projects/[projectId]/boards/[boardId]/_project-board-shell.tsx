@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from '@/shared/i18n/navigation';
 import { useTranslations } from 'next-intl';
-import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 import { uwmTabBarClass, uwmTabClass } from '@/shared/ui/uwm-surface-styles';
 import { Badge } from '@/components/ui/badge';
@@ -190,7 +190,7 @@ export function ProjectBoardShell({
           {activeBoards.map((board) => {
             const active = board.id === activeBoard.id;
             return (
-              <Link data-pf-slot="tab"
+              <PrefetchOnIntentLink data-pf-slot="tab"
                 key={board.id}
                 href={`/projects/${projectId}/boards/${board.id}`}
                 className={cn(
@@ -205,7 +205,7 @@ export function ProjectBoardShell({
                     {t('boards.default')}
                   </Badge>
                 )}
-              </Link>
+              </PrefetchOnIntentLink>
             );
           })}
         </nav>

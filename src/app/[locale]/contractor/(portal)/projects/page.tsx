@@ -18,7 +18,7 @@ import {
   portalSectionLabelClass,
 } from '@/modules/contractor-portal/ui/portal-surface';
 import { isRtl } from '@/shared/i18n/config';
-import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 
 export async function generateMetadata({
   params,
@@ -79,7 +79,7 @@ export default async function ContractorPortalProjectsHubPage() {
                     .filter((name): name is string => Boolean(name));
                   return (
                     <li data-pf-region="contractor" key={project.projectId}>
-                      <Link href={projectHomeHref(project.projectId)} className={portalHubCardClass}>
+                      <PrefetchOnIntentLink href={projectHomeHref(project.projectId)} className={portalHubCardClass}>
                         <span className={portalIconTileClass}>
                           <PortalNavIcon navKey="project.home" className="size-4" />
                         </span>
@@ -97,7 +97,7 @@ export default async function ContractorPortalProjectsHubPage() {
                           className="size-4 shrink-0 text-[var(--pf-text-muted)] transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
                           aria-hidden
                         />
-                      </Link>
+                      </PrefetchOnIntentLink>
                     </li>
                   );
                 })}

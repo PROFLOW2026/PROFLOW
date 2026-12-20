@@ -34,6 +34,7 @@ import { businessDate, todayInTimeZone } from '@/shared/dates';
 import { hasPermission } from '@/shared/permissions/assert';
 import { employeeHasPermission } from '@/modules/employee-app/application/load-employee-app-context';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import type { BillingListFilter } from '@/modules/billing';
 import { CommercialDocsHub } from '@/modules/quotes/ui/commercial-docs-hub';
@@ -400,7 +401,7 @@ export async function BillingOrgHubView({
 
       {!paymentsView && contractOptions.length > 1 ? (
         <nav data-pf-slot="tabs-list" className="flex min-w-0 flex-wrap gap-2" aria-label={t('list.contract')}>
-          <Link
+          <PrefetchOnIntentLink
             data-pf-slot="tab" href={billingListHref(filter)} prefetch={false}
             className={
               !contractId
@@ -409,9 +410,9 @@ export async function BillingOrgHubView({
             }
           >
             {t('list.allContracts')}
-          </Link>
+          </PrefetchOnIntentLink>
           {contractOptions.map((contract) => (
-            <Link
+            <PrefetchOnIntentLink
               key={contract.id}
               data-pf-slot="tab" href={billingListHref(filter, contract.id)} prefetch={false}
               className={
@@ -421,7 +422,7 @@ export async function BillingOrgHubView({
               }
             >
               {contract.name ?? contract.id.slice(0, 8)}
-            </Link>
+            </PrefetchOnIntentLink>
           ))}
         </nav>
       ) : null}

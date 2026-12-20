@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from '@/shared/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 import { Badge } from '@/components/ui/badge';
 import { BoardBucketsPanel } from '@/modules/tasks/ui/board-buckets-panel';
@@ -159,7 +160,7 @@ export function BoardShell({
           {activeBoards.map((board) => {
             const active = board.id === activeBoard.id;
             return (
-              <Link
+              <PrefetchOnIntentLink
                 key={board.id}
                 href={`/workspaces/${workspaceId}/boards/${board.id}`}
                 className={cn(
@@ -177,7 +178,7 @@ export function BoardShell({
                     {t('boards.default')}
                   </Badge>
                 )}
-              </Link>
+              </PrefetchOnIntentLink>
             );
           })}
 

@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { ActivityFeed } from '@/modules/collaboration/ui';
 import { withOrgContext } from '@/shared/auth/session';
 import { AuthorizationError } from '@/shared/errors';
-import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 
 export async function ProjectActivityScreen({ surfaceRoot,
@@ -42,19 +42,19 @@ export async function ProjectActivityScreen({ surfaceRoot,
       <PageHeader title={t('activity.pageTitle')} description={t('activity.pageDescription')} />
       <MainAppSection>
         <nav data-pf-slot="tabs-list" className="flex flex-wrap gap-1" aria-label={t('activity.filtersLabel')}>
-        <Link data-pf-slot="tab" href={base} className={tab(!domain)} aria-current={!domain ? 'page' : undefined}>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={base} className={tab(!domain)} aria-current={!domain ? 'page' : undefined}>
           {t('activity.filters.all')}
-        </Link>
-        <Link data-pf-slot="tab" href={`${base}?domain=task`} className={tab(domain === 'task')} aria-current={domain === 'task' ? 'page' : undefined}>
+        </PrefetchOnIntentLink>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={`${base}?domain=task`} className={tab(domain === 'task')} aria-current={domain === 'task' ? 'page' : undefined}>
           {t('activity.filters.tasks')}
-        </Link>
-        <Link data-pf-slot="tab"
+        </PrefetchOnIntentLink>
+        <PrefetchOnIntentLink data-pf-slot="tab"
           href={`${base}?domain=coordination`}
           className={tab(domain === 'coordination')}
           aria-current={domain === 'coordination' ? 'page' : undefined}
         >
           {t('activity.filters.coordination')}
-        </Link>
+        </PrefetchOnIntentLink>
       </nav>
 
       <ActivityFeed organizationId={orgId} projectId={projectId} viewer="internal" domain={domain} limit={30} surfaceRoot={surfaceRoot} />

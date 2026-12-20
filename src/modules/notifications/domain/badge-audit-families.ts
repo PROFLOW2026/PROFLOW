@@ -43,6 +43,39 @@ export function notificationFamiliesForAudit(action: string): NotificationSource
     add(families, 'attendance');
   }
   if (starts(action, 'expense.')) add(families, 'expenses');
+  if (starts(action, 'private_work.')) add(families, 'finance_ar');
+  if (
+    starts(action, 'subcontract.') ||
+    starts(action, 'subcontract_claim.') ||
+    starts(action, 'subcontract_change.') ||
+    starts(action, 'subcontract_agreement.') ||
+    starts(action, 'subcontract_payment_hold.') ||
+    starts(action, 'subcontract_work_line.') ||
+    starts(action, 'subcontract_deduction.') ||
+    starts(action, 'subcontract_advance.') ||
+    starts(action, 'purchase_order.')
+  ) {
+    add(families, 'finance_ap');
+  }
+  if (
+    starts(action, 'change_order.') ||
+    action === 'change_request.approved' ||
+    starts(action, 'business_profitability.') ||
+    starts(action, 'rate_version.') ||
+    starts(action, 'tax_rule.') ||
+    starts(action, 'boq_progress.') ||
+    starts(action, 'boq_sub_valuation.') ||
+    action === 'boq_change.allocated'
+  ) {
+    add(families, 'projects_budget');
+  }
+  if (
+    starts(action, 'inventory_cost') ||
+    starts(action, 'material_usage.') ||
+    starts(action, 'equipment_usage.')
+  ) {
+    add(families, 'expenses');
+  }
   if (
     action === 'expense.finalized' ||
     action === 'expense.voided' ||

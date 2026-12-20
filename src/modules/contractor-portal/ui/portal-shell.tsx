@@ -15,7 +15,8 @@ import { pressableChromeClassName, pressableClassName } from '@/components/ui/pr
 import { ScrollToTop } from '@/components/ui/scroll-to-top';
 import { writeClientLocaleCookie } from '@/shared/i18n/auth-locale';
 import { LOCALES, LOCALE_METADATA, type Locale } from '@/shared/i18n/config';
-import { Link, usePathname, useRouter } from '@/shared/i18n/navigation';
+import { usePathname, useRouter } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 import { ThemeHeaderToggle, ThemeMenuSection } from '@/components/shell/theme-switcher';
 import { clearThemeClientState } from '@/shared/theme/theme-provider';
@@ -85,7 +86,7 @@ function companyLabel(t: Translate, projects: readonly PortalShellProject[], act
 
 function SideNavLink({ item, active, t }: { item: PortalNavItem; active: boolean; t: Translate }) {
   return (
-    <Link
+    <PrefetchOnIntentLink
       href={item.href}
       data-pf-slot="sidebar-item"
       aria-current={active ? 'page' : undefined}
@@ -97,7 +98,7 @@ function SideNavLink({ item, active, t }: { item: PortalNavItem; active: boolean
         className={cn('size-4 shrink-0', active ? 'text-[var(--pf-accent)]' : 'text-[var(--pf-text-muted)]')}
       />
       <span className="min-w-0 truncate">{t(item.labelKey)}</span>
-    </Link>
+    </PrefetchOnIntentLink>
   );
 }
 
@@ -165,7 +166,7 @@ function NotificationBellLink({ href, unread }: { href: string; unread: number |
   const t = useTranslations('contractorPortal');
   const count = unread ?? 0;
   return (
-    <Link
+    <PrefetchOnIntentLink
       href={href}
       aria-label={count > 0 ? t('shell.notificationsUnread', { count }) : t('nav.notifications')}
       className={cn(
@@ -184,7 +185,7 @@ function NotificationBellLink({ href, unread }: { href: string; unread: number |
           {count > 99 ? '99+' : count}
         </span>
       ) : null}
-    </Link>
+    </PrefetchOnIntentLink>
   );
 }
 
@@ -356,7 +357,7 @@ function MobileTabSideLink({
 }) {
   const iconKey = contractorMobileTabIconKey(item.key as Parameters<typeof contractorMobileTabIconKey>[0]);
   return (
-    <Link
+    <PrefetchOnIntentLink
       href={item.href}
       data-pf-slot="sidebar-item"
       aria-current={active ? 'page' : undefined}
@@ -368,7 +369,7 @@ function MobileTabSideLink({
         className={cn('size-4 shrink-0', active ? 'text-[var(--pf-accent)]' : 'text-[var(--pf-text-muted)]')}
       />
       <span className="min-w-0 truncate">{t(item.labelKey)}</span>
-    </Link>
+    </PrefetchOnIntentLink>
   );
 }
 
@@ -448,11 +449,11 @@ export function ContractorPortalShell({ shell, children }: { shell: PortalShellD
                 <ul className="flex flex-col gap-0.5">
                   {shell.projects.map((project) => (
                     <li key={project.projectId}>
-                      <Link href={project.homeHref} className={portalSideNavLinkClass(false)}>
+                      <PrefetchOnIntentLink href={project.homeHref} className={portalSideNavLinkClass(false)}>
                         <span className={portalSideNavRailClass(false)} aria-hidden />
                         <PortalNavIcon navKey="project.home" className="size-4 shrink-0 text-[var(--pf-text-muted)]" />
                         <span className="min-w-0 truncate">{portalProjectLabel(t, project)}</span>
-                      </Link>
+                      </PrefetchOnIntentLink>
                     </li>
                   ))}
                 </ul>

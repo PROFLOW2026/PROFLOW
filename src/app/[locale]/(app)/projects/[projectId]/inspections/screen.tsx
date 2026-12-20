@@ -34,6 +34,8 @@ import { loadOrNotFound } from '@/modules/site-log/shared/page-guard';
 
 import { withOrgContext } from '@/shared/auth/session';
 
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
+
 import { Link } from '@/shared/i18n/navigation';
 
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
@@ -193,19 +195,19 @@ export async function ProjectInspectionsScreen({ surfaceRoot,
 
         <nav data-pf-slot="tabs-list" className="flex gap-1" aria-label={t('title')}>
 
-          <Link data-pf-slot="tab" href={base} className={tabClass(!status)} aria-current={!status ? 'page' : undefined}>
+          <PrefetchOnIntentLink data-pf-slot="tab" href={base} className={tabClass(!status)} aria-current={!status ? 'page' : undefined}>
 
             {t('filters.all')}
 
-          </Link>
+          </PrefetchOnIntentLink>
 
-          <Link data-pf-slot="tab" href={`${base}?status=open`} className={tabClass(status === 'open')} aria-current={status === 'open' ? 'page' : undefined}>
+          <PrefetchOnIntentLink data-pf-slot="tab" href={`${base}?status=open`} className={tabClass(status === 'open')} aria-current={status === 'open' ? 'page' : undefined}>
 
             {t('status.open')}
 
-          </Link>
+          </PrefetchOnIntentLink>
 
-          <Link data-pf-slot="tab"
+          <PrefetchOnIntentLink data-pf-slot="tab"
 
             href={`${base}?status=completed`}
 
@@ -217,7 +219,7 @@ export async function ProjectInspectionsScreen({ surfaceRoot,
 
             {t('status.completed')}
 
-          </Link>
+          </PrefetchOnIntentLink>
 
         </nav>
 

@@ -10,6 +10,7 @@ import { SubmittalCreateForm } from '@/modules/submittals/ui/submittal-create-fo
 import { SubmittalList } from '@/modules/submittals/ui/submittal-list';
 import { withOrgContext } from '@/shared/auth/session';
 import { AuthorizationError } from '@/shared/errors';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 import { cn } from '@/shared/ui/cn';
@@ -72,14 +73,14 @@ export async function ProjectSubmittalsScreen({ surfaceRoot,
 
       <nav data-pf-slot="tabs-list" className="flex flex-wrap gap-1" aria-label={t('filters.label')}>
         {FILTERS.map((filter) => (
-          <Link data-pf-slot="tab"
+          <PrefetchOnIntentLink data-pf-slot="tab"
             key={filter}
             href={filter === 'pending' ? base : `${base}?status=${filter}`}
             className={tabClass(status === filter)}
             aria-current={status === filter ? 'page' : undefined}
           >
             {t(`filters.${filter}`)}
-          </Link>
+          </PrefetchOnIntentLink>
         ))}
       </nav>
 

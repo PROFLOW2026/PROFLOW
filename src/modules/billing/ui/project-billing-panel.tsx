@@ -11,6 +11,7 @@ import {
   loadProjectBillingTabPayload,
 } from '@/modules/billing';
 import { withOrgContext } from '@/shared/auth/session';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { formatBusinessDate } from '@/shared/dates/format';
 import { subtractMoney } from '@/shared/money';
@@ -46,7 +47,7 @@ export async function ProjectBillingPanel({ projectId, contractId }: ProjectBill
       <p className="text-xs text-[var(--pf-text-muted)]">{t('statutoryDisclosure')}</p>
       {contracts.length > 1 ? (
         <nav data-pf-slot="tabs-list" className="flex min-w-0 flex-wrap gap-2" aria-label={t('list.contract')}>
-          <Link
+          <PrefetchOnIntentLink
             data-pf-slot="tab" href={`/projects/${projectId}?tab=billing`}
             className={
               !selectedContractId
@@ -55,12 +56,12 @@ export async function ProjectBillingPanel({ projectId, contractId }: ProjectBill
             }
           >
             {t('list.allContracts')}
-          </Link>
+          </PrefetchOnIntentLink>
           {contracts.map((contract) => {
             const href = `/projects/${projectId}?tab=billing&contractId=${contract.id}`;
             const selected = selectedContractId === contract.id;
             return (
-              <Link
+              <PrefetchOnIntentLink
                 key={contract.id}
                 data-pf-slot="tab" href={href}
                 className={
@@ -72,7 +73,7 @@ export async function ProjectBillingPanel({ projectId, contractId }: ProjectBill
                 {contract.name ??
                   contract.contractNumber ??
                   (contract.isPrimary ? t('form.contractPrimary') : contract.id.slice(0, 8))}
-              </Link>
+              </PrefetchOnIntentLink>
             );
           })}
         </nav>

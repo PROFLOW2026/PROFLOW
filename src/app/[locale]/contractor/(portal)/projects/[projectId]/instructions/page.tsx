@@ -14,6 +14,7 @@ import {
 import { listContractorInstructions } from '@/modules/site-instructions';
 import { INSTRUCTION_STATUS_TONE } from '@/modules/site-instructions/ui/status-tone';
 import { loadOrNotFound } from '@/modules/site-log/shared/page-guard';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
 
@@ -47,17 +48,17 @@ export default async function ContractorInstructionsPage({
       </header>
 
       <nav data-pf-slot="tabs-list" className={portalSegmentBarClass} aria-label={t('instructions.filterLabel')}>
-        <Link data-pf-slot="tab" href={basePath} className={portalSegmentClass(status === 'open')} aria-current={status === 'open' ? 'page' : undefined}>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={basePath} className={portalSegmentClass(status === 'open')} aria-current={status === 'open' ? 'page' : undefined}>
           {t('instructions.filters.open')}
-        </Link>
-        <Link
+        </PrefetchOnIntentLink>
+        <PrefetchOnIntentLink
           data-pf-slot="tab"
           href={`${basePath}?status=all`}
           className={portalSegmentClass(status === 'all')}
           aria-current={status === 'all' ? 'page' : undefined}
         >
           {t('instructions.filters.all')}
-        </Link>
+        </PrefetchOnIntentLink>
       </nav>
 
       {items.length === 0 ? (

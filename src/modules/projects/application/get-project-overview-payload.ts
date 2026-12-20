@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { projects } from '@drizzle/schema';
 import type { ProjectFinancials } from '@/modules/financials/domain/types';
 import { getProjectFinancials } from '@/modules/financials/application/get-project-financials';
+import { loadCachedProjectFinancials } from '@/modules/financials/application/load-cached-project-financials';
 import type { ContractValueEventRecord as CommercialValueEventRecord } from '@/modules/commercial/domain/types';
 import {
   assembleProjectDetailChrome,
@@ -14,6 +15,7 @@ import { assertCanAccessProject } from '@/modules/projects/application/project-a
 import { loadProjectCommercialBundle } from '@/modules/financials/application/load-commercial-bundle';
 import type { OrgContext } from '@/shared/auth/context';
 import { NotFoundError } from '@/shared/errors';
+import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { assertPermission, assertSameOrganization, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 
@@ -75,7 +77,9 @@ export async function getProjectOverviewPayload(
     canReadCommercial
       ? loadProjectCommercialBundle(context.db, context.organizationId, projectId)
       : Promise.resolve(null),
-    canReadFinancials ? getProjectFinancials(context, projectId) : Promise.resolve(null),
+    canReadFinancials
+      ? loadOverviewFinancials(context, projectId)
+      : Promise.resolve(null),
   ]);
 
   const projectContracts = commercialBundle
@@ -90,4 +94,13 @@ export async function getProjectOverviewPayload(
   });
 
   return { detail, financials, canReadProfit };
+}
+
+async function loadOverviewFinancials(context: OrgContext, projectId: string) {
+  try {
+    return await loadCachedProjectFinancials(projectId);
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    return getProjectFinancials(context, projectId);
+  }
 }

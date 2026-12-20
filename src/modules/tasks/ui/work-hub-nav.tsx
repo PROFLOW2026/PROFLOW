@@ -4,7 +4,8 @@ import { useMemo } from 'react';
 import { useSearchParams, type ReadonlyURLSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { pressableClassName } from '@/components/ui/pressable';
-import { Link, usePathname } from '@/shared/i18n/navigation';
+import { usePathname } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 import { WORK_TASK_QUERY_KEYS } from '@/modules/tasks/domain/work-task-filter-keys';
 
@@ -55,7 +56,7 @@ export function WorkHubNav({ showWorkload = false }: { readonly showWorkload?: b
             ? pathname === '/work' || pathname === '/work/'
             : pathname === path || pathname.startsWith(`${path}/`);
         return (
-          <Link
+          <PrefetchOnIntentLink
             key={path}
             href={path === '/workload' ? path : `${path}${querySuffix}`}
             scroll={false}
@@ -72,7 +73,7 @@ export function WorkHubNav({ showWorkload = false }: { readonly showWorkload?: b
             )}
           >
             {label}
-          </Link>
+          </PrefetchOnIntentLink>
         );
       })}
     </nav>

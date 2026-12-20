@@ -121,6 +121,7 @@ export const AUDIT_ACTIONS = {
   QUOTE_VERSION_ISSUED: 'quote_version.issued',
   CHANGE_ORDER_CREATED: 'change_order.created',
   CHANGE_ORDER_REVERSED: 'change_order.reversed',
+  BUSINESS_PROFITABILITY_ALLOCATION_MODE_SAVED: 'business_profitability.allocation_mode_saved',
 
   PRIVATE_WORK_RECORDED: 'private_work.recorded',
   PRIVATE_WORK_ADJUSTED: 'private_work.adjusted',

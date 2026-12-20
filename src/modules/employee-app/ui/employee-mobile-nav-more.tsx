@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { partitionEmployeeNavItems } from '@/modules/employee-app/application/employee-navigation';
 import type { EmployeeNavItem } from '@/modules/employee-app/application/get-employee-shell';
 import { cn } from '@/shared/ui/cn';
@@ -38,7 +38,7 @@ function OverflowNavLink({
       : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
   return (
-    <Link
+    <PrefetchOnIntentLink
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
@@ -54,7 +54,7 @@ function OverflowNavLink({
         className={cn('size-4 shrink-0', active ? 'text-[var(--pf-accent)]' : 'text-[var(--pf-text-muted)]')}
       />
       <span className="min-w-0 truncate">{t(item.labelKey)}</span>
-    </Link>
+    </PrefetchOnIntentLink>
   );
 }
 

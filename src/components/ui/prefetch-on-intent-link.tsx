@@ -1,48 +1,100 @@
 'use client';
 
+import { Loader2 } from 'lucide-react';
+import { useLinkStatus } from 'next/link';
+import { useTranslations } from 'next-intl';
+import * as React from 'react';
+import { Link, usePathname } from '@/shared/i18n/navigation';
+import { cn } from '@/shared/ui/cn';
+import { useDelayedPending } from '@/components/ui/use-delayed-pending';
 import type { ComponentProps } from 'react';
-import { Link, useRouter } from '@/shared/i18n/navigation';
 
 type LinkProps = ComponentProps<typeof Link>;
 
 /**
- * Prefetch on pointer intent, not on mount or focus.
+ * Shared list/detail navigation link.
  *
- * Focus-based prefetch raced Playwright click → open-project (focus then
- * click issued a prefetch RSC alongside the navigation flight).
+ * Project workspaces are expensive, so this link does not prefetch on hover
+ * or pointer-down. Pending feedback appears only if the navigation lasts
+ * longer than ~300ms, and a second click is ignored while it is in flight.
  */
 export function PrefetchOnIntentLink({
   href,
-  onMouseEnter,
-  onPointerDown,
+  className,
+  children,
+  onClick,
   prefetch = false,
+  showPendingIndicator = true,
   ...rest
-}: LinkProps) {
-  const router = useRouter();
+}: LinkProps & { readonly showPendingIndicator?: boolean }) {
+  const pathname = usePathname();
+  const t = useTranslations('common');
+  const [pendingHref, setPendingHref] = React.useState<string | null>(null);
+  const [seenPathname, setSeenPathname] = React.useState(pathname);
+  const hrefKey = typeof href === 'string' ? href : '';
 
-  function maybePrefetch() {
-    if (typeof href === 'string') {
-      router.prefetch(href);
-    }
+  if (pathname !== seenPathname) {
+    setSeenPathname(pathname);
+    if (pendingHref !== null) setPendingHref(null);
   }
+
+  React.useEffect(() => {
+    if (pendingHref === null) return;
+    const timer = window.setTimeout(() => setPendingHref(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [pendingHref]);
+
+  const busy = pendingHref !== null && pendingHref === hrefKey;
 
   return (
     <Link
       href={href}
       prefetch={prefetch}
-      onMouseEnter={(event) => {
-        maybePrefetch();
-        onMouseEnter?.(event);
-      }}
-      onPointerDown={(event) => {
-        // Mobile fires pointerDown right before navigation; prefetch here doubles the
-        // server flight (project layouts are heavy after profitability allocation work).
-        if (event.pointerType === 'mouse') {
-          maybePrefetch();
+      aria-busy={busy || undefined}
+      data-pending={busy ? '' : undefined}
+      onClick={(event) => {
+        if (busy) {
+          event.preventDefault();
+          return;
         }
-        onPointerDown?.(event);
+        if (hrefKey) setPendingHref(hrefKey);
+        onClick?.(event);
       }}
+      className={cn(busy && 'pointer-events-none', className)}
       {...rest}
-    />
+    >
+      {showPendingIndicator ? (
+        <PrefetchOnIntentLinkBody forcePending={busy} pendingLabel={t('a11y.navigating')}>
+          {children}
+        </PrefetchOnIntentLinkBody>
+      ) : (
+        children
+      )}
+    </Link>
+  );
+}
+
+function PrefetchOnIntentLinkBody({
+  forcePending,
+  pendingLabel,
+  children,
+}: {
+  forcePending: boolean;
+  pendingLabel: string;
+  children: React.ReactNode;
+}) {
+  const { pending: linkPending } = useLinkStatus();
+  const showPending = useDelayedPending(forcePending || linkPending);
+
+  return (
+    <>
+      {children}
+      {showPending ? (
+        <>
+          <Loader2 className="ms-1 inline size-3.5 shrink-0 animate-spin" aria-hidden />
+          <span className="sr-only">{pendingLabel}</span>
+        </>
+      ) : null}
+    </>
   );
 }

@@ -7,6 +7,7 @@ import * as React from 'react';
 import { pressableChromeClassName } from '@/components/ui/pressable';
 import { Link, usePathname } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
+import { useDelayedPending } from '@/components/ui/use-delayed-pending';
 import { NavIcon } from './nav-icon';
 import type { NavIconKey } from './navigation';
 
@@ -126,7 +127,7 @@ function ShellNavLinkBody({
   muteIcon: boolean;
 }) {
   const { pending: linkPending } = useLinkStatus();
-  const showPending = pending || linkPending;
+  const showPending = useDelayedPending(pending || linkPending);
   const iconClass = variant === 'sidebar' ? 'size-4.5 shrink-0' : 'size-5 shrink-0';
   const slotClass = variant === 'sidebar' ? 'size-4.5' : 'size-5';
 

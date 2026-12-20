@@ -4,7 +4,7 @@ import {
   mainAppDetailRouteTabsFrameClassName,
 } from '@/components/patterns/main-app/main-app-detail-tabs-shell';
 import { pressableClassName } from '@/components/ui/pressable';
-import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 import { type ProjectHubKey } from './project-hub-order';
 import { hubNavigationHref } from './project-hub-order';
@@ -38,7 +38,7 @@ export function ProjectTabsList({
       {tabs.map((hub) => {
         const selected = hub === activeHub;
         return (
-          <Link
+          <PrefetchOnIntentLink
             key={hub}
             href={hubNavigationHref(projectHref, hub)}
             role="tab"
@@ -49,6 +49,7 @@ export function ProjectTabsList({
             tabIndex={selected ? 0 : -1}
             scroll={false}
             prefetch={false}
+            showPendingIndicator={false}
             className={cn(
               'relative shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-start max-sm:px-1.5 max-sm:text-center max-sm:min-h-11',
               'min-h-11',
@@ -66,7 +67,7 @@ export function ProjectTabsList({
             <span className="inline-flex items-center gap-1.5" data-pf-tab-label="">
               {labels[hub] ?? hub}
             </span>
-          </Link>
+          </PrefetchOnIntentLink>
         );
       })}
     </div>

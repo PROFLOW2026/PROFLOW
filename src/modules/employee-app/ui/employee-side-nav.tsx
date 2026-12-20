@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Link, usePathname } from '@/shared/i18n/navigation';
+import { usePathname } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { OrgShellMark } from '@/components/shell/org-shell-mark';
 import { partitionEmployeeNavItems } from '@/modules/employee-app/application/employee-navigation';
 import type { EmployeeNavItem } from '@/modules/employee-app/application/get-employee-shell';
@@ -24,7 +25,7 @@ function NavLink({
       : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
   return (
-    <Link
+    <PrefetchOnIntentLink
       href={item.href}
       data-pf-slot="sidebar-item"
       aria-current={current ? 'page' : undefined}
@@ -50,7 +51,7 @@ function NavLink({
         )}
       />
       <span className="min-w-0 truncate">{t(item.labelKey)}</span>
-    </Link>
+    </PrefetchOnIntentLink>
   );
 }
 

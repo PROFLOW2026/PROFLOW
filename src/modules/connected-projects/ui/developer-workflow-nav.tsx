@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Link, usePathname } from '@/shared/i18n/navigation';
+import { usePathname } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import {
   developerWorkflowHref,
   type DeveloperWorkflowTab,
@@ -26,9 +27,9 @@ export function DeveloperWorkflowNav({ contractorProjectId, tabs }: DeveloperWor
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <li key={tab.key}>
-              <Link
+              <PrefetchOnIntentLink
                 href={href}
-                prefetch
+                prefetch={false}
                 className={`inline-block border-b-2 pb-2 text-sm font-medium transition-colors ${
                   active
                     ? 'border-[var(--pf-accent)] text-[var(--pf-text-primary)]'
@@ -38,7 +39,7 @@ export function DeveloperWorkflowNav({ contractorProjectId, tabs }: DeveloperWor
                 aria-current={active ? 'page' : undefined}
               >
                 {t(tab.labelKey)}
-              </Link>
+              </PrefetchOnIntentLink>
             </li>
           );
         })}

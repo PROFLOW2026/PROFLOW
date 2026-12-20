@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
-import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import type { ProjectOperationalToolLink } from '@/modules/project-workspace/domain/project-operational-tool-links';
 import { rtlFlipClassName } from '@/shared/i18n/ltr-island';
 import { employeeHubCardClass, employeeIconTileClass } from './employee-surface-styles';
@@ -150,7 +150,7 @@ export async function EmployeeProjectHubNav({
       {visible.map((link) => {
         const Icon = iconForHref(link.href);
         return (
-          <Link key={link.href} href={link.href} className={employeeHubCardClass} data-pf-region="employee">
+          <PrefetchOnIntentLink key={link.href} href={link.href} className={employeeHubCardClass} data-pf-region="employee">
             <span className="flex min-w-0 items-center gap-3">
               <span className={employeeIconTileClass} aria-hidden>
                 <Icon className="size-4" />
@@ -169,7 +169,7 @@ export async function EmployeeProjectHubNav({
                 aria-hidden
               />
             )}
-          </Link>
+          </PrefetchOnIntentLink>
         );
       })}
     </nav>

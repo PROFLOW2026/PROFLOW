@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { mainAppDetailHubSectionNavClassName } from '@/components/patterns/main-app/main-app-detail-tabs-shell';
-import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 import { pressableClassName } from '@/components/ui/pressable';
 import type { ProjectTabKey } from './project-tab-order';
@@ -48,7 +48,7 @@ export async function ProjectHubSectionNav({
       {sections.map((section) => {
         const selected = section === activeSection;
         return (
-          <Link data-pf-slot="tab"
+          <PrefetchOnIntentLink data-pf-slot="tab"
             key={section}
             href={sectionHref(projectHref, section)}
             scroll={false}
@@ -63,7 +63,7 @@ export async function ProjectHubSectionNav({
             )}
           >
             {tTabs(section)}
-          </Link>
+          </PrefetchOnIntentLink>
         );
       })}
       <ProjectExperienceHiddenTabsControl

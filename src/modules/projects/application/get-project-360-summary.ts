@@ -1,6 +1,9 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { projects, tasks } from '@drizzle/schema';
-import { captureCurrentMarginSnapshot } from '@/modules/financials/application/capture-margin-snapshot';
+import {
+  readProjectMarginTrend,
+  scheduleCurrentMarginSnapshotRefresh,
+} from '@/modules/financials/application/capture-margin-snapshot';
 import type { MarginTrendPoint } from '@/modules/financials/domain/margin-trend';
 import { computeUnbilledBacklog } from '@/modules/financials/domain/management-analytics';
 import { addMoney } from '@/shared/money';
@@ -157,9 +160,11 @@ export async function getProject360Summary(
     progressPercent = view?.displayedPercent ?? null;
   }
 
-  const marginTrend = overview.financials
-    ? await captureCurrentMarginSnapshot(context, overview.financials)
-    : [];
+  const financials = overview.financials;
+  const marginTrend = financials ? await readProjectMarginTrend(context, projectId) : [];
+  if (financials) {
+    await scheduleCurrentMarginSnapshotRefresh(context, financials);
+  }
 
   return {
     money: overview.financials ? assembleMoney(overview.financials) : null,

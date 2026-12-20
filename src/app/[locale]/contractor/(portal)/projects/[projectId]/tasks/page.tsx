@@ -14,6 +14,7 @@ import {
   portalSegmentClass,
 } from '@/modules/contractor-portal/ui/portal-surface';
 import { loadOrNotFound } from '@/modules/site-log/shared/page-guard';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
 
@@ -53,12 +54,12 @@ export default async function ContractorTasksPage({
       </header>
 
       <nav data-pf-slot="tabs-list" className={portalSegmentBarClass} aria-label={t('portal.tasks.filterLabel')}>
-        <Link data-pf-slot="tab" href={basePath} className={portalSegmentClass(scope === 'open')} aria-current={scope === 'open' ? 'page' : undefined}>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={basePath} className={portalSegmentClass(scope === 'open')} aria-current={scope === 'open' ? 'page' : undefined}>
           {t('portal.tasks.filters.open')}
-        </Link>
-        <Link data-pf-slot="tab" href={`${basePath}?scope=all`} className={portalSegmentClass(scope === 'all')} aria-current={scope === 'all' ? 'page' : undefined}>
+        </PrefetchOnIntentLink>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={`${basePath}?scope=all`} className={portalSegmentClass(scope === 'all')} aria-current={scope === 'all' ? 'page' : undefined}>
           {t('portal.tasks.filters.all')}
-        </Link>
+        </PrefetchOnIntentLink>
       </nav>
 
       {tasks.length === 0 ? (

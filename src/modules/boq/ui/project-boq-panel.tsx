@@ -21,6 +21,7 @@ import { formatDecimalDisplay } from '@/shared/number/display';
 import { withOrgContext } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 import {
@@ -276,7 +277,7 @@ export async function ProjectBoqPanel({ projectId, contractId }: ProjectBoqPanel
               const href = `/projects/${projectId}?tab=boq&contractId=${contract.id}`;
               const selected = workspace.selectedContractId === contract.id;
               return (
-                <Link
+                <PrefetchOnIntentLink
                   key={contract.id}
                   data-pf-slot="tab" href={href}
                   className={
@@ -288,7 +289,7 @@ export async function ProjectBoqPanel({ projectId, contractId }: ProjectBoqPanel
                   {contract.name ??
                     contract.contractNumber ??
                     (contract.isPrimary ? t('forms.contractPrimary') : contract.id.slice(0, 8))}
-                </Link>
+                </PrefetchOnIntentLink>
               );
             })}
           </nav>

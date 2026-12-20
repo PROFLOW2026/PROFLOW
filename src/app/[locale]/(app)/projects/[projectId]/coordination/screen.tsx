@@ -14,6 +14,7 @@ import { CoordinationCreateForm } from '@/modules/coordination/ui/coordination-c
 import { CoordinationEventList } from '@/modules/coordination/ui/coordination-event-list';
 import { withOrgContext } from '@/shared/auth/session';
 import { AuthorizationError } from '@/shared/errors';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 import { cn } from '@/shared/ui/cn';
@@ -72,16 +73,16 @@ export async function ProjectCoordinationScreen({ surfaceRoot,
       ) : null}
 
       <nav data-pf-slot="tabs-list" className="flex gap-1" aria-label={t('list.pageTitle')}>
-        <Link data-pf-slot="tab" href={base} className={tabClass(scope === 'open')} aria-current={scope === 'open' ? 'page' : undefined}>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={base} className={tabClass(scope === 'open')} aria-current={scope === 'open' ? 'page' : undefined}>
           {t('list.open')}
-        </Link>
-        <Link data-pf-slot="tab"
+        </PrefetchOnIntentLink>
+        <PrefetchOnIntentLink data-pf-slot="tab"
           href={`${base}?scope=closed`}
           className={tabClass(scope === 'closed')}
           aria-current={scope === 'closed' ? 'page' : undefined}
         >
           {t('list.closed')}
-        </Link>
+        </PrefetchOnIntentLink>
       </nav>
 
       {data.list.items.length === 0 ? (

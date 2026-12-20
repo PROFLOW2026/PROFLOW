@@ -9,6 +9,7 @@ import { loadOrNotFound } from '@/modules/subcontracts/ui/page-guard';
 import { UnpricedStatusBadge } from '@/modules/subcontracts/ui/status';
 import { withOrgContext } from '@/shared/auth/session';
 import { todayInTimeZone } from '@/shared/dates';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 import { bidiIsolate } from '@/shared/money';
@@ -80,7 +81,7 @@ export async function UnpricedWorkScreen({ surfaceRoot,
 
         <nav data-pf-slot="tabs-list" aria-label={t('unpriced.filterLabel')} className="flex gap-2 overflow-x-auto">
           {FILTERS.map((key) => (
-            <Link data-pf-slot="tab"
+            <PrefetchOnIntentLink data-pf-slot="tab"
               key={key}
               href={key === 'open' ? base : `${base}?status=${key}`}
               aria-current={key === filter ? 'page' : undefined}
@@ -92,7 +93,7 @@ export async function UnpricedWorkScreen({ surfaceRoot,
               )}
             >
               {t(`unpriced.filters.${key}`)}
-            </Link>
+            </PrefetchOnIntentLink>
           ))}
         </nav>
 

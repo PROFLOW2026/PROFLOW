@@ -7,6 +7,7 @@ import { listEmployeeAssignedProjects } from '@/modules/employee-app';
 import { employeeHasPermission } from '@/modules/employee-app/application/load-employee-app-context';
 import { resolveAccessibleProjectIdsForUser } from '@/modules/employee-app/application/project-scope';
 import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { EmployeeProjectSearch } from '@/modules/employee-app/ui/employee-project-search';
 import { EmployeeEmptyState } from '@/modules/employee-app/ui/employee-empty-state';
 import { listMyProjectMembershipsOrEmpty } from '@/modules/project-team';
@@ -74,7 +75,7 @@ export default async function EmployeeProjectsPage() {
               data-project-row
               data-search={`${project.displayName} ${project.name} ${project.documentNumber ?? ''}`.toLowerCase()}
             >
-              <Link
+              <PrefetchOnIntentLink
                 href={`/employee/projects/${project.id}`}
                 className={cn(
                   employeeListRowLinkClass,
@@ -105,7 +106,7 @@ export default async function EmployeeProjectsPage() {
                   {t('openProject')}
                   <ChevronRight className={rtlFlipClassName('size-3.5')} aria-hidden />
                 </span>
-              </Link>
+              </PrefetchOnIntentLink>
             </li>
           ))}
         </ul>

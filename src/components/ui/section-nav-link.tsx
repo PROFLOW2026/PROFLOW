@@ -10,6 +10,7 @@ import { sectionNavTargetSettled } from '@/components/ui/section-nav-target';
 import { Link, usePathname } from '@/shared/i18n/navigation';
 import { preserveScrollOnQueryNav } from '@/shared/i18n/soft-navigation';
 import { cn } from '@/shared/ui/cn';
+import { useDelayedPending } from '@/components/ui/use-delayed-pending';
 
 /**
  * Shared styles for in-app section / workspace pill tabs (procurement, assets, …).
@@ -128,7 +129,7 @@ function SectionNavLinkBody({
   pendingLabel: string;
 }) {
   const { pending: linkPending } = useLinkStatus();
-  const pending = !settled && (forcePending || linkPending);
+  const pending = useDelayedPending(!settled && (forcePending || linkPending));
 
   return (
     <>

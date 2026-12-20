@@ -17,6 +17,7 @@ import { listContractorSchedule, type ContractorEventListItem } from '@/modules/
 import { partyTone, statusTone } from '@/modules/coordination/ui/tones';
 import { formatInstant } from '@/shared/dates';
 import { EXTERNAL_CAPABILITIES } from '@/shared/external';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
 
@@ -48,12 +49,12 @@ export default async function ContractorSchedulePage({
         <p className={portalPageSubtitleClass}>{t('portal.scheduleDescription')}</p>
       </header>
       <nav data-pf-slot="tabs-list" className={portalSegmentBarClass} aria-label={t('portal.scheduleTitle')}>
-        <Link data-pf-slot="tab" href={base} className={portalSegmentClass(scope === 'upcoming')} aria-current={scope === 'upcoming' ? 'page' : undefined}>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={base} className={portalSegmentClass(scope === 'upcoming')} aria-current={scope === 'upcoming' ? 'page' : undefined}>
           {t('portal.upcoming')}
-        </Link>
-        <Link data-pf-slot="tab" href={`${base}?view=past`} className={portalSegmentClass(scope === 'past')} aria-current={scope === 'past' ? 'page' : undefined}>
+        </PrefetchOnIntentLink>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={`${base}?view=past`} className={portalSegmentClass(scope === 'past')} aria-current={scope === 'past' ? 'page' : undefined}>
           {t('portal.past')}
-        </Link>
+        </PrefetchOnIntentLink>
       </nav>
       {items.length === 0 ? (
         <EmptyState

@@ -18,6 +18,7 @@ import type { DefectStatusFilter } from '@/modules/defects/domain/lifecycle';
 import { defectStatusTone } from '@/modules/defects/ui/tones';
 import { loadOrNotFound } from '@/modules/site-log/shared/page-guard';
 import { EXTERNAL_CAPABILITIES } from '@/shared/external';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
 
@@ -50,12 +51,12 @@ export default async function ContractorDefectsPage({
       </header>
 
       <nav data-pf-slot="tabs-list" className={portalSegmentBarClass} aria-label={t('portal.title')}>
-        <Link data-pf-slot="tab" href={base} className={portalSegmentClass(status === 'active')} aria-current={status === 'active' ? 'page' : undefined}>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={base} className={portalSegmentClass(status === 'active')} aria-current={status === 'active' ? 'page' : undefined}>
           {t('filters.active')}
-        </Link>
-        <Link data-pf-slot="tab" href={`${base}?status=all`} className={portalSegmentClass(status === 'all')} aria-current={status === 'all' ? 'page' : undefined}>
+        </PrefetchOnIntentLink>
+        <PrefetchOnIntentLink data-pf-slot="tab" href={`${base}?status=all`} className={portalSegmentClass(status === 'all')} aria-current={status === 'all' ? 'page' : undefined}>
           {t('filters.all')}
-        </Link>
+        </PrefetchOnIntentLink>
       </nav>
 
       {list.items.length === 0 ? (

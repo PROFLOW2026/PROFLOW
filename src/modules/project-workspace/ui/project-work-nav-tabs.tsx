@@ -8,7 +8,8 @@ import {
   projectWorkNavLinksForSurface,
   projectWorkNavSegmentForActiveCheck,
 } from '@/modules/project-workspace/domain/project-work-nav-links';
-import { Link, usePathname } from '@/shared/i18n/navigation';
+import { usePathname } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 
 function segmentIsActive(pathname: string, projectRoot: string, segment: string): boolean {
@@ -56,7 +57,7 @@ export function ProjectWorkNavTabs({
         }
 
         return (
-          <Link
+          <PrefetchOnIntentLink
             key={labelKey}
             href={href}
             scroll={false}
@@ -73,7 +74,7 @@ export function ProjectWorkNavTabs({
             )}
           >
             {t(`projectWork.nav.${labelKey}`)}
-          </Link>
+          </PrefetchOnIntentLink>
         );
       })}
     </div>

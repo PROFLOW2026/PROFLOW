@@ -16,6 +16,13 @@ export async function saveBusinessProfitabilityAllocationModeAction(
   }
   const mode = await withOrgContext(async (context) => {
     const saved = await saveBusinessProfitabilityAllocationMode(context, rawMode);
+    const { AUDIT_ACTIONS, recordAuditEvent } = await import('@/shared/audit');
+    await recordAuditEvent(context, {
+      action: AUDIT_ACTIONS.BUSINESS_PROFITABILITY_ALLOCATION_MODE_SAVED,
+      entityType: 'organization_setting',
+      entityId: context.organizationId,
+      after: { mode: saved },
+    });
     const { revalidateTag } = await import('next/cache');
     const { homeDashboardCacheTag } = await import('../domain/home-dashboard-cache');
     revalidateTag(homeDashboardCacheTag(context.organizationId), 'max');

@@ -9,7 +9,10 @@ import { readExperiencePreviewCookie } from '@/modules/tenancy/application/exper
 import { resolveOrgContext } from '@/modules/tenancy/application/resolve-org-context';
 import { todayInTimeZone } from '@/shared/dates';
 import { resolveBusinessProfitabilityAllocationMode } from './business-profitability-allocation-mode-preference';
-import { homeDashboardCacheTag } from '../domain/home-dashboard-cache';
+import {
+  homeDashboardCacheTag,
+  homeDashboardFinancialRevisionSqlList,
+} from '../domain/home-dashboard-cache';
 import {
   getHomeDashboard,
   type HomeDashboardData,
@@ -39,6 +42,7 @@ async function readHomeDashboardRevision(context: OrgContext): Promise<string> {
     ) as revision
     from notification_badge_source_watermarks
     where organization_id = ${context.organizationId}::uuid
+      and source_family in (${sql.raw(homeDashboardFinancialRevisionSqlList())})
   `);
   const list = Array.isArray(rows)
     ? rows
@@ -65,16 +69,22 @@ export async function loadHomeDashboardForRequest(
     readHomeDashboardRevision(context),
     resolveBusinessProfitabilityAllocationMode(context),
   ]);
+  const started = Date.now();
+  let miss = false;
   const cached = await unstable_cache(
-    async () =>
-      withUserContext(context.userId, async (db) => {
+    async () => {
+      miss = true;
+      return withUserContext(context.userId, async (db) => {
         const cachedContext = await resolveOrgContext(db, {
           userId: context.userId,
           organizationId: context.organizationId,
           locale: context.locale,
         });
-        return getHomeDashboard(cachedContext, options);
-      }),
+        // Preview cookies cannot be read inside unstable_cache. This path runs
+        // only for the actual organization view.
+        return getHomeDashboard(cachedContext, { ...options, previewSelection: 'actual' });
+      });
+    },
     [
       'home-dashboard',
       context.userId,
@@ -87,9 +97,12 @@ export async function loadHomeDashboardForRequest(
       todayInTimeZone(context.organization.timezone),
       revision,
     ],
-    { revalidate: 45, tags: [homeDashboardCacheTag(context.organizationId)] },
+    { revalidate: 3600, tags: [homeDashboardCacheTag(context.organizationId)] },
   )();
 
+  console.info(
+    `tag=PF_DASHBOARD_CACHE result=${miss ? 'miss' : 'hit'} ms=${Date.now() - started}`,
+  );
   reviveCalculatedAt(cached);
   return cached;
 }

@@ -17,7 +17,7 @@ import {
   employeeTabBarClass,
   employeeTabClass,
 } from '@/modules/employee-app/ui/employee-surface-styles';
-import { Link } from '@/shared/i18n/navigation';
+import { PrefetchOnIntentLink } from '@/components/ui/prefetch-on-intent-link';
 import { cn } from '@/shared/ui/cn';
 
 interface PageProps {
@@ -101,13 +101,13 @@ export default async function EmployeeTasksPage({ searchParams }: PageProps) {
       />
       {hasPmTasksAccess && (
         <div data-pf-slot="tabs-list" className={employeeTabBarClass}>
-          <Link href="/employee/tasks" data-pf-slot="tab" className={cn(employeeTabClass(activeTab === 'pm-tasks'))}>
+          <PrefetchOnIntentLink href="/employee/tasks" data-pf-slot="tab" className={cn(employeeTabClass(activeTab === 'pm-tasks'))}>
             {t('tabs.pmTasks')}
-          </Link>
-          <Link href="/employee/tasks/calendar" data-pf-slot="tab" className={employeeTabClass(false)}>
+          </PrefetchOnIntentLink>
+          <PrefetchOnIntentLink href="/employee/tasks/calendar" data-pf-slot="tab" className={employeeTabClass(false)}>
             {tHome('openCalendar')}
-          </Link>
-          <Link
+          </PrefetchOnIntentLink>
+          <PrefetchOnIntentLink
             href="/employee/tasks?tab=field-items"
             data-pf-slot="tab"
             className={cn(
@@ -116,7 +116,7 @@ export default async function EmployeeTasksPage({ searchParams }: PageProps) {
             )}
           >
             {t('tabs.fieldItems')}
-          </Link>
+          </PrefetchOnIntentLink>
         </div>
       )}
 
