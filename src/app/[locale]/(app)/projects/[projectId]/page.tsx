@@ -23,6 +23,9 @@ import { localeDirection } from '@/shared/i18n/config';
 import { ProjectHubSectionNav } from './project-hub-section-nav';
 import { readExperienceShowHiddenProjectTabsCookie } from '@/modules/tenancy/application/experience-project-tabs-preference';
 
+/** Keep a just-opened project in the client router cache for instant return visits. */
+export const unstable_dynamicStaleTime = 30;
+
 interface ProjectPageProps {
   params: Promise<{ locale: string; projectId: string }>;
   searchParams: Promise<{

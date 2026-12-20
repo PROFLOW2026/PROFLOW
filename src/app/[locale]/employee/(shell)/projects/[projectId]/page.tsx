@@ -22,6 +22,9 @@ import {
 } from '@/modules/employee-app/ui/employee-surface-styles';
 import { cn } from '@/shared/ui/cn';
 
+/** Keep a just-opened employee project in the client router cache for instant return visits. */
+export const unstable_dynamicStaleTime = 30;
+
 interface PageProps {
   params: Promise<{ projectId: string }>;
 }

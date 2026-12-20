@@ -46,8 +46,6 @@ import {
 import { ConnectedProjectBanner } from '@/modules/connected-projects/ui';
 import { getProjectCoverDisplayUrl } from '@/modules/projects/application/project-cover-image';
 import { ProjectCoverImage } from '@/modules/projects/ui/project-cover-image';
-/** Keep a just-opened project chrome in the client router cache for instant return visits. */
-export const unstable_dynamicStaleTime = 30;
 
 interface ProjectLayoutProps {
   children: React.ReactNode;
