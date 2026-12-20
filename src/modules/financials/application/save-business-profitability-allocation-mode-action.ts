@@ -14,9 +14,13 @@ export async function saveBusinessProfitabilityAllocationModeAction(
   if (!isBusinessProfitabilityAllocationMode(rawMode)) {
     throw new Error('Invalid allocation mode');
   }
-  const mode = await withOrgContext((context) =>
-    saveBusinessProfitabilityAllocationMode(context, rawMode),
-  );
+  const mode = await withOrgContext(async (context) => {
+    const saved = await saveBusinessProfitabilityAllocationMode(context, rawMode);
+    const { revalidateTag } = await import('next/cache');
+    const { homeDashboardCacheTag } = await import('../domain/home-dashboard-cache');
+    revalidateTag(homeDashboardCacheTag(context.organizationId), 'max');
+    return saved;
+  });
   revalidatePath('/', 'layout');
   return { mode };
 }

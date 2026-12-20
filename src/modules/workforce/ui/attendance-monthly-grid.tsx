@@ -81,7 +81,7 @@ export async function AttendanceMonthlyGrid({
 }: AttendanceMonthlyGridProps) {
   const [t, tWeekdays, locale] = await Promise.all([
     getTranslations('workforce.attendance.monthlyGrid'),
-    getTranslations('workforce.weekdays'),
+    getTranslations('workforce.time.weekdays'),
     getLocale(),
   ]);
   const prevMonth = prevMonthStr(grid.yearMonth);

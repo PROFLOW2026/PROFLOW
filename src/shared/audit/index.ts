@@ -112,6 +112,17 @@ export async function writeAuditEvent(db: DbExecutor, input: RawAuditEventInput)
   for (const family of families) {
     await noteNotificationSourceFamily(db, input.organizationId, family);
   }
+  const { auditTouchesHomeDashboard, homeDashboardCacheTag } = await import(
+    '@/modules/financials/domain/home-dashboard-cache'
+  );
+  if (auditTouchesHomeDashboard(families)) {
+    try {
+      const { revalidateTag } = await import('next/cache');
+      revalidateTag(homeDashboardCacheTag(input.organizationId), 'max');
+    } catch {
+      // Cache invalidation is request-scoped. The watermark revision still misses on the next load.
+    }
+  }
 }
 
 /**

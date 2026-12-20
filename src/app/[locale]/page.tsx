@@ -5,7 +5,8 @@ import { UnusedCapabilityDashboardTip } from '@/components/shell/unused-capabili
 import { ProductMark } from '@/components/brand/product-mark';
 import { PageHeader } from '@/components/ui/page-header';
 import { PublicHomepage } from '@/modules/marketing/ui';
-import { getHomeDashboard, parseWorkKindFilter } from '@/modules/financials';
+import { parseWorkKindFilter } from '@/modules/financials';
+import { loadHomeDashboardForRequest } from '@/modules/financials/application/home-dashboard-cache';
 import { HomeDashboardContent } from '@/modules/financials/ui';
 import { WorkKindFilterChrome } from '@/modules/financials/ui/work-kind-filter-chrome';
 import { DashboardQuickAccessBar } from '@/modules/external-storage/ui/dashboard-quick-access-bar';
@@ -221,7 +222,7 @@ async function HomeDashboardSection({
       '@/modules/financials/application/business-profitability-allocation-mode-preference'
     );
     const [data, allocationMode] = await Promise.all([
-      getHomeDashboard(context, { workKindFilter, selectedMonth }),
+      loadHomeDashboardForRequest(context, { workKindFilter, selectedMonth }),
       resolveBusinessProfitabilityAllocationMode(context),
     ]);
     return { data, allocationMode };

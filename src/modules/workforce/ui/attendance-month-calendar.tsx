@@ -136,7 +136,7 @@ export async function AttendanceMonthCalendar({
 }: AttendanceMonthCalendarProps) {
   const [t, tWeekdays, locale] = await Promise.all([
     getTranslations('workforce.attendance.monthCalendar'),
-    getTranslations('workforce.weekdays'),
+    getTranslations('workforce.time.weekdays'),
     getLocale(),
   ]);
   const weekdayHeaders = WEEKDAY_KEYS.map((key) => tWeekdays(key));

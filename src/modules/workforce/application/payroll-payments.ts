@@ -122,6 +122,11 @@ export async function ensurePayrollObligationFromAccrual(
     obligationSource: input.obligationSource ?? 'period_accrual',
   });
 
+  const { noteNotificationSourceFamily } = await import(
+    '@/modules/notifications/application/badge-watermark'
+  );
+  await noteNotificationSourceFamily(context.db, context.organizationId, 'payroll');
+
   return 'inserted';
 }
 

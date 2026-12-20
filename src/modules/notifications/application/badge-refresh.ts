@@ -1,6 +1,10 @@
 import type { OrgContext } from '@/shared/auth/context';
 import type { CommandCenterItem } from '@/modules/command-center/domain/types';
+import { hasPermission } from '@/shared/permissions/assert';
+import { PERMISSIONS } from '@/shared/permissions/catalog';
+import { todayInTimeZone, type BusinessDate } from '@/shared/dates';
 import type { NotificationInbox } from '../domain/types';
+import { cachedPayrollAlertsMissDueRows } from '../domain/cached-payroll-alerts';
 import {
   BADGE_COLLECT_BUDGET_MS,
   BadgeCollectBudgetError,
@@ -84,10 +88,51 @@ function freshnessOf(
   });
 }
 
+async function cachedInboxMissesDuePayroll(
+  context: OrgContext,
+  items: readonly CommandCenterItem[],
+): Promise<boolean> {
+  if (!hasPermission(context, PERMISSIONS.WORKFORCE_READ)) return false;
+  try {
+    const { listUnpaidPayrollPayments } = await import(
+      '@/modules/workforce/application/payroll-payments'
+    );
+    const { resolveUnpaidPayrollAlertStatus } = await import(
+      '@/modules/workforce/domain/payroll-obligation'
+    );
+    const today = todayInTimeZone(context.organization.timezone);
+    const rows = await listUnpaidPayrollPayments(context);
+    const dueIds: string[] = [];
+    for (const row of rows) {
+      if (dueIds.length >= 20) break;
+      const status = resolveUnpaidPayrollAlertStatus(
+        (row.dueDate as BusinessDate | null) ?? null,
+        today,
+      );
+      if (status === 'upcoming') continue;
+      dueIds.push(row.id);
+    }
+    return cachedPayrollAlertsMissDueRows(items, dueIds);
+  } catch {
+    return true;
+  }
+}
+
+async function resolveFreshness(
+  row: NonNullable<Awaited<ReturnType<typeof readBadgeSyncRow>>>,
+  context: OrgContext,
+  now: Date,
+): Promise<BadgeFreshness> {
+  const freshness = freshnessOf(row, context, now);
+  if (freshness !== 'fresh') return freshness;
+  if (await cachedInboxMissesDuePayroll(context, storedItems(row.ccItems))) return 'stale';
+  return freshness;
+}
+
 async function readSettledBadge(context: OrgContext, waiting: number): Promise<ShellBadgeRead> {
   const again = await readBadgeSyncRow(context.db, context.organizationId, context.userId);
   if (again) {
-    const freshness = freshnessOf(again, context, new Date());
+    const freshness = await resolveFreshness(again, context, new Date());
     if (freshness === 'fresh' || freshness === 'backoff') {
       return { count: safeCount(again, freshness), pending: false, definitive: true };
     }
@@ -101,7 +146,7 @@ async function inboxAfterLostClaim(
 ): Promise<NotificationInbox> {
   const again = await readBadgeSyncRow(context.db, context.organizationId, context.userId);
   if (again) {
-    const freshness = freshnessOf(again, context, new Date());
+    const freshness = await resolveFreshness(again, context, new Date());
     if (freshness === 'fresh') {
       const persisted = await listNotifications(context);
       const merged = buildMergedNotificationInbox(persisted, {
@@ -142,7 +187,7 @@ export async function readShellBadgeCount(
     return { count: 0, pending: true, definitive: false };
   }
   const readable = readableSourceFamilies(context.permissions);
-  const freshness = freshnessOf(row, context, new Date());
+  const freshness = await resolveFreshness(row, context, new Date());
   const waiting = safeCount(row, freshness);
   const settled = freshness === 'fresh' || freshness === 'backoff';
   if (settled || options.collect === false) {
@@ -168,7 +213,7 @@ export async function readOrRefreshMergedInbox(context: OrgContext): Promise<Not
   if (!(await badgeSyncColumnsReady(context.db))) return null;
   const row = await readBadgeSyncRow(context.db, context.organizationId, context.userId);
   const readable = readableSourceFamilies(context.permissions);
-  const freshness = row ? freshnessOf(row, context, new Date()) : 'missing';
+  const freshness = row ? await resolveFreshness(row, context, new Date()) : 'missing';
   if (row && freshness === 'fresh') {
     const persisted = await listNotifications(context);
     const merged = buildMergedNotificationInbox(persisted, {
