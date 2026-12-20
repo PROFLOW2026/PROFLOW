@@ -102,6 +102,11 @@ import {
 import { loadProjectPaidCashFacts } from '../data/project-paid-cash.repository';
 import { composeProjectPaidCash, type ProjectPaidCash } from '../domain/project-paid-cash';
 import { getOrganizationProjectRollup } from './get-organization-project-rollup';
+import {
+  loadDashboardRecognizedVatAddon,
+  sumApOutstandingNet,
+} from './load-dashboard-recognized-vat';
+import { addVatAddon } from '../domain/recognized-cost-gross';
 import type { OrganizationRollupShowing } from '../domain/organization-rollup-page';
 import { resolveOrganizationGeneralPoolTotals } from './resolve-organization-general-pool-totals';
 import { sumOrganizationOwnerCompanyLabor } from '../data/general-cost-months.repository';
@@ -168,16 +173,21 @@ export interface OrganizationForecastSummary {
   readonly totalCurrentContract: MoneyValue;
   /** Null when org Actual is withheld (permission / incomplete KPI — N-002). */
   readonly totalActualProjectCost: MoneyValue | null;
+  readonly totalActualProjectCostGross?: MoneyValue | null;
   readonly totalAllocatedOverhead: MoneyValue | null;
+  readonly totalAllocatedOverheadGross?: MoneyValue | null;
   readonly totalRemainingCommitments: MoneyValue | null;
   readonly totalExpectedRemaining: MoneyValue | null;
   readonly totalForecastFinalCost: MoneyValue | null;
+  readonly totalForecastFinalCostGross?: MoneyValue | null;
   readonly totalActualMargin: MoneyValue | null;
   readonly totalForecastMargin: MoneyValue | null;
   /** Finalized org costs awaiting allocation - not in project Actual / profit. */
   readonly unallocatedBusinessCosts: MoneyValue | null;
+  readonly unallocatedBusinessCostsGross?: MoneyValue | null;
   /** Company Actual when a general-cost pool exists (Direct + general; allocation is attribution only). */
   readonly companyActual: MoneyValue | null;
+  readonly companyActualGross?: MoneyValue | null;
   /** Recognized revenue − Company Actual; null when revenue or company actual context is unavailable. */
   readonly companyProfit: MoneyValue | null;
   readonly eligibleProjectCount: number;
@@ -219,6 +229,7 @@ export interface HomeDashboardData {
   readonly totalContractValue: MoneyValue | null;
   readonly contractValueCoverage: FinancialCoverage | null;
   readonly totalActualCost: MoneyValue | null;
+  readonly totalActualCostGross?: MoneyValue | null;
   readonly costCoverage: FinancialCoverage | null;
   readonly estimatedProfit: MoneyValue | null;
   readonly profitCoverage: FinancialCoverage | null;
@@ -283,6 +294,7 @@ export interface HomeDashboardData {
    * Null when the user lacks AP_READ permission or no AP bills exist.
    */
   readonly apOutstanding: MoneyValue | null;
+  readonly apOutstandingNet?: MoneyValue | null;
   /** Organization cash paid / outstanding payables (canonical payment sources). */
   readonly businessCashPosition: BusinessCashPosition | null;
   /** Cash paid and attributed to projects. Null when nothing was paid to a project. */
@@ -685,6 +697,10 @@ export async function getHomeDashboard(
     apPayablesSummary && apPayablesSummary.bills.length > 0
       ? money(apPayablesSummary.outstanding, apPayablesSummary.currency)
       : null;
+  const apOutstandingNet: MoneyValue | null =
+    apPayablesSummary && apOutstanding
+      ? await sumApOutstandingNet(context, apPayablesSummary.bills, currency)
+      : null;
 
   const [businessCashPosition, projectPaidCash] = await Promise.all([
     canReadFinancials || canReadAp
@@ -756,6 +772,7 @@ export async function getHomeDashboard(
   let contractSummary: OrgContractSummary | null = null;
   let contractValueCoverage: FinancialCoverage | null = null;
   let totalActualCost: MoneyValue | null = null;
+  let totalActualCostGross: MoneyValue | null = null;
   let costCoverage: FinancialCoverage | null = null;
   let profitCoverage: FinancialCoverage | null = null;
   let estimatedProfit: MoneyValue | null = null;
@@ -854,17 +871,48 @@ export async function getHomeDashboard(
       ? (companyProfitComposition?.companyProfit ?? null)
       : null;
 
+    const recognizedVat = await loadDashboardRecognizedVatAddon(context, {
+      projectIds: rollup.eligibleRows.map((row) => row.projectId),
+      currency,
+      canReadExpenses,
+      canReadAp,
+      includeGeneral: parsedWorkKindFilter === 'all',
+    });
+    totalActualCostGross = addVatAddon(totalActualCost, recognizedVat.projectVat);
+    const totalActualProjectCostGross = addVatAddon(
+      cost.actual?.value ?? null,
+      recognizedVat.projectVat,
+    );
+    const companyActualGross = addVatAddon(
+      companyActual,
+      addVatAddon(recognizedVat.projectVat, recognizedVat.generalVat),
+    );
+
     forecast = {
       totalCurrentContract: commercial?.current.value ?? zeroMoney(currency),
       totalActualProjectCost: cost.actual?.value ?? null,
+      totalActualProjectCostGross,
       totalAllocatedOverhead: cost.overhead?.value ?? null,
+      totalAllocatedOverheadGross: addVatAddon(
+        cost.overhead?.value ?? null,
+        recognizedVat.overheadVat,
+      ),
       totalRemainingCommitments: cost.committed?.value ?? null,
       totalExpectedRemaining: cost.expectedRemaining?.value ?? null,
       totalForecastFinalCost: cost.estimatedFinal?.value ?? null,
+      totalForecastFinalCostGross: addVatAddon(
+        cost.estimatedFinal?.value ?? null,
+        recognizedVat.projectVat,
+      ),
       totalActualMargin: canReadProfit ? (profitability?.actualProfit?.value ?? null) : null,
       totalForecastMargin: canReadProfit ? (profitability?.estimatedProfit?.value ?? null) : null,
       unallocatedBusinessCosts: unallocatedBusinessCosts ?? null,
+      unallocatedBusinessCostsGross: addVatAddon(
+        unallocatedBusinessCosts ?? null,
+        recognizedVat.unallocatedVat,
+      ),
       companyActual,
+      companyActualGross,
       companyProfit,
       eligibleProjectCount: rollup.totalEligibleProjectCount,
       excludedForeignCurrencyCount: rollup.excludedForeignCurrencyCount,
@@ -1135,6 +1183,7 @@ export async function getHomeDashboard(
     totalContractValue,
     contractValueCoverage,
     totalActualCost,
+    totalActualCostGross,
     costCoverage,
     estimatedProfit,
     profitCoverage,
@@ -1165,6 +1214,7 @@ export async function getHomeDashboard(
     dashboardCards,
     showQuotes,
     apOutstanding: parsedWorkKindFilter === 'all' ? apOutstanding : null,
+    apOutstandingNet: parsedWorkKindFilter === 'all' ? apOutstandingNet : null,
     businessCashPosition: parsedWorkKindFilter === 'all' ? businessCashPosition : null,
     projectPaidCash,
     selectedMonth: effectiveSelectedMonth,

@@ -35,6 +35,7 @@ import { MonthCashMonthPicker } from './month-cash-month-picker';
 import type { RevenueTriplet } from '@/modules/billing/domain/revenue-position';
 import { compareMoney, isZeroMoney, subtractMoney } from '@/shared/money';
 import { addPrivateComponent } from '../domain/dashboard-contract-summary';
+import { grossWhenVatExists } from '../domain/recognized-cost-gross';
 import {
   billingCollectedMonthHref,
   buildAllocatedOverheadDetail,
@@ -317,6 +318,11 @@ export async function HomeDashboardContent({
                     ? undefined
                     : data.forecast.totalForecastFinalCost ?? undefined
                 }
+                grossMoney={grossWhenVatExists(
+                  data.forecast.totalForecastFinalCost,
+                  data.forecast.totalForecastFinalCostGross,
+                )}
+                grossLabel={tFinancial('kpis.includingVat')}
                 unavailable={isKpiUnavailable('forecastCost')}
                 unavailableLabel={t('missingData.kpiUnavailable')}
                 unavailableHint={t('missingData.kpiUnavailableCostHint')}
@@ -370,6 +376,11 @@ export async function HomeDashboardContent({
                     ? undefined
                     : data.forecast.totalAllocatedOverhead ?? undefined
                 }
+                grossMoney={grossWhenVatExists(
+                  data.forecast.totalAllocatedOverhead,
+                  data.forecast.totalAllocatedOverheadGross,
+                )}
+                grossLabel={tFinancial('kpis.includingVat')}
                 unavailable={isKpiUnavailable('actualCost')}
                 unavailableLabel={t('missingData.kpiUnavailable')}
                 unavailableHint={t('missingData.kpiUnavailableCostHint')}
@@ -462,6 +473,11 @@ export async function HomeDashboardContent({
                 <DashboardKpiCard
                   title={tFinancial('companyActual')}
                   money={data.forecast.companyActual}
+                  grossMoney={grossWhenVatExists(
+                    data.forecast.companyActual,
+                    data.forecast.companyActualGross,
+                  )}
+                  grossLabel={tFinancial('kpis.includingVat')}
                   hint={tFinancial('companyActualDashboardHint')}
                   detail={
                     kpiBreakdown
@@ -554,6 +570,19 @@ export async function HomeDashboardContent({
                 <DashboardKpiCard
                   title={tFinancial('unallocatedBusinessCosts')}
                   money={kpiBreakdown.actionableUnallocatedCosts}
+                  grossMoney={
+                    data.forecast.unallocatedBusinessCosts &&
+                    compareMoney(
+                      kpiBreakdown.actionableUnallocatedCosts,
+                      data.forecast.unallocatedBusinessCosts,
+                    ) === 0
+                      ? grossWhenVatExists(
+                          kpiBreakdown.actionableUnallocatedCosts,
+                          data.forecast.unallocatedBusinessCostsGross,
+                        )
+                      : undefined
+                  }
+                  grossLabel={tFinancial('kpis.includingVat')}
                   hint={tFinancial('unallocatedBusinessCostsHint')}
                   detail={buildUnallocatedBusinessCostsDetail(
                     kpiBreakdown.actionableUnallocatedCosts,
@@ -616,17 +645,18 @@ export async function HomeDashboardContent({
               <DashboardKpiCard
                 title={tFinancial('kpis.billed')}
                 money={addPrivateComponent(data.billing.netInvoiced, data.privateWorks?.billedNet)}
-                grossMoney={
+                grossMoney={grossWhenVatExists(
+                  addPrivateComponent(data.billing.netInvoiced, data.privateWorks?.billedNet),
                   data.privateWorks && !isZeroMoney(data.privateWorks.billedNet)
-                    ? undefined
-                    : data.billing.invoiced
-                }
+                    ? addPrivateComponent(data.billing.invoiced, data.privateWorks.billedGross)
+                    : data.billing.invoiced,
+                )}
                 grossLabel={tFinancial('kpis.includingVat')}
                 hint={tFinancial('kpis.billedHint')}
                 detail={buildBillingInvoicedDetail(
                   addPrivateComponent(data.billing.netInvoiced, data.privateWorks?.billedNet),
                   data.privateWorks && !isZeroMoney(data.privateWorks.billedNet)
-                    ? addPrivateComponent(data.billing.netInvoiced, data.privateWorks.billedNet)
+                    ? addPrivateComponent(data.billing.invoiced, data.privateWorks.billedGross)
                     : data.billing.invoiced,
                   tFinancial('kpis.billed'),
                   detailCopy,
@@ -679,17 +709,18 @@ export async function HomeDashboardContent({
                 <DashboardKpiCard
                   title={tFinancial('kpis.outstandingNet')}
                   money={addPrivateComponent(data.billing!.netOutstanding, data.privateWorks?.openNet)}
-                  grossMoney={
+                  grossMoney={grossWhenVatExists(
+                    addPrivateComponent(data.billing!.netOutstanding, data.privateWorks?.openNet),
                     data.privateWorks && !isZeroMoney(data.privateWorks.openNet)
-                      ? undefined
-                      : data.billing!.outstanding
-                  }
+                      ? addPrivateComponent(data.billing!.outstanding, data.privateWorks.openGross)
+                      : data.billing!.outstanding,
+                  )}
                   grossLabel={tFinancial('kpis.includingVat')}
                   hint={tFinancial('basis.outstandingNet')}
                   detail={buildBillingOutstandingDetail(
                     addPrivateComponent(data.billing!.netOutstanding, data.privateWorks?.openNet),
                     data.privateWorks && !isZeroMoney(data.privateWorks.openNet)
-                      ? addPrivateComponent(data.billing!.netOutstanding, data.privateWorks.openNet)
+                      ? addPrivateComponent(data.billing!.outstanding, data.privateWorks.openGross)
                       : data.billing!.outstanding,
                     addPrivateComponent(data.billing!.netInvoiced, data.privateWorks?.billedNet),
                     addPrivateComponent(data.billing!.netPaid, data.privateWorks?.collectedNet),
@@ -702,7 +733,15 @@ export async function HomeDashboardContent({
               {data.businessCashPosition?.outstandingPayable ? (
                 <DashboardKpiCard
                   title={tFinancial('businessCashOutstanding')}
-                  money={data.businessCashPosition.outstandingPayable}
+                  money={
+                    data.businessCashPosition.outstandingPayableNet ??
+                    data.businessCashPosition.outstandingPayable
+                  }
+                  grossMoney={grossWhenVatExists(
+                    data.businessCashPosition.outstandingPayableNet,
+                    data.businessCashPosition.outstandingPayable,
+                  )}
+                  grossLabel={tFinancial('kpis.includingVat')}
                   hint={tFinancial('businessCashOutstandingHint')}
                   detail={buildBusinessCashOutstandingDetail(
                     data.businessCashPosition,
@@ -714,7 +753,12 @@ export async function HomeDashboardContent({
               ) : hasAp ? (
                 <DashboardKpiCard
                   title={tFinancial('apOutstanding')}
-                  money={data.apOutstanding!}
+                  money={data.apOutstandingNet ?? data.apOutstanding!}
+                  grossMoney={grossWhenVatExists(
+                    data.apOutstandingNet ?? data.apOutstanding,
+                    data.apOutstanding,
+                  )}
+                  grossLabel={tFinancial('kpis.includingVat')}
                   hint={tFinancial('apOutstandingHint')}
                   detail={buildApOutstandingDetail(
                     data.apOutstanding!,

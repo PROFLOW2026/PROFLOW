@@ -104,6 +104,8 @@ export async function HomeDashboardRestoredSections({
           <DashboardKpiCard
             title={tFinancial('kpis.forecast')}
             money={unavailable('forecastCost') ? undefined : forecast.totalForecastFinalCost ?? undefined}
+            grossMoney={vatGross(forecast.totalForecastFinalCost, forecast.totalForecastFinalCostGross)}
+            grossLabel={vatLabels.incVat}
             unavailable={unavailable('forecastCost')}
             unavailableLabel={t('missingData.kpiUnavailable')}
             unavailableHint={t('missingData.kpiUnavailableCostHint')}
@@ -161,6 +163,8 @@ export async function HomeDashboardRestoredSections({
             money={
               unavailable('actualCost') ? undefined : forecast.totalAllocatedOverhead ?? undefined
             }
+            grossMoney={vatGross(forecast.totalAllocatedOverhead, forecast.totalAllocatedOverheadGross)}
+            grossLabel={vatLabels.incVat}
             unavailable={unavailable('actualCost')}
             unavailableLabel={t('missingData.kpiUnavailable')}
             unavailableHint={t('missingData.kpiUnavailableCostHint')}
@@ -265,6 +269,19 @@ export async function HomeDashboardRestoredSections({
           <DashboardKpiCard
             title={tFinancial('unallocatedBusinessCosts')}
             money={kpiBreakdown.actionableUnallocatedCosts}
+            grossMoney={
+              forecast.unallocatedBusinessCosts &&
+              compareMoney(
+                kpiBreakdown.actionableUnallocatedCosts,
+                forecast.unallocatedBusinessCosts,
+              ) === 0
+                ? vatGross(
+                    kpiBreakdown.actionableUnallocatedCosts,
+                    forecast.unallocatedBusinessCostsGross,
+                  )
+                : undefined
+            }
+            grossLabel={vatLabels.incVat}
             hint={tFinancial('unallocatedBusinessCostsHint')}
             detail={buildUnallocatedBusinessCostsDetail(
               kpiBreakdown.actionableUnallocatedCosts,

@@ -24,6 +24,7 @@ import {
 } from '../validation/schemas';
 import {
   isPayrollObligationGenerationEligible,
+  resolveOwnerManagerPayrollExpectedAmount,
   type PayrollObligationSource,
 } from '../domain/payroll-obligation';
 
@@ -807,6 +808,9 @@ export async function ensureOwnerManagerPayrollObligationsForAlerts(
   const { findEmployeeMonthCostByEmployeeMonth } = await import(
     '../data/employee-month-costs.repository'
   );
+  const { computeMonthlyEmployeeLaborAllocationDraft } = await import(
+    './monthly-cost-recompute'
+  );
   const { priorCalendarYearMonth } = await import('../domain/payroll-obligation');
 
   const currentYearMonth = today.slice(0, 7);
@@ -827,12 +831,31 @@ export async function ensureOwnerManagerPayrollObligationsForAlerts(
           owner.id,
           yearMonth,
         );
-        if (!month?.knownAmount) continue;
+        let draftSkipped = true;
+        let draftKnownAmount: string | null = null;
+        let draftCurrency: string | null = null;
+        if (!month?.knownAmount) {
+          const draft = await computeMonthlyEmployeeLaborAllocationDraft(context, {
+            employeeId: owner.id,
+            yearMonth,
+          });
+          draftSkipped = draft.skipped;
+          if (!draft.skipped) {
+            draftKnownAmount = draft.knownAmount;
+            draftCurrency = draft.currency;
+          }
+        }
+        const expectedAmount = resolveOwnerManagerPayrollExpectedAmount({
+          monthKnownAmount: month?.knownAmount,
+          draftSkipped,
+          draftKnownAmount,
+        });
+        if (!expectedAmount) continue;
         await ensurePayrollObligationFromAccrual(context, {
           employeeId: owner.id,
           yearMonth,
-          expectedAmount: month.knownAmount,
-          currency: month.currency,
+          expectedAmount,
+          currency: month?.currency ?? draftCurrency ?? context.organization.baseCurrency,
         });
       } catch {
         // One owner-month must not hide staff payroll alerts.

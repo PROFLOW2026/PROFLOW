@@ -4,6 +4,10 @@ import { rtlFlipClassName } from '@/shared/i18n/ltr-island';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
 import type { MonthlyAttendanceGrid, MonthlyCellKind } from '../application/attendance-owner-views';
+import {
+  ATTENDANCE_WEEKDAY_KEYS,
+  sundayFirstMonthGrid,
+} from '../domain/attendance-month-grid';
 import { AttendanceMonthlyGridFilter } from './attendance-monthly-grid-filter';
 import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 import { resolveIntlLocale } from '@/shared/i18n/intl-locale';
@@ -75,12 +79,14 @@ export async function AttendanceMonthlyGrid({
   missingOnly,
   selectedDay,
 }: AttendanceMonthlyGridProps) {
-  const [t, locale] = await Promise.all([
+  const [t, tWeekdays, locale] = await Promise.all([
     getTranslations('workforce.attendance.monthlyGrid'),
+    getTranslations('workforce.weekdays'),
     getLocale(),
   ]);
   const prevMonth = prevMonthStr(grid.yearMonth);
   const nextMonth = nextMonthStr(grid.yearMonth);
+  const monthGrid = sundayFirstMonthGrid(grid.yearMonth);
 
   return (
     <WorkforcePeopleViewRoot className="gap-4">
@@ -142,7 +148,18 @@ export async function AttendanceMonthlyGrid({
                   {t('missingCount', { count: row.missingCount })}
                 </div>
               ) : null}
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1">
+              <div className="grid grid-cols-7 gap-1">
+                {ATTENDANCE_WEEKDAY_KEYS.map((key) => (
+                  <div
+                    key={key}
+                    className="py-0.5 text-center text-[10px] font-medium text-[var(--pf-text-muted)]"
+                  >
+                    {tWeekdays(key)}
+                  </div>
+                ))}
+                {Array.from({ length: monthGrid.leadingEmpty }, (_, index) => (
+                  <div key={`lead-${row.employeeId}-${index}`} className="min-h-11" />
+                ))}
                 {row.cells.map((cell) => {
                   const title = [
                     cell.workDate,
@@ -168,6 +185,9 @@ export async function AttendanceMonthlyGrid({
                     </Link>
                   );
                 })}
+                {Array.from({ length: monthGrid.trailingEmpty }, (_, index) => (
+                  <div key={`trail-${row.employeeId}-${index}`} className="min-h-11" />
+                ))}
               </div>
             </article>
           ))}

@@ -13,8 +13,9 @@ import { pressableCardLinkClassName, textNavLinkClassName } from '@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
 import { cn } from '@/shared/ui/cn';
-import { formatMoney, formatMoneyString, compareMoney, isZeroMoney, type MoneyValue } from '@/shared/money';
+import { formatMoney, formatMoneyString, isZeroMoney, type MoneyValue } from '@/shared/money';
 import { addPrivateComponent } from '../domain/dashboard-contract-summary';
+import { grossWhenVatExists } from '../domain/recognized-cost-gross';
 import { DesignFinanceSwitch } from '@/shared/theme/design/templates/design-finance-switch';
 import { listDashboardAttentionItems } from '../domain/dashboard-attention-routes';
 import { lifetimeCashDifference } from '../domain/lifetime-cash-difference';
@@ -64,14 +65,6 @@ function showDashboardUi(data: HomeDashboardData, id: ExperienceUiToggleId): boo
 
 interface HomeDashboardOwnerViewProps {
   readonly data: HomeDashboardData;
-}
-
-function grossWhenVatExists(
-  net: MoneyValue | null | undefined,
-  gross: MoneyValue | null | undefined,
-): MoneyValue | undefined {
-  if (!net || !gross || net.currency !== gross.currency) return undefined;
-  return compareMoney(net, gross) === 0 ? undefined : gross;
 }
 
 function KpiTile({
@@ -168,6 +161,8 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
 
   const actualCostMoney =
     data.totalActualCost ?? data.forecast?.totalActualProjectCost ?? undefined;
+  const actualCostGross =
+    data.totalActualCostGross ?? data.forecast?.totalActualProjectCostGross ?? undefined;
   const kpiBreakdown = data.kpiBreakdown;
   const actualCostDetail =
     actualCostMoney && !costUnavailable
@@ -437,6 +432,8 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
         <KpiTile
           title={t('ownerHeadline.projectRecognizedCost')}
           money={actualCostMoney}
+          grossMoney={grossWhenVatExists(actualCostMoney, actualCostGross)}
+          grossLabel={tFinancial('kpis.includingVat')}
           unavailable={costUnavailable}
           unavailableLabel={t('missingData.kpiUnavailable')}
           hint={costUnavailable ? undefined : tFinancial('basis.actualNotCash')}
@@ -504,6 +501,11 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
             <KpiTile
               title={t('ownerHeadline.companyRecognizedCosts')}
               money={data.forecast.companyActual}
+              grossMoney={grossWhenVatExists(
+                data.forecast.companyActual,
+                data.forecast.companyActualGross,
+              )}
+              grossLabel={tFinancial('kpis.includingVat')}
               hint={tFinancial('companyActualDashboardHint')}
               detail={
                 kpiBreakdown
@@ -546,18 +548,19 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
               <KpiTile
                 title={t('ownerHeadline.customerReceivable')}
                 money={receivableNet ?? data.billing.netOutstanding}
-                grossMoney={
+                grossMoney={grossWhenVatExists(
+                  receivableNet ?? data.billing.netOutstanding,
                   data.privateWorks && !isZeroMoney(data.privateWorks.openNet)
-                    ? undefined
-                    : grossWhenVatExists(data.billing.netOutstanding, data.billing.outstanding)
-                }
+                    ? addPrivateComponent(data.billing.outstanding, data.privateWorks.openGross)
+                    : data.billing.outstanding,
+                )}
                 grossLabel={tFinancial('kpis.includingVat')}
                 hint={t('ownerHeadline.customerReceivableHint')}
                 detail={buildCustomerReceivableDetail(
                   data.billing.openBills,
                   receivableNet ?? data.billing.netOutstanding,
                   data.privateWorks && !isZeroMoney(data.privateWorks.openNet)
-                    ? (receivableNet ?? data.billing.netOutstanding)
+                    ? addPrivateComponent(data.billing.outstanding, data.privateWorks.openGross)
                     : data.billing.outstanding,
                   t('ownerHeadline.customerReceivable'),
                   detailCopy,
@@ -617,7 +620,12 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
         <section data-pf-slot="kpi-grid" className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <KpiTile
             title={tFinancial('apOutstanding')}
-            money={data.apOutstanding}
+            money={data.apOutstandingNet ?? data.apOutstanding}
+            grossMoney={grossWhenVatExists(
+              data.apOutstandingNet ?? data.apOutstanding,
+              data.apOutstanding,
+            )}
+            grossLabel={tFinancial('kpis.includingVat')}
             hint={tFinancial('apOutstandingHint')}
             detail={apDetail}
             detailCopy={triggerCopy}

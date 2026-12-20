@@ -53,6 +53,11 @@ export interface ProjectExpenseContribution {
    * When set, the aggregation engine uses this value instead of excluding the expense.
    */
   readonly ilsEquivalentNetAmount?: string | null;
+  /**
+   * Display GROSS for the same recognized NET share.
+   * Aggregation ignores this; dashboard VAT uses stored record amounts only.
+   */
+  readonly grossAmount?: string | null;
 }
 
 export interface LaborCostContribution {

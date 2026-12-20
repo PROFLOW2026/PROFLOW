@@ -38,6 +38,7 @@ import {
   sqlNoProjectExpenseAllocationsOnTable,
 } from './auto-pool-expense-eligibility';
 import { isInternalEmployeePayrollCategoryKey } from '../domain/labor-expense-integrity';
+import { grossFromNetShare } from '../domain/recognized-cost-gross';
 import {
   recognizedExpenseGrossInYearMonth,
   recognizedExpenseNetInYearMonth,
@@ -175,6 +176,7 @@ async function fetchExpenseContributionProjectRows(
     .select({
       expenseId: expenses.id,
       netAmount: expenses.netAmount,
+      grossAmount: expenses.grossAmount,
       currency: expenses.currency,
       costFamily: expenses.costFamily,
       vendorId: expenses.vendorId,
@@ -284,6 +286,7 @@ function buildProjectExpenseContributionsForMonth(
       vendorType: row.vendorType,
       costCodeId: row.costCodeId ?? null,
       ilsEquivalentNetAmount: row.ilsEquivalentNetAmount ?? null,
+      grossAmount: grossFromNetShare(amount, row.netAmount, row.grossAmount, row.currency),
     });
   }
 
@@ -327,6 +330,12 @@ function buildProjectExpenseContributionsForMonth(
       vendorName: row.vendorName,
       vendorType: row.vendorType,
       costCodeId: row.allocationLineCostCodeId ?? row.parentCostCodeId ?? null,
+      grossAmount: grossFromNetShare(
+        amount,
+        row.parentNetAmount,
+        row.parentGrossAmount,
+        row.currency,
+      ),
       ilsEquivalentNetAmount: null,
     });
   }
@@ -384,6 +393,7 @@ async function loadExpenseContributions(
     .select({
       expenseId: expenses.id,
       netAmount: expenses.netAmount,
+      grossAmount: expenses.grossAmount,
       currency: expenses.currency,
       costFamily: expenses.costFamily,
       vendorId: expenses.vendorId,
@@ -524,6 +534,12 @@ async function loadExpenseContributions(
       vendorType: row.vendorType,
       costCodeId: row.costCodeId ?? null,
       ilsEquivalentNetAmount: row.ilsEquivalentNetAmount ?? null,
+      grossAmount: grossFromNetShare(
+        amount ?? row.netAmount,
+        row.netAmount,
+        row.grossAmount,
+        row.currency,
+      ),
     });
   }
 
@@ -576,6 +592,12 @@ async function loadExpenseContributions(
       vendorType: row.vendorType,
       costCodeId: row.allocationLineCostCodeId ?? row.parentCostCodeId ?? null,
       ilsEquivalentNetAmount: null,
+      grossAmount: grossFromNetShare(
+        amount ?? allocatedNet,
+        row.parentNetAmount,
+        row.parentGrossAmount,
+        row.currency,
+      ),
     });
   }
 

@@ -248,7 +248,13 @@ export function applyLinkedExpenseDeductionsToContributions(
       if (compareMoney(scaled, zeroMoney(line.currency)) <= 0) {
         drop.add(index);
       } else {
-        next[index] = { ...line, amount: scaled.amount };
+        const gross = line.grossAmount
+          ? fromNumericString(line.grossAmount, line.currency)
+          : null;
+        const scaledGross = gross
+          ? roundMoney(money(String(Number(gross.amount) * ratio), line.currency)).amount
+          : line.grossAmount;
+        next[index] = { ...line, amount: scaled.amount, grossAmount: scaledGross };
       }
     }
   }
