@@ -32,6 +32,7 @@ import { AttendanceEmployeeSelectorBar } from '@/modules/workforce/ui/attendance
 import { resolveCanonicalAttendanceEmployeeId } from '@/modules/workforce/domain/attendance-canonical-employee';
 import { employeeRequiresAttendanceReporting } from '@/modules/workforce/domain/attendance-requirement';
 import { AttendanceMonthCalendar } from '@/modules/workforce/ui/attendance-month-calendar';
+import { AttendanceCalendarDayDetailProvider } from '@/modules/workforce/ui/attendance-calendar-day-detail';
 import { AttendanceDailyRoster } from '@/modules/workforce/ui/attendance-daily-roster';
 import { WorkforceSubNav } from '@/modules/workforce/ui/workforce-sub-nav';
 import {
@@ -362,19 +363,25 @@ export default async function AttendancePage({
 
         {/* Feature 1: Monthly calendar — shown when an employee is selected */}
         {data.selectedEmployee && (
-          <AttendanceMonthCalendar
-            employeeId={data.selectedEmployee.id}
-            employeeName={data.selectedEmployee.name}
+          <AttendanceCalendarDayDetailProvider
+            timeZone={data.timeZone}
             yearMonth={data.calendarMonth}
-            attendanceDays={data.calendarDays}
-            attendanceOutcomes={data.calendarOutcomes}
-            employmentRange={data.employmentRange}
-            defaultWeekdays={data.defaultWeekdays}
-            today={data.today}
-            attendanceRequired={employeeRequiresAttendanceReporting({
-              compensationClass: data.selectedCompensationClass,
-            })}
-          />
+            canManage={data.allowManage}
+          >
+            <AttendanceMonthCalendar
+              employeeId={data.selectedEmployee.id}
+              employeeName={data.selectedEmployee.name}
+              yearMonth={data.calendarMonth}
+              attendanceDays={data.calendarDays}
+              attendanceOutcomes={data.calendarOutcomes}
+              employmentRange={data.employmentRange}
+              defaultWeekdays={data.defaultWeekdays}
+              today={data.today}
+              attendanceRequired={employeeRequiresAttendanceReporting({
+                compensationClass: data.selectedCompensationClass,
+              })}
+            />
+          </AttendanceCalendarDayDetailProvider>
         )}
 
         {data.allowClock && data.clock && !focusUpdate ? (

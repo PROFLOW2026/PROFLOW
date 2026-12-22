@@ -22,9 +22,17 @@ describe('DesignFamilyChrome', () => {
     expect(screen.queryByRole('button', { name: /פירוט משני/ })).not.toBeInTheDocument();
   });
 
-  it('design v10 + family list shows a keyboard-accessible פירוט משני button that reveals v10-secondary', async () => {
-    const user = userEvent.setup();
+  it('design v10 + family list hides פירוט משני when there is no secondary content', () => {
     render(<DesignFamilyChrome family="list" design="v10" />);
+    expect(screen.queryByRole('button', { name: /פירוט משני/ })).not.toBeInTheDocument();
+    expect(screen.getByText('רשימה')).toBeVisible();
+  });
+
+  it('design v10 + family list shows a keyboard-accessible פירוט משני button when secondary content exists', async () => {
+    const user = userEvent.setup();
+    render(
+      <DesignFamilyChrome family="list" design="v10" secondary={<p>סיכום עמודות משניות</p>} />,
+    );
 
     const button = screen.getByRole('button', { name: 'פירוט משני' });
     expect(button.tagName).toBe('BUTTON');
@@ -34,9 +42,9 @@ describe('DesignFamilyChrome', () => {
     expect(button).toHaveFocus();
     await user.keyboard('{Enter}');
 
-    const secondary = screen.getByText(/הפירוט המשני פתוח/);
+    const secondary = screen.getByText('סיכום עמודות משניות');
     expect(secondary).toBeVisible();
-    expect(secondary).toHaveAttribute('data-pf-design-landmark', 'v10-secondary');
+    expect(secondary.closest('[data-pf-design-landmark="v10-secondary"]')).not.toBeNull();
   });
 
   it('family chrome never prints a contract-margin or VAT claim', () => {

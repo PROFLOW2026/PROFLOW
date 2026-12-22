@@ -686,6 +686,24 @@
       "holiday": "يوم راحة",
       "noData": "لا بيانات"
     },
+    "dayDetail": {
+      "title": "تفاصيل اليوم",
+      "employee": "الموظف",
+      "date": "التاريخ",
+      "workplace": "مكان العمل",
+      "unassigned": "غير معيّن لمشروع",
+      "noWorkplace": "لا تعيين عمل لهذا اليوم",
+      "start": "وقت البدء",
+      "end": "وقت الانتهاء",
+      "totalHours": "مجموع ساعات العمل",
+      "attendanceStatus": "حالة الحضور",
+      "approvalStatus": "حالة الاعتماد",
+      "notRecorded": "غير مسجّل",
+      "noAttendance": "لم يُسجَّل حضور",
+      "loading": "جارٍ تحميل تفاصيل اليوم…",
+      "loadError": "تعذّر تحميل تفاصيل اليوم",
+      "events": "أحداث الحضور"
+    },
     "dailyRoster": {
       "title": "حالة حضور اليوم",
       "reported": "مُبلّغ",

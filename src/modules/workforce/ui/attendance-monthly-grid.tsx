@@ -9,6 +9,7 @@ import {
   sundayFirstMonthGrid,
 } from '../domain/attendance-month-grid';
 import { AttendanceMonthlyGridFilter } from './attendance-monthly-grid-filter';
+import { AttendanceCalendarDayButton } from './attendance-calendar-day-detail';
 import { WorkforcePeopleViewRoot } from './workforce-people-view-root';
 import { resolveIntlLocale } from '@/shared/i18n/intl-locale';
 
@@ -170,9 +171,11 @@ export async function AttendanceMonthlyGrid({
                     .filter(Boolean)
                     .join(' · ');
                   return (
-                    <Link
+                    <AttendanceCalendarDayButton
                       key={cell.workDate}
-                      href={cellHref(grid.yearMonth, row.employeeId, cell)}
+                      employeeId={row.employeeId}
+                      employeeName={row.employeeName}
+                      workDate={cell.workDate}
                       title={title}
                       className={cn(
                         'flex min-h-11 min-w-0 flex-col items-center justify-center rounded border text-xs leading-tight',
@@ -182,7 +185,7 @@ export async function AttendanceMonthlyGrid({
                     >
                       <span dir="ltr">{Number(cell.workDate.slice(8, 10))}</span>
                       <span>{cell.kind === 'missing' ? '!' : cell.hours != null ? Math.round(cell.hours) : ''}</span>
-                    </Link>
+                    </AttendanceCalendarDayButton>
                   );
                 })}
                 {Array.from({ length: monthGrid.trailingEmpty }, (_, index) => (
@@ -222,10 +225,6 @@ export async function AttendanceMonthlyGrid({
                     ) : null}
                   </td>
                   {row.cells.map((cell) => {
-                    const href =
-                      cell.dayId
-                        ? `/workforce/attendance?dayId=${cell.dayId}&employeeId=${row.employeeId}&month=${grid.yearMonth}`
-                        : `/workforce/attendance?employeeId=${row.employeeId}&workDate=${cell.workDate}&update=1&month=${grid.yearMonth}`;
                     const title = [
                       cell.workDate,
                       t(`legend.${cell.kind}`),
@@ -236,8 +235,10 @@ export async function AttendanceMonthlyGrid({
                       .join(' · ');
                     return (
                       <td key={cell.workDate} className="p-0.5">
-                        <Link
-                          href={href}
+                        <AttendanceCalendarDayButton
+                          employeeId={row.employeeId}
+                          employeeName={row.employeeName}
+                          workDate={cell.workDate}
                           title={title}
                           className={cn(
                             'flex h-8 w-8 items-center justify-center rounded border',
@@ -246,7 +247,7 @@ export async function AttendanceMonthlyGrid({
                           )}
                         >
                           {cell.kind === 'missing' ? '!' : cell.hours != null ? Math.round(cell.hours) : ''}
-                        </Link>
+                        </AttendanceCalendarDayButton>
                       </td>
                     );
                   })}
@@ -260,16 +261,6 @@ export async function AttendanceMonthlyGrid({
     </section>
     </WorkforcePeopleViewRoot>
   );
-}
-
-function cellHref(
-  yearMonth: string,
-  employeeId: string,
-  cell: { dayId: string | null; workDate: string },
-): string {
-  return cell.dayId
-    ? `/workforce/attendance?dayId=${cell.dayId}&employeeId=${employeeId}&month=${yearMonth}`
-    : `/workforce/attendance?employeeId=${employeeId}&workDate=${cell.workDate}&update=1&month=${yearMonth}`;
 }
 
 function Legend({ color, label }: { color: string; label: string }) {

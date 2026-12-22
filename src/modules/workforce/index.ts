@@ -159,6 +159,8 @@ export {
   getMonthlyAttendanceGrid,
   getTodayAttendanceOverview,
 } from './application/attendance-owner-views';
+export { getAttendanceCalendarDayDetail } from './application/attendance-calendar-day-detail';
+export type { AttendanceCalendarDayDetail } from './application/attendance-calendar-day-detail';
 export type {
   MonthlyAttendanceCell,
   MonthlyAttendanceEmployeeRow,

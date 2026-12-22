@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { DesignRouteFamily } from '../route-family';
 
 const FAMILY_LABEL: Record<DesignRouteFamily, string> = {
@@ -19,17 +19,27 @@ const FAMILY_LABEL: Record<DesignRouteFamily, string> = {
   list: 'רשימה',
 };
 
+function hasSecondaryContent(secondary: ReactNode): boolean {
+  if (secondary == null || secondary === false || secondary === true) return false;
+  if (typeof secondary === 'string') return secondary.trim().length > 0;
+  if (Array.isArray(secondary)) return secondary.some((item) => hasSecondaryContent(item));
+  return true;
+}
+
 /**
  * Structural chrome for one family. Rendered after the page body so the body
  * stays the first child and a design switch does not remount fields or filters.
  * It does not invent money, tasks, or navigation.
+ * V10 secondary detail is shown only when a screen supplies real content.
  */
 export function DesignFamilyChrome({
   family,
   design,
+  secondary,
 }: {
   family: DesignRouteFamily;
   design: 'v9' | 'v10';
+  secondary?: ReactNode;
 }) {
   const [secondaryOpen, setSecondaryOpen] = useState(false);
   const label = FAMILY_LABEL[family];
@@ -44,10 +54,14 @@ export function DesignFamilyChrome({
     );
   }
 
+  const showSecondary =
+    (family === 'detail' || family === 'list' || family === 'project-home') &&
+    hasSecondaryContent(secondary);
+
   return (
     <div data-pf-design-landmark="v10-family" className="pf-design-family-band pf-design-finance-chrome">
       <p className="pf-design-kicker">{label}</p>
-      {family === 'detail' || family === 'list' || family === 'project-home' ? (
+      {showSecondary ? (
         <>
           <button
             type="button"
@@ -58,13 +72,11 @@ export function DesignFamilyChrome({
             {secondaryOpen ? 'הסתר פירוט משני' : 'פירוט משני'}
           </button>
           {secondaryOpen ? (
-            <p data-pf-design-landmark="v10-secondary">
-              הפירוט המשני פתוח. הפעולות הראשיות נשארות במסך.
-            </p>
+            <div data-pf-design-landmark="v10-secondary">{secondary}</div>
           ) : (
-            <p data-pf-design-landmark="v10-secondary" hidden>
-              פירוט משני סגור
-            </p>
+            <div data-pf-design-landmark="v10-secondary" hidden>
+              {secondary}
+            </div>
           )}
         </>
       ) : null}

@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useActionState } from 'react';
+import { useActionState, useEffect } from 'react';
+import { useRouter } from '@/shared/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import type {
   voidAttendanceDayAction,
@@ -15,7 +16,12 @@ interface AttendanceVoidDayButtonProps {
 
 export function AttendanceVoidDayButton({ dayId, action }: AttendanceVoidDayButtonProps) {
   const t = useTranslations('workforce.attendance');
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(action, {} as AttendanceActionState);
+
+  useEffect(() => {
+    if (state.ok) router.refresh();
+  }, [router, state.ok]);
 
   return (
     <form action={formAction}>

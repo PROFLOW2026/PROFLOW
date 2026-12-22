@@ -686,6 +686,24 @@
       "holiday": "Day off",
       "noData": "No data"
     },
+    "dayDetail": {
+      "title": "Day details",
+      "employee": "Employee",
+      "date": "Date",
+      "workplace": "Workplace",
+      "unassigned": "Not assigned to a project",
+      "noWorkplace": "No work assignment for this day",
+      "start": "Start time",
+      "end": "End time",
+      "totalHours": "Total work hours",
+      "attendanceStatus": "Attendance status",
+      "approvalStatus": "Approval status",
+      "notRecorded": "Not recorded",
+      "noAttendance": "No attendance recorded",
+      "loading": "Loading day details…",
+      "loadError": "Could not load day details",
+      "events": "Attendance events"
+    },
     "dailyRoster": {
       "title": "Today's Attendance Status",
       "reported": "Reported",

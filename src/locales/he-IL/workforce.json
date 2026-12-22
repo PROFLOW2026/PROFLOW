@@ -657,6 +657,24 @@
       "holiday": "חופש",
       "noData": "אין נתונים"
     },
+    "dayDetail": {
+      "title": "פרטי היום",
+      "employee": "עובד",
+      "date": "תאריך",
+      "workplace": "מקום עבודה",
+      "unassigned": "לא שויך לפרויקט",
+      "noWorkplace": "אין שיוך עבודה ליום זה",
+      "start": "שעת התחלה",
+      "end": "שעת סיום",
+      "totalHours": "סך שעות העבודה",
+      "attendanceStatus": "סטטוס נוכחות",
+      "approvalStatus": "סטטוס אישור",
+      "notRecorded": "לא נרשם",
+      "noAttendance": "לא נרשמה נוכחות",
+      "loading": "טוען פרטי יום…",
+      "loadError": "לא ניתן לטעון את פרטי היום",
+      "events": "אירועי נוכחות"
+    },
     "dailyRoster": {
       "title": "סטטוס נוכחות היום",
       "reported": "דיווחו",

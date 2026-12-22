@@ -434,6 +434,7 @@ export async function voidAttendanceDayAction(
       }),
     );
     revalidatePath('/workforce/attendance');
+    revalidatePath('/workforce/attendance/monthly');
     return { ok: true };
   } catch (error) {
     return { error: await mapAttendanceError(error) };

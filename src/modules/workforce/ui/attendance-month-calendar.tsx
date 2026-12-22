@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { rtlFlipClassName } from '@/shared/i18n/ltr-island';
 import { Link } from '@/shared/i18n/navigation';
 import { cn } from '@/shared/ui/cn';
+import { AttendanceCalendarDayButton } from './attendance-calendar-day-detail';
 import type { AttendanceDayListItem } from '@/modules/workforce';
 import type { AttendanceOutcomeListItem } from '@/modules/workforce/application/attendance-outcomes';
 import type { BusinessDate } from '@/shared/dates';
@@ -276,15 +277,17 @@ export async function AttendanceMonthCalendar({
             return <div key={idx}>{cellContent}</div>;
           }
 
-          const dayRecord = dayMap.get(cell.dateStr);
-          const href = dayRecord
-            ? `/workforce/attendance?dayId=${dayRecord.id}&employeeId=${employeeId}&month=${yearMonth}`
-            : `/workforce/attendance?employeeId=${employeeId}&workDate=${cell.dateStr}&update=1&month=${yearMonth}`;
-
           return (
-            <Link key={idx} href={href} className="block hover:opacity-80">
+            <AttendanceCalendarDayButton
+              key={idx}
+              employeeId={employeeId}
+              employeeName={employeeName}
+              workDate={cell.dateStr}
+              className="block w-full hover:opacity-80"
+              title={statusLabel}
+            >
               {cellContent}
-            </Link>
+            </AttendanceCalendarDayButton>
           );
         })}
       </div>

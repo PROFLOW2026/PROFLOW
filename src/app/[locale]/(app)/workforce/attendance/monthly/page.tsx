@@ -12,6 +12,7 @@ import { getLaborCostDefaultsForApply } from '@/modules/tenancy';
 import { resolveOrgWorkWeekdays } from '@/modules/tenancy/domain/labor-cost-defaults';
 import { AttendanceDayDetailPanel } from '@/modules/workforce/ui/attendance-day-detail-panel';
 import { AttendanceMonthlyGrid } from '@/modules/workforce/ui/attendance-monthly-grid';
+import { AttendanceCalendarDayDetailProvider } from '@/modules/workforce/ui/attendance-calendar-day-detail';
 import { WorkforceSubNav } from '@/modules/workforce/ui/workforce-sub-nav';
 import { withOrgContext } from '@/shared/auth/session';
 import { AuthorizationError } from '@/shared/errors';
@@ -111,13 +112,19 @@ export default async function AttendanceMonthlyPage({
         </span>
       </nav>
 
-      <AttendanceMonthlyGrid
-        grid={data.grid}
-        employees={data.employees}
-        selectedEmployeeId={raw.employeeId}
-        missingOnly={raw.missingOnly === '1' || raw.missingOnly === 'true'}
-        selectedDay={raw.day}
-      />
+      <AttendanceCalendarDayDetailProvider
+        timeZone={data.timeZone}
+        yearMonth={data.grid.yearMonth}
+        canManage
+      >
+        <AttendanceMonthlyGrid
+          grid={data.grid}
+          employees={data.employees}
+          selectedEmployeeId={raw.employeeId}
+          missingOnly={raw.missingOnly === '1' || raw.missingOnly === 'true'}
+          selectedDay={raw.day}
+        />
+      </AttendanceCalendarDayDetailProvider>
 
       {data.detail ? (
         <AttendanceDayDetailPanel detail={data.detail} canManage timeZone={data.timeZone} />

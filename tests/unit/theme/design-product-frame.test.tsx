@@ -94,6 +94,6 @@ describe('DesignProductFrame active design system', () => {
     const bodyWrap = document.querySelector('[data-pf-design-family-body]');
     expect(bodyWrap).toHaveAttribute('data-pf-design-landmark', 'v10-scan');
     expect(document.querySelector('[data-pf-design-scope="product"]')).toHaveClass('pf-design-v10');
-    expect(screen.getByRole('button', { name: 'פירוט משני' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'פירוט משני' })).not.toBeInTheDocument();
   });
 });

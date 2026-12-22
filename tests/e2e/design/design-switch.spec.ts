@@ -92,7 +92,7 @@ test.describe('product design switch on next dev (he-IL)', () => {
     await chooseDesign(page, 'V10');
     await expect(page.locator('html')).toHaveAttribute('data-pf-design', 'v10');
     await expect(page.locator('[data-pf-design-family="list"]')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'פירוט משני' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'פירוט משני' })).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await assertDocumentNotHorizontallyOverflowing(page);
     await page.screenshot({ path: shot('main-projects-v10-390.png') });
