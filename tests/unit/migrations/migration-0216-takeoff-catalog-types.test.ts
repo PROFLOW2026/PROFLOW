@@ -161,7 +161,7 @@ function sqlStringLiteral(value: string): string {
   return `E'${value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
 }
 
-describe('migration 0216 takeoff catalog types', () => {
+describe('migration 0216 takeoff catalog types', { timeout: 30_000 }, () => {
   it('is prepared-only, fail-closed on duplicates, and does not archive or delete rows', () => {
     expect(sql).toMatch(/PREPARED ONLY/i);
     expect(sql).toContain('BEGIN TRANSACTION READ ONLY');

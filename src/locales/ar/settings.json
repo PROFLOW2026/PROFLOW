@@ -730,6 +730,9 @@
         "payment_confirmation_voided": "أُلغي تأكيد دفع الرواتب",
         "obligation_voided": "أُلغي التزام الرواتب"
       },
+      "business_profitability": {
+        "allocation_mode_saved": "تم حفظ توزيع مصروفات العمل"
+      },
       "rate_version": {
         "created": "تم إنشاء إصدار المعدل"
       },

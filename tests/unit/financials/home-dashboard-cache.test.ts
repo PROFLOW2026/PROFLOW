@@ -41,4 +41,17 @@ describe('home dashboard cache keys', () => {
     expect(source).toContain("previewSelection: 'actual'");
     expect(source).toContain('revalidate: 3600');
   });
+
+  it('loads the cached dashboard outside the request org transaction', () => {
+    const page = readFileSync(resolve(process.cwd(), 'src/app/[locale]/page.tsx'), 'utf8');
+    const cache = readFileSync(
+      resolve(process.cwd(), 'src/modules/financials/application/home-dashboard-cache.ts'),
+      'utf8',
+    );
+    expect(page).toContain('loadHomeDashboardForRequest(');
+    expect(page).not.toMatch(
+      /withOrgContext\(async \(context\) => \{[\s\S]*loadHomeDashboardForRequest\(context/,
+    );
+    expect(cache).toContain('Callers must not hold an open org request transaction');
+  });
 });

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { getLocale, getTranslations, setRequestLocale } from 'next-intl/server';
 import { UnusedCapabilityDashboardTip } from '@/components/shell/unused-capability-dashboard-tip';
 import { ProductMark } from '@/components/brand/product-mark';
 import { PageHeader } from '@/components/ui/page-header';
@@ -220,16 +220,28 @@ async function HomeDashboardSection({
   workKindFilter: string;
   selectedMonth?: string;
 }) {
-  const loaded = await withOrgContext(async (context) => {
+  const session = await getSessionState();
+  if (session.status !== 'authenticated' || !session.activeOrganizationId) {
+    redirect({ href: '/sign-in', locale: await getLocale() });
+  }
+  const locale = await getLocale();
+  // Resolve allocation mode first and release the org transaction. The dashboard
+  // cache miss opens its own connection; nesting that checkout deadlocks pool size 1.
+  const allocationMode = await withOrgContext(async (context) => {
     const { resolveBusinessProfitabilityAllocationMode } = await import(
       '@/modules/financials/application/business-profitability-allocation-mode-preference'
     );
-    const [data, allocationMode] = await Promise.all([
-      loadHomeDashboardForRequest(context, { workKindFilter, selectedMonth }),
-      resolveBusinessProfitabilityAllocationMode(context),
-    ]);
-    return { data, allocationMode };
+    return resolveBusinessProfitabilityAllocationMode(context);
   });
+  const data = await loadHomeDashboardForRequest(
+    {
+      userId: session.user.id,
+      organizationId: session.activeOrganizationId,
+      locale,
+    },
+    { workKindFilter, selectedMonth },
+  );
+  const loaded = { data, allocationMode };
   return (
     <HomeDashboardContent data={loaded.data} allocationMode={loaded.allocationMode} />
   );

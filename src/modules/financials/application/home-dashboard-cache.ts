@@ -21,6 +21,12 @@ import {
 
 export { homeDashboardCacheTag } from '../domain/home-dashboard-cache';
 
+export interface HomeDashboardRequestIdentity {
+  readonly userId: string;
+  readonly organizationId: string;
+  readonly locale: string;
+}
+
 function reviveCalculatedAt(value: unknown): void {
   if (!value || typeof value !== 'object') return;
   if (Array.isArray(value)) {
@@ -52,52 +58,68 @@ async function readHomeDashboardRevision(context: OrgContext): Promise<string> {
   return String(list[0]?.revision ?? '');
 }
 
+async function withResolvedOrgContext<T>(
+  identity: HomeDashboardRequestIdentity,
+  fn: (context: OrgContext) => Promise<T>,
+): Promise<T> {
+  return withUserContext(identity.userId, async (db) => {
+    const context = await resolveOrgContext(db, identity);
+    return fn(context);
+  });
+}
+
 /**
  * Return the last dashboard payload while the financial watermarks are unchanged.
  * Preview sessions stay uncached because they depend on a request cookie.
+ *
+ * Callers must not hold an open org request transaction: a cache miss checks out
+ * a second pool connection, and Playwright / PGlite run with `DATABASE_POOL_MAX=1`.
  */
 export async function loadHomeDashboardForRequest(
-  context: OrgContext,
+  identity: HomeDashboardRequestIdentity,
   options: HomeDashboardOptions = {},
 ): Promise<HomeDashboardData> {
   const preview = await readExperiencePreviewCookie();
   if (preview !== 'actual') {
-    return getHomeDashboard(context, options);
+    return withResolvedOrgContext(identity, (context) => getHomeDashboard(context, options));
   }
 
-  const [revision, allocationMode] = await Promise.all([
-    readHomeDashboardRevision(context),
-    resolveBusinessProfitabilityAllocationMode(context),
-  ]);
+  const prepared = await withResolvedOrgContext(identity, async (context) => {
+    const [revision, allocationMode] = await Promise.all([
+      readHomeDashboardRevision(context),
+      resolveBusinessProfitabilityAllocationMode(context),
+    ]);
+    return {
+      revision,
+      allocationMode,
+      permissionFingerprint: permissionFingerprint(context.permissions),
+      timezone: context.organization.timezone,
+    };
+  });
   const started = Date.now();
   let miss = false;
   const cached = await unstable_cache(
     async () => {
       miss = true;
-      return withUserContext(context.userId, async (db) => {
-        const cachedContext = await resolveOrgContext(db, {
-          userId: context.userId,
-          organizationId: context.organizationId,
-          locale: context.locale,
-        });
+      return withResolvedOrgContext(identity, (cachedContext) =>
         // Preview cookies cannot be read inside unstable_cache. This path runs
         // only for the actual organization view.
-        return getHomeDashboard(cachedContext, { ...options, previewSelection: 'actual' });
-      });
+        getHomeDashboard(cachedContext, { ...options, previewSelection: 'actual' }),
+      );
     },
     [
       'home-dashboard',
-      context.userId,
-      context.organizationId,
-      context.locale,
+      identity.userId,
+      identity.organizationId,
+      identity.locale,
       options.selectedMonth ?? '',
       options.workKindFilter ?? 'all',
-      permissionFingerprint(context.permissions),
-      allocationMode,
-      todayInTimeZone(context.organization.timezone),
-      revision,
+      prepared.permissionFingerprint,
+      prepared.allocationMode,
+      todayInTimeZone(prepared.timezone),
+      prepared.revision,
     ],
-    { revalidate: 3600, tags: [homeDashboardCacheTag(context.organizationId)] },
+    { revalidate: 3600, tags: [homeDashboardCacheTag(identity.organizationId)] },
   )();
 
   console.info(

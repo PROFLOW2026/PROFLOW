@@ -730,6 +730,9 @@
         "payment_confirmation_voided": "Payroll payment confirmation voided",
         "obligation_voided": "Payroll obligation voided"
       },
+      "business_profitability": {
+        "allocation_mode_saved": "Business expense allocation saved"
+      },
       "rate_version": {
         "created": "Rate version created"
       },

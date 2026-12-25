@@ -730,6 +730,9 @@
         "payment_confirmation_voided": "Подтверждение выплаты зарплаты аннулировано",
         "obligation_voided": "Обязательство по зарплате аннулировано"
       },
+      "business_profitability": {
+        "allocation_mode_saved": "Сохранён способ распределения расходов бизнеса"
+      },
       "rate_version": {
         "created": "Версия ставки создана"
       },

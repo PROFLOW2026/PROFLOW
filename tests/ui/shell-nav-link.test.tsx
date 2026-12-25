@@ -67,7 +67,7 @@ describe('ShellNavLink pending feedback', () => {
     expect(link).toHaveAttribute('aria-busy', 'true');
     expect(link).toHaveAttribute('data-pending', '');
     expect(link).not.toHaveAttribute('aria-disabled');
-    expect(screen.getByText('Navigating')).toHaveClass('sr-only');
+    expect(await screen.findByText('Navigating')).toHaveClass('sr-only');
   });
 
   it('ignores duplicate clicks while the same navigation is pending', async () => {
@@ -90,7 +90,7 @@ describe('ShellNavLink pending feedback', () => {
     await user.click(link);
 
     expect(onNavigate).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('מעבר לדף')).toHaveClass('sr-only');
+    expect(await screen.findByText('מעבר לדף')).toHaveClass('sr-only');
   });
 
   it('exposes aria-current on the active route without entering a pending state', async () => {
@@ -116,7 +116,7 @@ describe('ShellNavLink pending feedback', () => {
     expect(link).not.toHaveAttribute('data-pending');
   });
 
-  it('also treats Next.js useLinkStatus pending as busy chrome', () => {
+  it('also treats Next.js useLinkStatus pending as busy chrome', async () => {
     navState.linkPending = true;
     renderWithIntl(
       <ShellNavLink
@@ -129,7 +129,7 @@ describe('ShellNavLink pending feedback', () => {
       { locale: 'en' },
     );
 
-    // useLinkStatus alone drives the spinner + sr-only; clickPending sets aria-busy on the link.
-    expect(screen.getByText('Navigating')).toHaveClass('sr-only');
+    // useLinkStatus alone drives the delayed spinner + sr-only; clickPending sets aria-busy on the link.
+    expect(await screen.findByText('Navigating')).toHaveClass('sr-only');
   });
 });

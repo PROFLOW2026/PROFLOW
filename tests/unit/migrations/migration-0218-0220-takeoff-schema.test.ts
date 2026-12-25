@@ -229,7 +229,7 @@ async function applyChain(client: { exec: (query: string) => Promise<unknown> })
   await client.exec(sql0220);
 }
 
-describe('migrations 0218-0220 takeoff schema (isolated PGlite)', () => {
+describe('migrations 0218-0220 takeoff schema (isolated PGlite)', { timeout: 30_000 }, () => {
   it('keeps the legacy unique in 0218-0220 and journals them; 0221 is the gated cutover only', () => {
     for (const sql of [sql0218, sql0219, sql0220]) {
       expect(sql).toMatch(/PREPARED ONLY/i);

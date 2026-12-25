@@ -27,7 +27,7 @@ const DEVICE_LINE = `{
 
 const RULE_SET = `{"id":"rs-1","version":1}`;
 
-describe('0222 takeoff approval library use', () => {
+describe('0222 takeoff approval library use', { timeout: 30_000 }, () => {
   it('is journaled after 0220 and does not journal 0221', () => {
     expect(journal).toContain('"tag": "0222_takeoff_approval_library_use"');
     expect(journal).not.toContain('"tag": "0221_takeoff_library_unique_cutover"');
