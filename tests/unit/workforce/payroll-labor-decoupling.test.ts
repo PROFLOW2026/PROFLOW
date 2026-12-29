@@ -112,8 +112,10 @@ describe('syncPayrollExpectedFromLaborRecompute', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it('updateExistingOnly with paid row → skipped_paid, no update', async () => {
-    const update = vi.fn();
+  it('updateExistingOnly with paid row → updates expected amount only', async () => {
+    const updateSet = vi.fn(() => ({
+      where: vi.fn(async () => undefined),
+    }));
     const db = {
       select: vi.fn(() => ({
         from: vi.fn(() => ({
@@ -125,7 +127,7 @@ describe('syncPayrollExpectedFromLaborRecompute', () => {
         })),
       })),
       insert: vi.fn(),
-      update,
+      update: vi.fn(() => ({ set: updateSet })),
     } as unknown as OrgContext['db'];
 
     const result = await syncPayrollExpectedFromLaborRecompute(mockContext(db), {
@@ -136,8 +138,11 @@ describe('syncPayrollExpectedFromLaborRecompute', () => {
       mode: 'updateExistingOnly',
     });
 
-    expect(result).toBe('skipped_paid');
-    expect(update).not.toHaveBeenCalled();
+    expect(result).toBe('updated');
+    expect(updateSet).toHaveBeenCalledWith({
+      expectedAmount: '8250',
+      currency: 'ILS',
+    });
   });
 
   it('updateExistingOnly with unpaid row → updates expected amount', async () => {

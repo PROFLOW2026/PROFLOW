@@ -133,8 +133,9 @@ export async function ensurePayrollObligationFromAccrual(
 }
 
 /**
- * Sync payroll expected amount after labor recompute.
- * Never INSERT — updates existing unpaid rows only; paid rows untouched.
+ * Sync payroll expected amount after labor recompute or approved actual cost.
+ * Never INSERT. Paid rows keep paid amount, paid date, and payment status;
+ * only the obligation amount follows the approved month cost.
  */
 export async function syncPayrollExpectedFromLaborRecompute(
   context: OrgContext,
@@ -170,7 +171,16 @@ export async function syncPayrollExpectedFromLaborRecompute(
     .limit(1);
 
   if (!existing) return 'skipped_no_row';
-  if (existing.paidAt) return 'skipped_paid';
+  if (existing.paidAt) {
+    await context.db
+      .update(employeePayrollPayments)
+      .set({
+        expectedAmount: input.expectedAmount,
+        currency: input.currency,
+      })
+      .where(eq(employeePayrollPayments.id, existing.id));
+    return 'updated';
+  }
 
   if (zeroOrNegative) {
     await context.db

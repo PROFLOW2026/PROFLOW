@@ -584,6 +584,12 @@ export async function recomputeMonthlyEmployeeCostForOpenMonth(
   }
 
   if (preservedKnownAmount != null) {
+    await syncPayrollExpectedFromLaborRecompute(context, {
+      employeeId,
+      yearMonth,
+      expectedAmount: preservedKnownAmount,
+      currency,
+    });
     return {
       ...base,
       reason: 'actual_preserved',

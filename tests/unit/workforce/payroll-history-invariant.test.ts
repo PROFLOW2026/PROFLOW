@@ -133,9 +133,11 @@ describe('payroll history invariants A–E', () => {
     );
   });
 
-  /** C. Existing paid payroll row → recompute leaves paid state untouched */
-  it('C: existing paid payroll row → sync skipped, no update', async () => {
-    const update = vi.fn();
+  /** C. Existing paid payroll row → obligation follows approved cost; paid state stays */
+  it('C: existing paid payroll row → sync updates expected amount only', async () => {
+    const updateSet = vi.fn(() => ({
+      where: vi.fn(async () => undefined),
+    }));
     const db = {
       select: vi.fn(() =>
         selectChain([
@@ -143,7 +145,7 @@ describe('payroll history invariants A–E', () => {
         ]),
       ),
       insert: vi.fn(),
-      update,
+      update: vi.fn(() => ({ set: updateSet })),
     } as unknown as OrgContext['db'];
 
     const result = await syncPayrollExpectedFromLaborRecompute(mockContext(db), {
@@ -153,8 +155,11 @@ describe('payroll history invariants A–E', () => {
       currency: 'ILS',
     });
 
-    expect(result).toBe('skipped_paid');
-    expect(update).not.toHaveBeenCalled();
+    expect(result).toBe('updated');
+    expect(updateSet).toHaveBeenCalledWith({
+      expectedAmount: '8250',
+      currency: 'ILS',
+    });
   });
 
   /** D. Voided historical row → ensure does not recreate as unpaid */
