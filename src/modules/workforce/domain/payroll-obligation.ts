@@ -37,6 +37,24 @@ export function displayedPayrollAmount(input: {
   return input.expectedAmount;
 }
 
+/**
+ * Full payroll confirmation uses the approved actual employer cost when it exists.
+ * An explicit paid amount still wins, so partial payments stay possible.
+ */
+export function resolveFullPayrollPaymentAmount(input: {
+  readonly expectedAmount: string;
+  readonly explicitPaidAmount?: string | null;
+  readonly monthKnownAmount?: string | null;
+  readonly monthKnownQuality?: string | null;
+}): string {
+  const explicit = input.explicitPaidAmount?.trim();
+  if (explicit) return explicit;
+  if (input.monthKnownQuality === 'actual' && input.monthKnownAmount?.trim()) {
+    return input.monthKnownAmount;
+  }
+  return input.expectedAmount;
+}
+
 /** Command Center + alerts: unpaid obligation urgency from due date vs org today. */
 export type UnpaidPayrollAlertStatus = 'pending_review' | 'overdue' | 'due' | 'upcoming';
 

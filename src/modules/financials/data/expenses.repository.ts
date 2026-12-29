@@ -172,6 +172,7 @@ async function fetchExpenseContributionProjectRows(
     isNull(expenses.archivedAt),
     eq(expenses.inventoryStockPurchase, false),
     inArray(expenses.projectId, [...projectIds]),
+    ...buildGeneralCostExpenseCorrectionFilters(organizationId),
   ];
 
   const directRows = await db
@@ -204,6 +205,7 @@ async function fetchExpenseContributionProjectRows(
     isNull(expenses.archivedAt),
     eq(expenses.inventoryStockPurchase, false),
     inArray(expenseAllocations.projectId, [...projectIds]),
+    ...buildGeneralCostExpenseCorrectionFilters(organizationId),
   ];
 
   const lineCategories = alias(costCategories, 'expense_alloc_line_cat');
@@ -382,6 +384,7 @@ async function loadExpenseContributions(
     eq(expenses.status, 'finalized'),
     isNull(expenses.archivedAt),
     eq(expenses.inventoryStockPurchase, false),
+    ...buildGeneralCostExpenseCorrectionFilters(organizationId),
   ];
   if (scope.projectId) {
     directFilters.push(eq(expenses.projectId, scope.projectId));
@@ -422,6 +425,7 @@ async function loadExpenseContributions(
     eq(expenses.status, 'finalized'),
     isNull(expenses.archivedAt),
     eq(expenses.inventoryStockPurchase, false),
+    ...buildGeneralCostExpenseCorrectionFilters(organizationId),
   ];
   if (scope.projectId) {
     allocationFilters.push(eq(expenseAllocations.projectId, scope.projectId));
@@ -695,6 +699,7 @@ async function loadOrganizationLinkedExpenseDeductions(
         isNotNull(apPoMatches.expenseId),
         eq(expenses.status, 'finalized'),
         isNull(expenses.archivedAt),
+        ...buildGeneralCostExpenseCorrectionFilters(organizationId),
         inArray(apBills.status, ['open', 'partially_matched', 'matched']),
         isNull(apBills.archivedAt),
       ),
@@ -750,6 +755,7 @@ async function sumFinalizedExpenseRecognizedPairForDateRange(
         eq(expenses.status, 'finalized'),
         isNull(expenses.archivedAt),
         eq(expenses.inventoryStockPurchase, false),
+        ...buildGeneralCostExpenseCorrectionFilters(organizationId),
       ),
     );
 
@@ -1026,6 +1032,7 @@ export async function listOrganizationRecognizedCostBreakdownInDateRange(
         eq(expenses.status, 'finalized'),
         isNull(expenses.archivedAt),
         eq(expenses.inventoryStockPurchase, false),
+        ...buildGeneralCostExpenseCorrectionFilters(organizationId),
       ),
     );
 
@@ -1309,6 +1316,15 @@ export async function sumOrganizationActualCosts(
         and e.status = 'finalized'
         and e.archived_at is null
         and coalesce(e.inventory_stock_purchase, false) = false
+        and e.voids_expense_id is null
+        and e.adjusts_expense_id is null
+        and not exists (
+          select 1 from expenses rev
+          where rev.voids_expense_id = e.id
+            and rev.organization_id = e.organization_id
+            and rev.status = 'finalized'
+            and rev.archived_at is null
+        )
     `),
   );
 
@@ -1622,6 +1638,15 @@ export async function sumOrganizationCompanyOnlyExpenses(
           and coalesce(e.inventory_stock_purchase, false) = false
           and e.project_id is null
           and e.allocation_intent = 'company_only'
+          and e.voids_expense_id is null
+          and e.adjusts_expense_id is null
+          and not exists (
+            select 1 from expenses rev
+            where rev.voids_expense_id = e.id
+              and rev.organization_id = e.organization_id
+              and rev.status = 'finalized'
+              and rev.archived_at is null
+          )
           and not (
             e.installment_count > 1 and exists (
               select 1 from expense_managerial_schedule_lines l
@@ -1641,6 +1666,15 @@ export async function sumOrganizationCompanyOnlyExpenses(
           and e.project_id is null
           and e.allocation_intent = 'project_allocate'
           and a.target_type = 'overhead'
+          and e.voids_expense_id is null
+          and e.adjusts_expense_id is null
+          and not exists (
+            select 1 from expenses rev
+            where rev.voids_expense_id = e.id
+              and rev.organization_id = e.organization_id
+              and rev.status = 'finalized'
+              and rev.archived_at is null
+          )
       ) s
     `),
   );

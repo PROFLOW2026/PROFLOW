@@ -301,7 +301,7 @@ export function MonthlyEmployerCostReview({
       estimatedAmount: estimated,
       actualAmount: actual.trim() === '' ? null : actual,
     };
-    if (hasAppliedMonth) {
+    if (hasAppliedMonth || payload.actualAmount) {
       return actions.correctMonthlyEmployerCostActualAction({
         ...payload,
         correctionNote: null,
@@ -353,6 +353,7 @@ export function MonthlyEmployerCostReview({
       const refreshed = await refreshCurrentMonthReview();
       if (!refreshed) return;
       setSavedDraft(true);
+      if (actual.trim() !== '' || hasAppliedMonth) setApplied(true);
     });
   }
 
@@ -768,7 +769,7 @@ export function MonthlyEmployerCostReview({
         {ready ? t('monthReview.saveDraft') : t('monthReview.saveLater')}
       </Button>
 
-      {ready && canManage && hasAppliedMonth && payrollObligationPaid ? (
+      {ready && canManage && payrollObligationPaid && (hasAppliedMonth || actual.trim() !== '') ? (
         <label className="flex items-start gap-2 text-sm text-[var(--pf-text-secondary)]">
           <input
             type="checkbox"

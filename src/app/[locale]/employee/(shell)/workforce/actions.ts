@@ -152,6 +152,8 @@ export async function employeeCorrectMonthlyEmployerCostActualAction(input: {
   estimatedAmount?: string;
   actualAmount?: string | null;
   correctionNote?: string | null;
+  syncPaidAmount?: boolean;
+  changeAcknowledged?: true;
 }): Promise<MonthlyEmployerCostActionState> {
   const tErrors = await getTranslations('errors');
 
@@ -165,6 +167,8 @@ export async function employeeCorrectMonthlyEmployerCostActualAction(input: {
         estimatedAmount: input.estimatedAmount ?? null,
         actualAmount: input.actualAmount ?? null,
         correctionNote: input.correctionNote ?? null,
+        syncPaidAmount: input.syncPaidAmount === true,
+        changeAcknowledged: input.changeAcknowledged,
       });
     });
     revalidateEmployeeWorkforceEmployee(input.employeeId);

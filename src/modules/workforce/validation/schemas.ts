@@ -652,6 +652,8 @@ export const reviseConfirmedPayrollAmountSchema = z.object({
   paidAmount: moneyAmountSchema,
   evidenceNote: z.string().trim().min(1).max(2000),
   changeAcknowledged: z.literal(true),
+  /** When aligning a paid month to the approved actual employer cost, keep remaining at zero. */
+  alignExpectedAmount: z.boolean().optional(),
 });
 
 export type ReviseConfirmedPayrollAmountInput = z.infer<typeof reviseConfirmedPayrollAmountSchema>;

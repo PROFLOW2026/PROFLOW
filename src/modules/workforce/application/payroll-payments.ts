@@ -24,9 +24,11 @@ import {
 } from '../validation/schemas';
 import {
   isPayrollObligationGenerationEligible,
+  resolveFullPayrollPaymentAmount,
   resolveOwnerManagerPayrollExpectedAmount,
   type PayrollObligationSource,
 } from '../domain/payroll-obligation';
+import { findEmployeeMonthCostByEmployeeMonth } from '../data/employee-month-costs.repository';
 
 const PAYROLL_CONFIRMED = AUDIT_ACTIONS.PAYROLL_PAYMENT_CONFIRMED;
 const PAYROLL_VOIDED = AUDIT_ACTIONS.PAYROLL_PAYMENT_CONFIRMATION_VOIDED;
@@ -242,7 +244,23 @@ export async function confirmPayrollPaid(
   }
 
   const paidAt = input?.paidAt ?? todayInTimeZone(context.organization.timezone);
-  const paidAmount = input?.paidAmount ?? row.expectedAmount;
+  const month = await findEmployeeMonthCostByEmployeeMonth(
+    context.db,
+    context.organizationId,
+    row.employeeId,
+    row.yearMonth,
+  );
+  const obligationAmount = resolveFullPayrollPaymentAmount({
+    expectedAmount: row.expectedAmount,
+    monthKnownAmount: month?.knownAmount,
+    monthKnownQuality: month?.knownQuality,
+  });
+  const paidAmount = resolveFullPayrollPaymentAmount({
+    expectedAmount: row.expectedAmount,
+    explicitPaidAmount: input?.paidAmount,
+    monthKnownAmount: month?.knownAmount,
+    monthKnownQuality: month?.knownQuality,
+  });
 
   await context.db
     .update(employeePayrollPayments)
@@ -250,6 +268,7 @@ export async function confirmPayrollPaid(
       paymentStatus: 'paid',
       paidAt,
       paidAmount,
+      expectedAmount: obligationAmount,
       paymentConfirmationSource: 'manual',
     })
     .where(eq(employeePayrollPayments.id, paymentId));
@@ -396,7 +415,10 @@ export async function reviseConfirmedPayrollAmount(
 
   await context.db
     .update(employeePayrollPayments)
-    .set({ paidAmount: input.paidAmount })
+    .set({
+      paidAmount: input.paidAmount,
+      ...(input.alignExpectedAmount ? { expectedAmount: input.paidAmount } : {}),
+    })
     .where(eq(employeePayrollPayments.id, row.id));
 
   await recordAuditEvent(context, {

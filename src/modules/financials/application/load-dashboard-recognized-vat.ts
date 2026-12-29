@@ -32,6 +32,7 @@ import {
   loadExpensePaymentRecognitionFieldsByIds,
 } from '../data/expenses.repository';
 import { isAllocationIntentSchemaReady } from '../data/allocation-intent-schema';
+import { buildGeneralCostExpenseCorrectionFilters } from '../data/auto-pool-expense-eligibility';
 import { listPersistedGeneralCostYearMonths } from '../data/general-cost-months.repository';
 import { loadCachedExpenseContributionsForProjects } from './financials-request-load-cache';
 import {
@@ -228,6 +229,7 @@ async function sumAutoPoolExpenseVat(
         eq(expenses.inventoryStockPurchase, false),
         isNull(expenses.projectId),
         eq(expenses.allocationIntent, 'auto_pool'),
+        ...buildGeneralCostExpenseCorrectionFilters(context.organizationId),
       ),
     );
   const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(
@@ -270,6 +272,7 @@ async function sumCompanyOnlyExpenseVat(
         eq(expenses.inventoryStockPurchase, false),
         isNull(expenses.projectId),
         eq(expenses.allocationIntent, 'company_only'),
+        ...buildGeneralCostExpenseCorrectionFilters(context.organizationId),
       ),
     );
   const overheadRows = await context.db
@@ -288,6 +291,7 @@ async function sumCompanyOnlyExpenseVat(
         eq(expenses.status, 'finalized'),
         isNull(expenses.archivedAt),
         eq(expenseAllocations.targetType, 'overhead'),
+        ...buildGeneralCostExpenseCorrectionFilters(context.organizationId),
       ),
     );
 

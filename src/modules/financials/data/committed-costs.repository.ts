@@ -21,6 +21,7 @@ import {
   type ExpenseProjectWeight,
   type RecognizedBillMatchLink,
 } from '@/modules/financials/domain/expense-ap-dedup';
+import { buildGeneralCostExpenseCorrectionFilters } from './auto-pool-expense-eligibility';
 import {
   addMoney,
   compareMoney,
@@ -446,6 +447,7 @@ async function loadSplitExpenseTouchRowsForProjects(
         isNotNull(apPoMatches.expenseId),
         eq(expenses.status, 'finalized'),
         isNull(expenses.archivedAt),
+        ...buildGeneralCostExpenseCorrectionFilters(organizationId),
         or(
           inArray(expenses.projectId, projectIdList),
           sql`EXISTS (
@@ -508,6 +510,7 @@ async function augmentRollupWithSplitExpenseMatches(
               isNotNull(apPoMatches.expenseId),
               eq(expenses.status, 'finalized'),
               isNull(expenses.archivedAt),
+              ...buildGeneralCostExpenseCorrectionFilters(organizationId),
               or(
                 eq(expenses.projectId, projectId),
                 sql`EXISTS (
@@ -700,6 +703,7 @@ async function loadExpenseNetAmountsById(
         inArray(expenses.id, [...expenseIds]),
         eq(expenses.status, 'finalized'),
         isNull(expenses.archivedAt),
+        ...buildGeneralCostExpenseCorrectionFilters(organizationId),
       ),
     );
   for (const row of rows) {
@@ -920,6 +924,7 @@ export async function loadRecognizedVendorBillsForProject(
           isNotNull(apPoMatches.expenseId),
           eq(expenses.status, 'finalized'),
           isNull(expenses.archivedAt),
+          ...buildGeneralCostExpenseCorrectionFilters(organizationId),
         ),
       );
 
@@ -1567,6 +1572,7 @@ export async function loadRecognizedVendorBillsForProjects(
             isNotNull(apPoMatches.expenseId),
             eq(expenses.status, 'finalized'),
             isNull(expenses.archivedAt),
+            ...buildGeneralCostExpenseCorrectionFilters(organizationId),
           ),
         );
 
@@ -1911,6 +1917,7 @@ export async function loadRecognizedVendorBillsForProjects(
           isNotNull(apPoMatches.expenseId),
           eq(expenses.status, 'finalized'),
           isNull(expenses.archivedAt),
+          ...buildGeneralCostExpenseCorrectionFilters(organizationId),
         ),
       );
 

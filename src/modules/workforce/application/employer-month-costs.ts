@@ -285,7 +285,7 @@ export async function saveMonthlyEmployerCostDraft(
     }
   }
 
-  return withTransaction(context.db, async (tx) => {
+  const saved = await withTransaction(context.db, async (tx) => {
     const existing = await findEmployeeMonthCostByEmployeeMonth(
       tx,
       context.organizationId,
@@ -378,6 +378,17 @@ export async function saveMonthlyEmployerCostDraft(
 
     return { month, run };
   });
+
+  if (derived.actualAmount) {
+    const applied = await applyMonthlyEmployerCostAllocation(context, {
+      employeeId: parsed.data.employeeId,
+      yearMonth: parsed.data.yearMonth,
+      changeAcknowledged: true,
+    });
+    return { month: applied.month, run: applied.run };
+  }
+
+  return saved;
 }
 
 export async function applyMonthlyEmployerCostAllocation(
@@ -434,14 +445,20 @@ export async function applyMonthlyEmployerCostAllocation(
         : await findActiveLaborAllocationRun(tx, context.organizationId, month.id);
 
     if (!run) {
+      const employee = await findEmployeeById(tx, context.organizationId, parsed.data.employeeId);
+      const ownerCompanyOnly =
+        employee?.compensationClass === 'owner_manager' &&
+        employee.defaultLaborAllocationIntent === 'company_only';
       // Apply with no project lines → 100% visible unallocated (still displaces time snapshots).
+      // Owner/manager company_only stays on the business, not on projects.
       run = await insertDraftLaborAllocationRun(tx, {
         organizationId: context.organizationId,
         employeeMonthCostId: month.id,
         method: 'fixed_amount',
         currency: month.currency,
         allocatedAmount: '0',
-        unallocatedAmount: month.knownAmount,
+        unallocatedAmount: ownerCompanyOnly ? '0' : month.knownAmount,
+        companyOnlyAmount: ownerCompanyOnly ? month.knownAmount : '0',
         lines: [],
       });
     }
@@ -478,6 +495,14 @@ export async function applyMonthlyEmployerCostAllocation(
   );
   await tryRecomputeOpenGeneralCostMonth(context, { yearMonth: parsed.data.yearMonth });
 
+  const { syncPayrollExpectedFromLaborRecompute } = await import('./payroll-payments');
+  await syncPayrollExpectedFromLaborRecompute(context, {
+    employeeId: parsed.data.employeeId,
+    yearMonth: parsed.data.yearMonth,
+    expectedAmount: result.month.knownAmount,
+    currency: result.month.currency,
+  });
+
   return result;
 }
 
@@ -485,6 +510,25 @@ function emptyToNull(value: string | null | undefined): string | null {
   if (value == null) return null;
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
+}
+
+async function syncPaidAmountIfRequested(
+  context: OrgContext,
+  rawInput: { readonly syncPaidAmount?: boolean },
+  parsed: { readonly employeeId: string; readonly yearMonth: string },
+  actualAmount: string | null,
+): Promise<void> {
+  if (!rawInput.syncPaidAmount || !actualAmount) return;
+  const { reviseConfirmedPayrollAmount } = await import('./payroll-payments');
+  await reviseConfirmedPayrollAmount(context, {
+    employeeId: parsed.employeeId,
+    yearMonth: parsed.yearMonth,
+    paidAmount: actualAmount,
+    evidenceNote:
+      'Owner chose to align the recorded payment with the corrected monthly employer cost.',
+    changeAcknowledged: true,
+    alignExpectedAmount: true,
+  });
 }
 
 /**
@@ -516,10 +560,14 @@ export async function correctMonthlyEmployerCostActual(
     parsed.data.yearMonth,
   );
   if (!existing) {
-    return saveMonthlyEmployerCostDraft(context, parsed.data);
+    const saved = await saveMonthlyEmployerCostDraft(context, parsed.data);
+    await syncPaidAmountIfRequested(context, rawInput, parsed.data, saved.month.actualAmount);
+    return saved;
   }
   if (existing.status === 'draft') {
-    return saveMonthlyEmployerCostDraft(context, parsed.data);
+    const saved = await saveMonthlyEmployerCostDraft(context, parsed.data);
+    await syncPaidAmountIfRequested(context, rawInput, parsed.data, saved.month.actualAmount);
+    return saved;
   }
 
   await assertMonthOpenForRewrite(context, parsed.data.yearMonth, rawInput.changeAcknowledged);
@@ -680,17 +728,7 @@ export async function correctMonthlyEmployerCostActual(
     },
   });
 
-  if (rawInput.syncPaidAmount && derived.actualAmount) {
-    const { reviseConfirmedPayrollAmount } = await import('./payroll-payments');
-    await reviseConfirmedPayrollAmount(context, {
-      employeeId: parsed.data.employeeId,
-      yearMonth: parsed.data.yearMonth,
-      paidAmount: derived.actualAmount,
-      evidenceNote:
-        'Owner chose to align the recorded payment with the corrected monthly employer cost.',
-      changeAcknowledged: true,
-    });
-  }
+  await syncPaidAmountIfRequested(context, rawInput, parsed.data, derived.actualAmount);
 
   const { tryRecomputeOpenGeneralCostMonth } = await import(
     '@/modules/financials/application/recompute-general-cost-month'

@@ -666,7 +666,11 @@ export default async function EmployeeDetailPage({
             employeeName={employee.name}
             yearMonth={payrollPayment.yearMonth}
             paymentId={payrollPayment.id}
-            expectedAmount={payrollPayment.expectedAmount}
+            expectedAmount={
+              monthReview?.month?.knownQuality === 'actual' && monthReview.month.knownAmount
+                ? monthReview.month.knownAmount
+                : payrollPayment.expectedAmount
+            }
             paidAmount={payrollPayment.paidAmount}
             baseSalaryAmount={currentRate?.baseRate ?? null}
             employerCostFullMonthAmount={
