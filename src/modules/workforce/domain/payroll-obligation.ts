@@ -93,17 +93,12 @@ export function isPayrollObligationGenerationEligible(
 }
 
 /**
- * Owner-manager alert obligations use the stored month cost when it exists.
- * When the month cost was never written, use the existing read-only draft amount.
+ * Owner-manager payroll obligations use the stored applied month cost only.
+ * A read-only draft is not an obligation and is not recognized business cost.
  */
 export function resolveOwnerManagerPayrollExpectedAmount(input: {
   readonly monthKnownAmount?: string | null;
-  readonly draftSkipped?: boolean;
-  readonly draftKnownAmount?: string | null;
 }): string | null {
   const monthKnown = input.monthKnownAmount?.trim();
-  if (monthKnown) return monthKnown;
-  if (input.draftSkipped) return null;
-  const draftKnown = input.draftKnownAmount?.trim();
-  return draftKnown ? draftKnown : null;
+  return monthKnown ? monthKnown : null;
 }

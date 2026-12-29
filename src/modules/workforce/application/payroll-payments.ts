@@ -820,10 +820,8 @@ export async function getPayrollPayment(
 
 /**
  * Owner/manager salary is stored on the same employee payroll rows as staff.
- * Attendance exemption does not skip payment confirmation, but owner months are
- * not created by attendance saves. Insert a missing current/prior obligation
- * from the existing month-cost amount only. Existing unpaid or paid rows stay
- * unchanged; this path never recomputes labor or rewrites payments.
+ * Refresh applied owner month costs first, then insert a missing obligation
+ * from the stored month-cost amount only. Draft estimates are never used.
  */
 export async function ensureOwnerManagerPayrollObligationsForAlerts(
   context: OrgContext,
@@ -831,12 +829,12 @@ export async function ensureOwnerManagerPayrollObligationsForAlerts(
 ): Promise<void> {
   if (!hasPermission(context, PERMISSIONS.WORKFORCE_READ)) return;
 
+  const { ensureOpenCompanyLaborFreshForOrg } = await import('./ensure-open-monthly-labor-fresh');
+  await ensureOpenCompanyLaborFreshForOrg(context);
+
   const { listEmployees } = await import('../data/employees.repository');
   const { findEmployeeMonthCostByEmployeeMonth } = await import(
     '../data/employee-month-costs.repository'
-  );
-  const { computeMonthlyEmployeeLaborAllocationDraft } = await import(
-    './monthly-cost-recompute'
   );
   const { priorCalendarYearMonth } = await import('../domain/payroll-obligation');
 
@@ -858,31 +856,16 @@ export async function ensureOwnerManagerPayrollObligationsForAlerts(
           owner.id,
           yearMonth,
         );
-        let draftSkipped = true;
-        let draftKnownAmount: string | null = null;
-        let draftCurrency: string | null = null;
-        if (!month?.knownAmount) {
-          const draft = await computeMonthlyEmployeeLaborAllocationDraft(context, {
-            employeeId: owner.id,
-            yearMonth,
-          });
-          draftSkipped = draft.skipped;
-          if (!draft.skipped) {
-            draftKnownAmount = draft.knownAmount;
-            draftCurrency = draft.currency;
-          }
-        }
+        if (month?.status !== 'applied' && month?.status !== 'closed') continue;
         const expectedAmount = resolveOwnerManagerPayrollExpectedAmount({
-          monthKnownAmount: month?.knownAmount,
-          draftSkipped,
-          draftKnownAmount,
+          monthKnownAmount: month.knownAmount,
         });
         if (!expectedAmount) continue;
         await ensurePayrollObligationFromAccrual(context, {
           employeeId: owner.id,
           yearMonth,
           expectedAmount,
-          currency: month?.currency ?? draftCurrency ?? context.organization.baseCurrency,
+          currency: month.currency ?? context.organization.baseCurrency,
         });
       } catch {
         // One owner-month must not hide staff payroll alerts.

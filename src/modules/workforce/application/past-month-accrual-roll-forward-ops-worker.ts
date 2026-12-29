@@ -35,8 +35,9 @@ function dayOfYear(now: Date): number {
 }
 
 /**
- * Daily ops: promote prior-calendar-month open accruals to full recognition.
- * Includes company_only owners (no project touch). Bounded + idempotent.
+ * Daily ops: promote prior-calendar-month open accruals to full recognition
+ * and refresh the current open month. Includes company_only owners who do not
+ * report attendance. Bounded + idempotent.
  */
 export async function runPastMonthAccrualRollForwardOpsWorker(options?: {
   readonly deadlineMs?: number;

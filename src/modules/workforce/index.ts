@@ -40,6 +40,7 @@ export {
   shouldPreserveRecordedActualEmployerCost,
 } from './application/monthly-cost-recompute';
 export {
+  ensureOpenCompanyLaborFreshForOrg,
   ensureOpenMonthlyLaborFreshForProject,
   priorCalendarYearMonth,
   rollForwardPastMonthEmployerAccrualsForOrg,

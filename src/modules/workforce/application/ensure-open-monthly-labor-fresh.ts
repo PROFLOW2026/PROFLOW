@@ -1,10 +1,11 @@
 /**
- * Refresh open-month monthly labor Actual before project financial reads.
+ * Refresh open-month monthly labor Actual before financial reads.
  * Bounded: project-touching monthly employees + company_only owners.
  * Does not touch closed org months / closed employee-month rows.
  *
- * Month-boundary: `rollForwardPastMonthEmployerAccrualsForOrg` promotes past
- * open-month accruals to full recognition (includes company_only owners).
+ * Daily ops: `rollForwardPastMonthEmployerAccrualsForOrg` promotes the prior
+ * month to full recognition and refreshes the current open month for every
+ * monthly employee, including company_only owners who never report attendance.
  */
 
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -55,6 +56,39 @@ export async function ensureOpenMonthlyLaborFreshForProject(
   if (hit) return hit;
   const pending = ensureOpenMonthlyLaborFreshForProjectUncached(context, projectId);
   byProject.set(projectId, pending);
+  return pending;
+}
+
+const companyFreshByTx = new WeakMap<object, Promise<void>>();
+
+/**
+ * Refresh current + prior open months for company_only owners.
+ * Attendance exemption must not leave owner employer cost unapplied.
+ */
+export async function ensureOpenCompanyLaborFreshForOrg(context: OrgContext): Promise<void> {
+  if (!areEmployeeMonthCostsAvailable()) return;
+  const { canManageWorkforceCost } = await import('./workforce-cost-authz');
+  if (!canManageWorkforceCost(context)) return;
+
+  const txKey = context.db as object;
+  const hit = companyFreshByTx.get(txKey);
+  if (hit) return hit;
+
+  const pending = (async () => {
+    const today = todayInTimeZone(context.organization.timezone);
+    const currentYearMonth = today.slice(0, 7);
+    const priorYearMonth = priorCalendarYearMonth(currentYearMonth);
+    for (const employeeId of await listCompanyOnlyMonthlyOwnerIds(context)) {
+      for (const yearMonth of [priorYearMonth, currentYearMonth]) {
+        try {
+          await recomputeMonthlyEmployeeCostForOpenMonth(context, { employeeId, yearMonth });
+        } catch {
+          // One owner-month must not block dashboard or alert reads.
+        }
+      }
+    }
+  })();
+  companyFreshByTx.set(txKey, pending);
   return pending;
 }
 
@@ -199,8 +233,9 @@ export interface PastMonthAccrualRollForwardResult {
 }
 
 /**
- * Month-boundary roll-forward: recompute the prior calendar month for every
- * monthly-rate employee, including company_only owners with no project touch.
+ * Daily open-month refresh: recompute the prior calendar month to full
+ * recognition and the current month accrual for every monthly-rate employee,
+ * including company_only owners with no attendance or project touch.
  * Preserves known_quality=actual via shouldPreserveRecordedActualEmployerCost.
  */
 export async function rollForwardPastMonthEmployerAccrualsForOrg(
@@ -213,6 +248,7 @@ export async function rollForwardPastMonthEmployerAccrualsForOrg(
   const today = todayInTimeZone(context.organization.timezone);
   const currentYearMonth = today.slice(0, 7);
   const yearMonth = priorCalendarYearMonth(currentYearMonth);
+  const months = [yearMonth, currentYearMonth];
 
   const monthlyIds = await context.db
     .selectDistinct({ employeeId: rateVersions.employeeId })
@@ -237,15 +273,17 @@ export async function rollForwardPastMonthEmployerAccrualsForOrg(
   let failed = 0;
 
   for (const row of monthlyIds) {
-    try {
-      const result = await recomputeMonthlyEmployeeCostForOpenMonth(context, {
-        employeeId: row.employeeId,
-        yearMonth,
-      });
-      if (result.skipped) skipped += 1;
-      else recomputed += 1;
-    } catch {
-      failed += 1;
+    for (const openYearMonth of months) {
+      try {
+        const result = await recomputeMonthlyEmployeeCostForOpenMonth(context, {
+          employeeId: row.employeeId,
+          yearMonth: openYearMonth,
+        });
+        if (result.skipped) skipped += 1;
+        else recomputed += 1;
+      } catch {
+        failed += 1;
+      }
     }
   }
 
