@@ -10,6 +10,7 @@ import { resolveOrgContext } from '@/modules/tenancy/application/resolve-org-con
 import { todayInTimeZone } from '@/shared/dates';
 import { resolveBusinessProfitabilityAllocationMode } from './business-profitability-allocation-mode-preference';
 import {
+  HOME_DASHBOARD_PAYLOAD_VERSION,
   homeDashboardCacheTag,
   homeDashboardFinancialRevisionSqlList,
 } from '../domain/home-dashboard-cache';
@@ -109,6 +110,7 @@ export async function loadHomeDashboardForRequest(
     },
     [
       'home-dashboard',
+      HOME_DASHBOARD_PAYLOAD_VERSION,
       identity.userId,
       identity.organizationId,
       identity.locale,

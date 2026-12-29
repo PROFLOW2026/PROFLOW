@@ -723,7 +723,7 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
                           ) : (
                             '—'
                           )}
-                          {row.remainingCollectNet ? (
+                          {row.remainingCollectNet != null ? (
                             <div className="mt-1">
                               <p className="text-xs text-[var(--pf-text-muted)]">
                                 {t('ownerHeadline.remainingFromProject')}
@@ -805,7 +805,7 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
                       '—'
                     )}
                   </dd>
-                  {row.remainingCollectNet ? (
+                  {row.remainingCollectNet != null ? (
                     <>
                       <dt className="text-[var(--pf-text-muted)]">
                         {t('ownerHeadline.remainingFromProject')}

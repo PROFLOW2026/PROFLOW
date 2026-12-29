@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  HOME_DASHBOARD_PAYLOAD_VERSION,
   auditTouchesHomeDashboard,
   homeDashboardCacheTag,
   homeDashboardFinancialRevisionSqlList,
@@ -40,6 +41,8 @@ describe('home dashboard cache keys', () => {
     );
     expect(source).toContain("previewSelection: 'actual'");
     expect(source).toContain('revalidate: 3600');
+    expect(source).toContain('HOME_DASHBOARD_PAYLOAD_VERSION');
+    expect(HOME_DASHBOARD_PAYLOAD_VERSION).toBe('remaining-collect-v1');
   });
 
   it('loads the cached dashboard outside the request org transaction', () => {
