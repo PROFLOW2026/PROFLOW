@@ -346,6 +346,7 @@
     "billedVat": "НДС",
     "billedGross": "Итого к оплате с НДС",
     "collected": "Получено наличными",
+    "remainingFromProject": "Осталось получить по проекту",
     "actualProfit": "Фактическая прибыль",
     "afterGeneralProfit": "Прибыль после общих затрат",
     "contractForecastBalance": "Прогнозный остаток по контракту",

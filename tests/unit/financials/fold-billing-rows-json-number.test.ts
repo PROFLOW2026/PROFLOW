@@ -13,6 +13,7 @@ describe('foldBillingRowsFromBundle', () => {
           // Simulates jsonb_build_object(NUMERIC) without ::text
           totalAmount: 42758.5 as unknown as string,
           subtotalAmount: 42758.5 as unknown as string,
+          taxAmount: 7696.53 as unknown as string,
           currency: 'ILS',
           retentionHeldRemaining: 0 as unknown as string,
         },
@@ -29,6 +30,7 @@ describe('foldBillingRowsFromBundle', () => {
 
     expect(folded.records).toHaveLength(1);
     expect(folded.records[0]!.totalAmount.amount).toBe('42758.500000');
+    expect(folded.records[0]!.taxAmount?.amount).toBe('7696.530000');
     expect(folded.records[0]!.payments[0]!.amount.amount).toBe('42758.500000');
   });
 });

@@ -215,6 +215,7 @@
     "colActual": "Recognized project cost",
     "colProfit": "Contract margin",
     "colProfitability": "Contract margin rate",
+    "remainingFromProject": "Remaining to collect from the project",
     "colStatus": "Status",
     "noFinancialRows": "{count, plural, one {One active project — financial details appear when data is available} other {# active projects — financial details appear when data is available}}",
     "reportsLink": "Reports & exports →"

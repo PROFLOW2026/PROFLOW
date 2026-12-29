@@ -346,6 +346,7 @@
     "billedVat": "ض.ق.م",
     "billedGross": "إجمالي مستحق شامل ض.ق.م",
     "collected": "نقد مُستلم",
+    "remainingFromProject": "المتبقي للتحصيل من المشروع",
     "actualProfit": "ربح فعلي",
     "afterGeneralProfit": "ربح بعد المصاريف العامة",
     "contractForecastBalance": "رصيد العقد المتوقع",

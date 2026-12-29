@@ -206,6 +206,8 @@ export interface HomeDashboardProjectTableRow {
   readonly actualCost: MoneyValue | null;
   readonly actualProfit: MoneyValue | null;
   readonly marginPercent: string | null;
+  readonly remainingCollectNet: MoneyValue | null;
+  readonly remainingCollectGross: MoneyValue | null;
   readonly status: string;
 }
 
@@ -1166,6 +1168,8 @@ export async function getHomeDashboard(
       actualCost: row.actualCost,
       actualProfit: row.actualProfit,
       marginPercent: row.actualMarginPercent,
+      remainingCollectNet: row.remainingCollectNet ?? null,
+      remainingCollectGross: row.remainingCollectGross ?? null,
       status: row.status,
     }));
     projectTableShowing = rollup.showing;

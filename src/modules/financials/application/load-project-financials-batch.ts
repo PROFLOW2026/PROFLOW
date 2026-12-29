@@ -29,7 +29,13 @@ import { loadMonthCloseEconomicForProjects } from '../data/month-close-economic.
 import { sumGeneralAllocationsGroupedByProject } from '../data/general-cost-months.repository';
 import { actualRecognitionThroughYearMonth } from '../domain/general-cost-actual-recognition';
 import type { ProjectExpenseContribution } from '../domain/cost-aggregation';
-import { loadPrivateBillingNetByProject, loadPrivateWorkAgreedNetByProject } from '@/modules/private-works';
+import {
+  loadPrivateBillingNetByProject,
+  loadPrivateWorkAgreedGrossByProject,
+  loadPrivateWorkAgreedNetByProject,
+} from '@/modules/private-works';
+import { resolveApplicableDefaultTax } from '@/modules/tax';
+import { todayInTimeZone } from '@/shared/dates';
 import { composeProjectFinancials } from './compose-project-financials';
 import type { ProjectProfitabilityMode } from '@/modules/tenancy/domain/project-profitability-mode';
 import type { MoneyValue } from '@/shared/money';
@@ -84,10 +90,39 @@ export async function loadProjectFinancialsBatch(
   const privateByProject = canReadPrivateWorks
     ? await loadPrivateWorkAgreedNetByProject(context.db, context.organizationId)
     : new Map<string, ReturnType<typeof zeroMoney>>();
+  let privateVatRatePercent: string | null = null;
+  if (canReadPrivateWorks) {
+    try {
+      const tax = await resolveApplicableDefaultTax(
+        context,
+        todayInTimeZone(context.organization.timezone),
+      );
+      privateVatRatePercent =
+        tax.resolved?.method === 'percentage' && tax.resolved.ratePercent
+          ? tax.resolved.ratePercent
+          : null;
+    } catch {
+      privateVatRatePercent = null;
+    }
+  }
+  const privateGrossByProject = canReadPrivateWorks
+    ? await loadPrivateWorkAgreedGrossByProject(
+        context.db,
+        context.organizationId,
+        privateVatRatePercent,
+      )
+    : new Map<string, ReturnType<typeof zeroMoney>>();
   const privateBillingByProject =
     canReadPrivateWorks && canReadBilling
       ? await loadPrivateBillingNetByProject(context.db, context.organizationId)
-      : new Map<string, { netInvoiced: ReturnType<typeof zeroMoney>; netPaid: ReturnType<typeof zeroMoney> }>();
+      : new Map<
+          string,
+          {
+            netInvoiced: ReturnType<typeof zeroMoney>;
+            netPaid: ReturnType<typeof zeroMoney>;
+            grossPaid?: ReturnType<typeof zeroMoney>;
+          }
+        >();
 
   const projectIdSet = new Set(projectIds);
   // Parallel set-based loads (postgres.js pipelines on one connection).
@@ -293,6 +328,7 @@ export async function loadProjectFinancialsBatch(
       projectProfitabilityMode: options.projectProfitabilityDisplayMode,
       sliceAvailability: projectSliceAvailability,
       privateWorksAgreedNet: privateByProject.get(projectId) ?? null,
+      privateWorksAgreedGross: privateGrossByProject.get(projectId) ?? null,
       privateWorksBilling: privateBillingByProject.get(projectId) ?? null,
     });
 

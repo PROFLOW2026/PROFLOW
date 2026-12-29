@@ -80,6 +80,8 @@ export interface CommercialPosition {
   approvedReductions: MoneyValue;
   /** Original ± approved change orders. Change requests never move this. */
   currentContractValue: MoneyValue;
+  /** Current contract including VAT, from the stored original net/gross ratio. */
+  currentContractGross?: MoneyValue | null;
   /** Priced change requests not yet approved; shown separately, never added in. */
   pendingChanges: MoneyValue;
   /**
@@ -262,6 +264,11 @@ export interface ProjectFinancials {
    */
   projectProfitabilityMode?: ProjectProfitabilityMode;
   /**
+   * Full project value minus actual receipts, lifetime.
+   * Unpaid billings are not deducted. Null when billing is withheld.
+   */
+  remainingCollect?: { readonly net: MoneyValue; readonly gross: MoneyValue } | null;
+  /**
    * Per-contract commercial slices when more than one live contract exists.
    * Project `commercial` remains the same-currency sum - not a second engine.
    */
@@ -271,8 +278,10 @@ export interface ProjectFinancials {
    */
   privateWorks?: {
     readonly agreedNet: MoneyValue;
+    readonly agreedGross?: MoneyValue | null;
     readonly netInvoiced: MoneyValue;
     readonly netPaid: MoneyValue;
+    readonly grossPaid?: MoneyValue | null;
     readonly netOutstanding: MoneyValue;
     readonly unbilledNet: MoneyValue;
     readonly totalNetInvoiced: MoneyValue;

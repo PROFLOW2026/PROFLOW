@@ -11,6 +11,7 @@ import { sumCommercialPositions } from '@/modules/financials/domain/aggregate-co
 import type { DbExecutor } from '@/shared/db/types';
 import { contractContributesToCurrentValue } from '@/modules/projects/domain/contract-lifecycle';
 import { attachEntryBaselineContext } from '../domain/entry-baseline-context';
+import { currentContractGrossFromOriginal } from '../domain/contract-gross';
 import { sqlFirstRow, sqlRows } from './sql-rows';
 
 export interface ContractCommercialSlice {
@@ -69,7 +70,7 @@ function positionForContract(
   events: readonly (typeof contractValueEvents.$inferSelect)[],
   pending: readonly PendingChangeRow[],
 ): CommercialPosition {
-  return attachEntryBaselineContext(
+  const position = attachEntryBaselineContext(
     computeCommercialPosition({
       valueEvents: toValueEvents(events),
       pendingChanges: pendingForContract(pending, contract.id, contract.isPrimary),
@@ -78,6 +79,14 @@ function positionForContract(
     }),
     contract,
   );
+  return {
+    ...position,
+    currentContractGross: currentContractGrossFromOriginal({
+      currentNet: position.currentContractValue,
+      originalNetAmount: contract.originalValueAmount,
+      originalGrossAmount: contract.originalGrossAmount,
+    }),
+  };
 }
 
 function aggregateProjectContracts(

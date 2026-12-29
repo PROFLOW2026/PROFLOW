@@ -42,6 +42,7 @@ import {
 } from '../domain/slice-availability';
 import { computeProfitPosition, roundProfitPosition } from '../domain/profit';
 import { composePrivateCollectionSplit } from '@/modules/private-works/domain/totals';
+import { remainingCollectFromProject } from '../domain/remaining-collect-from-project';
 import {
   hasRevenueBasisForProfitability,
   isOpenPriceJob,
@@ -123,10 +124,12 @@ export interface ProjectFinancialsLoadedSlices {
    * Callers pass this only when the viewer may see private works.
    */
   readonly privateWorksAgreedNet?: MoneyValue | null;
+  readonly privateWorksAgreedGross?: MoneyValue | null;
   /** Client-excluded private NET billing. Omitted means no private bills were loaded. */
   readonly privateWorksBilling?: {
     readonly netInvoiced: MoneyValue;
     readonly netPaid: MoneyValue;
+    readonly grossPaid?: MoneyValue;
   } | null;
 }
 
@@ -383,6 +386,32 @@ export function composeProjectFinancials(
     openAllocationCount: input.incompleteness?.openAllocationCount,
   });
 
+  const privateWorks =
+    privateSplit && privateAgreed
+      ? {
+          agreedNet: roundMoney(privateAgreed),
+          agreedGross: roundMoney(input.privateWorksAgreedGross ?? privateAgreed),
+          netInvoiced: roundMoney(privateSplit.privateBilledNet),
+          netPaid: roundMoney(privateSplit.privateCollectedNet),
+          grossPaid: roundMoney(
+            privateBilling?.grossPaid ?? privateSplit.privateCollectedNet,
+          ),
+          netOutstanding: roundMoney(privateSplit.privateOpenNet),
+          unbilledNet: roundMoney(privateSplit.privateUnbilledNet),
+          totalNetInvoiced: roundMoney(privateSplit.totalBilledNet),
+          totalNetPaid: roundMoney(privateSplit.totalCollectedNet),
+          totalNetOutstanding: roundMoney(privateSplit.totalOpenNet),
+          internalValueNet: privateSplit.internalValueNet
+            ? roundMoney(privateSplit.internalValueNet)
+            : null,
+          internalMarginNet: privateSplit.internalMarginNet
+            ? roundMoney(privateSplit.internalMarginNet)
+            : null,
+          includedInInternalValue: privateSplit.profitBasis !== 'withheld',
+          profitBasis: privateSplit.profitBasis,
+        }
+      : undefined;
+
   return {
     projectId: input.projectId,
     currency: input.commercialData?.currency ?? currency,
@@ -396,6 +425,24 @@ export function composeProjectFinancials(
     coverage,
     dataConfidence,
     projectProfitabilityMode: input.projectProfitabilityMode,
+    remainingCollect: input.canReadBilling
+      ? remainingCollectFromProject({
+          currency,
+          contractNet: commercial && !priceNotSet ? commercial.currentContractValue : null,
+          contractGross:
+            commercial && !priceNotSet
+              ? (commercial.currentContractGross ?? commercial.currentContractValue)
+              : null,
+          privateAgreedNet: privateWorks?.agreedNet ?? privateAgreed,
+          privateAgreedGross:
+            privateWorks?.agreedGross ?? input.privateWorksAgreedGross ?? privateAgreed,
+          clientCollectedNet: billing.netPaid,
+          clientCollectedGross: billing.paid,
+          privateCollectedNet: privateWorks?.netPaid ?? privateBilling?.netPaid ?? null,
+          privateCollectedGross:
+            privateWorks?.grossPaid ?? privateBilling?.grossPaid ?? privateBilling?.netPaid ?? null,
+        })
+      : null,
     sliceAvailability:
       input.sliceAvailability ??
       buildSliceAvailability({
@@ -409,27 +456,6 @@ export function composeProjectFinancials(
         laborLoaded: input.laborInput?.hasWorkforceData === true,
       }),
     perContract: input.commercialData?.perContract,
-    ...(privateSplit && privateAgreed
-      ? {
-          privateWorks: {
-            agreedNet: roundMoney(privateAgreed),
-            netInvoiced: roundMoney(privateSplit.privateBilledNet),
-            netPaid: roundMoney(privateSplit.privateCollectedNet),
-            netOutstanding: roundMoney(privateSplit.privateOpenNet),
-            unbilledNet: roundMoney(privateSplit.privateUnbilledNet),
-            totalNetInvoiced: roundMoney(privateSplit.totalBilledNet),
-            totalNetPaid: roundMoney(privateSplit.totalCollectedNet),
-            totalNetOutstanding: roundMoney(privateSplit.totalOpenNet),
-            internalValueNet: privateSplit.internalValueNet
-              ? roundMoney(privateSplit.internalValueNet)
-              : null,
-            internalMarginNet: privateSplit.internalMarginNet
-              ? roundMoney(privateSplit.internalMarginNet)
-              : null,
-            includedInInternalValue: privateSplit.profitBasis !== 'withheld',
-            profitBasis: privateSplit.profitBasis,
-          },
-        }
-      : {}),
+    ...(privateWorks ? { privateWorks } : {}),
   };
 }

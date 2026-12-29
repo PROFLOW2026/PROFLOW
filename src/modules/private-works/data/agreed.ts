@@ -1,7 +1,8 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { privateWorkValueEvents, privateWorks } from '@drizzle/schema';
 import type { DbExecutor } from '@/shared/db/types';
-import { money, type MoneyValue } from '@/shared/money';
+import { addMoney, money, zeroMoney, type MoneyValue } from '@/shared/money';
+import { displayAgreedVat } from '../domain/vat-display';
 
 function errorChain(error: unknown): string {
   const parts: string[] = [];
@@ -69,5 +70,73 @@ export async function loadPrivateWorkAgreedNet(
   projectId: string,
 ): Promise<MoneyValue | null> {
   const map = await loadPrivateWorkAgreedNetByProject(db, organizationId);
+  return map.get(projectId) ?? null;
+}
+
+/** Agreed GROSS by project, using each work's VAT mode and the org rate. */
+export async function loadPrivateWorkAgreedGrossByProject(
+  db: DbExecutor,
+  organizationId: string,
+  ratePercent: string | null,
+): Promise<Map<string, MoneyValue>> {
+  try {
+    const rows = await db
+      .select({
+        projectId: privateWorks.projectId,
+        currency: privateWorks.currency,
+        vatMode: privateWorks.vatMode,
+        amountNet: sql<string>`coalesce(sum(${privateWorkValueEvents.amountNet}), 0)::text`,
+      })
+      .from(privateWorks)
+      .innerJoin(
+        privateWorkValueEvents,
+        and(
+          eq(privateWorkValueEvents.privateWorkId, privateWorks.id),
+          eq(privateWorkValueEvents.organizationId, privateWorks.organizationId),
+        ),
+      )
+      .where(
+        and(
+          eq(privateWorks.organizationId, organizationId),
+          isNull(privateWorks.archivedAt),
+          ne(privateWorks.status, 'cancelled'),
+        ),
+      )
+      .groupBy(
+        privateWorks.id,
+        privateWorks.projectId,
+        privateWorks.currency,
+        privateWorks.vatMode,
+      );
+
+    const map = new Map<string, MoneyValue>();
+    for (const row of rows) {
+      const currency = row.currency.trim().toUpperCase();
+      const agreedNet = money(row.amountNet, currency);
+      const vatMode =
+        row.vatMode === 'inclusive' || row.vatMode === 'zero' ? row.vatMode : 'exclusive';
+      const gross = displayAgreedVat({
+        agreedNet,
+        vatMode,
+        ratePercent,
+      }).gross;
+      const existing = map.get(row.projectId);
+      if (existing && existing.currency !== currency) continue;
+      map.set(row.projectId, addMoney(existing ?? zeroMoney(currency), gross));
+    }
+    return map;
+  } catch (error) {
+    if (missingPrivateWorksTable(error)) return new Map();
+    throw error;
+  }
+}
+
+export async function loadPrivateWorkAgreedGross(
+  db: DbExecutor,
+  organizationId: string,
+  projectId: string,
+  ratePercent: string | null,
+): Promise<MoneyValue | null> {
+  const map = await loadPrivateWorkAgreedGrossByProject(db, organizationId, ratePercent);
   return map.get(projectId) ?? null;
 }

@@ -21,5 +21,10 @@ export {
   setPrivateWorkStatus,
   updatePrivateWorkDetails,
 } from './application/service';
-export { loadPrivateWorkAgreedNet, loadPrivateWorkAgreedNetByProject } from './data/agreed';
+export {
+  loadPrivateWorkAgreedGross,
+  loadPrivateWorkAgreedGrossByProject,
+  loadPrivateWorkAgreedNet,
+  loadPrivateWorkAgreedNetByProject,
+} from './data/agreed';
 export { loadPrivateBillingNet, loadPrivateBillingNetByProject } from './data/billing-position';

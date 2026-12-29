@@ -35,6 +35,9 @@ export function foldBillingRowsFromBundle(bundle: FinancialsBillingBundle): Proj
     status: record.status as BillingRecordStatus,
     totalAmount: fromNumericString(record.totalAmount, record.currency)!,
     subtotalAmount: fromNumericString(record.subtotalAmount, record.currency)!,
+    taxAmount: record.taxAmount
+      ? fromNumericString(record.taxAmount, record.currency)
+      : null,
     payments: paymentsByRecord.get(record.id) ?? [],
     retentionHeldRemaining:
       fromNumericString(record.retentionHeldRemaining ?? '0', record.currency) ?? undefined,

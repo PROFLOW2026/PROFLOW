@@ -9,7 +9,13 @@ import {
   resolveProjectKpiAvailability,
 } from '../domain/slice-availability';
 
-import { loadPrivateBillingNet, loadPrivateWorkAgreedNet } from '@/modules/private-works';
+import {
+  loadPrivateBillingNet,
+  loadPrivateWorkAgreedGross,
+  loadPrivateWorkAgreedNet,
+} from '@/modules/private-works';
+import { resolveApplicableDefaultTax } from '@/modules/tax';
+import { todayInTimeZone } from '@/shared/dates';
 import { composeProjectFinancials } from './compose-project-financials';
 
 import type { ProjectFinancials } from '@/modules/financials/domain/types';
@@ -90,6 +96,29 @@ async function getProjectFinancialsUncached(
   const privateWorksAgreedNet = canReadPrivateWorks
     ? await loadPrivateWorkAgreedNet(context.db, context.organizationId, projectId)
     : null;
+  let privateVatRatePercent: string | null = null;
+  if (canReadPrivateWorks) {
+    try {
+      const tax = await resolveApplicableDefaultTax(
+        context,
+        todayInTimeZone(context.organization.timezone),
+      );
+      privateVatRatePercent =
+        tax.resolved?.method === 'percentage' && tax.resolved.ratePercent
+          ? tax.resolved.ratePercent
+          : null;
+    } catch {
+      privateVatRatePercent = null;
+    }
+  }
+  const privateWorksAgreedGross = canReadPrivateWorks
+    ? await loadPrivateWorkAgreedGross(
+        context.db,
+        context.organizationId,
+        projectId,
+        privateVatRatePercent,
+      )
+    : null;
   const privateWorksBilling =
     canReadPrivateWorks && canReadBilling
       ? await loadPrivateBillingNet(context.db, context.organizationId, projectId)
@@ -140,6 +169,7 @@ async function getProjectFinancialsUncached(
     projectProfitabilityMode: allocationDisplay.projectProfitabilityDisplayMode,
     sliceAvailability: sliceAvailabilityFinal,
     privateWorksAgreedNet,
+    privateWorksAgreedGross,
     privateWorksBilling,
   });
 

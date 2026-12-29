@@ -723,6 +723,20 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
                           ) : (
                             '—'
                           )}
+                          {row.remainingCollectNet ? (
+                            <div className="mt-1">
+                              <p className="text-xs text-[var(--pf-text-muted)]">
+                                {t('ownerHeadline.remainingFromProject')}
+                              </p>
+                              <BillingNetPrimaryDisplay
+                                netAmount={row.remainingCollectNet}
+                                grossAmount={row.remainingCollectGross ?? row.remainingCollectNet}
+                                grossLabel={tFinancial('kpis.includingVat')}
+                                className="items-end text-end"
+                                netClassName="text-sm font-medium"
+                              />
+                            </div>
+                          ) : null}
                         </TableCell>
                         <TableCell>
                           <ProjectStatusBadge
@@ -791,6 +805,22 @@ export async function HomeDashboardOwnerView({ data }: HomeDashboardOwnerViewPro
                       '—'
                     )}
                   </dd>
+                  {row.remainingCollectNet ? (
+                    <>
+                      <dt className="text-[var(--pf-text-muted)]">
+                        {t('ownerHeadline.remainingFromProject')}
+                      </dt>
+                      <dd className="text-end">
+                        <BillingNetPrimaryDisplay
+                          netAmount={row.remainingCollectNet}
+                          grossAmount={row.remainingCollectGross ?? row.remainingCollectNet}
+                          grossLabel={tFinancial('kpis.includingVat')}
+                          className="items-end text-end"
+                          netClassName="text-sm font-medium"
+                        />
+                      </dd>
+                    </>
+                  ) : null}
                 </dl>
               </Link>
             )}

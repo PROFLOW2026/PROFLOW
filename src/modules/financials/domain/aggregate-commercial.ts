@@ -22,6 +22,11 @@ export function addCommercialPositions(
     approvedAdditions: addMoney(left.approvedAdditions, right.approvedAdditions),
     approvedReductions: addMoney(left.approvedReductions, right.approvedReductions),
     currentContractValue: addMoney(left.currentContractValue, right.currentContractValue),
+    currentContractGross: addOptionalMoney(
+      left.currentContractGross ?? left.currentContractValue,
+      right.currentContractGross ?? right.currentContractValue,
+      currency,
+    ),
     pendingChanges: addMoney(left.pendingChanges, right.pendingChanges),
     displayOriginalContractValue: addOptionalMoney(
       left.displayOriginalContractValue,

@@ -215,6 +215,7 @@
     "colActual": "עלות פרויקטים מוכרת",
     "colProfit": "מרווח חוזי בפרויקטים",
     "colProfitability": "שיעור מרווח חוזי",
+    "remainingFromProject": "נותר לגבייה מהפרויקט",
     "colStatus": "סטטוס",
     "noFinancialRows": "{count, plural, one {פרויקט פעיל אחד. פרטים כספיים יופיעו כשיהיו נתונים} other {# פרויקטים פעילים. פרטים כספיים יופיעו כשיהיו נתונים}}",
     "reportsLink": "דוחות וייצוא →"

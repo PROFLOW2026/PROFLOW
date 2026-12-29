@@ -83,6 +83,8 @@ export interface ProjectRollupRow {
   readonly profitable: boolean | null;
   /** Private agreed NET. Absent when the viewer cannot see private works or there is none. */
   readonly privateAgreedNet?: MoneyValue | null;
+  readonly remainingCollectNet?: MoneyValue | null;
+  readonly remainingCollectGross?: MoneyValue | null;
   readonly privateUnbilledNet?: MoneyValue | null;
   readonly privateBilledNet?: MoneyValue | null;
   readonly privateCollectedNet?: MoneyValue | null;
@@ -481,6 +483,8 @@ async function computeOrganizationProjectRollup(
           : meta.progressPercent,
       profitable,
       privateAgreedNet: privateSlice?.agreedNet ?? null,
+      remainingCollectNet: financials.remainingCollect?.net ?? null,
+      remainingCollectGross: financials.remainingCollect?.gross ?? null,
       privateUnbilledNet: privateSlice?.unbilledNet ?? null,
       privateBilledNet: privateSlice?.netInvoiced ?? null,
       privateCollectedNet: privateSlice?.netPaid ?? null,

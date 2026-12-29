@@ -215,6 +215,7 @@
     "colActual": "تكلفة معترف بها",
     "colProfit": "الربح",
     "colProfitability": "الربحية %",
+    "remainingFromProject": "المتبقي للتحصيل من المشروع",
     "colStatus": "الحالة",
     "noFinancialRows": "{count, plural, one {مشروع نشط واحد — التفاصيل المالية تظهر عند توفر البيانات} other {# مشاريع نشطة — التفاصيل المالية تظهر عند توفر البيانات}}",
     "reportsLink": "التقارير والتصدير ←"

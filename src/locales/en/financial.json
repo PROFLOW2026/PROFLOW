@@ -346,6 +346,7 @@
     "billedVat": "VAT",
     "billedGross": "Total due including VAT",
     "collected": "Cash received",
+    "remainingFromProject": "Remaining to collect from the project",
     "actualProfit": "Actual profit",
     "afterGeneralProfit": "Profit after general costs",
     "contractForecastBalance": "Forecast contract balance",

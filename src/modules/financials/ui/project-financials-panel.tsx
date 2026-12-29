@@ -201,6 +201,17 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
                 className="items-end text-end"
               />
             </div>
+            {financials.remainingCollect ? (
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--pf-text-secondary)]">{t('ownerStory.remainingFromProject')}</span>
+                <BillingNetPrimaryDisplay
+                  netAmount={financials.remainingCollect.net}
+                  grossAmount={financials.remainingCollect.gross}
+                  grossLabel={t('kpis.includingVat')}
+                  className="items-end text-end"
+                />
+              </div>
+            ) : null}
           </div>
         </MainAppSection>
       ) : null}

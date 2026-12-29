@@ -131,7 +131,7 @@ export type BillingRecordRow = {
   readonly status: string;
   readonly totalAmount: string;
   readonly subtotalAmount: string;
-  /** Present for cash outlook. The financials fold does not read it. */
+  /** Invoice VAT. Required so collected GROSS follows the invoice rate. */
   readonly taxAmount?: string | null;
   readonly currency: string;
   readonly retentionHeldRemaining: string | null;

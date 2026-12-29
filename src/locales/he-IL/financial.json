@@ -346,6 +346,7 @@
     "billedVat": "מע״מ",
     "billedGross": "סה״כ לגבייה כולל מע״מ",
     "collected": "סכום שהתקבל בפועל",
+    "remainingFromProject": "נותר לגבייה מהפרויקט",
     "actualProfit": "יתרת חוזה לאחר עלויות מוכרות",
     "afterGeneralProfit": "יתרת חוזה כולל הוצאות כלליות",
     "contractForecastBalance": "יתרת חוזה צפויה",
