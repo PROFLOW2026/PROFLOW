@@ -8,6 +8,7 @@ import {
   groupProfitByClient,
   groupProfitByProject,
   sortByProfitDesc,
+  sumUnbilledBacklogFromProjectRows,
   timedCashFromOutlook,
 } from '@/modules/financials/domain/management-analytics';
 import type { ProjectRollupRow } from '@/modules/financials/application/get-organization-project-rollup';
@@ -51,6 +52,28 @@ describe('management analytics uncovered metrics stay null', () => {
     );
     expect(computeUnbilledBacklog(null, money('40', 'ILS'))).toBeNull();
     expect(computeUnbilledBacklog(money('100', 'ILS'), null)).toBeNull();
+  });
+
+  it('sums unbilled per project — active 200k billed 50k stays 150k when another project billed 150k (F02)', () => {
+    const rows = [
+      {
+        projectId: 'active',
+        currentContract: money('200000', 'ILS'),
+        invoiced: money('50000', 'ILS'),
+        currency: 'ILS',
+      },
+      {
+        projectId: 'closed',
+        currentContract: money('0', 'ILS'),
+        invoiced: money('150000', 'ILS'),
+        currency: 'ILS',
+      },
+    ] as unknown as Parameters<typeof sumUnbilledBacklogFromProjectRows>[0];
+
+    expect(sumUnbilledBacklogFromProjectRows(rows, 'ILS')).toEqual(money('150000', 'ILS'));
+    expect(
+      computeUnbilledBacklog(money('200000', 'ILS'), money('200000', 'ILS')),
+    ).toEqual(money('0', 'ILS'));
   });
 
   it('returns null quote conversion when only drafts exist', () => {

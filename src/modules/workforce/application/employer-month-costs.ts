@@ -399,7 +399,19 @@ export async function applyMonthlyEmployerCostAllocation(
   await assertEmployeeMonthCostWritable(context, parsed.data.employeeId);
 
   const { assertMonthOpenForRewrite } = await import('@/modules/month-close');
-  await assertMonthOpenForRewrite(context, parsed.data.yearMonth);
+  const { assertClosedMonthSourceEdit } = await import(
+    '@/shared/business-change/assert-owner-retroactive'
+  );
+  await assertClosedMonthSourceEdit(
+    context,
+    parsed.data.yearMonth,
+    parsed.data.changeAcknowledged,
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    parsed.data.yearMonth,
+    parsed.data.changeAcknowledged,
+  );
 
   const result = await withTransaction(context.db, async (tx) => {
     const month = await findEmployeeMonthCostByEmployeeMonth(
@@ -510,7 +522,7 @@ export async function correctMonthlyEmployerCostActual(
     return saveMonthlyEmployerCostDraft(context, parsed.data);
   }
 
-  await assertMonthOpenForRewrite(context, parsed.data.yearMonth);
+  await assertMonthOpenForRewrite(context, parsed.data.yearMonth, rawInput.changeAcknowledged);
   if (existing.status === 'applied' || existing.status === 'closed') {
     assertOwnerRetroactiveBusinessChange(
       context,
@@ -722,7 +734,7 @@ export async function updateAppliedEmployerMonthCostNotes(
     throw new ValidationError([{ path: 'changeAcknowledged', message: 'Acknowledgment required' }]);
   }
 
-  await assertMonthOpenForRewrite(context, input.yearMonth);
+  await assertMonthOpenForRewrite(context, input.yearMonth, input.changeAcknowledged);
 
   const existing = await findEmployeeMonthCostByEmployeeMonth(
     context.db,

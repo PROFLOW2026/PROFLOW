@@ -11,6 +11,7 @@ import { DomainRuleError, NotFoundError, ValidationError } from '@/shared/errors
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { assertClosedMonthSourceEdit } from '@/shared/business-change/assert-owner-retroactive';
+import { requireRecordForHistoricalCorrection } from '@/shared/business-change/resolve-historical-record';
 import {
   assertMonthOpenForRewrite,
   rethrowClosedPeriodRewrite,
@@ -45,12 +46,11 @@ export async function restoreApBill(
     );
   }
 
-  const billPreview = await findApBillById(
-    context.db,
-    context.organizationId,
-    parsed.data.billId,
+  const billPreview = requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, parsed.data.billId),
+    'AP bill',
   );
-  if (!billPreview || billPreview.archivedAt) throw new NotFoundError('AP bill');
   if (billPreview.status !== 'void') {
     throw new DomainRuleError(
       'Only void bills can be restored',
@@ -85,14 +85,21 @@ export async function restoreApBill(
       parsed.data.changeAcknowledged,
       'ap.errors.confirmRequired',
     );
-    await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(freezeDate));
+    await assertMonthOpenForRewrite(
+      context,
+      yearMonthFromBusinessDate(freezeDate),
+      parsed.data.changeAcknowledged,
+    );
 
     restored = await withTransaction(context.db, async (tx) => {
       const repo = getVendorPaymentsRepository();
       await repo.lockBillsForUpdate(tx, context.organizationId, [parsed.data.billId]);
 
-      const bill = await findApBillById(tx, context.organizationId, parsed.data.billId);
-      if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+      const bill = requireRecordForHistoricalCorrection(
+        context,
+        await findApBillById(tx, context.organizationId, parsed.data.billId),
+        'AP bill',
+      );
       if (bill.status !== 'void') {
         throw new DomainRuleError('Only void bills can be restored', 'ap.errors.billNotVoid');
       }

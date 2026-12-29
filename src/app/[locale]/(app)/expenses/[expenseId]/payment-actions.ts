@@ -59,6 +59,9 @@ export async function correctExpensePaymentAction(
       correctExpensePaymentDetails(context, expenseId.trim(), {
         paidAt: businessDate(paidAtRaw),
         ...(paidGrossRaw ? { paidGrossAmount: paidGrossRaw } : {}),
+        ...(formData.get('changeAcknowledged') === 'true'
+          ? { changeAcknowledged: true as const }
+          : {}),
       }),
     );
     revalidateExpensePayment(expenseId.trim());
@@ -87,6 +90,9 @@ export async function confirmExpensePaidAction(
       confirmExpensePaid(context, expenseId.trim(), {
         ...(paidAt ? { paidAt } : {}),
         ...(paidGrossRaw ? { paidGrossAmount: paidGrossRaw } : {}),
+        ...(formData.get('changeAcknowledged') === 'true'
+          ? { changeAcknowledged: true as const }
+          : {}),
       }),
     );
     revalidateExpensePayment(expenseId.trim());
@@ -107,7 +113,13 @@ export async function voidExpensePaymentAction(
   }
 
   try {
-    await withOrgContext((context) => voidExpensePaymentConfirmation(context, expenseId.trim()));
+    await withOrgContext((context) =>
+      voidExpensePaymentConfirmation(context, expenseId.trim(), {
+        ...(formData.get('changeAcknowledged') === 'true'
+          ? { changeAcknowledged: true as const }
+          : {}),
+      }),
+    );
     revalidateExpensePayment(expenseId.trim());
     return { ok: true };
   } catch (error) {

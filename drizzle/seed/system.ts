@@ -9,6 +9,9 @@ import { permissions, taxRules } from '@drizzle/schema';
  * Deterministic and idempotent — safe to run on every environment including
  * production. Contains reference data only: no demo organizations, projects or
  * expenses.
+ *
+ * `projects.close` is seeded from PERMISSION_CATALOG for the owner template only
+ * (ALL_PERMISSION_KEYS). Manager / finance / worker / employee templates omit it.
  */
 
 /**

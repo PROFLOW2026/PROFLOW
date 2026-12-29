@@ -1,10 +1,10 @@
 /**
  * Vendor cost recognition (Wave 3 closure).
  *
- * NEW MODEL:
+ * MODEL:
  * - PO issued → Committed future cost (not Actual)
- * - Approved/posted vendor bill → Actual vendor cost (enters Actual / Forecast)
- * - Vendor payment → cash only (never Actual)
+ * - Approved/posted vendor bill → purchase, incurred cost, and liability on bill date
+ * - Recognized cost follows verified payments, same as expenses
  * - Expense linked to the same bill → must not double-count
  *
  * AP bill remains a distinct entity from Expense; recognition does not invent Expense rows.

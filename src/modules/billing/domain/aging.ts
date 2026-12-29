@@ -7,6 +7,7 @@ import {
   type MoneyValue,
 } from '@/shared/money';
 import type { BillingRecordSummary } from './types';
+import { computeAsOfBalancePosition } from './as-of-balances';
 
 export type AgingBucketKey = 'current' | 'days_1_30' | 'days_31_60' | 'days_61_90' | 'days_90_plus';
 
@@ -21,6 +22,9 @@ export interface ReceivablesAging {
   readonly asOf: BusinessDate;
   readonly buckets: readonly AgingBucket[];
   readonly totalOutstanding: MoneyValue;
+  readonly totalDebt: MoneyValue;
+  readonly held: MoneyValue;
+  readonly available: MoneyValue;
   readonly note: string;
 }
 
@@ -57,24 +61,55 @@ export function computeReceivablesAging(
   }
 
   let totalOutstanding = zeroMoney(currency);
+  let totalDebt = zeroMoney(currency);
+  let held = zeroMoney(currency);
+  let available = zeroMoney(currency);
 
   for (const record of records) {
     if (record.totalAmount.currency !== currency) continue;
-    if (isZeroMoney(record.outstandingAmount)) continue;
+    if (record.kind === 'credit_note') {
+      if (isZeroMoney(record.outstandingAmount)) continue;
+      totals.set('current', addMoney(totals.get('current')!, record.outstandingAmount));
+      counts.set('current', (counts.get('current') ?? 0) + 1);
+      totalOutstanding = addMoney(totalOutstanding, record.outstandingAmount);
+      totalDebt = addMoney(totalDebt, record.outstandingAmount);
+      available = addMoney(available, record.outstandingAmount);
+      continue;
+    }
+    const position = computeAsOfBalancePosition({
+      billedOrInvoiced: record.totalAmount,
+      credits: zeroMoney(currency),
+      paymentsApplied: record.paidAmount,
+      retentionHeld: record.retentionHeldRemaining ?? zeroMoney(currency),
+      dueDate: record.dueDate,
+      asOf,
+    });
+    totalDebt = addMoney(totalDebt, position.totalDebt);
+    held = addMoney(held, position.held);
+    available = addMoney(available, position.available);
+
+    if (isZeroMoney(position.available) && isZeroMoney(record.outstandingAmount)) continue;
 
     // Credits/overpayments reduce AR; they are not past-due collectibles.
-    if (!isPositiveMoney(record.outstandingAmount)) {
+    if (!isPositiveMoney(position.available) && !isPositiveMoney(record.outstandingAmount)) {
       totals.set('current', addMoney(totals.get('current')!, record.outstandingAmount));
       counts.set('current', (counts.get('current') ?? 0) + 1);
       totalOutstanding = addMoney(totalOutstanding, record.outstandingAmount);
       continue;
     }
 
+    if (isZeroMoney(position.available)) continue;
     const daysPastDue = record.dueDate ? daysBetween(record.dueDate, asOf) : null;
     const key = bucketForDaysPastDue(daysPastDue);
-    totals.set(key, addMoney(totals.get(key)!, record.outstandingAmount));
+    const aged = record.dueDate ? position.dueNow : position.available;
+    if (isZeroMoney(aged) && record.dueDate) {
+      totals.set('current', addMoney(totals.get('current')!, position.available));
+      counts.set('current', (counts.get('current') ?? 0) + 1);
+      continue;
+    }
+    totals.set(key, addMoney(totals.get(key)!, aged));
     counts.set(key, (counts.get(key) ?? 0) + 1);
-    totalOutstanding = addMoney(totalOutstanding, record.outstandingAmount);
+    totalOutstanding = addMoney(totalOutstanding, aged);
   }
 
   return {
@@ -86,6 +121,9 @@ export function computeReceivablesAging(
       count: counts.get(key) ?? 0,
     })),
     totalOutstanding,
-    note: 'Aging uses Outstanding only (receivable now = invoiced − paid − held retention; credit notes net into current). VAT is not treated as revenue. Retention is cash timing, not a second invoice. Foreign-currency records are excluded.',
+    totalDebt,
+    held,
+    available,
+    note: 'Aging of amount due now uses the collectible balance. Total debt and held retention stay visible beside it. Retention release is not a receipt. Foreign-currency records are excluded.',
   };
 }

@@ -43,13 +43,10 @@ describe('Arc-style reversal pair (A1 semantics)', () => {
     });
     const origAlone = annualPoolNet(original);
     const revAlone = annualPoolNet(reversal);
-    expect(origAlone).toBeGreaterThan(0);
-    expect(revAlone).toBeLessThan(0);
+    expect(origAlone).toBe(0);
+    expect(revAlone).toBe(0);
 
     const bothCounted = Math.round((origAlone + revAlone) * 100) / 100;
     expect(bothCounted).toBe(0);
-
-    const correctNeitherCounted = 0;
-    expect(correctNeitherCounted).toBe(0);
   });
 });

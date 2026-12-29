@@ -299,3 +299,9 @@ export type {
   VendorPaymentsRepository,
 } from './data/payments.repository';
 export { sumApPaymentsMadeInDateRange } from './data/payments.repository';
+export { loadVendorBillPaymentFactsByIds } from './data/vendor-bill-payment-recognition.repository';
+export {
+  recognizedVendorBillNetInYearMonth,
+  recognizedVendorBillNetThrough,
+  scaleAmountByRecognizedShare,
+} from './domain/vendor-bill-payment-recognition';

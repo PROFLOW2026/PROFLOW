@@ -497,6 +497,39 @@ export async function loadCommercialDataForProjects(
   return result;
 }
 
+const projectFinancialHistoryExistsSql = sql`
+  (
+    exists (
+      select 1 from billing_records br
+      where br.project_id = p.id and br.organization_id = p.organization_id
+    )
+    or exists (
+      select 1 from expenses e
+      where e.project_id = p.id and e.organization_id = p.organization_id
+    )
+    or exists (
+      select 1 from contracts c_hist
+      inner join contract_value_events cve on cve.contract_id = c_hist.id
+      where c_hist.project_id = p.id and c_hist.organization_id = p.organization_id
+    )
+    or exists (
+      select 1 from time_entries te
+      where te.project_id = p.id and te.organization_id = p.organization_id
+    )
+  )
+`;
+
+/** Matches `isBusinessResultsProject` in project-population.ts */
+const businessResultsPopulationWhereSql = sql`
+  p.status <> 'draft'
+  and not (p.status = 'cancelled' and not ${projectFinancialHistoryExistsSql})
+  and (
+    ${projectFinancialHistoryExistsSql}
+    or p.status in ('active', 'on_hold', 'completed', 'archived')
+    or p.archived_at is not null
+  )
+`;
+
 export async function sumActiveProjectContractValues(
   db: DbExecutor,
   organizationId: string,
@@ -510,10 +543,9 @@ export async function sumActiveProjectContractValues(
   const countRow = sqlFirstRow<{ count: number }>(
     await db.execute(sql`
       select count(*)::int as count
-      from projects
-      where organization_id = ${organizationId}
-        and archived_at is null
-        and status = 'active'
+      from projects p
+      where p.organization_id = ${organizationId}
+        and ${businessResultsPopulationWhereSql}
     `),
   );
 
@@ -545,8 +577,7 @@ export async function sumActiveProjectContractValues(
         where cve.contract_id = c.id
       ) event_totals on true
       where p.organization_id = ${organizationId}
-        and p.archived_at is null
-        and p.status = 'active'
+        and ${businessResultsPopulationWhereSql}
     `),
   );
 

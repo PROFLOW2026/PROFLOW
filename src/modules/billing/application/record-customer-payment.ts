@@ -50,7 +50,11 @@ export async function recordCustomerPayment(
 
   let paymentId: string;
   try {
-    await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(paymentDate));
+    await assertMonthOpenForRewrite(
+      context,
+      yearMonthFromBusinessDate(paymentDate),
+      input.changeAcknowledged,
+    );
 
     paymentId = await withTransaction(context.db, async (tx) => {
       const clientOk = await findClientInOrganization(tx, context.organizationId, input.clientId);

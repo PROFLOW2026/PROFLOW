@@ -104,6 +104,26 @@ export async function updateProject(
 
   if (!updated) throw new NotFoundError('Project');
 
+  if (existing.status !== 'on_hold' && updated.status === 'on_hold') {
+    const { todayInTimeZone } = await import('@/shared/dates');
+    const { openHoldPeriod } = await import('@/modules/closeout/data/hold-periods.repository');
+    await openHoldPeriod(context.db, {
+      organizationId: context.organizationId,
+      projectId: updated.id,
+      startedOn: todayInTimeZone(context.organization.timezone),
+      createdByUserId: context.userId,
+    });
+  } else if (existing.status === 'on_hold' && updated.status !== 'on_hold') {
+    const { todayInTimeZone } = await import('@/shared/dates');
+    const { closeOpenHoldPeriod } = await import('@/modules/closeout/data/hold-periods.repository');
+    await closeOpenHoldPeriod(
+      context.db,
+      context.organizationId,
+      updated.id,
+      todayInTimeZone(context.organization.timezone),
+    );
+  }
+
   if (input.domainName !== undefined) {
     await context.db
       .delete(projectDomains)

@@ -591,14 +591,37 @@ function closedFlag(result: unknown): boolean {
  * Uses `app.is_month_closed` (SECURITY DEFINER, boolean only) so domain actors
  * without month_close.read cannot SELECT completeness snapshots via RLS.
  */
+export type MonthOpenRewriteDecision = 'proceed' | 'reject-non-owner' | 'reject-acknowledgement';
+
+export function decideMonthOpenForRewrite(input: {
+  readonly monthClosed: boolean;
+  readonly isOwner: boolean;
+  readonly changeAcknowledged: boolean | undefined;
+}): MonthOpenRewriteDecision {
+  if (!input.monthClosed) return 'proceed';
+  if (!input.isOwner) return 'reject-non-owner';
+  if (input.changeAcknowledged !== true) return 'reject-acknowledgement';
+  return 'proceed';
+}
+
 export async function assertMonthOpenForRewrite(
   context: OrgContext,
   yearMonth: string,
+  changeAcknowledged?: boolean,
 ): Promise<void> {
-  if (isOrganizationOwner(context)) return;
-  if (await isMonthClosed(context, yearMonth)) {
+  const decision = decideMonthOpenForRewrite({
+    monthClosed: await isMonthClosed(context, yearMonth),
+    isOwner: isOrganizationOwner(context),
+    changeAcknowledged,
+  });
+  if (decision === 'proceed') return;
+  if (decision === 'reject-non-owner') {
     throw closedPeriodSourceRewriteError();
   }
+  const { assertBusinessChangeAcknowledged } = await import(
+    '@/shared/business-change/assert-change-acknowledged'
+  );
+  assertBusinessChangeAcknowledged(changeAcknowledged, 'errors.confirmRequired');
 }
 
 export async function isMonthClosed(

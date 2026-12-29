@@ -166,6 +166,7 @@ export interface ExpenseSummary {
 }
 
 export interface ExpenseDetail extends ExpenseSummary {
+  readonly archivedAt?: Date | string | null;
   readonly phaseId: string | null;
   readonly taxSnapshot: TaxSnapshot | null;
   readonly vatMode: ExpenseVatMode | null;

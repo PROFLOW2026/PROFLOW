@@ -44,6 +44,12 @@ import {
 } from '@/modules/ap';
 import { RECOGNIZED_VENDOR_BILL_STATUSES } from '@/modules/ap/domain/vendor-cost-recognition';
 import { foldRecognizedVendorBillsForProjectsFromFacts, getApOrgReadFactsCache } from '@/modules/ap';
+import { loadVendorBillPaymentFactsByIds } from '@/modules/ap';
+import {
+  recognizedVendorBillNetInYearMonth,
+  recognizedVendorBillNetThrough,
+  scaleAmountByRecognizedShare,
+} from '@/modules/ap/domain/vendor-bill-payment-recognition';
 const OPEN_COMMITTED_STATUSES = ['open', 'partially_consumed'] as const;
 /** Recognized bills may still owe cash after PO match - include `matched`. */
 const OPEN_AP_CASH_STATUSES = RECOGNIZED_VENDOR_BILL_STATUSES;
@@ -989,7 +995,18 @@ export async function loadRecognizedVendorBillsForProject(
     billIdsWithAllocationsSet,
   );
 
-  return applyPartialMatchPolicyToLoadedRollup(db, organizationId, normalized, rollup);
+  const recognized = await applyPaymentRecognitionToRollupMap(
+    db,
+    organizationId,
+    normalized,
+    new Map([[projectId, rollup]]),
+  );
+  return applyPartialMatchPolicyToLoadedRollup(
+    db,
+    organizationId,
+    normalized,
+    recognized.get(projectId) ?? rollup,
+  );
 }
 
 export type ProjectMoneyRollup = {
@@ -1308,8 +1325,80 @@ export async function sumOpenApPayableForProjects(
  * Recognized vendor bills for many projects - bills + linked expenses in two queries.
  * Honors allocation-line precedence when the 0021 allocations gate is on.
  */
-function apBillRecognizedYearMonthSql() {
-  return sql<string>`to_char(coalesce(${apBills.billDate}, (${apBills.createdAt}::timestamptz)::date), 'YYYY-MM')`;
+async function applyPaymentRecognitionToRollupMap(
+  db: DbExecutor,
+  organizationId: string,
+  currency: string,
+  rollups: Map<string, RecognizedVendorBillRollup>,
+  options?: { readonly yearMonth?: string; readonly throughDate?: string },
+): Promise<Map<string, RecognizedVendorBillRollup>> {
+  const billIds = [
+    ...new Set([...rollups.values()].flatMap((rollup) => [...rollup.recognizedBillIds])),
+  ];
+  if (billIds.length === 0) return rollups;
+
+  const bills = await db
+    .select({
+      id: apBills.id,
+      netAmount: apBills.netAmount,
+      grossAmount: apBills.grossAmount,
+      currency: apBills.currency,
+    })
+    .from(apBills)
+    .where(and(eq(apBills.organizationId, organizationId), inArray(apBills.id, billIds)));
+  const billById = new Map(bills.map((row) => [row.id, row]));
+  const facts = await loadVendorBillPaymentFactsByIds(db, organizationId, billIds);
+  const throughDate = options?.throughDate ?? new Date().toISOString().slice(0, 10);
+  const normalized = currency.toUpperCase();
+  const next = new Map<string, RecognizedVendorBillRollup>();
+
+  for (const [projectId, rollup] of rollups) {
+    const billAmounts: string[] = [];
+    const recognizedBillIds: string[] = [];
+    let total = zeroMoney(normalized);
+    for (let index = 0; index < rollup.recognizedBillIds.length; index += 1) {
+      const billId = rollup.recognizedBillIds[index]!;
+      const slice = rollup.billAmounts[index] ?? '0';
+      const bill = billById.get(billId);
+      if (!bill) continue;
+      const paymentFacts = facts.get(billId) ?? { payments: [], credits: [] };
+      const recognized = options?.yearMonth
+        ? recognizedVendorBillNetInYearMonth(
+            {
+              netAmount: bill.netAmount,
+              grossAmount: bill.grossAmount,
+              currency: bill.currency,
+              payments: paymentFacts.payments,
+              credits: paymentFacts.credits,
+            },
+            options.yearMonth,
+          )
+        : recognizedVendorBillNetThrough(
+            {
+              netAmount: bill.netAmount,
+              grossAmount: bill.grossAmount,
+              currency: bill.currency,
+              payments: paymentFacts.payments,
+              credits: paymentFacts.credits,
+            },
+            throughDate,
+          );
+      const scaled = scaleAmountByRecognizedShare(slice, bill.netAmount, recognized);
+      const parsed = money(scaled, normalized);
+      if (!isPositiveMoney(parsed)) continue;
+      billAmounts.push(parsed.amount);
+      recognizedBillIds.push(billId);
+      total = addMoney(total, parsed);
+    }
+    next.set(projectId, {
+      ...rollup,
+      billAmounts,
+      recognizedBillIds,
+      total: roundMoney(total),
+      billCount: billAmounts.length,
+    });
+  }
+  return next;
 }
 
 export async function loadRecognizedVendorBillsForProjects(
@@ -1317,7 +1406,7 @@ export async function loadRecognizedVendorBillsForProjects(
   organizationId: string,
   projectIds: readonly string[],
   currency: string,
-  options?: { readonly yearMonth?: string },
+  options?: { readonly yearMonth?: string; readonly throughDate?: string },
 ): Promise<Map<string, RecognizedVendorBillRollup>> {
   const cached = getApOrgReadFactsCache(db as object);
   if (cached && !options?.yearMonth) {
@@ -1334,7 +1423,14 @@ export async function loadRecognizedVendorBillsForProjects(
         billMatchLinks: [...rollup.billMatchLinks],
       });
     }
-    return applyPartialMatchPolicyToRollupMap(db, organizationId, currency, result);
+    const recognized = await applyPaymentRecognitionToRollupMap(
+      db,
+      organizationId,
+      currency,
+      result,
+      options,
+    );
+    return applyPartialMatchPolicyToRollupMap(db, organizationId, currency, recognized);
   }
 
   const result = new Map<string, RecognizedVendorBillRollup>();
@@ -1360,7 +1456,6 @@ export async function loadRecognizedVendorBillsForProjects(
           inArray(apBills.status, [...RECOGNIZED_VENDOR_BILL_STATUSES]),
           isNull(apBills.archivedAt),
           apBillNotStockPurchaseSql(),
-          ...(options?.yearMonth ? [eq(apBillRecognizedYearMonthSql(), options.yearMonth)] : []),
         ),
       );
 
@@ -1598,7 +1693,14 @@ export async function loadRecognizedVendorBillsForProjects(
       }
       result.set(projectId, rollup);
     }
-    return applyPartialMatchPolicyToRollupMap(db, organizationId, normalized, result);
+    const recognized = await applyPaymentRecognitionToRollupMap(
+      db,
+      organizationId,
+      normalized,
+      result,
+      options,
+    );
+    return applyPartialMatchPolicyToRollupMap(db, organizationId, normalized, recognized);
   }
 
   // Allocations-aware set-based path — O(1) query groups, not O(N) single-project loads.
@@ -1631,7 +1733,6 @@ export async function loadRecognizedVendorBillsForProjects(
         inArray(apBills.status, [...RECOGNIZED_VENDOR_BILL_STATUSES]),
         isNull(apBills.archivedAt),
         apBillNotStockPurchaseSql(),
-        ...(options?.yearMonth ? [eq(apBillRecognizedYearMonthSql(), options.yearMonth)] : []),
         or(
           inArray(apBills.projectId, projectIdList),
           sql`EXISTS (
@@ -1922,5 +2023,12 @@ export async function loadRecognizedVendorBillsForProjects(
     result.set(projectId, rollup);
   }
 
-  return applyPartialMatchPolicyToRollupMap(db, organizationId, normalized, result);
+  const recognized = await applyPaymentRecognitionToRollupMap(
+    db,
+    organizationId,
+    normalized,
+    result,
+    options,
+  );
+  return applyPartialMatchPolicyToRollupMap(db, organizationId, normalized, recognized);
 }

@@ -22,6 +22,7 @@ export * from './external-storage';
 export * from './clients';
 export * from './vendors';
 export * from './projects';
+export * from './project-lifecycle';
 export * from './contracts';
 export * from './changes';
 export * from './expenses';

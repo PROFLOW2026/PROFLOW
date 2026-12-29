@@ -301,6 +301,11 @@ export function BillingRecordForm({
         <p className="mt-2 text-xs text-[var(--pf-text-muted)]">{t('form.moreDetailsHint')}</p>
       </details>
 
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" name="changeAcknowledged" value="true" />
+        <span>{t('form.confirmClosedMonth')}</span>
+      </label>
+
       <div className="flex flex-wrap gap-2">
         <Button type="submit" name="finalize" value="false" disabled={pending || !amount || !projectId}>
           {t('form.saveDraft')}

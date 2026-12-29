@@ -13,7 +13,8 @@ import {
   getMonthCashFlow,
   loadMonthCashFlowBundle,
 } from './get-month-cash-flow';
-import { HOME_LEDGER_START, loadHomeMonthlyLedger } from './get-home-monthly-ledger';
+import { loadHomeMonthlyLedger } from './get-home-monthly-ledger';
+import { resolveHomeLedgerStart } from './resolve-home-ledger-start';
 import type { HomeMonthlyLedger } from '../domain/home-monthly-ledger';
 import { listOpenCustomerBills, type OpenCustomerBill } from '../domain/open-customer-bills';
 import type { MonthCashFlow } from '../domain/month-cash-flow';
@@ -97,7 +98,7 @@ import {
   countActiveProjects,
   hasAnyProject,
   listRecentActiveProjects,
-  loadActiveProjectClientNames,
+  loadProjectClientNames,
   type ActiveProjectSummary,
 } from '../data/projects.repository';
 import { loadProjectPaidCashFacts } from '../data/project-paid-cash.repository';
@@ -129,6 +130,7 @@ import {
   type OrgContractSummary,
   type OrgPrivateWorksSummary,
 } from '../domain/dashboard-contract-summary';
+import { sumUnbilledBacklogFromProjectRows } from '../domain/management-analytics';
 import { loadPrivateBillingNetByProject } from '@/modules/private-works';
 import { getDashboardQuickAccessShortcuts } from '@/modules/tenancy/application/dashboard-quick-access';
 import type { DashboardQuickAccessDefinition } from '@/modules/tenancy/domain/dashboard-quick-access';
@@ -305,6 +307,8 @@ export interface HomeDashboardData {
    * Defaults to the current month; can be overridden via the `selectedMonth` option.
    */
   readonly selectedMonth: string;
+  /** Current organization business month, used by month navigation. */
+  readonly currentMonth: string;
   /**
    * Work-kind filter active during this load — preserved in month-navigation links.
    * Null / "all" means no filter.
@@ -387,7 +391,8 @@ export async function getHomeDashboard(
   const effectiveSelectedMonth = rawSelectedMonth ?? today.slice(0, 7);
   const monthStart = `${effectiveSelectedMonth}-01` as BusinessDate;
   const monthEnd = endOfMonth(monthStart);
-  const sharedFrom = monthStart < HOME_LEDGER_START ? monthStart : HOME_LEDGER_START;
+  const ledgerStart = await resolveHomeLedgerStart(context);
+  const sharedFrom = monthStart < ledgerStart ? monthStart : ledgerStart;
   const sharedTo = monthEnd > today ? monthEnd : today;
 
   const canReadFinancials = hasPermission(context, PERMISSIONS.PROJECT_FINANCIALS_READ);
@@ -610,6 +615,7 @@ export async function getHomeDashboard(
       businessCashPosition: null,
       projectPaidCash: null,
       selectedMonth: effectiveSelectedMonth,
+      currentMonth: today.slice(0, 7),
       workKindFilter: options.workKindFilter ?? null,
       kpiBreakdown: null,
       cashForecast: null,
@@ -745,7 +751,11 @@ export async function getHomeDashboard(
       ? countReconciliationMismatches(context.db, context.organizationId)
       : Promise.resolve(0),
     rollup && canReadFinancials
-      ? loadActiveProjectClientNames(context.db, context.organizationId)
+      ? loadProjectClientNames(
+          context.db,
+          context.organizationId,
+          rollup.eligibleRows.map((row) => row.projectId),
+        )
       : Promise.resolve(new Map<string, string | null>()),
   ]);
 
@@ -1002,7 +1012,10 @@ export async function getHomeDashboard(
     contractNetInvoiced = billingRows
       ? computeBillingPositionFromRows(billingRows, currency).netInvoiced
       : (billing?.netInvoiced ?? null);
-    contractSummary = buildOrgContractSummary(orgCommercial, contractNetInvoiced);
+    const remainingContract = sumUnbilledBacklogFromProjectRows(rollup.eligibleRows, currency);
+    contractSummary = buildOrgContractSummary(orgCommercial, contractNetInvoiced, {
+      remainingContract,
+    });
   }
 
   let privateWorks =
@@ -1224,6 +1237,7 @@ export async function getHomeDashboard(
     businessCashPosition: parsedWorkKindFilter === 'all' ? businessCashPosition : null,
     projectPaidCash,
     selectedMonth: effectiveSelectedMonth,
+    currentMonth: today.slice(0, 7),
     workKindFilter: options.workKindFilter ?? null,
     contractSummary,
     privateWorks,

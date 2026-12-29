@@ -146,6 +146,7 @@
     "overlapWarningBody": "An expense with the same vendor and a similar amount was found. This is a warning only. Both records stay and stay counted until you confirm they are the same expense.",
     "overlapWarningHint": "Same expense: accept a match between the bill and the expense. Separate expenses: keep both. Nothing is deleted or removed automatically.",
     "overlapConfirmDistinct": "These are separate expenses",
+    "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction.",
     "duplicateReferenceTitle": "This invoice number is already on a vendor bill",
     "duplicateReferenceBody": "A non-void bill for this supplier already uses this reference. Open it instead of creating a second actual. To record a different document with the same number, confirm these are separate costs.",
     "duplicateReferenceAck": "These are separate documents with the same number",
@@ -182,7 +183,10 @@
     "historyTitle": "Retention release history",
     "emptyHistory": "No releases yet.",
     "noneHeld": "No retention is held on this bill.",
-    "saveDraft": "Save retention"
+    "saveDraft": "Save retention",
+    "voidRelease": "Correct release",
+    "voided": "Corrected — amount returned to held",
+    "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction."
   },
   "payments": {
     "title": "Vendor payments",
@@ -199,6 +203,7 @@
     "referenceLabel": "Reference",
     "notesLabel": "Notes",
     "submit": "Record payment",
+    "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction.",
     "recorded": "Payment recorded.",
     "void": "Void",
     "restore": "Restore",
@@ -305,7 +310,8 @@
       "title": "Post credit",
       "note": "Posting moves draft to open. If approval is still pending, posting is blocked - it will not post silently.",
       "action": "Post credit",
-      "success": "Credit posted. It is open and can be applied to a bill."
+      "success": "Credit posted. It is open and can be applied to a bill.",
+      "confirmClosedMonth": "If the month is closed, I confirm this owner correction."
     },
     "apply": {
       "title": "Apply to bill",
@@ -316,13 +322,15 @@
       "action": "Apply credit",
       "success": "Credit applied. Outstanding and Actual reduced.",
       "noBills": "No payable bills for this vendor. Post a vendor bill first.",
-      "remainingHint": "Remaining on this credit: {amount} {currency}"
+      "remainingHint": "Remaining on this credit: {amount} {currency}",
+      "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction."
     },
     "void": {
       "title": "Void credit",
       "note": "Void preserves history. Active applications are unwound so outstanding and Actual are restored. The credit is not hard-deleted.",
       "action": "Void credit",
-      "success": "Credit voided. Applications were unwound. History remains."
+      "success": "Credit voided. Applications were unwound. History remains.",
+      "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction."
     }
   },
   "post": {
@@ -335,7 +343,8 @@
     "inventoryStockHint": "Lines that already name an inventory item become stock when this bill is recognized. They are not operating cost until issued.",
     "inventoryItemLabel": "Inventory item",
     "inventoryItemNone": "Select an item",
-    "inventoryQtyLabel": "Quantity received"
+    "inventoryQtyLabel": "Quantity received",
+    "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction."
   },
   "void": {
     "title": "Void bill",
@@ -392,6 +401,9 @@
     "apply": "Apply filters",
     "clear": "Clear filters",
     "total": "Total outstanding payable",
+    "totalDebt": "Total vendor debt",
+    "held": "Held",
+    "available": "Available to pay",
     "count": "{count, plural, one {# bill} other {# bills}}",
     "filterNote": "Aging uses due date. Vendor and project narrow the buckets. This is a cash view — not recognized cost.",
     "buckets": {

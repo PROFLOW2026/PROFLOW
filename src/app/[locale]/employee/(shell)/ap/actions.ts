@@ -44,6 +44,8 @@ export async function employeeCreateApBillDraftAction(formData: FormData): Promi
         totalAmount: storedAmount,
         amountIncludesTax: false,
         asDraft: true,
+        changeAcknowledged:
+          formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
         lines: [
           {
             description,

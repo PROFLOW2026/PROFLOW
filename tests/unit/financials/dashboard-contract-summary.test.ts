@@ -7,6 +7,7 @@ import {
   buildOrgContractSummary,
   isContractSummaryReconciled,
 } from '@/modules/financials/domain/dashboard-contract-summary';
+import { sumUnbilledBacklogFromProjectRows } from '@/modules/financials/domain/management-analytics';
 import { listDashboardAttentionItems } from '@/modules/financials/domain/dashboard-attention-routes';
 import { RECENT_ACTIVE_PROJECTS_LIMIT } from '@/modules/financials/data/projects.repository';
 import { money, zeroMoney } from '@/shared/money';
@@ -26,6 +27,7 @@ function row(partial: Partial<ProjectRollupRow> & Pick<ProjectRollupRow, 'projec
     currentContract: null,
     pendingChanges: null,
     invoiced: null,
+    invoicedGross: null,
     paid: null,
     outstanding: null,
     actualCost: zeroMoney(ILS),
@@ -70,6 +72,49 @@ describe('dashboard contract summary', () => {
     expect(summary!.approvedChangesTotal).toEqual(money('91500', ILS));
     expect(summary!.totalIncludingApproved).toEqual(money('5291500', ILS));
     expect(isContractSummaryReconciled(summary!)).toBe(true);
+  });
+
+  it('uses per-project unbilled for remaining contract when provided', () => {
+    const commercial = aggregateOrgCommercial(
+      [
+        row({
+          projectId: 'active',
+          name: 'Active',
+          currentContract: money('200000', ILS),
+          invoiced: money('50000', ILS),
+        }),
+        row({
+          projectId: 'closed',
+          name: 'Closed',
+          currentContract: money('0', ILS),
+          invoiced: money('150000', ILS),
+        }),
+      ],
+      ILS,
+    );
+  const perProjectRemaining = sumUnbilledBacklogFromProjectRows(
+    commercial
+      ? [
+          row({
+            projectId: 'active',
+            name: 'Active',
+            currentContract: money('200000', ILS),
+            invoiced: money('50000', ILS),
+          }),
+          row({
+            projectId: 'closed',
+            name: 'Closed',
+            currentContract: money('0', ILS),
+            invoiced: money('150000', ILS),
+          }),
+        ]
+      : [],
+    ILS,
+  );
+    const summary = buildOrgContractSummary(commercial, money('200000', ILS), {
+      remainingContract: perProjectRemaining,
+    });
+    expect(summary?.remainingContract).toEqual(money('150000', ILS));
   });
 
   it('excludes pending changes from contract totals', () => {

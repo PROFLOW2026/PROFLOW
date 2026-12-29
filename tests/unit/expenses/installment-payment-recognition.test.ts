@@ -113,7 +113,7 @@ describe('installment payment recognition (owner policy)', () => {
     expect(recognizedExpenseNetInYearMonth(row, '2026-03')).toBeNull();
   });
 
-  it('F01b (a): partial single payment — February remainder + March paid slice', () => {
+  it('F01b (a): partial single payment recognizes only the paid share in the payment month', () => {
     const row = base({
       netAmount: '10000.000000',
       grossAmount: '11800.000000',
@@ -122,7 +122,7 @@ describe('installment payment recognition (owner policy)', () => {
       paidGrossAmount: '4720.000000',
       paidAt: '2026-03-15',
     });
-    expect(Number(recognizedExpenseNetInYearMonth(row, '2026-02')?.amount)).toBeCloseTo(6000, 2);
+    expect(recognizedExpenseNetInYearMonth(row, '2026-02')).toBeNull();
     expect(Number(recognizedExpenseNetInYearMonth(row, '2026-03')?.amount)).toBeCloseTo(4000, 2);
   });
 
@@ -139,7 +139,7 @@ describe('installment payment recognition (owner policy)', () => {
     expect(Number(recognizedExpenseNetInYearMonth(row, '2026-03')?.amount)).toBeCloseTo(10000, 2);
   });
 
-  it('F01b (c): unpaid — full NET in expense month', () => {
+  it('F01b (c): unpaid recognizes 0 until payment', () => {
     const row = base({
       netAmount: '10000.000000',
       grossAmount: '11800.000000',
@@ -148,7 +148,7 @@ describe('installment payment recognition (owner policy)', () => {
       paidGrossAmount: '0',
       paidAt: null,
     });
-    expect(Number(recognizedExpenseNetInYearMonth(row, '2026-02')?.amount)).toBeCloseTo(10000, 2);
+    expect(recognizedExpenseNetInYearMonth(row, '2026-02')).toBeNull();
   });
 
   it('zero-VAT expense uses NET = GROSS proportion', () => {

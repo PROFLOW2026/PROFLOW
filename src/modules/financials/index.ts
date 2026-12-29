@@ -1,5 +1,6 @@
 /** Public API of the financials module (docs 04, 46, 51). */
 export { getProjectFinancials } from './application/get-project-financials';
+export { saveProjectCloseSnapshot } from './application/save-project-close-snapshot';
 export { composeProjectFinancials } from './application/compose-project-financials';
 export { loadProjectCommercialData, loadContractCommercialData } from './data/commercial.repository';
 export type { ContractCommercialSlice, ProjectCommercialData } from './data/commercial.repository';
@@ -74,6 +75,7 @@ export { buildRunningCashPosition } from './domain/running-cash-position';
 export type { CashRunningPosition } from './domain/running-cash-position';
 export {
   computeUnbilledBacklog,
+  sumUnbilledBacklogFromProjectRows,
   computeQuotesConversion,
   computeOpportunityConversion,
   computeVendorConcentration,

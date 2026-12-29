@@ -22,9 +22,9 @@ function fields(partial: Partial<ExpensePaymentRecognitionFields>): ExpensePayme
 }
 
 describe('listExpensePaymentRecognitionYearMonths', () => {
-  it('includes unpaid purchase month and paid month separately', () => {
+  it('recognizes unpaid expenses in no month and paid expenses in the payment month', () => {
     const unpaid = listExpensePaymentRecognitionYearMonths(fields({}), '2026-03');
-    expect(unpaid).toEqual(['2026-01']);
+    expect(unpaid).toEqual([]);
 
     const paid = listExpensePaymentRecognitionYearMonths(
       fields({

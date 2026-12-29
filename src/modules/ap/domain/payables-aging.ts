@@ -1,6 +1,7 @@
 /**
  * AP payables aging - derived from Outstanding (never billed alone).
  * Mirror of AR aging buckets; cash only - not Actual Cost.
+ * Retention release is not a payment. Total debt stays visible beside amount due now.
  */
 
 import { daysBetween, type BusinessDate } from '@/shared/dates';
@@ -11,7 +12,12 @@ import {
   zeroMoney,
   type MoneyValue,
 } from '@/shared/money';
-import { computeBillOutstanding, type BillPayableInput } from './vendor-payments';
+import { computeAsOfBalancePosition, sumAsOfBalancePositions } from '@/modules/billing/domain/as-of-balances';
+import {
+  isBillPayable,
+  sumActiveAppliedAmounts,
+  type BillPayableInput,
+} from './vendor-payments';
 
 export type ApAgingBucketKey =
   | 'current'
@@ -31,6 +37,9 @@ export interface PayablesAging {
   readonly asOf: BusinessDate;
   readonly buckets: readonly ApAgingBucket[];
   readonly totalOutstanding: MoneyValue;
+  readonly totalDebt: MoneyValue;
+  readonly held: MoneyValue;
+  readonly available: MoneyValue;
   readonly note: string;
 }
 
@@ -46,6 +55,13 @@ function bucketForDaysPastDue(daysPastDue: number | null): ApAgingBucketKey {
   if (daysPastDue <= 60) return 'days_31_60';
   if (daysPastDue <= 90) return 'days_61_90';
   return 'days_90_plus';
+}
+
+function creditedAmount(bill: ApAgingBillInput, currency: string): MoneyValue {
+  const credits = bill.creditApplications ?? [];
+  return credits
+    .filter((credit) => credit.status === 'applied')
+    .reduce((sum, credit) => addMoney(sum, credit.appliedAmount), zeroMoney(currency));
 }
 
 export function computePayablesAging(
@@ -69,19 +85,31 @@ export function computePayablesAging(
   }
 
   let totalOutstanding = zeroMoney(code);
+  const positions = [];
 
   for (const bill of bills) {
     if (bill.billTotal.currency !== code) continue;
-    const outstanding = computeBillOutstanding(bill);
-    if (isZeroMoney(outstanding) || !isPositiveMoney(outstanding)) continue;
+    if (!isBillPayable(bill.billStatus)) continue;
+    const position = computeAsOfBalancePosition({
+      billedOrInvoiced: bill.billTotal,
+      credits: creditedAmount(bill, code),
+      paymentsApplied: sumActiveAppliedAmounts(bill.applications, code),
+      retentionHeld: bill.retentionHeldRemaining ?? zeroMoney(code),
+      dueDate: bill.dueDate,
+      asOf,
+    });
+    positions.push(position);
+    const aged = bill.dueDate ? position.dueNow : position.available;
+    if (isZeroMoney(aged) || !isPositiveMoney(aged)) continue;
 
     const daysPastDue = bill.dueDate ? daysBetween(bill.dueDate, asOf) : null;
     const key = bucketForDaysPastDue(daysPastDue);
-    totals.set(key, addMoney(totals.get(key)!, outstanding));
+    totals.set(key, addMoney(totals.get(key)!, aged));
     counts.set(key, (counts.get(key) ?? 0) + 1);
-    totalOutstanding = addMoney(totalOutstanding, outstanding);
+    totalOutstanding = addMoney(totalOutstanding, aged);
   }
 
+  const balances = sumAsOfBalancePositions(positions, code);
   return {
     currency: code,
     asOf,
@@ -91,6 +119,9 @@ export function computePayablesAging(
       count: counts.get(key) ?? 0,
     })),
     totalOutstanding,
-    note: 'Aging uses AP Outstanding (bill − payments − credits − held retention). Payments are cash only; credits reduce outstanding and Actual. Retention is cash timing, not a second cost. Foreign-currency bills are excluded.',
+    totalDebt: balances.totalDebt,
+    held: balances.held,
+    available: balances.available,
+    note: 'Aging of amount due now uses the payable balance after held retention. Total vendor debt and held retention stay visible beside it. Retention release is not a payment. Foreign-currency bills are excluded.',
   };
 }

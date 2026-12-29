@@ -23,6 +23,7 @@ import {
   insertExpense,
   replaceExpenseAllocations,
 } from '../data/expenses.repository';
+import { loadExpenseForHistoricalCorrection } from './historical-expense';
 import type { ExpenseDetail } from '../domain/types';
 
 const EXPENSE_AUDIT_CREATED = 'expense.created';
@@ -38,8 +39,7 @@ export async function createExpenseReversal(
 ): Promise<ExpenseDetail> {
   assertPermission(context, PERMISSIONS.EXPENSES_FINALIZE);
 
-  const original = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!original) throw new NotFoundError('Expense');
+  const original = await loadExpenseForHistoricalCorrection(context, expenseId);
 
   await assertClosedMonthSourceEdit(
     context,
@@ -50,6 +50,7 @@ export async function createExpenseReversal(
   await assertMonthOpenForRewrite(
     context,
     yearMonthFromBusinessDate(original.expenseDate),
+    options?.changeAcknowledged,
   );
 
   const existingReversal = await findActiveReversalForExpense(

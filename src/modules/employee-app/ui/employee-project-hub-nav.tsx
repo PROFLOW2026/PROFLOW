@@ -42,6 +42,7 @@ function iconForHref(href: string): LucideIcon {
   if (href.includes('/plans')) return FileStack;
   if (href.includes('/submittals')) return FileStack;
   if (href.includes('/goals')) return Target;
+  if (href.includes('/closeout')) return ClipboardList;
   if (href.includes('/site-log') || href.includes('/field-ops/logs')) return ClipboardList;
   return FileStack;
 }
@@ -57,6 +58,7 @@ export async function buildEmployeeProjectHubLinks(input: {
   /** project.view — same capability as main goals list (BUG-015). */
   canGoals?: boolean;
   canTakeoff?: boolean;
+  canCloseout?: boolean;
   operationalToolLinks?: readonly ProjectOperationalToolLink[];
 }): Promise<EmployeeProjectHubLink[]> {
   const t = await getTranslations('employeeApp.projects');
@@ -72,6 +74,7 @@ export async function buildEmployeeProjectHubLinks(input: {
     canProjectTeam,
     canGoals,
     canTakeoff,
+    canCloseout,
   } = input;
 
   const operationalCards: EmployeeProjectHubLink[] = (input.operationalToolLinks ?? []).map((link) => ({
@@ -132,6 +135,11 @@ export async function buildEmployeeProjectHubLinks(input: {
       href: `/employee/projects/${projectId}/goals`,
       label: t('hub.goals'),
       visible: Boolean(canGoals),
+    },
+    {
+      href: `/employee/projects/${projectId}/closeout`,
+      label: t('hub.closeout'),
+      visible: Boolean(canCloseout),
     },
     ...operationalCards,
   ];

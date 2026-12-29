@@ -43,6 +43,7 @@ const billingRecordFieldsSchema = z.object({
     .enum(['manual', 'boq_progress', 'work_order', 'retention_release', 'billing_plan'])
     .optional(),
   sourceId: z.string().uuid().optional().nullable(),
+  changeAcknowledged: z.literal(true).optional(),
 });
 
 function requireVatModeWhenFinalizing(
@@ -88,6 +89,7 @@ export const createPaymentSchema = z.object({
   method: z.string().trim().max(80).optional().nullable(),
   reference: z.string().trim().max(120).optional().nullable(),
   notes: z.string().trim().max(4000).optional().nullable(),
+  changeAcknowledged: z.literal(true).optional(),
 });
 
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>;
@@ -100,6 +102,7 @@ export const recordCustomerPaymentSchema = z.object({
   method: z.string().trim().max(80).optional().nullable(),
   reference: z.string().trim().max(120).optional().nullable(),
   notes: z.string().trim().max(4000).optional().nullable(),
+  changeAcknowledged: z.literal(true).optional(),
   /** Empty = standalone cash on account (unallocated receipt). */
   applications: z
     .array(
@@ -166,6 +169,7 @@ export const createAdjustmentSchema = z.object({
   amount: moneyAmountSchema,
   issueDate: businessDateSchema,
   notes: z.string().trim().max(4000).optional().nullable(),
+  changeAcknowledged: z.literal(true).optional(),
 });
 
 export type CreateAdjustmentInput = z.infer<typeof createAdjustmentSchema>;

@@ -149,29 +149,21 @@ export function recognizedExpenseNetInYearMonth(
   const grossTotal = fromNumericString(fields.grossAmount, currency);
   if (!netTotal || !grossTotal || isZeroMoney(grossTotal)) return null;
 
+  const verifiedSlice = recognizedFromVerifiedInstallments(fields, yearMonth, 'net');
+  if ((fields.verifiedInstallmentPayments ?? []).length > 0) return verifiedSlice;
+
   const count = fields.installmentCount;
   if (!Number.isInteger(count) || count <= 1) {
     const paidGross = fromNumericString(fields.paidGrossAmount ?? '0', currency) ?? zeroMoney(currency);
-    const purchaseYm = yearMonthFromBusinessDate(businessDate(fields.expenseDate));
-    if (isPositiveMoney(paidGross)) {
-      const paidYm = paymentYearMonth(fields.paidAt ? businessDate(fields.paidAt) : null);
-      const paidNet =
-        Number(paidGross.amount) >= Number(grossTotal.amount)
-          ? netTotal
-          : netFromGrossSlice(paidGross, netTotal, grossTotal);
-      if (paidYm === yearMonth) return roundMoney(paidNet);
-      if (purchaseYm === yearMonth) {
-        const remainder = subtractMoney(netTotal, paidNet);
-        if (isPositiveMoney(remainder)) return roundMoney(remainder);
-      }
-      return null;
-    }
-    if (purchaseYm === yearMonth) return roundMoney(netTotal);
-    return null;
+    if (!isPositiveMoney(paidGross)) return null;
+    const paidYm = paymentYearMonth(fields.paidAt ? businessDate(fields.paidAt) : null);
+    if (paidYm !== yearMonth) return null;
+    const paidNet =
+      Number(paidGross.amount) >= Number(grossTotal.amount)
+        ? netTotal
+        : netFromGrossSlice(paidGross, netTotal, grossTotal);
+    return roundMoney(paidNet);
   }
-
-  const verifiedSlice = recognizedFromVerifiedInstallments(fields, yearMonth, 'net');
-  if (verifiedSlice) return verifiedSlice;
 
   const dateUnknownGross =
     fromNumericString(fields.dateUnknownGross ?? '0', currency) ?? zeroMoney(currency);
@@ -218,25 +210,17 @@ export function recognizedExpenseGrossInYearMonth(
   const grossTotal = fromNumericString(fields.grossAmount, currency);
   if (!grossTotal || isZeroMoney(grossTotal)) return null;
 
+  const verifiedSlice = recognizedFromVerifiedInstallments(fields, yearMonth, 'gross');
+  if ((fields.verifiedInstallmentPayments ?? []).length > 0) return verifiedSlice;
+
   const count = fields.installmentCount;
   if (!Number.isInteger(count) || count <= 1) {
     const paidGross = fromNumericString(fields.paidGrossAmount ?? '0', currency) ?? zeroMoney(currency);
-    const purchaseYm = yearMonthFromBusinessDate(businessDate(fields.expenseDate));
-    if (isPositiveMoney(paidGross)) {
-      const paidYm = paymentYearMonth(fields.paidAt ? businessDate(fields.paidAt) : null);
-      if (paidYm === yearMonth) return roundMoney(paidGross);
-      if (purchaseYm === yearMonth) {
-        const remainder = subtractMoney(grossTotal, paidGross);
-        if (isPositiveMoney(remainder)) return roundMoney(remainder);
-      }
-      return null;
-    }
-    if (purchaseYm === yearMonth) return roundMoney(grossTotal);
-    return null;
+    if (!isPositiveMoney(paidGross)) return null;
+    const paidYm = paymentYearMonth(fields.paidAt ? businessDate(fields.paidAt) : null);
+    if (paidYm !== yearMonth) return null;
+    return roundMoney(paidGross);
   }
-
-  const verifiedSlice = recognizedFromVerifiedInstallments(fields, yearMonth, 'gross');
-  if (verifiedSlice) return verifiedSlice;
 
   const dateUnknownGross =
     fromNumericString(fields.dateUnknownGross ?? '0', currency) ?? zeroMoney(currency);

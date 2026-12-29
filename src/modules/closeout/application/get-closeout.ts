@@ -10,11 +10,20 @@ import { isCloseoutEligibleWorkKind } from '../domain/close-rules';
 import type {
   CloseoutEventRecord,
   CloseoutFinancialSnapshot,
+  CloseoutPrivateWorksSummary,
   CloseoutRecord,
   ReadinessItem,
 } from '../domain/types';
 import { findCloseoutByProject, listCloseoutEvents } from '../data/closeout.repository';
+import {
+  findFinancialClose,
+  listActivityPeriods,
+  loadProjectLifecycleFields,
+  type ActivityPeriodRecord,
+  type FinancialCloseRecord,
+} from '../data/lifecycle.repository';
 import { getProjectCloseoutRequirementKeys } from './closeout-requirements';
+import { getProject360Summary } from '@/modules/projects/application/get-project-360-summary';
 
 export interface CloseoutWorkspace {
   readonly projectId: string;
@@ -38,10 +47,23 @@ export interface CloseoutWorkspace {
    * warranty start date when prompting setup after closeout.
    */
   readonly projectActualEndDate: string | null;
+  readonly executionCompletedOn: string | null;
+  readonly handedOverOn: string | null;
+  readonly activityPeriods: readonly ActivityPeriodRecord[];
+  readonly financialClose: FinancialCloseRecord | null;
+  readonly canClose: boolean;
+  readonly canReadPrivateWorks: boolean;
+  readonly privateWorks: CloseoutPrivateWorksSummary | null;
+  readonly warningItems: readonly ReadinessItem[];
   /** Template-driven closeout checklist keys (PM-002). */
   readonly templateRequirementKeys: readonly string[];
 }
 
+/**
+ * Org project closeout workspace. Main and employee surfaces share this loader.
+ * Contractor portal closeout stays on subcontract handover (`contractor-closeout`);
+ * contractors do not hold org `projects.close` / `projects.read` on the owner close tab.
+ */
 export async function getCloseoutWorkspace(
   context: OrgContext,
   projectId: string,
@@ -62,8 +84,14 @@ export async function getCloseoutWorkspace(
 
   const canReadProfit = hasPermission(context, PERMISSIONS.PROJECT_PROFIT_READ);
   let snapshot: CloseoutFinancialSnapshot | null = null;
-  if (closeout?.financialSnapshotJson && typeof closeout.financialSnapshotJson === 'object') {
-    snapshot = closeout.financialSnapshotJson as CloseoutFinancialSnapshot;
+  const storedSnapshot = closeout?.financialSnapshotJson;
+  const storedLooksComplete =
+    storedSnapshot &&
+    typeof storedSnapshot === 'object' &&
+    'actualCost' in storedSnapshot &&
+    storedSnapshot.actualCost != null;
+  if (storedLooksComplete) {
+    snapshot = storedSnapshot as CloseoutFinancialSnapshot;
   } else if (collected.financials) {
     snapshot = buildCloseoutFinancialSnapshot(collected.financials, {
       canReadProfit,
@@ -73,6 +101,34 @@ export async function getCloseoutWorkspace(
 
   // Non-blocking: check if warranty coverage already exists so we can
   // prompt the user to set it up if the project just closed.
+  const lifecycleFields = await loadProjectLifecycleFields(
+    context.db,
+    context.organizationId,
+    projectId,
+  );
+  const activityPeriods = await listActivityPeriods(context.db, context.organizationId, projectId);
+  const financialClose = await findFinancialClose(context.db, context.organizationId, projectId);
+
+  const canReadPrivateWorks = hasPermission(context, PERMISSIONS.PRIVATE_WORKS_READ);
+  let privateWorks: CloseoutPrivateWorksSummary | null = null;
+  if (canReadPrivateWorks) {
+    try {
+      const summary = await getProject360Summary(context, projectId);
+      const pw = summary.money?.privateWorks;
+      if (pw) {
+        privateWorks = {
+          agreedNet: pw.agreedNet.amount,
+          billedNet: pw.billedNet.amount,
+          collectedNet: pw.collectedNet.amount,
+          openNet: pw.openNet.amount,
+          currency: pw.agreedNet.currency,
+        };
+      }
+    } catch (error) {
+      throw error;
+    }
+  }
+
   const hasWarrantyCoverage = await (async () => {
     if (!hasPermission(context, PERMISSIONS.PROJECTS_READ)) return false;
     try {
@@ -94,9 +150,17 @@ export async function getCloseoutWorkspace(
     events,
     snapshot,
     canUpdate: hasPermission(context, PERMISSIONS.PROJECTS_UPDATE),
+    canClose: hasPermission(context, PERMISSIONS.PROJECTS_CLOSE),
     canReadProfit,
     hasWarrantyCoverage,
-    projectActualEndDate: project.actualEndDate ?? null,
+    projectActualEndDate: lifecycleFields.actualEndDate ?? project.actualEndDate ?? null,
+    executionCompletedOn: lifecycleFields.executionCompletedOn,
+    handedOverOn: lifecycleFields.handedOverOn,
+    activityPeriods,
+    financialClose,
+    canReadPrivateWorks,
+    privateWorks,
+    warningItems: collected.items.filter((item) => item.severity === 'warning'),
     templateRequirementKeys,
   };
 }

@@ -311,9 +311,9 @@ export async function reviseConfirmedPayrollPaidAt(
   const newMonth = yearMonthFromBusinessDate(nextPaidAt);
 
   try {
-    await assertMonthOpenForRewrite(context, oldMonth);
+    await assertMonthOpenForRewrite(context, oldMonth, input.changeAcknowledged);
     if (newMonth !== oldMonth) {
-      await assertMonthOpenForRewrite(context, newMonth);
+      await assertMonthOpenForRewrite(context, newMonth, input.changeAcknowledged);
     }
 
     await context.db
@@ -367,7 +367,7 @@ export async function reviseConfirmedPayrollAmount(
   const input = parsed.data;
 
   try {
-    await assertMonthOpenForRewrite(context, input.yearMonth);
+    await assertMonthOpenForRewrite(context, input.yearMonth, input.changeAcknowledged);
   } catch (error) {
     rethrowClosedPeriodRewrite(error);
   }

@@ -36,6 +36,10 @@ export function PostApBillPanel({
           <input type="checkbox" name="acknowledgeDuplicateVendorReference" value="true" className="mt-1" />
           <span>{tCreate('duplicateReferenceAck')}</span>
         </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="changeAcknowledged" value="true" className="mt-1" />
+          <span>{t('confirmClosedMonth')}</span>
+        </label>
         <p className="text-xs text-[var(--pf-text-secondary)]">{t('inventoryStockHint')}</p>
         <Button type="submit" loading={pending} size="lg" block className="sm:w-auto">
           {t('action')}

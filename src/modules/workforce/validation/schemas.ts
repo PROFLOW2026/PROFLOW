@@ -183,6 +183,7 @@ export const createTimeEntrySchema = z
     taskId: z.string().uuid().optional().nullable(),
     description: z.string().trim().max(2000).optional().nullable(),
     confirmDailyExcess: z.boolean().optional(),
+    changeAcknowledged: z.literal(true).optional(),
     /** Owner/admin: create as approved in one step (requires time.approve). */
     approveOnCreate: z.boolean().optional(),
     /** Raw client value — server coerces to a valid UUID via ensureValidClientRequestId. */
@@ -231,6 +232,7 @@ export const createBulkTimeEntriesSchema = z
     taskId: z.string().uuid().optional().nullable(),
     description: z.string().trim().max(2000).optional().nullable(),
     confirmDailyExcess: z.boolean().optional(),
+    changeAcknowledged: z.literal(true).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.toDate < value.fromDate) {

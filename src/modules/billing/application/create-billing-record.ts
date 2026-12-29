@@ -19,6 +19,7 @@ import {
   resolveOrgDefaultPaymentTermIdForContext,
 } from '@/modules/business-catalog';
 import { findClientById, listContactsForClient, pickBillingClientContact } from '@/modules/clients';
+import { requireClientForHistoricalCorrection } from '@/shared/business-change/resolve-historical-record';
 import { assertBillingCurrencyMatchesProject } from '../domain/currency';
 import { resolveApplicableDefaultTax } from '@/modules/tax';
 import {
@@ -145,9 +146,16 @@ export async function createBillingRecordWithPermission(
     throw new NotFoundError('Change order');
   }
 
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(issueDate));
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(issueDate),
+    input.changeAcknowledged,
+  );
   const client = project.clientId
-    ? await findClientById(context.db, context.organizationId, project.clientId)
+    ? requireClientForHistoricalCorrection(
+        context,
+        await findClientById(context.db, context.organizationId, project.clientId),
+      )
     : null;
   let notes = input.notes?.trim() || null;
   if (!notes && project.clientId) {
@@ -247,7 +255,12 @@ export async function createBillingRecordWithPermission(
 
   if (input.finalize) {
     // Same financial finalization engine; capability already asserted above.
-    return finalizeBillingRecordWithPermission(context, billingRecordId, permission);
+    return finalizeBillingRecordWithPermission(
+      context,
+      billingRecordId,
+      permission,
+      input.changeAcknowledged,
+    );
   }
 
   const created = await findBillingRecordById(

@@ -3,8 +3,6 @@
  * Frozen months stay immutable (Model A / DB trigger); preview already skips them.
  */
 
-import { and, eq, isNull } from 'drizzle-orm';
-import { projects } from '@drizzle/schema';
 import type { OrgContext } from '@/shared/auth/context';
 import { assertPermission, hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
@@ -122,7 +120,9 @@ export async function recomputeGeneralCostMonth(
     };
   }
   if (existing?.status === 'frozen') {
-    // Month-close freezes GCM; rewriting it raises general_cost_month_frozen_immutable.
+    // Frozen original stays immutable. Owner corrections write a revision beside it.
+    const { recordFrozenAllocationRevision } = await import('./record-frozen-allocation-revision');
+    await recordFrozenAllocationRevision(context, existing, yearMonth);
     return {
       yearMonth,
       skipped: true,
@@ -260,24 +260,16 @@ export async function recomputeGeneralCostMonth(
   const companyOnlyPool = sumGeneralCostSources(companyOnlySources, currency);
   const pool = sumGeneralCostSources(sources, currency);
 
-  // Eligible projects: active, not archived, base currency.
-  const projectRows = await context.db
-    .select({
-      id: projects.id,
-      currency: projects.currency,
-    })
-    .from(projects)
-    .where(
-      and(
-        eq(projects.organizationId, context.organizationId),
-        eq(projects.status, 'active'),
-        isNull(projects.archivedAt),
-      ),
-    );
-
-  const eligibleIds = projectRows
-    .filter((row) => (row.currency ?? currency).toUpperCase() === currency.toUpperCase())
-    .map((row) => row.id);
+  const { listAllocationEligibleProjectIds } = await import(
+    '../data/project-activity-periods.repository'
+  );
+  const eligibleIds = await listAllocationEligibleProjectIds({
+    db: context.db,
+    organizationId: context.organizationId,
+    yearMonth,
+    currency,
+    basis: 'other',
+  });
 
   // Canonical Direct Actual (inventory, labor, expenses, AP, month-close).
   // Does not include general-cost allocation, so weights are not understated.

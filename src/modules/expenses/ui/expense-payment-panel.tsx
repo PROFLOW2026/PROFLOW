@@ -181,6 +181,10 @@ export function ExpensePaymentPanel({
               )}
             </Field>
             <p className="text-xs text-[var(--pf-text-muted)]">{t('paymentDateHint')}</p>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" name="changeAcknowledged" value="true" />
+              <span>{t('confirmClosedMonth')}</span>
+            </label>
             <Button type="submit" size="sm" loading={confirmPending} className="self-start">
               {t('confirmPaid')}
             </Button>
@@ -218,6 +222,10 @@ export function ExpensePaymentPanel({
                 )}
               </Field>
             ) : null}
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" name="changeAcknowledged" value="true" />
+              <span>{t('confirmClosedMonth')}</span>
+            </label>
             <Button type="submit" size="sm" loading={correctPending} className="self-start">
               {correctPending ? t('correcting') : t('correctSubmit')}
             </Button>
@@ -230,6 +238,10 @@ export function ExpensePaymentPanel({
           <form action={voidAction} className="flex flex-col gap-2">
             <input type="hidden" name="expenseId" value={expense.id} />
             <p className="text-xs text-[var(--pf-text-muted)]">{t('voidHint')}</p>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" name="changeAcknowledged" value="true" />
+              <span>{t('confirmClosedMonth')}</span>
+            </label>
             <Button type="submit" size="sm" variant="secondary" loading={voidPending} className="self-start">
               {t('voidConfirmation')}
             </Button>

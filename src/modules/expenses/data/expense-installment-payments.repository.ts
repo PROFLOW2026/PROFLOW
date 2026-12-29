@@ -13,7 +13,7 @@ import {
 } from '@/shared/money';
 import { AUDIT_ACTIONS, type AuditAction } from '@/shared/audit/actions';
 import { redactSnapshot } from '@/shared/audit';
-import { isPostgresPermissionDenied, postgresSqlState } from '@/shared/db/postgres-sql-state';
+import { postgresSqlState } from '@/shared/db/postgres-sql-state';
 import { logger } from '@/shared/observability';
 import type { DbExecutor } from '@/shared/db/types';
 import type { ExpensePaymentAuditRow } from '../domain/expense-installment-payment-evidence';
@@ -131,7 +131,7 @@ export async function loadExpensePaymentAuditsByExpenseIds(
       message: error instanceof Error ? error.message : String(error),
       cause: postgresCauseMessage(error) ?? null,
     });
-    return map;
+    throw error;
   }
 }
 
@@ -165,6 +165,7 @@ async function loadLedgerSlicesByExpenseIds(
           id: expenseInstallmentPayments.id,
           expenseId: expenseInstallmentPayments.expenseId,
           installmentIndex: expenseInstallmentPayments.installmentIndex,
+          paymentSequence: expenseInstallmentPayments.paymentSequence,
           dueDate: expenseInstallmentPayments.dueDate,
           actualPaidAt: expenseInstallmentPayments.actualPaidAt,
           grossPaid: expenseInstallmentPayments.grossPaid,
@@ -183,9 +184,6 @@ async function loadLedgerSlicesByExpenseIds(
         .orderBy(expenseInstallmentPayments.installmentIndex, expenseInstallmentPayments.createdAt),
     );
   } catch (error) {
-    if (isPostgresPermissionDenied(error)) {
-      return new Map();
-    }
     throw error;
   }
 
@@ -202,7 +200,10 @@ async function loadLedgerSlicesByExpenseIds(
 
   for (const row of rows) {
     if (row.status !== 'paid') continue;
-    if (!row.expenseId || row.installmentIndex == null || !row.actualPaidAt) continue;
+    const resolvedIndex =
+      row.installmentIndex ??
+      (row.paymentSequence != null && row.paymentSequence > 0 ? row.paymentSequence - 1 : null);
+    if (!row.expenseId || resolvedIndex == null || !row.actualPaidAt) continue;
     const currency = currencyByExpense.get(row.expenseId) ?? 'ILS';
     const gross = fromNumericString(String(row.grossPaid), currency);
     if (!gross) continue;
@@ -210,8 +211,8 @@ async function loadLedgerSlicesByExpenseIds(
     const effective = roundMoney(subtractMoney(gross, reversed));
     if (!isPositiveMoney(effective)) continue;
     const byIndex = byIndexByExpense.get(row.expenseId) ?? new Map<number, InstallmentPaymentSlice>();
-    byIndex.set(row.installmentIndex, {
-      installmentIndex: row.installmentIndex,
+    byIndex.set(resolvedIndex, {
+      installmentIndex: resolvedIndex,
       dueDate: row.dueDate ? businessDate(String(row.dueDate)) : null,
       actualPaidAt: businessDate(String(row.actualPaidAt)),
       grossPaid: effective,
@@ -377,7 +378,6 @@ export async function reviseLatestPaidLedgerForCorrection(
         ),
       );
   } catch (error) {
-    if (isPostgresPermissionDenied(error)) return;
     throw error;
   }
 }
@@ -412,7 +412,6 @@ export async function voidInstallmentPaymentLedgerForExpense(
         ),
     );
   } catch (error) {
-    if (isPostgresPermissionDenied(error)) return;
     throw error;
   }
 
@@ -461,9 +460,8 @@ export async function loadInstallmentPaymentStateByExpenseIds(
   organizationId: string,
   expenseRows: readonly ExpenseInstallmentPaymentFields[],
 ): Promise<Map<string, InstallmentPaymentResolution>> {
-  const installmentRows = expenseRows.filter((row) => row.installmentCount > 1);
-  const expenseIds = installmentRows.map((row) => row.id);
-  const currencyByExpense = new Map(installmentRows.map((row) => [row.id, row.currency]));
+  const expenseIds = expenseRows.map((row) => row.id);
+  const currencyByExpense = new Map(expenseRows.map((row) => [row.id, row.currency]));
   const auditsByExpense = await loadExpensePaymentAuditsByExpenseIds(db, organizationId, expenseIds);
   const ledgerByExpense = await loadLedgerSlicesByExpenseIds(
     db,
@@ -473,7 +471,7 @@ export async function loadInstallmentPaymentStateByExpenseIds(
   );
 
   const map = new Map<string, InstallmentPaymentResolution>();
-  for (const row of installmentRows) {
+  for (const row of expenseRows) {
     const audits = auditsByExpense.get(row.id) ?? [];
     const ledgerSlices = ledgerByExpense.get(row.id) ?? [];
     map.set(row.id, resolveInstallmentPaymentState(resolutionInput(row, audits, ledgerSlices)));
@@ -486,9 +484,8 @@ export async function loadVerifiedInstallmentPaymentsByExpenseIds(
   organizationId: string,
   expenseRows: readonly ExpenseInstallmentPaymentFields[],
 ): Promise<Map<string, readonly InstallmentPaymentSlice[]>> {
-  const installmentRows = expenseRows.filter((row) => row.installmentCount > 1);
-  const expenseIds = installmentRows.map((row) => row.id);
-  const currencyByExpense = new Map(installmentRows.map((row) => [row.id, row.currency]));
+  const expenseIds = expenseRows.map((row) => row.id);
+  const currencyByExpense = new Map(expenseRows.map((row) => [row.id, row.currency]));
   const auditsByExpense = await loadExpensePaymentAuditsByExpenseIds(db, organizationId, expenseIds);
   const ledgerByExpense = await loadLedgerSlicesByExpenseIds(
     db,
@@ -498,7 +495,7 @@ export async function loadVerifiedInstallmentPaymentsByExpenseIds(
   );
 
   const map = new Map<string, readonly InstallmentPaymentSlice[]>();
-  for (const row of installmentRows) {
+  for (const row of expenseRows) {
     const audits = auditsByExpense.get(row.id) ?? [];
     const ledgerSlices = ledgerByExpense.get(row.id) ?? [];
     map.set(row.id, resolveVerifiedInstallmentPayments(resolutionInput(row, audits, ledgerSlices)));

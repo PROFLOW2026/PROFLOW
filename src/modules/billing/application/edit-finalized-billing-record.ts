@@ -192,9 +192,9 @@ export async function editFinalizedBillingRecord(
   const newIssueMonth = yearMonthFromBusinessDate(nextIssueDate);
 
   try {
-    await assertMonthOpenForRewrite(context, oldIssueMonth);
+    await assertMonthOpenForRewrite(context, oldIssueMonth, input.changeAcknowledged);
     if (newIssueMonth !== oldIssueMonth) {
-      await assertMonthOpenForRewrite(context, newIssueMonth);
+      await assertMonthOpenForRewrite(context, newIssueMonth, input.changeAcknowledged);
     }
 
     if (amountFieldsTouched && amountsChanged) {

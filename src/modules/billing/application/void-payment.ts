@@ -2,7 +2,7 @@ import { recordAuditEvent } from '@/shared/audit';
 import { assertClosedMonthSourceEdit } from '@/shared/business-change/assert-owner-retroactive';
 import { NotFoundError } from '@/shared/errors';
 import type { OrgContext } from '@/shared/auth/context';
-import { yearMonthFromBusinessDate } from '@/modules/month-close';
+import { assertMonthOpenForRewrite, yearMonthFromBusinessDate } from '@/modules/month-close';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { assertPaymentVoidable } from '../domain/lifecycle';
@@ -33,6 +33,11 @@ export async function voidPayment(
     yearMonthFromBusinessDate(payment.paymentDate),
     options?.changeAcknowledged,
     'billing.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(payment.paymentDate),
+    options?.changeAcknowledged,
   );
 
   const affectedBillingRecordIds = await listBillingRecordIdsForPayment(

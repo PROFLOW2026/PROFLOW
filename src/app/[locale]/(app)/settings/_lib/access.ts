@@ -11,6 +11,7 @@ function isEmployeeAppUser(context: OrgContext): boolean {
 
 export type SettingsSectionKey =
   | 'business'
+  | 'calendar'
   | 'branding'
   | 'people'
   | 'roles'
@@ -69,6 +70,7 @@ export interface SettingsSection {
  */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { key: 'business', href: '/settings/business', permission: PERMISSIONS.ORG_READ, group: 'myBusiness' },
+  { key: 'calendar', href: '/settings/calendar', permission: PERMISSIONS.ORG_READ, group: 'myBusiness' },
   { key: 'branding', href: '/settings/branding', permission: PERMISSIONS.ORG_READ, group: 'myBusiness' },
   { key: 'profile', href: '/settings/profile', permission: null, group: 'myBusiness' },
   { key: 'orgProfile', href: '/settings/org-profile', permission: PERMISSIONS.SETTINGS_MANAGE, group: 'myBusiness' },
@@ -199,6 +201,7 @@ export function groupSettingsSections(
 export function canManageSection(context: OrgContext, sectionKey: SettingsSectionKey): boolean {
   switch (sectionKey) {
     case 'business':
+    case 'calendar':
     case 'branding':
       return hasPermission(context, PERMISSIONS.ORG_UPDATE);
     case 'numbering':

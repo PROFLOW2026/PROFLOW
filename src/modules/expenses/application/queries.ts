@@ -1,5 +1,6 @@
 import { NotFoundError } from '@/shared/errors';
 import type { OrgContext } from '@/shared/auth/context';
+import { isOrganizationOwner } from '@/shared/business-change/org-owner';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import {
@@ -15,6 +16,7 @@ import { listVendorIdsForAggregateQuery } from '@/modules/vendors/domain/resolve
 import type { CostFamily } from '../domain/types';
 import {
   findExpenseById,
+  findVendorInOrganization,
   listCostCategories,
   listExpenses,
   countExpensesNeedingAttentionForOrg as countExpensesNeedingAttentionRows,
@@ -97,8 +99,11 @@ function withAccessibleProjectFilter<T extends ExpenseListFilters>(
 export async function getExpense(context: OrgContext, expenseId: string) {
   assertPermission(context, PERMISSIONS.EXPENSES_READ);
   const accessibleProjectIds = await resolveExpenseAccessibleProjectIds(context);
-  const expense = await findExpenseById(context.db, context.organizationId, expenseId);
+  const expense = await findExpenseById(context.db, context.organizationId, expenseId, {
+    includeArchived: isOrganizationOwner(context),
+  });
   if (!expense) throw new NotFoundError('Expense');
+  if (expense.archivedAt && !isOrganizationOwner(context)) throw new NotFoundError('Expense');
   assertExpenseAccessible(accessibleProjectIds, expense);
   return expense;
 }
@@ -151,12 +156,29 @@ export async function listCostCategoriesForOrg(context: OrgContext, family?: Cos
   return listCostCategories(context.db, context.organizationId, family);
 }
 
-export async function listProjectsForOrg(context: OrgContext) {
+export async function listProjectsForOrg(
+  context: OrgContext,
+  options?: { readonly includeProjectId?: string | null },
+) {
   assertPermission(context, PERMISSIONS.EXPENSES_READ);
-  const rows = await listProjectsForOrganization(context.db, context.organizationId);
+  const rows = await listProjectsForOrganization(context.db, context.organizationId, {
+    includeProjectId: isOrganizationOwner(context) ? options?.includeProjectId : null,
+  });
   const allowed = await resolveAccessibleProjectIds(context);
   if (allowed === null) return rows;
   return rows.filter((row) => isAccessibleProjectId(allowed, row.id));
+}
+
+export async function getExpenseVendorOptionForHistoricalCorrection(
+  context: OrgContext,
+  vendorId: string,
+): Promise<{ id: string; name: string } | null> {
+  assertPermission(context, PERMISSIONS.EXPENSES_READ);
+  if (!isOrganizationOwner(context)) return null;
+  const vendor = await findVendorInOrganization(context.db, context.organizationId, vendorId, {
+    includeArchived: true,
+  });
+  return vendor ? { id: vendor.id, name: vendor.name } : null;
 }
 
 export async function listWorkPackagesForOrg(context: OrgContext, projectId: string) {

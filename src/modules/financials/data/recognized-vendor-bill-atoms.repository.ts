@@ -9,8 +9,11 @@ import {
 import {
   areApBillProjectAllocationsAvailable,
   listActiveCreditActualReductionsForBills,
+  loadVendorBillPaymentFactsByIds,
   netProjectSliceAfterCredits,
+  recognizedVendorBillNetThrough,
   resolveVendorBillProjectAmounts,
+  scaleAmountByRecognizedShare,
 } from '@/modules/ap';
 import {
   apBillNotStockPurchaseSql,
@@ -74,6 +77,7 @@ export async function loadRecognizedVendorBillAtomsForProject(
       projectId: apBills.projectId,
       totalAmount: apBills.totalAmount,
       netAmount: apBills.netAmount,
+      grossAmount: apBills.grossAmount,
       currency: apBills.currency,
       vendorId: apBills.vendorId,
       vendorName: vendors.name,
@@ -368,7 +372,35 @@ export async function loadRecognizedVendorBillAtomsForProject(
     });
   }
 
-  return atoms;
+  const paymentFacts = await loadVendorBillPaymentFactsByIds(
+    db,
+    organizationId,
+    [...new Set(atoms.map((atom) => atom.billId))],
+  );
+  const throughDate = new Date().toISOString().slice(0, 10);
+  return atoms.flatMap((atom) => {
+    const row = billById.get(atom.billId);
+    if (!row) return [];
+    const facts = paymentFacts.get(atom.billId) ?? { payments: [], credits: [] };
+    const recognized = recognizedVendorBillNetThrough(
+      {
+        netAmount: row.netAmount ?? row.totalAmount,
+        grossAmount: row.grossAmount ?? row.netAmount ?? row.totalAmount,
+        currency: normalized,
+        payments: facts.payments,
+        credits: facts.credits,
+      },
+      throughDate,
+    );
+    const scaled = scaleAmountByRecognizedShare(
+      atom.amount.amount,
+      row.netAmount ?? row.totalAmount,
+      recognized,
+    );
+    const amount = fromNumericString(scaled, normalized);
+    if (!amount || isZeroMoney(amount) || !isPositiveMoney(amount)) return [];
+    return [{ ...atom, amount }];
+  });
 }
 
 export function moneyOrNull(amount: string | null | undefined, currency: string): MoneyValue | null {

@@ -228,11 +228,21 @@ export async function resolveEligibleWorkDatesInAttendanceRange(
     endDate: (employee.endDate as BusinessDate | null) ?? null,
   };
 
-  return filterEligibleWorkDatesInRange({
+  const dates = filterEligibleWorkDatesInRange({
     fromDate: input.fromDate,
     toDate: input.toDate,
     workWeekdays,
     employment,
+  });
+  const { listOrganizationCalendarDays } = await import('@/modules/tenancy/data/calendar-days.repository');
+  const calendar = await listOrganizationCalendarDays(context.db, context.organizationId);
+  if (calendar.length === 0) return dates;
+  const byDate = new Map(calendar.map((day) => [day.calendarDate, day.kind]));
+  return dates.filter((date) => {
+    const kind = byDate.get(date);
+    if (kind === 'working_override') return true;
+    if (kind === 'holiday' || kind === 'non_working') return false;
+    return true;
   });
 }
 

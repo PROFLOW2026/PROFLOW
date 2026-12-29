@@ -107,6 +107,10 @@ export default async function EmployeeCreateBillingPage() {
           />
         </div>
 
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="changeAcknowledged" value="true" />
+          <span>{t('confirmClosedMonth')}</span>
+        </label>
         <SubmitButton block size="lg">
           {t('submit')}
         </SubmitButton>

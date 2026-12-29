@@ -14,7 +14,12 @@ import type { OrgContext } from '@/shared/auth/context';
 import { withTransaction } from '@/shared/db';
 import { businessDate } from '@/shared/dates';
 import { assertClosedMonthSourceEdit } from '@/shared/business-change/assert-owner-retroactive';
-import { yearMonthFromBusinessDate } from '@/modules/month-close';
+import { isOrganizationOwner } from '@/shared/business-change/org-owner';
+import { requireRecordForHistoricalCorrection } from '@/shared/business-change/resolve-historical-record';
+import {
+  assertMonthOpenForRewrite,
+  yearMonthFromBusinessDate,
+} from '@/modules/month-close';
 import { DomainRuleError, NotFoundError, ValidationError } from '@/shared/errors';
 import { addMoney, money, toNumericString } from '@/shared/money';
 import { assertPermission } from '@/shared/permissions/assert';
@@ -86,7 +91,8 @@ export async function getBillPayablePosition(
   assertPermission(context, PERMISSIONS.AP_READ);
 
   const bill = await findApBillById(context.db, context.organizationId, billId);
-  if (!bill || bill.archivedAt) return null;
+  if (!bill) return null;
+  if (bill.archivedAt && !isOrganizationOwner(context)) return null;
 
   const repo = getVendorPaymentsRepository();
   const [applied, credits] = await Promise.all([
@@ -143,8 +149,11 @@ export async function listVendorPaymentsForBill(
   billId: string,
 ): Promise<readonly ApPaymentWithApplications[]> {
   assertPermission(context, PERMISSIONS.AP_READ);
-  const bill = await findApBillById(context.db, context.organizationId, billId);
-  if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+  requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, billId),
+    'AP bill',
+  );
 
   return getVendorPaymentsRepository().listPaymentsForBill(
     context.db,
@@ -190,6 +199,18 @@ export async function recordVendorPayment(
   const repo = getVendorPaymentsRepository();
   const billIds = input.applications.map((app) => app.apBillId);
 
+  await assertClosedMonthSourceEdit(
+    context,
+    yearMonthFromBusinessDate(input.paymentDate),
+    input.changeAcknowledged,
+    'ap.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(input.paymentDate),
+    input.changeAcknowledged,
+  );
+
   const { payment, applications, vendorId, applicationDetails } = await withTransaction(
     context.db,
     async (tx) => {
@@ -219,8 +240,11 @@ export async function recordVendorPayment(
       }
 
       for (const app of input.applications) {
-        const bill = await findApBillById(tx, context.organizationId, app.apBillId);
-        if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+        const bill = requireRecordForHistoricalCorrection(
+          context,
+          await findApBillById(tx, context.organizationId, app.apBillId),
+          'AP bill',
+        );
 
         assertApPaymentCurrencyMatch(currency, bill.currency);
 
@@ -382,6 +406,11 @@ export async function voidVendorPayment(
     options?.changeAcknowledged,
     'ap.errors.confirmRequired',
   );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(preview.paymentDate),
+    options?.changeAcknowledged,
+  );
   const voidedAt = new Date();
 
   const voided = await withTransaction(context.db, async (tx) => {
@@ -445,6 +474,11 @@ export async function restoreVendorPayment(
     'ap.errors.confirmRequired',
   );
   assertBusinessChangeAcknowledged(options?.changeAcknowledged, 'ap.errors.confirmRequired');
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(preview.paymentDate),
+    options?.changeAcknowledged,
+  );
 
   const restored = await withTransaction(context.db, async (tx) => {
     const locked = await repo.lockPaymentForUpdate(tx, context.organizationId, paymentId);

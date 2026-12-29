@@ -391,6 +391,7 @@ export async function HomeDashboardRestoredSections({
           <div data-pf-dashboard-month-selector="">
             <MonthNavigation
               selectedMonth={data.selectedMonth}
+              currentMonth={data.currentMonth}
               workKindFilter={data.workKindFilter}
               prevLabel={t('businessSummary.prevMonth')}
               nextLabel={t('businessSummary.nextMonth')}
@@ -725,12 +726,14 @@ function monthCashExpectedDetail(
 
 function MonthNavigation({
   selectedMonth,
+  currentMonth,
   workKindFilter,
   prevLabel,
   nextLabel,
   chooseMonthLabel,
 }: {
   selectedMonth: string;
+  currentMonth: string;
   workKindFilter: string | null;
   prevLabel: string;
   nextLabel: string;
@@ -743,8 +746,7 @@ function MonthNavigation({
   const nextDate = new Date(year, month, 1);
   const prevMonthStr = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
   const nextMonthStr = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
-  const todayMonthStr = new Date().toISOString().slice(0, 7);
-  const isCurrentOrFuture = selectedMonth >= todayMonthStr;
+  const isCurrentOrFuture = selectedMonth >= currentMonth;
 
   const buildUrl = (value: string) => {
     const params = new URLSearchParams();
@@ -768,6 +770,7 @@ function MonthNavigation({
       </Link>
       <MonthCashMonthPicker
         selectedMonth={selectedMonth}
+        currentMonth={currentMonth}
         workKindFilter={workKindFilter}
         label={chooseMonthLabel}
       />

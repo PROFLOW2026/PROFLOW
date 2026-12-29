@@ -112,7 +112,11 @@ export async function updateBillingRecord(context: OrgContext, rawInput: UpdateB
     input.taxAmount !== undefined ||
     input.vatMode !== undefined;
   try {
-    await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(nextIssueDate));
+    await assertMonthOpenForRewrite(
+      context,
+      yearMonthFromBusinessDate(nextIssueDate),
+      input.changeAcknowledged,
+    );
 
     if (changeOrderIds !== undefined || amountFieldsTouched) {
       const resolvedChangeOrderIds =

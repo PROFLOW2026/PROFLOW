@@ -12,8 +12,8 @@ import {
   projects,
   vendors,
 } from '@drizzle/schema';
-import { listActiveCreditActualReductionsForBills } from '@/modules/ap';
-import { netRecognizedBillAfterCredits } from '@/modules/ap/domain/vendor-credits';
+import { loadVendorBillPaymentFactsByIds } from '@/modules/ap';
+import { recognizedVendorBillNetInYearMonth } from '@/modules/ap/domain/vendor-bill-payment-recognition';
 import { currentYearMonth, yearMonthFromBusinessDate } from '@/modules/month-close';
 import { businessDate, type BusinessDate } from '@/shared/dates';
 import {
@@ -134,7 +134,10 @@ export async function loadExpenseContributionsForProjectsInYearMonths(
     const monthInstallmentByExpense = new Map<string, MonthInstallmentSlice>();
     for (const [expenseId, fields] of fieldsById) {
       const slice = recognizedExpenseNetInYearMonth(fields, yearMonth);
-      if (!slice || isZeroMoney(slice)) continue;
+      if (!slice || isZeroMoney(slice)) {
+        monthInstallmentByExpense.set(expenseId, { hasActiveLines: false, lineAmount: '0' });
+        continue;
+      }
       monthInstallmentByExpense.set(expenseId, { hasActiveLines: true, lineAmount: slice.amount });
     }
     out.set(
@@ -148,9 +151,8 @@ export async function loadExpenseContributionsForProjectsInYearMonths(
 /**
  * Project Actual expense contributions.
  *
- * Installment expenses (`installment_count` > 1): NET recognized from payments made
- * (owner policy), not managerial schedule spread. Single-payment rows keep purchase-month
- * NET unless partially paid (then paid-month proportional NET).
+ * All finalized expenses recognize NET from verified payments only.
+ * Unpaid documents recognize 0. Purchase-month remainder is not recognized.
  *
  * Excludes `inventory_stock_purchase` — those book to inventory cost layers (stock
  * state), not operating Actual. Project material Actual comes from consumptions.
@@ -464,16 +466,9 @@ async function loadExpenseContributions(
   const allExpenseIds = [
     ...new Set([...directRows, ...allocationRows].map((row) => row.expenseId)),
   ];
-  const installmentExpenseIds = [
-    ...new Set(
-      [...directRows, ...allocationRows]
-        .filter((row) => row.installmentCount > 1)
-        .map((row) => row.expenseId),
-    ),
-  ];
   const installmentRecognition = yearMonth
     ? null
-    : await loadInstallmentRecognitionByExpense(db, organizationId, installmentExpenseIds);
+    : await loadInstallmentRecognitionByExpense(db, organizationId, allExpenseIds);
   const monthInstallmentByExpense = yearMonth
     ? await loadInstallmentAmountByExpenseForMonth(
         db,
@@ -515,9 +510,9 @@ async function loadExpenseContributions(
           row.netAmount,
           installmentRecognition?.get(row.expenseId),
         );
-    if (yearMonth && amount == null) continue;
+    if (amount == null || amount === '0') continue;
     contributions.push({
-      amount: amount ?? row.netAmount,
+      amount,
       currency: row.currency,
       costFamily: row.costFamily as DbCostFamily,
       isDirectOnProject: true,
@@ -535,7 +530,7 @@ async function loadExpenseContributions(
       costCodeId: row.costCodeId ?? null,
       ilsEquivalentNetAmount: row.ilsEquivalentNetAmount ?? null,
       grossAmount: grossFromNetShare(
-        amount ?? row.netAmount,
+        amount,
         row.netAmount,
         row.grossAmount,
         row.currency,
@@ -571,9 +566,9 @@ async function loadExpenseContributions(
           row.parentNetAmount,
           installmentRecognition?.get(row.expenseId),
         );
-    if (yearMonth && amount == null) continue;
+    if (amount == null || amount === '0') continue;
     contributions.push({
-      amount: amount ?? allocatedNet,
+      amount,
       currency: row.currency,
       costFamily: row.costFamily as DbCostFamily,
       isDirectOnProject: false,
@@ -593,7 +588,7 @@ async function loadExpenseContributions(
       costCodeId: row.allocationLineCostCodeId ?? row.parentCostCodeId ?? null,
       ilsEquivalentNetAmount: null,
       grossAmount: grossFromNetShare(
-        amount ?? allocatedNet,
+        amount,
         row.parentNetAmount,
         row.parentGrossAmount,
         row.currency,
@@ -647,8 +642,8 @@ export async function sumOrganizationCostsInDateRange(
  * Cost types included:
  *  - Expenses: finalized, expenseDate in range. Expenses that are already captured
  *    by an accepted AP bill match are excluded to prevent double-counting.
- *  - AP bills: recognized status (open/partially_matched/matched), billDate in range.
- *    Uses netAmount (excl. VAT) as authoritative vendor cost.
+ *  - AP bills: recognized status, NET recognized from verified payments in range.
+ *    Unpaid bills stay in liability, not in recognized cost.
  *  - Labor: employee_month_costs (draft/applied/closed), yearMonth overlapping the range.
  *
  * This replaces the legacy `sumOrganizationCostsInDateRange` for the home dashboard
@@ -830,13 +825,10 @@ async function sumApAndEmcRecognizedPairInDateRange(
         eq(apBills.currency, currency),
         isNull(apBills.archivedAt),
         inArray(apBills.status, ['open', 'partially_matched', 'matched']),
-        isNotNull(apBills.billDate),
-        gte(apBills.billDate, fromDate),
-        lte(apBills.billDate, toDate),
       ),
     );
 
-  const creditsByBill = await listActiveCreditActualReductionsForBills(
+  const paymentFacts = await loadVendorBillPaymentFactsByIds(
     db,
     organizationId,
     apRows.map((row) => row.id),
@@ -844,26 +836,40 @@ async function sumApAndEmcRecognizedPairInDateRange(
 
   let apNet = zeroMoney(currency);
   let apGross = zeroMoney(currency);
-  for (const bill of apRows) {
-    const billNet = fromNumericString(bill.netAmount, currency) ?? zeroMoney(currency);
-    const billGross = fromNumericString(bill.grossAmount, currency) ?? billNet;
-    const reductions = (creditsByBill.get(bill.id) ?? []).map((row) => row.amount);
-    const netAfterCredits = netRecognizedBillAfterCredits({
-      currency,
-      billNetAmount: billNet.amount,
-      creditActualReductions: reductions,
-    });
-    if (isZeroMoney(netAfterCredits)) continue;
-    apNet = addMoney(apNet, netAfterCredits);
-    if (compareMoney(billNet, zeroMoney(currency)) <= 0) {
-      apGross = addMoney(apGross, netAfterCredits);
-      continue;
+  for (let y = Number(fromYm.slice(0, 4)), m = Number(fromYm.slice(5, 7)); ; ) {
+    const ym = `${y}-${String(m).padStart(2, '0')}`;
+    for (const bill of apRows) {
+      const facts = paymentFacts.get(bill.id) ?? { payments: [], credits: [] };
+      const recognized = recognizedVendorBillNetInYearMonth(
+        {
+          netAmount: bill.netAmount,
+          grossAmount: bill.grossAmount,
+          currency,
+          payments: facts.payments,
+          credits: facts.credits,
+        },
+        ym,
+      );
+      if (isZeroMoney(recognized)) continue;
+      apNet = addMoney(apNet, recognized);
+      const billNet = fromNumericString(bill.netAmount, currency) ?? zeroMoney(currency);
+      const billGross = fromNumericString(bill.grossAmount, currency) ?? billNet;
+      if (compareMoney(billNet, zeroMoney(currency)) <= 0) {
+        apGross = addMoney(apGross, recognized);
+        continue;
+      }
+      const ratio = Number(recognized.amount) / Number(billNet.amount);
+      apGross = addMoney(
+        apGross,
+        roundMoney(money(String(Number(billGross.amount) * ratio), currency)),
+      );
     }
-    const ratio = Number(netAfterCredits.amount) / Number(billNet.amount);
-    apGross = addMoney(
-      apGross,
-      roundMoney(money(String(Number(billGross.amount) * ratio), currency)),
-    );
+    if (ym === toYm) break;
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
   }
 
   const emcRows = await db
@@ -931,6 +937,7 @@ export interface RecognizedCostBreakdownLine {
   readonly party: string;
   readonly projectName: string | null;
   readonly costFamily: DbCostFamily | null;
+  readonly categoryKey?: string | null;
   readonly installmentCount: number;
   readonly net: MoneyValue;
   readonly gross: MoneyValue;
@@ -1075,6 +1082,7 @@ export async function listOrganizationRecognizedCostBreakdownInDateRange(
         party,
         projectName: row.projectName?.trim() || null,
         costFamily: row.costFamily ?? null,
+        categoryKey: row.categoryKey ?? null,
         installmentCount: row.installmentCount,
         net: roundMoney(net),
         gross: roundMoney(gross),
@@ -1110,56 +1118,68 @@ export async function listOrganizationRecognizedCostBreakdownInDateRange(
         eq(apBills.currency, currency),
         isNull(apBills.archivedAt),
         inArray(apBills.status, ['open', 'partially_matched', 'matched']),
-        isNotNull(apBills.billDate),
-        gte(apBills.billDate, fromDate),
-        lte(apBills.billDate, toDate),
       ),
     );
 
-  const creditsByBill = await listActiveCreditActualReductionsForBills(
+  const paymentFacts = await loadVendorBillPaymentFactsByIds(
     db,
     organizationId,
     apRows.map((row) => row.id),
   );
 
-  for (const bill of apRows) {
-    if (!bill.billDate) continue;
-    const billNet = fromNumericString(bill.netAmount, currency) ?? zeroMoney(currency);
-    const billGross = fromNumericString(bill.grossAmount, currency) ?? billNet;
-    const reductions = (creditsByBill.get(bill.id) ?? []).map((row) => row.amount);
-    const net = netRecognizedBillAfterCredits({
-      currency,
-      billNetAmount: billNet.amount,
-      creditActualReductions: reductions,
-    });
-    if (isZeroMoney(net)) continue;
-    let gross = billGross;
-    if (compareMoney(billNet, zeroMoney(currency)) > 0) {
-      const ratio = Number(net.amount) / Number(billNet.amount);
-      gross = roundMoney(money(String(Number(billGross.amount) * ratio), currency));
-    } else {
-      gross = net;
+  for (let y = Number(fromYm.slice(0, 4)), m = Number(fromYm.slice(5, 7)); ; ) {
+    const ym = `${y}-${String(m).padStart(2, '0')}`;
+    for (const bill of apRows) {
+      const facts = paymentFacts.get(bill.id) ?? { payments: [], credits: [] };
+      const net = recognizedVendorBillNetInYearMonth(
+        {
+          netAmount: bill.netAmount,
+          grossAmount: bill.grossAmount,
+          currency,
+          payments: facts.payments,
+          credits: facts.credits,
+        },
+        ym,
+      );
+      if (isZeroMoney(net)) continue;
+      const billNet = fromNumericString(bill.netAmount, currency) ?? zeroMoney(currency);
+      const billGross = fromNumericString(bill.grossAmount, currency) ?? billNet;
+      let gross = billGross;
+      if (compareMoney(billNet, zeroMoney(currency)) > 0) {
+        const ratio = Number(net.amount) / Number(billNet.amount);
+        gross = roundMoney(money(String(Number(billGross.amount) * ratio), currency));
+      } else {
+        gross = net;
+      }
+      const vat =
+        fromNumericString(bill.taxAmount ?? '0', currency) ??
+        vatFromNetGross(net, gross);
+      const paymentDate =
+        facts.payments.find((payment) => payment.paidAt.slice(0, 7) === ym)?.paidAt ??
+        `${ym}-01`;
+      lines.push({
+        id: `ap:${bill.id}:${ym}`,
+        sourceKind: 'ap_bill',
+        sourceRowId: bill.id,
+        recognitionDate: businessDate(paymentDate),
+        yearMonth: ym,
+        description: bill.reference?.trim() || '',
+        party: bill.vendorName?.trim() || '',
+        projectName: bill.projectName?.trim() || null,
+        costFamily: null,
+        installmentCount: 1,
+        net: roundMoney(net),
+        gross: roundMoney(gross),
+        vat: roundMoney(vat),
+        href: `/procurement/ap?billId=${bill.id}`,
+      });
     }
-    const vat =
-      fromNumericString(bill.taxAmount ?? '0', currency) ??
-      vatFromNetGross(net, gross);
-    const ym = yearMonthFromBusinessDate(businessDate(bill.billDate));
-    lines.push({
-      id: `ap:${bill.id}`,
-      sourceKind: 'ap_bill',
-      sourceRowId: bill.id,
-      recognitionDate: businessDate(bill.billDate),
-      yearMonth: ym,
-      description: bill.reference?.trim() || '',
-      party: bill.vendorName?.trim() || '',
-      projectName: bill.projectName?.trim() || null,
-      costFamily: null,
-      installmentCount: 1,
-      net: roundMoney(net),
-      gross: roundMoney(gross),
-      vat: roundMoney(vat),
-      href: `/procurement/ap?billId=${bill.id}`,
-    });
+    if (ym === toYm) break;
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
   }
 
   const emcRows = await db
@@ -1928,7 +1948,7 @@ interface InstallmentRecognition {
 }
 
 type MonthInstallmentSlice = {
-  readonly hasActiveLines: true;
+  readonly hasActiveLines: boolean;
   readonly lineAmount: string;
 };
 
@@ -2021,6 +2041,11 @@ async function loadInstallmentAmountByExpenseForMonth(
     if (!slice || isZeroMoney(slice)) continue;
     map.set(expenseId, { hasActiveLines: true, lineAmount: slice.amount });
   }
+  for (const expenseId of expenseIds) {
+    if (!map.has(expenseId) && fieldsById.has(expenseId)) {
+      map.set(expenseId, { hasActiveLines: false, lineAmount: '0' });
+    }
+  }
   return map;
 }
 
@@ -2033,10 +2058,10 @@ function resolveExpenseContributionAmountForMonth(input: {
   readonly yearMonth: string;
   readonly monthInstallment: MonthInstallmentSlice | InstallmentRecognition | undefined;
 }): string | null {
-  if (input.installmentCount > 1 && !input.monthInstallment?.hasActiveLines) {
+  if (!input.monthInstallment?.hasActiveLines) {
     return null;
   }
-  if (input.installmentCount > 1 && input.monthInstallment?.hasActiveLines) {
+  if (input.monthInstallment?.hasActiveLines) {
     const lineAmountRaw =
       'lineAmount' in input.monthInstallment
         ? input.monthInstallment.lineAmount
@@ -2074,7 +2099,6 @@ async function loadInstallmentRecognitionByExpense(
 
   const fieldsById = await loadExpensePaymentRecognitionFieldsByIds(db, organizationId, expenseIds);
   for (const [expenseId, fields] of fieldsById) {
-    if (fields.installmentCount <= 1) continue;
     const recognized = recognizedExpenseNetThroughYearMonth(fields, throughYearMonth);
     map.set(expenseId, installmentRecognitionEntry(recognized));
   }

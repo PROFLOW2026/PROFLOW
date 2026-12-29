@@ -101,6 +101,26 @@ export function computeUnbilledBacklog(
   return subtractMoney(currentContract, billed);
 }
 
+/**
+ * Sum contract-unbilled per project row. Never mixes populations at org level
+ * (e.g. active contract 200k billed 50k stays 150k even when another closed project was billed 150k).
+ */
+export function sumUnbilledBacklogFromProjectRows(
+  rows: readonly ProjectRollupRow[],
+  currency: string,
+): MoneyValue | null {
+  let total = zeroMoney(currency);
+  let contributed = false;
+  for (const row of rows) {
+    if (row.currency.toUpperCase() !== currency.toUpperCase()) continue;
+    const piece = computeUnbilledBacklog(row.currentContract, row.invoiced);
+    if (!piece) continue;
+    total = addMoney(total, piece);
+    contributed = true;
+  }
+  return contributed ? total : null;
+}
+
 export function computeQuotesConversion(
   quotes: readonly { status: string }[],
 ): Omit<QuotesConversionMetric, 'href'> | null {

@@ -92,6 +92,10 @@ export function IssueCreditNoteForm({
               {(control) => <Textarea {...control} name="notes" rows={2} />}
             </Field>
           </MainAppFormGrid>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" name="changeAcknowledged" value="true" />
+            <span>{t('creditNote.confirmClosedMonth')}</span>
+          </label>
           <div>
             <Button type="submit" disabled={pending || amount.trim().length === 0}>
               {t('creditNote.submit')}

@@ -287,7 +287,8 @@ export function expandExpenseMonthCash(
   const paidLines: MonthCashPaidLine[] = [];
   const expectedLines: MonthCashExpectedLine[] = [];
 
-  if (row.installmentCount <= 1) {
+  const verifiedForCash = row.verifiedInstallmentPayments ?? [];
+  if (row.installmentCount <= 1 && verifiedForCash.length === 0) {
     if (isPositiveMoney(paid) && inMonth(row.paidAt, from, to)) {
       paidLines.push({
         id: `expense:${row.id}`,

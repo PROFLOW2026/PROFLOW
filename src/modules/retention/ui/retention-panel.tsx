@@ -21,6 +21,7 @@ export interface RetentionReleaseHistoryRow {
   readonly currency: string;
   readonly releasedOn: string;
   readonly notes: string | null;
+  readonly voidedAt?: string | Date | null;
 }
 
 interface FormState {
@@ -45,6 +46,8 @@ export function RetentionPanel({
   locale: _locale,
   captureAction,
   releaseAction,
+  voidAction,
+  canVoidRelease,
 }: {
   side: RetentionSide;
   sourceId: string;
@@ -61,6 +64,8 @@ export function RetentionPanel({
   locale: string;
   captureAction?: (prev: FormState, formData: FormData) => Promise<FormState>;
   releaseAction: (prev: FormState, formData: FormData) => Promise<FormState>;
+  voidAction?: (prev: FormState, formData: FormData) => Promise<FormState>;
+  canVoidRelease?: boolean;
 }) {
   const ns = side === 'ap' ? 'ap.retention' : 'billing.retention';
   const t = useTranslations(ns);
@@ -72,6 +77,10 @@ export function RetentionPanel({
   );
   const [releaseState, releaseFormAction, releasePending] = useActionState<FormState, FormData>(
     releaseAction,
+    {},
+  );
+  const [voidState, voidFormAction, voidPending] = useActionState<FormState, FormData>(
+    voidAction ?? (async () => ({})),
     {},
   );
 
@@ -196,8 +205,23 @@ export function RetentionPanel({
                           <MoneyText value={money(row.amount, row.currency)} />
                         </TableCell>
                         <TableCell className="max-w-[16rem] truncate text-sm">
-                          {row.notes ?? '-'}
+                          {row.voidedAt ? t('voided') : (row.notes ?? '-')}
                         </TableCell>
+                        {canVoidRelease && voidAction && !row.voidedAt ? (
+                          <TableCell>
+                            <form action={voidFormAction} className="flex min-w-0 flex-col gap-2">
+                              <input type="hidden" name="releaseId" value={row.id} />
+                              <input type="hidden" name="sourceId" value={sourceId} />
+                              <label className="flex min-h-11 items-center gap-2 text-sm">
+                                <input type="checkbox" name="changeAcknowledged" value="true" />
+                                <span>{t('confirmClosedMonth')}</span>
+                              </label>
+                              <Button type="submit" variant="secondary" loading={voidPending} size="sm">
+                                {t('voidRelease')}
+                              </Button>
+                            </form>
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -210,8 +234,24 @@ export function RetentionPanel({
                   {row.releasedOn}
                 </span>
                 <MoneyText value={money(row.amount, row.currency)} />
-                {row.notes ? (
+                {row.voidedAt ? (
+                  <p className="text-sm text-[var(--pf-text-secondary)]">{t('voided')}</p>
+                ) : row.notes ? (
                   <p className="break-words text-sm text-[var(--pf-text-secondary)]">{row.notes}</p>
+                ) : null}
+                {canVoidRelease && voidAction && !row.voidedAt ? (
+                  <form action={voidFormAction} className="flex min-w-0 flex-col gap-2">
+                    {voidState.error ? <Alert tone="danger">{voidState.error}</Alert> : null}
+                    <input type="hidden" name="releaseId" value={row.id} />
+                    <input type="hidden" name="sourceId" value={sourceId} />
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
+                      <input type="checkbox" name="changeAcknowledged" value="true" />
+                      <span>{t('confirmClosedMonth')}</span>
+                    </label>
+                    <Button type="submit" variant="secondary" loading={voidPending}>
+                      {t('voidRelease')}
+                    </Button>
+                  </form>
                 ) : null}
               </div>
             )}

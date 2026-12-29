@@ -357,7 +357,12 @@ export function TimeEntryForm({
           <input type="hidden" name="correctsEntryId" value={correctsEntryId} />
           <input type="hidden" name="changeAcknowledged" value="false" />
         </>
-      ) : null}
+      ) : (
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="changeAcknowledged" value="true" />
+          <span>{t('time.form.confirmClosedMonth')}</span>
+        </label>
+      )}
       {returnPath ? <input type="hidden" name="returnPath" value={returnPath} /> : null}
       {clientRequestId ? (
         <input type="hidden" name="clientRequestId" value={clientRequestId} />

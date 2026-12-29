@@ -15,6 +15,8 @@ import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { expandUnifiedVendorFilterIds } from '@/modules/vendors/domain/vendor-unified-filter';
 import { noteModuleUsage } from '@/modules/tenancy';
 import { findProjectById } from '@/modules/projects';
+import { assertClosedMonthSourceEdit } from '@/shared/business-change/assert-owner-retroactive';
+import { requireRecordForHistoricalCorrection } from '@/shared/business-change/resolve-historical-record';
 import {
   assertMonthOpenForRewrite,
   yearMonthFromBusinessDate,
@@ -127,8 +129,11 @@ export async function listCreditsForBill(
 > {
   assertPermission(context, PERMISSIONS.AP_READ);
   if (!areApCreditsAvailable()) return [];
-  const bill = await findApBillById(context.db, context.organizationId, billId);
-  if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+  requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, billId),
+    'AP bill',
+  );
   return listCreditApplicationsForBill(context.db, context.organizationId, billId);
 }
 
@@ -175,13 +180,19 @@ export async function createVendorCredit(
   if (!vendorOk) throw new NotFoundError('Vendor');
 
   if (input.projectId) {
-    const project = await findProjectById(context.db, context.organizationId, input.projectId);
-    if (!project || project.archivedAt) throw new NotFoundError('Project');
+    requireRecordForHistoricalCorrection(
+      context,
+      await findProjectById(context.db, context.organizationId, input.projectId),
+      'Project',
+    );
   }
 
   if (input.apBillId) {
-    const bill = await findApBillById(context.db, context.organizationId, input.apBillId);
-    if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+    const bill = requireRecordForHistoricalCorrection(
+      context,
+      await findApBillById(context.db, context.organizationId, input.apBillId),
+      'AP bill',
+    );
     if (bill.vendorId !== input.vendorId) {
       throw new DomainRuleError(
         'Credit vendor must match the bill vendor',
@@ -250,12 +261,19 @@ export async function createVendorCredit(
  * Promote draft vendor credit to open (reduces Actual when applied).
  * Open credits are recognized; draft credits are not.
  */
-export async function postVendorCredit(context: OrgContext, creditId: string) {
+export async function postVendorCredit(
+  context: OrgContext,
+  creditId: string,
+  changeAcknowledged?: boolean,
+) {
   assertPermission(context, PERMISSIONS.AP_MANAGE);
   assertCreditsSchemaReady();
 
-  const credit = await findVendorCreditById(context.db, context.organizationId, creditId);
-  if (!credit || credit.archivedAt) throw new NotFoundError('Vendor credit');
+  const credit = requireRecordForHistoricalCorrection(
+    context,
+    await findVendorCreditById(context.db, context.organizationId, creditId),
+    'Vendor credit',
+  );
   if (credit.status !== 'draft') {
     throw new DomainRuleError(
       'Only draft vendor credits can be posted',
@@ -263,7 +281,17 @@ export async function postVendorCredit(context: OrgContext, creditId: string) {
     );
   }
 
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(credit.creditDate));
+  await assertClosedMonthSourceEdit(
+    context,
+    yearMonthFromBusinessDate(credit.creditDate),
+    changeAcknowledged,
+    'ap.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(credit.creditDate),
+    changeAcknowledged,
+  );
 
   await assertApprovalAllowsAction(context, {
     entityType: 'vendor_credit',
@@ -317,8 +345,11 @@ export async function updateVendorCredit(
   }
 
   const input = parsed.data;
-  const existing = await findVendorCreditById(context.db, context.organizationId, input.creditId);
-  if (!existing || existing.archivedAt) throw new NotFoundError('Vendor credit');
+  const existing = requireRecordForHistoricalCorrection(
+    context,
+    await findVendorCreditById(context.db, context.organizationId, input.creditId),
+    'Vendor credit',
+  );
   assertCreditDraftEditable(existing.status as 'draft' | 'open' | 'applied' | 'void');
   assertCreditCreatable({ amount: input.amount, currency: existing.currency });
 
@@ -351,7 +382,17 @@ export async function updateVendorCredit(
     }
   }
 
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(input.creditDate));
+  await assertClosedMonthSourceEdit(
+    context,
+    yearMonthFromBusinessDate(input.creditDate),
+    input.changeAcknowledged,
+    'ap.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(input.creditDate),
+    input.changeAcknowledged,
+  );
 
   const updated = await updateVendorCreditDraftFields(
     context.db,
@@ -411,14 +452,23 @@ export async function voidVendorCredit(
     );
   }
 
-  const preview = await findVendorCreditById(
-    context.db,
-    context.organizationId,
-    parsed.data.creditId,
+  const preview = requireRecordForHistoricalCorrection(
+    context,
+    await findVendorCreditById(context.db, context.organizationId, parsed.data.creditId),
+    'Vendor credit',
   );
-  if (!preview || preview.archivedAt) throw new NotFoundError('Vendor credit');
   assertCreditVoidable({ creditStatus: preview.status as 'draft' | 'open' | 'applied' | 'void' });
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(preview.creditDate));
+  await assertClosedMonthSourceEdit(
+    context,
+    yearMonthFromBusinessDate(preview.creditDate),
+    parsed.data.changeAcknowledged,
+    'ap.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(preview.creditDate),
+    parsed.data.changeAcknowledged,
+  );
 
   const voidedAt = new Date();
   const voided = await withTransaction(context.db, async (tx) => {
@@ -499,15 +549,28 @@ export async function applyVendorCredit(
 
   const input = parsed.data;
 
-  const billForFreeze = await findApBillById(
-    context.db,
-    context.organizationId,
-    input.apBillId,
+  requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, input.apBillId),
+    'AP bill',
   );
-  if (!billForFreeze || billForFreeze.archivedAt) throw new NotFoundError('AP bill');
-  const freezeDate =
-    billForFreeze.billDate ?? billForFreeze.createdAt.toISOString().slice(0, 10);
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(freezeDate));
+  const creditForFreeze = requireRecordForHistoricalCorrection(
+    context,
+    await findVendorCreditById(context.db, context.organizationId, input.creditId),
+    'Vendor credit',
+  );
+  const freezeDate = creditForFreeze.creditDate;
+  await assertClosedMonthSourceEdit(
+    context,
+    yearMonthFromBusinessDate(freezeDate),
+    input.changeAcknowledged,
+    'ap.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(freezeDate),
+    input.changeAcknowledged,
+  );
 
   const result = await withTransaction(context.db, async (tx) => {
     const paymentRepo = getVendorPaymentsRepository();
@@ -516,8 +579,11 @@ export async function applyVendorCredit(
     const credit = await lockVendorCreditForUpdate(tx, context.organizationId, input.creditId);
     if (!credit) throw new NotFoundError('Vendor credit');
 
-    const bill = await findApBillById(tx, context.organizationId, input.apBillId);
-    if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+    const bill = requireRecordForHistoricalCorrection(
+      context,
+      await findApBillById(tx, context.organizationId, input.apBillId),
+      'AP bill',
+    );
 
     const priorCreditApps = await listActiveAppliedAmountsForCredit(
       tx,

@@ -1,5 +1,4 @@
 import { AUDIT_ACTIONS, recordAuditEvent } from '@/shared/audit';
-import { NotFoundError } from '@/shared/errors';
 import type { OrgContext } from '@/shared/auth/context';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
@@ -10,7 +9,8 @@ import {
   yearMonthFromBusinessDate,
 } from '@/modules/month-close';
 import { assertRestorable } from '../domain/lifecycle';
-import { findExpenseById, updateExpenseRow } from '../data/expenses.repository';
+import { updateExpenseRow } from '../data/expenses.repository';
+import { loadExpenseForHistoricalCorrection } from './historical-expense';
 import {
   listVoidedScheduleYearMonths,
   restoreScheduleLines,
@@ -28,8 +28,7 @@ export async function restoreVoidedExpense(
 ): Promise<ExpenseDetail> {
   assertPermission(context, PERMISSIONS.EXPENSES_FINALIZE);
 
-  const existing = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!existing) throw new NotFoundError('Expense');
+  const existing = await loadExpenseForHistoricalCorrection(context, expenseId);
 
   assertRestorable(existing.status, existing.voidsExpenseId);
 
@@ -45,6 +44,7 @@ export async function restoreVoidedExpense(
     await assertMonthOpenForRewrite(
       context,
       yearMonthFromBusinessDate(existing.expenseDate),
+      options?.changeAcknowledged,
     );
 
     scheduleYearMonths = await listVoidedScheduleYearMonths(
@@ -67,8 +67,7 @@ export async function restoreVoidedExpense(
     after: { status: 'finalized' },
   });
 
-  const restored = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!restored) throw new NotFoundError('Expense');
+  const restored = await loadExpenseForHistoricalCorrection(context, expenseId);
 
   const { tryRecomputeOpenGeneralCostMonthsForExpense } = await import(
     '@/modules/financials/application/recompute-general-cost-month'

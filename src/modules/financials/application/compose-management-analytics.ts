@@ -23,7 +23,7 @@ import type { CashFlowOutlook } from '../domain/cash-flow';
 import {
   computeOpportunityConversion,
   computeQuotesConversion,
-  computeUnbilledBacklog,
+  sumUnbilledBacklogFromProjectRows,
   computeVendorConcentration,
   emptyManagementAnalytics,
   groupProfitByClient,
@@ -181,11 +181,7 @@ export async function composeManagementAnalytics(
   return {
     ...base,
     activeProjectValue: input.commercialCurrent,
-    unbilledBacklog: computeUnbilledBacklog(
-      input.commercialCurrent,
-      input.netInvoiced ?? input.invoiced,
-      input.invoiced,
-    ),
+    unbilledBacklog: sumUnbilledBacklogFromProjectRows(input.rollup.eligibleRows, currency),
     totalActualCost: input.actualCost,
     totalCommitments: input.commitments,
     expectedProfit: canProfit ? input.expectedProfit : null,

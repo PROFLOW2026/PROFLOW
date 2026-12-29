@@ -109,4 +109,16 @@ export interface CloseoutFinancialSnapshot {
   readonly expectedProfit: SerializedMoney | null;
   readonly marginPercent: string | null;
   readonly profitHidden: boolean;
+  readonly unavailable?: boolean;
+  readonly executionEndDate?: string;
+  readonly handoverDate?: string | null;
+  readonly closeoutNotes?: string | null;
+}
+
+export interface CloseoutPrivateWorksSummary {
+  readonly agreedNet: string;
+  readonly billedNet: string;
+  readonly collectedNet: string;
+  readonly openNet: string;
+  readonly currency: string;
 }

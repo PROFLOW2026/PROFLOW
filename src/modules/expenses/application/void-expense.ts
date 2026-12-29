@@ -1,5 +1,4 @@
 import { recordAuditEvent } from '@/shared/audit';
-import { NotFoundError } from '@/shared/errors';
 import type { OrgContext } from '@/shared/auth/context';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
@@ -13,9 +12,9 @@ import { unbookInventoryPurchaseFromExpense } from '@/modules/assets/application
 import { assertVoidable } from '../domain/lifecycle';
 import {
   findActiveReversalForExpense,
-  findExpenseById,
   updateExpenseRow,
 } from '../data/expenses.repository';
+import { loadExpenseForHistoricalCorrection } from './historical-expense';
 import { listScheduleLines, voidScheduleLines } from '../data/managerial-schedule.repository';
 import type { ExpenseDetail } from '../domain/types';
 
@@ -32,8 +31,7 @@ export async function voidExpense(
 ): Promise<ExpenseDetail> {
   assertPermission(context, PERMISSIONS.EXPENSES_FINALIZE);
 
-  const existing = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!existing) throw new NotFoundError('Expense');
+  const existing = await loadExpenseForHistoricalCorrection(context, expenseId);
 
   let scheduleYearMonths: string[] = [];
 
@@ -47,6 +45,7 @@ export async function voidExpense(
     await assertMonthOpenForRewrite(
       context,
       yearMonthFromBusinessDate(existing.expenseDate),
+      options?.changeAcknowledged,
     );
 
     const activeReversal = await findActiveReversalForExpense(
@@ -78,8 +77,7 @@ export async function voidExpense(
     after: { status: 'void' },
   });
 
-  const voided = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!voided) throw new NotFoundError('Expense');
+  const voided = await loadExpenseForHistoricalCorrection(context, expenseId);
 
   const { tryRecomputeOpenGeneralCostMonthsForExpense } = await import(
     '@/modules/financials/application/recompute-general-cost-month'

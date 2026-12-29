@@ -86,6 +86,10 @@ export function EditDraftCreditForm({
             <Textarea {...controlProps} name="notes" rows={3} defaultValue={notes ?? ''} />
           )}
         </Field>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="changeAcknowledged" value="true" />
+          <span>{tFields('post.confirmClosedMonth')}</span>
+        </label>
         <Button type="submit" disabled={pending || !value} size="lg" className="sm:w-auto">
           {t('save')}
         </Button>
@@ -117,6 +121,10 @@ export function PostVendorCreditPanel({
       <p className="text-xs text-[var(--pf-text-muted)]">{t('note')}</p>
       <form action={action}>
         <input type="hidden" name="creditId" value={creditId} />
+        <label className="mb-2 flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="changeAcknowledged" value="true" />
+          <span>{t('confirmClosedMonth')}</span>
+        </label>
         <Button type="submit" loading={pending} size="lg" block className="sm:w-auto">
           {t('action')}
         </Button>
@@ -187,6 +195,10 @@ export function ApplyVendorCreditForm({
         <p className="text-xs text-[var(--pf-text-muted)]">
           {t('remainingHint', { amount: seedApAmountInput(remaining, currency), currency })}
         </p>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="changeAcknowledged" value="true" />
+          <span>{t('confirmClosedMonth')}</span>
+        </label>
         <Button type="submit" disabled={pending || !billId || !amount} size="lg" className="sm:w-auto">
           {t('action')}
         </Button>
@@ -210,6 +222,10 @@ export function VoidVendorCreditPanel({ creditId }: { creditId: string }) {
       <p className="text-xs text-[var(--pf-text-muted)]">{t('note')}</p>
       <form action={action}>
         <input type="hidden" name="creditId" value={creditId} />
+        <label className="mb-2 flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="changeAcknowledged" value="true" />
+          <span>{t('confirmClosedMonth')}</span>
+        </label>
         <Button type="submit" variant="secondary" loading={pending} size="lg" block className="sm:w-auto">
           {t('action')}
         </Button>

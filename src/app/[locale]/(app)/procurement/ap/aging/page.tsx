@@ -201,6 +201,27 @@ export default async function ApAgingPage({
                   </TableCell>
                   <TableCell numeric>—</TableCell>
                 </TableRow>
+                <TableRow>
+                  <TableCell>{t('aging.totalDebt')}</TableCell>
+                  <TableCell numeric>
+                    <MoneyText value={aging.totalDebt} />
+                  </TableCell>
+                  <TableCell numeric>—</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>{t('aging.held')}</TableCell>
+                  <TableCell numeric>
+                    <MoneyText value={aging.held} />
+                  </TableCell>
+                  <TableCell numeric>—</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>{t('aging.available')}</TableCell>
+                  <TableCell numeric>
+                    <MoneyText value={aging.available} />
+                  </TableCell>
+                  <TableCell numeric>—</TableCell>
+                </TableRow>
                 {BUCKET_ORDER.map((key) => {
                   const bucket = aging.buckets.find((b) => b.key === key);
                   if (!bucket) return null;

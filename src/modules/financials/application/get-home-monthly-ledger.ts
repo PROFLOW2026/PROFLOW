@@ -29,11 +29,11 @@ import {
   composeMonthCashFlowFromBundle,
   loadMonthCashFlowBundle,
 } from './get-month-cash-flow';
+import { resolveHomeLedgerStart } from './resolve-home-ledger-start';
 
 const PAGE = 200;
 
-/** First month of the home ledger. The dashboard cash window starts here too. */
-export const HOME_LEDGER_START = businessDate('2026-01-01');
+export { resolveHomeLedgerStart } from './resolve-home-ledger-start';
 
 export interface HomeLedgerSharedReads {
   readonly cashBundle: Awaited<ReturnType<typeof loadMonthCashFlowBundle>> | null;
@@ -76,8 +76,8 @@ export async function loadHomeMonthlyLedger(
 
   const currency = context.organization.baseCurrency.toUpperCase();
   const today = todayInTimeZone(context.organization.timezone);
-  const start = HOME_LEDGER_START;
-  const months = yearMonthsThrough('2026-01', today.slice(0, 7));
+  const start = await resolveHomeLedgerStart(context);
+  const months = yearMonthsThrough(start.slice(0, 7), today.slice(0, 7));
 
   const bundle = canReadCosts
     ? (shared?.cashBundle ?? (await loadMonthCashFlowBundle(context, { from: start, to: today })))
@@ -215,6 +215,7 @@ export async function loadHomeMonthlyLedger(
   return composeHomeMonthlyLedger({
     currency,
     today,
+    startYearMonth: start.slice(0, 7),
     billingLoaded: canReadBilling,
     cashLoaded: canReadCosts,
     costLoaded: canReadCosts,

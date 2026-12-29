@@ -314,6 +314,11 @@ export const retentionReleases = pgTable(
     createdByUserId: uuid('created_by_user_id').references(() => profiles.id, {
       onDelete: 'set null',
     }),
+    voidedAt: timestamp('voided_at', { withTimezone: true }),
+    voidedByUserId: uuid('voided_by_user_id').references(() => profiles.id, {
+      onDelete: 'set null',
+    }),
+    voidReason: text('void_reason'),
     ...timestamps(),
   },
   (table) => [

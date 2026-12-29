@@ -1,5 +1,5 @@
-import { and, eq, isNull } from 'drizzle-orm';
-import { projects } from '@drizzle/schema';
+import { resolveProjectPopulation, type ProjectPopulationRow } from '../domain/project-population';
+import { loadRollupProjectMetas } from '../data/projects.repository';
 import {
   displayedPercentString,
   loadDerivedProgressByProject,
@@ -125,7 +125,7 @@ export interface OrganizationProjectRollup {
   readonly workKindFilter: WorkKindFilter;
   /** Display page only. Financial totals use `eligibleRows`. */
   readonly rows: readonly ProjectRollupRow[];
-  /** Every base-currency active project/job in the selected filter. */
+  /** Every base-currency business-results project/job in the selected filter. */
   readonly eligibleRows: readonly ProjectRollupRow[];
   /** 1-based display window: showing `from`–`to` of `total`. */
   readonly showing: OrganizationRollupShowing;
@@ -142,7 +142,7 @@ export interface OrganizationProjectRollup {
    * Kept for UI compatibility; prefer totalEligibleProjectCount.
    */
   readonly truncatedActiveProjectCount: number;
-  /** Base-currency active projects/jobs included in financial totals (before row pagination). */
+  /** Base-currency business-results projects/jobs in financial totals (before row pagination). */
   readonly totalEligibleProjectCount: number;
   readonly note: string;
   readonly canReadProfit: boolean;
@@ -195,7 +195,7 @@ function rollupMemoKey(options: OrganizationProjectRollupOptions): string | null
  * Does not label anything as Revenue. VAT is not profit.
  * Actual / Committed / Forecast stay separate on cost fields.
  *
- * All base-currency active projects and jobs are included (filterable).
+ * All base-currency business-results projects and jobs are included (filterable).
  * Optional limit/offset only pages the returned `rows` array.
  * `eligibleRows` and `totals` always cover every eligible project.
  *
@@ -238,29 +238,41 @@ async function computeOrganizationProjectRollup(
   const canCommercial = hasPermission(context, PERMISSIONS.CONTRACTS_READ);
   const workKindFilter = parseWorkKindFilter(options.workKindFilter);
 
-  // One active-projects scan (was listActiveProjectIds + all non-archived rows).
-  const projectRows = await context.db
-    .select({
-      id: projects.id,
-      name: projects.name,
-      status: projects.status,
-      currency: projects.currency,
-      progressPercent: projects.progressPercent,
-      progressSource: projects.progressSource,
-      expectedRemainingCostAmount: projects.expectedRemainingCostAmount,
-      workKind: projects.workKind,
-      pricingMode: projects.pricingMode,
-    })
-    .from(projects)
-    .where(
-      and(
-        eq(projects.organizationId, context.organizationId),
-        eq(projects.status, 'active'),
-        isNull(projects.archivedAt),
-      ),
-    );
+  const rollupMetas = await loadRollupProjectMetas(context.db, context.organizationId);
+  const populationRows: (ProjectPopulationRow & { readonly id: string })[] = rollupMetas.map(
+    (meta) => ({
+      id: meta.id,
+      status: meta.status,
+      archivedAt: meta.archivedAt,
+      startDate: meta.startDate,
+      actualEndDate: meta.actualEndDate,
+      hasFinancialHistory: meta.hasFinancialHistory,
+    }),
+  );
+  const businessResultIds = new Set(
+    resolveProjectPopulation(populationRows, 'business_results'),
+  );
+  const activeOperationsIds = new Set(
+    resolveProjectPopulation(populationRows, 'active_operations'),
+  );
 
-  const byId = new Map(projectRows.map((row) => [row.id, row]));
+  const projectRows = rollupMetas.filter((meta) => businessResultIds.has(meta.id));
+  const byId = new Map(
+    projectRows.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        name: row.name,
+        status: row.status,
+        currency: row.currency,
+        progressPercent: row.progressPercent,
+        progressSource: row.progressSource,
+        expectedRemainingCostAmount: row.expectedRemainingCostAmount,
+        workKind: row.workKind,
+        pricingMode: row.pricingMode,
+      },
+    ]),
+  );
   const taskProgressIds = projectRows
     .filter((row) => row.progressSource === 'tasks')
     .map((row) => row.id);
@@ -289,6 +301,11 @@ async function computeOrganizationProjectRollup(
       pricingMode: meta.pricingMode,
     });
   }
+  const { listWarrantyWorkOrderIdsForOrg } = await import('./warranty-cost');
+  const warrantyWorkOrderIds = await listWarrantyWorkOrderIdsForOrg(context);
+  for (let index = eligibleIds.length - 1; index >= 0; index -= 1) {
+    if (warrantyWorkOrderIds.has(eligibleIds[index]!)) eligibleIds.splice(index, 1);
+  }
 
   const allocationMode = options.businessProfitabilityAllocationMode ?? 'direct_only';
   let overrideGeneralAllocationByProject: ReadonlyMap<string, MoneyValue> | undefined;
@@ -307,9 +324,10 @@ async function computeOrganizationProjectRollup(
     ? 'include_general'
     : 'direct';
 
+  const batchIds = [...new Set([...eligibleIds, ...warrantyWorkOrderIds])];
   const financialsByProject = await loadProjectFinancialsBatch(
     context,
-    eligibleIds,
+    batchIds,
     forecastByProject,
     {
       expenseContributions: options.expenseContributions,
@@ -317,6 +335,12 @@ async function computeOrganizationProjectRollup(
       overrideGeneralAllocationByProject,
       projectProfitabilityDisplayMode,
     },
+  );
+  const { loadWarrantyCostsForParents, foldWarrantyCostIntoParent } = await import('./warranty-cost');
+  const warrantyByParent = await loadWarrantyCostsForParents(
+    context,
+    eligibleIds,
+    async (workOrderId) => financialsByProject.get(workOrderId) ?? null,
   );
 
   const builtRows: ProjectRollupRow[] = [];
@@ -330,8 +354,12 @@ async function computeOrganizationProjectRollup(
   for (const projectId of eligibleIds) {
     const meta = byId.get(projectId)!;
     const projectCurrency = (meta.currency ?? currency).toUpperCase();
-    const financials = financialsByProject.get(projectId);
-    if (!financials) continue;
+    const rawFinancials = financialsByProject.get(projectId);
+    if (!rawFinancials) continue;
+    const warrantyCost = warrantyByParent.get(projectId);
+    const financials = warrantyCost
+      ? foldWarrantyCostIntoParent(rawFinancials, [warrantyCost])
+      : rawFinancials;
 
     const workKind = normalizeWorkKind(financials.workKind ?? meta.workKind);
     const pricingMode = normalizePricingMode(
@@ -506,6 +534,10 @@ async function computeOrganizationProjectRollup(
     ? allRows.filter((row) => row.profitable === true).length
     : null;
 
+  const activeProjectCount = allRows.filter((row) =>
+    activeOperationsIds.has(row.projectId),
+  ).length;
+
   const presented = presentOrganizationRollup(allRows, {
     currency,
     offset: options.offset,
@@ -521,8 +553,8 @@ async function computeOrganizationProjectRollup(
     showing: presented.showing,
     totals: presented.totals,
     ops: {
-      /** Full base-currency eligible set for the active work-kind filter. */
-      activeProjectCount: allRows.length,
+      /** Active operations only — same work-kind filter as rollup rows. */
+      activeProjectCount,
       averageProgressPercent:
         progressCount > 0 ? (progressSum / progressCount).toFixed(1) : null,
       lossMakingCount,
@@ -531,7 +563,7 @@ async function computeOrganizationProjectRollup(
     excludedForeignCurrencyCount,
     truncatedActiveProjectCount: 0,
     totalEligibleProjectCount: allRows.length,
-    note: 'Amounts use organization base currency only. VAT is not treated as profit. Actual, Committed and Forecast stay labelled separately. Incomplete cost coverage is disclosed per project financials. Org totals include every base-currency active project and job in the selected All/Projects/Jobs filter. limit/offset pages the displayed rows only and never the totals. Open-price jobs contribute costs but not profit. Unallocated organization costs are reported beside rollup totals, never inside project profit.',
+    note: 'Amounts use organization base currency only. VAT is not treated as profit. Actual, Committed and Forecast stay labelled separately. Incomplete cost coverage is disclosed per project financials. Org totals include every base-currency business-results project and job in the selected All/Projects/Jobs filter (completed, on hold, and archived with results stay in cumulative totals). limit/offset pages the displayed rows only and never the totals. Open-price jobs contribute costs but not profit. Unallocated organization costs are reported beside rollup totals, never inside project profit.',
     canReadProfit: canProfit,
     canReadBilling: canBilling,
     canReadCommercial: canCommercial,

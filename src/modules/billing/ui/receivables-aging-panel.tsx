@@ -25,6 +25,24 @@ export async function ReceivablesAgingPanel({ aging }: { aging: ReceivablesAging
             <MoneyText value={aging.totalOutstanding} colorizeNegative />
           </p>
         </div>
+        <div data-pf-slot="kpi-card" className="min-w-0 max-w-full rounded-md bg-[var(--pf-bg-muted)] p-3">
+          <p className="break-words text-xs text-[var(--pf-text-secondary)]">{t('totalDebt')}</p>
+          <p className="mt-1 max-w-full overflow-x-auto text-base font-semibold">
+            <MoneyText value={aging.totalDebt} />
+          </p>
+        </div>
+        <div data-pf-slot="kpi-card" className="min-w-0 max-w-full rounded-md bg-[var(--pf-bg-muted)] p-3">
+          <p className="break-words text-xs text-[var(--pf-text-secondary)]">{t('held')}</p>
+          <p className="mt-1 max-w-full overflow-x-auto text-base font-semibold">
+            <MoneyText value={aging.held} />
+          </p>
+        </div>
+        <div data-pf-slot="kpi-card" className="min-w-0 max-w-full rounded-md bg-[var(--pf-bg-muted)] p-3">
+          <p className="break-words text-xs text-[var(--pf-text-secondary)]">{t('available')}</p>
+          <p className="mt-1 max-w-full overflow-x-auto text-base font-semibold">
+            <MoneyText value={aging.available} />
+          </p>
+        </div>
         {aging.buckets.map((bucket) => (
           <div
             key={bucket.key}

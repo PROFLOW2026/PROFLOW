@@ -18,7 +18,7 @@ import {
   restorePayment,
   voidPayment,
 } from '@/modules/billing';
-import { releaseBillingRecordRetention } from '@/modules/retention';
+import { releaseBillingRecordRetention, voidRetentionRelease } from '@/modules/retention';
 import type { BillingFormState } from '@/modules/billing/ui/actions';
 import { assertEmployeeAppContext } from '@/modules/employee-app/application/session-guard';
 import { employeeHasPermission } from '@/modules/employee-app/application/load-employee-app-context';
@@ -47,6 +47,8 @@ export async function employeeCreateBillingRecordAction(formData: FormData): Pro
       reference,
       notes,
       currency: context.organization.baseCurrency ?? 'ILS',
+      changeAcknowledged:
+        formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
     });
   });
 
@@ -98,6 +100,8 @@ export async function employeeRecordPaymentAction(formData: FormData): Promise<v
       reference,
       notes,
       applications,
+      changeAcknowledged:
+        formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
     });
   });
 
@@ -126,12 +130,17 @@ function mapBillingError(error: unknown, fallback: string): BillingFormState {
 
 export async function employeeFinalizeBillingRecordAction(
   billingRecordId: string,
+  changeAcknowledged?: boolean,
 ): Promise<BillingFormState> {
   const tErrors = await getTranslations('errors');
   try {
     await withOrgContext(async (context) => {
       await assertEmployeeBillingManage(context);
-      await finalizeBillingRecord(context, billingRecordId);
+      await finalizeBillingRecord(
+        context,
+        billingRecordId,
+        changeAcknowledged === true ? true : undefined,
+      );
     });
     revalidateEmployeeBillingRecord(billingRecordId);
   } catch (error) {
@@ -143,12 +152,13 @@ export async function employeeFinalizeBillingRecordAction(
 
 export async function employeeVoidBillingRecordAction(
   billingRecordId: string,
+  options?: { readonly changeAcknowledged?: true },
 ): Promise<BillingFormState> {
   const tErrors = await getTranslations('errors');
   try {
     await withOrgContext(async (context) => {
       await assertEmployeeBillingManage(context);
-      await voidBillingRecord(context, billingRecordId);
+      await voidBillingRecord(context, billingRecordId, options);
     });
     revalidateEmployeeBillingRecord(billingRecordId);
   } catch (error) {
@@ -212,6 +222,8 @@ export async function employeeCreateAdjustmentAction(
         amount: String(formData.get('amount') ?? ''),
         issueDate: String(formData.get('issueDate') ?? ''),
         notes: formData.get('notes') ? String(formData.get('notes')) : null,
+        changeAcknowledged:
+          formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
       });
     });
     revalidatePath('/employee/billing');
@@ -263,6 +275,29 @@ export async function employeeReleaseBillingRetentionAction(
         amount: String(formData.get('amount') ?? ''),
         releasedOn: String(formData.get('releasedOn') ?? ''),
         notes: formData.get('notes') ? String(formData.get('notes')) : null,
+      });
+    });
+    revalidateEmployeeBillingRecord(billingRecordId);
+  } catch (error) {
+    return mapBillingError(error, tErrors('validationFailed'));
+  }
+  return {};
+}
+
+export async function employeeVoidBillingRetentionReleaseAction(
+  _prev: BillingFormState,
+  formData: FormData,
+): Promise<BillingFormState> {
+  const tErrors = await getTranslations('errors');
+  const billingRecordId = String(formData.get('sourceId') ?? '');
+  try {
+    await withOrgContext(async (context) => {
+      await assertEmployeeBillingManage(context);
+      await voidRetentionRelease(context, {
+        releaseId: String(formData.get('releaseId') ?? ''),
+        sourceId: billingRecordId,
+        voidReason: formData.get('voidReason') ? String(formData.get('voidReason')) : null,
+        changeAcknowledged: formData.get('changeAcknowledged') === 'true' ? true : undefined,
       });
     });
     revalidateEmployeeBillingRecord(billingRecordId);

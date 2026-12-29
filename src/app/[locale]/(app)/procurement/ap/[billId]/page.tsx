@@ -29,6 +29,7 @@ import { RetentionPanel } from '@/modules/retention/ui/retention-panel';
 import {
   releaseVendorBillRetentionAction,
   updateDraftApBillRetentionAction,
+  voidVendorBillRetentionReleaseAction,
 } from '../actions';
 import { VendorBillAllocationPanel } from '@/modules/ap/ui/vendor-bill-allocation-panel';
 import { getEntityDocumentPanelData } from '@/modules/documents';
@@ -156,10 +157,12 @@ export default async function ApBillDetailPage({
       canManage &&
       isRecognizedVendorBillStatus(detail.bill.status) &&
       !monthClosed;
+    const isOwner = isOrganizationOwner(context);
 
     return {
       ...detail,
       canManage,
+      isOwner,
       canCorrectVendorPaymentDate: isOrganizationOwner(context),
       canEditRecognizedBill,
       paymentTermName: paymentTerm
@@ -175,6 +178,7 @@ export default async function ApBillDetailPage({
         currency: row.currency,
         releasedOn: row.releasedOn,
         notes: row.notes,
+        voidedAt: row.voidedAt,
       })),
       orgToday: todayInTimeZone(context.organization.timezone),
       projects: projects.map((project) => ({ id: project.id, name: project.name })),
@@ -241,6 +245,7 @@ export default async function ApBillDetailPage({
     matches,
     matchPosition,
     canManage,
+    isOwner,
     canEditRecognizedBill,
     canCorrectVendorPaymentDate,
     purchaseOrders,
@@ -455,6 +460,8 @@ export default async function ApBillDetailPage({
         locale={locale}
         captureAction={updateDraftApBillRetentionAction}
         releaseAction={releaseVendorBillRetentionAction}
+        voidAction={voidVendorBillRetentionReleaseAction}
+        canVoidRelease={isOwner}
       />
 
       {payablePosition ? (

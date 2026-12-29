@@ -81,15 +81,122 @@ export async function loadActiveProjectClientNames(
   db: DbExecutor,
   organizationId: string,
 ): Promise<Map<string, string | null>> {
+  return loadProjectClientNames(db, organizationId);
+}
+
+export async function loadProjectClientNames(
+  db: DbExecutor,
+  organizationId: string,
+  projectIds?: readonly string[],
+): Promise<Map<string, string | null>> {
+  const projectFilter =
+    projectIds && projectIds.length > 0
+      ? sql`and p.id in (${sql.join(
+          projectIds.map((id) => sql`${id}`),
+          sql`, `,
+        )})`
+      : sql``;
   const rows = sqlRows<{ id: string; client_name: string | null }>(await db.execute(sql`
     select p.id, c.name as client_name
     from projects p
     left join clients c on c.id = p.client_id
     where p.organization_id = ${organizationId}
-      and p.archived_at is null
-      and p.status = 'active'
+      ${projectFilter}
   `));
   return new Map(rows.map((row) => [row.id, row.client_name]));
+}
+
+export interface RollupProjectMeta {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string;
+  readonly archivedAt: Date | null;
+  readonly startDate: string | null;
+  readonly actualEndDate: string | null;
+  readonly currency: string | null;
+  readonly progressPercent: string | null;
+  readonly progressSource: string | null;
+  readonly expectedRemainingCostAmount: string | null;
+  readonly workKind: string | null;
+  readonly pricingMode: string | null;
+  readonly hasFinancialHistory: boolean;
+}
+
+const projectHasFinancialHistorySql = sql`
+  (
+    exists (
+      select 1 from billing_records br
+      where br.project_id = p.id and br.organization_id = p.organization_id
+    )
+    or exists (
+      select 1 from expenses e
+      where e.project_id = p.id and e.organization_id = p.organization_id
+    )
+    or exists (
+      select 1 from contracts c
+      inner join contract_value_events cve on cve.contract_id = c.id
+      where c.project_id = p.id and c.organization_id = p.organization_id
+    )
+    or exists (
+      select 1 from time_entries te
+      where te.project_id = p.id and te.organization_id = p.organization_id
+    )
+  )
+`;
+
+/** Every org project row for financial rollup population resolution (not active-only). */
+export async function loadRollupProjectMetas(
+  db: DbExecutor,
+  organizationId: string,
+): Promise<readonly RollupProjectMeta[]> {
+  const rows = sqlRows<{
+    id: string;
+    name: string;
+    status: string;
+    archived_at: Date | null;
+    start_date: string | null;
+    actual_end_date: string | null;
+    currency: string | null;
+    progress_percent: string | null;
+    progress_source: string | null;
+    expected_remaining_cost_amount: string | null;
+    work_kind: string | null;
+    pricing_mode: string | null;
+    has_financial_history: boolean;
+  }>(await db.execute(sql`
+    select
+      p.id,
+      p.name,
+      p.status,
+      p.archived_at,
+      p.start_date::text as start_date,
+      p.actual_end_date::text as actual_end_date,
+      p.currency,
+      p.progress_percent::text as progress_percent,
+      p.progress_source,
+      p.expected_remaining_cost_amount::text as expected_remaining_cost_amount,
+      p.work_kind,
+      p.pricing_mode,
+      ${projectHasFinancialHistorySql} as has_financial_history
+    from projects p
+    where p.organization_id = ${organizationId}
+  `));
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    archivedAt: row.archived_at,
+    startDate: row.start_date,
+    actualEndDate: row.actual_end_date,
+    currency: row.currency,
+    progressPercent: row.progress_percent,
+    progressSource: row.progress_source,
+    expectedRemainingCostAmount: row.expected_remaining_cost_amount,
+    workKind: row.work_kind,
+    pricingMode: row.pricing_mode,
+    hasFinancialHistory: row.has_financial_history,
+  }));
 }
 
 export async function countActiveProjects(

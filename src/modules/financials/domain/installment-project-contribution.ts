@@ -24,7 +24,6 @@ export function projectInstallmentContributionAmount(input: {
   readonly recognition: InstallmentRecognitionSnapshot | undefined;
 }): string {
   const { fullAmount, currency, installmentCount, parentNet, recognition } = input;
-  if (installmentCount <= 1) return fullAmount;
   if (!recognition?.hasActiveLines) return '0';
 
   const recognized = fromNumericString(recognition.recognizedAmount, currency);

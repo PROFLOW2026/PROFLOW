@@ -161,9 +161,9 @@ export async function correctRecordedCustomerPayment(
   const newMonth = yearMonthFromBusinessDate(nextDate);
 
   try {
-    await assertMonthOpenForRewrite(context, oldMonth);
+    await assertMonthOpenForRewrite(context, oldMonth, input.changeAcknowledged);
     if (touchesDate && newMonth !== oldMonth) {
-      await assertMonthOpenForRewrite(context, newMonth);
+      await assertMonthOpenForRewrite(context, newMonth, input.changeAcknowledged);
     }
 
     if (touchesDate) {

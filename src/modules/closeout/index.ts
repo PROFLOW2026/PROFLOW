@@ -8,7 +8,11 @@ export {
   markCloseoutReady,
   closeProject,
   reopenProject,
+  recordProjectHandover,
+  financiallyCloseProject,
+  correctCloseoutDates,
 } from './application/close-project';
+export { isEligibleForRoutineWorkPicker } from './domain/lifecycle';
 export { classifyReadiness, hardBlockers, hasHardBlockers, emptyReadinessFacts } from './domain/readiness';
 export {
   isCloseoutEligibleWorkKind,
@@ -45,4 +49,7 @@ export {
   reopenProjectSchema,
   markCloseoutReadySchema,
   startCloseoutSchema,
+  handoverProjectSchema,
+  financialCloseProjectSchema,
+  correctCloseoutDatesSchema,
 } from './validation/schemas';

@@ -23,6 +23,7 @@ import { ProjectVendorActualPanel } from './project-vendor-actual-panel';
 import { ProjectApPaymentStatusPanel } from './project-ap-payment-status-panel';
 import { resolveDisplayedForecastFinalCost } from './resolve-displayed-forecast-cost';
 import { ProjectFinancialsWorkspaceExtras } from '@/app/[locale]/(app)/projects/[projectId]/project-financials-workspace-extras';
+import { ProjectYearSlicesSection } from './project-year-slices-section';
 import {
   canUseBusinessProfitabilityAllocationMode,
   resolveBusinessProfitabilityAllocationMode,
@@ -52,6 +53,12 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
       const allocationMode = canAllocate
         ? await resolveBusinessProfitabilityAllocationMode(context)
         : null;
+      const { storedAllocationModeWasRetired } = await import(
+        '../application/business-profitability-allocation-mode-preference'
+      );
+      const retiredStoredMode = canAllocate
+        ? await storedAllocationModeWasRetired(context)
+        : false;
       return {
         cashFlow: cashFlowResult,
         canReadProfit: hasPermission(context, PERMISSIONS.PROJECT_PROFIT_READ),
@@ -61,6 +68,7 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
         canReadAp: hasPermission(context, PERMISSIONS.AP_READ),
         canAllocate,
         allocationMode,
+        retiredStoredMode,
       };
     }),
   ]);
@@ -73,6 +81,7 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
     canReadAp,
     canAllocate,
     allocationMode,
+    retiredStoredMode,
   } = extras;
   const displayedForecastFinalCost = resolveDisplayedForecastFinalCost(
     financials.projectProfitabilityMode,
@@ -99,10 +108,14 @@ export async function ProjectFinancialsPanel({ projectId }: ProjectFinancialsPan
       {canAllocate && allocationMode ? (
         <div className="flex min-w-0 flex-col gap-1">
           <BusinessProfitabilityAllocationToggle activeMode={allocationMode} />
-          <BusinessProfitabilityAllocationModeNotice mode={allocationMode} />
+          <BusinessProfitabilityAllocationModeNotice
+            mode={allocationMode}
+            retiredStoredMode={retiredStoredMode}
+          />
         </div>
       ) : null}
       <ProjectFinancialsWorkspaceExtras projectId={projectId} />
+      <ProjectYearSlicesSection projectId={projectId} />
       <MainAppSection title={t('panelTitle')} description={t('profitVsCash')}>
         {canReadBilling ? <BillingPlanStatusStrip projectId={projectId} /> : null}
       </MainAppSection>

@@ -1020,8 +1020,14 @@ export async function applyManualAttendanceWorkdayRange(
   assertPermission(context, PERMISSIONS.ATTENDANCE_MANAGE);
 
   const input = parseOrThrow(manualAttendanceWorkdayRangeSchema, rawInput);
-  const employee = await findEmployeeById(context.db, context.organizationId, input.employeeId);
-  if (!employee || employee.archivedAt) throw new NotFoundError('Employee');
+  const { requireRecordForHistoricalCorrection } = await import(
+    '@/shared/business-change/resolve-historical-record'
+  );
+  const employee = requireRecordForHistoricalCorrection(
+    context,
+    await findEmployeeById(context.db, context.organizationId, input.employeeId),
+    'Employee',
+  );
 
   const dates = expandAttendanceRangeDates({
     fromDate: input.fromDate,

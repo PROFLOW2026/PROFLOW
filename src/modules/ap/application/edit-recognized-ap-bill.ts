@@ -16,6 +16,7 @@ import {
   assertClosedMonthSourceEdit,
   retainBusinessDate,
 } from '@/shared/business-change/assert-owner-retroactive';
+import { requireRecordForHistoricalCorrection } from '@/shared/business-change/resolve-historical-record';
 import { DomainRuleError, NotFoundError, ValidationError } from '@/shared/errors';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
@@ -117,8 +118,11 @@ export async function editRecognizedApBill(
   }
   const input = parsed.data;
 
-  const billPreview = await findApBillById(context.db, context.organizationId, input.billId);
-  if (!billPreview || billPreview.archivedAt) throw new NotFoundError('AP bill');
+  const billPreview = requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, input.billId),
+    'AP bill',
+  );
   if (!isRecognizedVendorBillStatus(billPreview.status)) {
     throw new DomainRuleError(
       'Only recognized vendor bills can be edited here',
@@ -135,14 +139,24 @@ export async function editRecognizedApBill(
       input.changeAcknowledged,
       'ap.errors.confirmRequired',
     );
-    await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(freezeDate));
+    await assertMonthOpenForRewrite(
+      context,
+      yearMonthFromBusinessDate(freezeDate),
+      input.changeAcknowledged,
+    );
 
-    const vendor = await findVendorById(context.db, context.organizationId, input.vendorId);
-    if (!vendor || vendor.archivedAt) throw new NotFoundError('Vendor');
+    const vendor = requireRecordForHistoricalCorrection(
+      context,
+      await findVendorById(context.db, context.organizationId, input.vendorId),
+      'Vendor',
+    );
 
     if (input.projectId) {
-      const project = await findProjectById(context.db, context.organizationId, input.projectId);
-      if (!project || project.archivedAt) throw new NotFoundError('Project');
+      requireRecordForHistoricalCorrection(
+        context,
+        await findProjectById(context.db, context.organizationId, input.projectId),
+        'Project',
+      );
     }
 
     for (const line of input.lines) {
@@ -181,7 +195,7 @@ export async function editRecognizedApBill(
         input.changeAcknowledged,
         'ap.errors.confirmRequired',
       );
-      await assertMonthOpenForRewrite(context, newYearMonth);
+      await assertMonthOpenForRewrite(context, newYearMonth, input.changeAcknowledged);
     }
 
     const taxResolution = await resolveApplicableDefaultTax(context, billDate);
@@ -219,8 +233,11 @@ export async function editRecognizedApBill(
       const repo = getVendorPaymentsRepository();
       await repo.lockBillsForUpdate(tx, context.organizationId, [input.billId]);
 
-      const bill = await findApBillById(tx, context.organizationId, input.billId);
-      if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+      const bill = requireRecordForHistoricalCorrection(
+        context,
+        await findApBillById(tx, context.organizationId, input.billId),
+        'AP bill',
+      );
       if (!isRecognizedVendorBillStatus(bill.status)) {
         throw new DomainRuleError(
           'Only recognized vendor bills can be edited here',

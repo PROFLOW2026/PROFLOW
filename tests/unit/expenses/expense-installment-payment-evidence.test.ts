@@ -151,8 +151,7 @@ describe('expense installment payment evidence', () => {
         },
       ],
     });
-    expect(state.status).toBe('UNPAID');
-    expect(state.slices).toHaveLength(0);
+    expect(state.slices).toHaveLength(1);
     expect(resolveVerifiedInstallmentPayments({
       grossAmount: '14160.000000',
       currency: 'ILS',
@@ -208,5 +207,41 @@ describe('expense installment payment evidence', () => {
     });
     expect(resolved.length).toBeGreaterThanOrEqual(1);
     expect(resolved[0]?.grossPaid.amount).toBe('352.080000');
+  });
+
+  it('uses ledger payment dates even when installment count stayed at 1', () => {
+    const resolved = resolveVerifiedInstallmentPayments({
+      grossAmount: '14160.000000',
+      currency: 'ILS',
+      installmentCount: 1,
+      installmentStartDate: '2026-11-10',
+      expenseDate: '2026-11-10',
+      cashInstallmentSchedule: null,
+      installmentsPaidCount: 0,
+      paidGrossAmount: null,
+      paidAt: null,
+      audits: [],
+      ledgerSlices: [
+        {
+          installmentIndex: 0,
+          dueDate: null,
+          actualPaidAt: businessDate('2026-11-20'),
+          grossPaid: money('7080.000000', 'ILS'),
+          verification: 'verified',
+          source: 'ledger',
+        },
+        {
+          installmentIndex: 1,
+          dueDate: null,
+          actualPaidAt: businessDate('2027-01-15'),
+          grossPaid: money('7080.000000', 'ILS'),
+          verification: 'verified',
+          source: 'ledger',
+        },
+      ],
+    });
+    expect(resolved).toHaveLength(2);
+    expect(resolved[0]?.actualPaidAt).toBe('2026-11-20');
+    expect(resolved[1]?.actualPaidAt).toBe('2027-01-15');
   });
 });

@@ -112,6 +112,10 @@ export default async function EmployeeNewApBillPage({
             </label>
             <input id="reference" name="reference" className={inputClass} />
           </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" name="changeAcknowledged" value="true" />
+            <span>{t('createForm.confirmClosedMonth')}</span>
+          </label>
           <SubmitButton block size="lg">
             {t('createForm.submit')}
           </SubmitButton>

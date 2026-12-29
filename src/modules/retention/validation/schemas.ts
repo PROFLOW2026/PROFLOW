@@ -21,3 +21,12 @@ export const updateDraftRetentionSchema = z.object({
 });
 
 export type UpdateDraftRetentionInput = z.input<typeof updateDraftRetentionSchema>;
+
+export const voidRetentionReleaseSchema = z.object({
+  releaseId: z.string().uuid(),
+  sourceId: z.string().uuid(),
+  voidReason: z.string().trim().max(2000).optional().nullable(),
+  changeAcknowledged: z.literal(true).optional(),
+});
+
+export type VoidRetentionReleaseInput = z.input<typeof voidRetentionReleaseSchema>;

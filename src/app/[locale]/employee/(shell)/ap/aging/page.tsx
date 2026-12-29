@@ -138,6 +138,24 @@ export default async function EmployeeApAgingPage({
             <MoneyText value={data.aging.totalOutstanding} />
           </p>
         </div>
+        <div data-pf-slot="kpi-card" className="rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-muted)] p-4">
+          <p className="text-xs text-[var(--pf-text-secondary)]">{tAp('aging.totalDebt')}</p>
+          <p className="mt-1 text-lg font-semibold">
+            <MoneyText value={data.aging.totalDebt} />
+          </p>
+        </div>
+        <div data-pf-slot="kpi-card" className="rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-muted)] p-4">
+          <p className="text-xs text-[var(--pf-text-secondary)]">{tAp('aging.held')}</p>
+          <p className="mt-1 text-lg font-semibold">
+            <MoneyText value={data.aging.held} />
+          </p>
+        </div>
+        <div data-pf-slot="kpi-card" className="rounded-lg border border-[var(--pf-border-default)] bg-[var(--pf-bg-muted)] p-4">
+          <p className="text-xs text-[var(--pf-text-secondary)]">{tAp('aging.available')}</p>
+          <p className="mt-1 text-lg font-semibold">
+            <MoneyText value={data.aging.available} />
+          </p>
+        </div>
         {BUCKET_ORDER.map((key) => {
           const bucket = data.aging.buckets.find((row) => row.key === key);
           if (!bucket) return null;

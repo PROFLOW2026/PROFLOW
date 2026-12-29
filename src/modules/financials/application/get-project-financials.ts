@@ -143,8 +143,17 @@ async function getProjectFinancialsUncached(
     privateWorksBilling,
   });
 
-  return {
+  const withKpi = {
     ...composed,
     kpiAvailability: resolveProjectKpiAvailability(composed),
   };
+  const { listWarrantyWorkOrderIds, foldWarrantyCostIntoParent } = await import('./warranty-cost');
+  const warrantyWorkOrderIds = await listWarrantyWorkOrderIds(context, projectId);
+  if (warrantyWorkOrderIds.length === 0) return withKpi;
+  const warrantyCosts = [];
+  for (const workOrderId of warrantyWorkOrderIds) {
+    if (workOrderId === projectId) continue;
+    warrantyCosts.push((await getProjectFinancials(context, workOrderId)).cost.actualCostToDate);
+  }
+  return foldWarrantyCostIntoParent(withKpi, warrantyCosts);
 }

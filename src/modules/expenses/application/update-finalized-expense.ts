@@ -1,6 +1,6 @@
 import { recordAuditEvent } from '@/shared/audit';
 import { assertClosedMonthSourceEdit } from '@/shared/business-change/assert-owner-retroactive';
-import { DomainRuleError, NotFoundError } from '@/shared/errors';
+import { DomainRuleError } from '@/shared/errors';
 import type { OrgContext } from '@/shared/auth/context';
 import { withTransaction } from '@/shared/db';
 import { INTERNAL_FINANCIAL_EDIT_LATCH } from '@/shared/db/financial-latch-kinds';
@@ -13,7 +13,8 @@ import {
   yearMonthFromBusinessDate,
 } from '@/modules/month-close';
 import { resolveExpenseClassificationStatus } from '@/modules/financials/domain/economic-classification';
-import { findExpenseById, findCostCategoryById, updateExpenseRow } from '../data/expenses.repository';
+import { findCostCategoryById, updateExpenseRow } from '../data/expenses.repository';
+import { loadExpenseForHistoricalCorrection } from './historical-expense';
 import { expenseAllowsFinalizeWithoutCategory } from '../domain/targeting';
 import { captureTaxSnapshot } from '../domain/tax';
 import type { ExpenseVatMode } from '../domain/vat-mode';
@@ -30,8 +31,7 @@ const EXPENSE_AUDIT_UPDATED = 'expense.updated';
 export async function updateFinalizedExpense(context: OrgContext, input: UpdateExpenseInput) {
   assertPermission(context, PERMISSIONS.EXPENSES_UPDATE);
 
-  const existing = await findExpenseById(context.db, context.organizationId, input.expenseId);
-  if (!existing) throw new NotFoundError('Expense');
+  const existing = await loadExpenseForHistoricalCorrection(context, input.expenseId);
   if (existing.status !== 'finalized' || existing.voidsExpenseId) {
     throw new DomainRuleError(
       'Only finalized expenses can be corrected through this path',
@@ -49,9 +49,9 @@ export async function updateFinalizedExpense(context: OrgContext, input: UpdateE
   );
 
   try {
-    await assertMonthOpenForRewrite(context, expenseMonth);
+    await assertMonthOpenForRewrite(context, expenseMonth, input.changeAcknowledged);
 
-    const payload = await buildExpensePayload(context, input);
+    const payload = await buildExpensePayload(context, input, { allowArchivedTargets: true });
     assertCashScheduleEditPreservesPaid({
       installmentsPaidCount: existing.installmentsPaidCount,
       currency: existing.grossAmount.currency,
@@ -75,7 +75,7 @@ export async function updateFinalizedExpense(context: OrgContext, input: UpdateE
         input.changeAcknowledged,
         'expenses.errors.confirmRequired',
       );
-      await assertMonthOpenForRewrite(context, newYearMonth);
+      await assertMonthOpenForRewrite(context, newYearMonth, input.changeAcknowledged);
     }
 
     const category = payload.row.costCategoryId
@@ -151,6 +151,7 @@ export async function updateFinalizedExpense(context: OrgContext, input: UpdateE
             payload.targeting,
             payload.row.costCategoryId,
             'applied',
+            true,
           );
           await rebuildExpenseManagerialSchedules({ ...context, db: tx }, tx, input.expenseId);
           if (payload.row.inventoryStockPurchase && payload.row.inventoryItemId && payload.row.inventoryPurchaseQty) {
@@ -164,9 +165,7 @@ export async function updateFinalizedExpense(context: OrgContext, input: UpdateE
               },
             );
           }
-          const row = await findExpenseById(tx, context.organizationId, input.expenseId);
-          if (!row) throw new NotFoundError('Expense');
-          return row;
+          return loadExpenseForHistoricalCorrection(context, input.expenseId, tx);
         },
       );
 

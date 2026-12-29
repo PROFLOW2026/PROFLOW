@@ -489,11 +489,13 @@ export async function findExpenseById(
   db: DbExecutor,
   organizationId: string,
   expenseId: string,
+  options?: { readonly includeArchived?: boolean },
 ): Promise<ExpenseDetail | null> {
   const intentReady = await isAllocationIntentSchemaReady(db);
   const [row] = await db
     .select({
       id: expenses.id,
+      archivedAt: expenses.archivedAt,
       expenseDate: expenses.expenseDate,
       description: expenses.description,
       supplierName: expenses.supplierName,
@@ -565,7 +567,13 @@ export async function findExpenseById(
         eq(recurringFinancialDrafts.organizationId, organizationId),
       ),
     )
-    .where(and(eq(expenses.id, expenseId), eq(expenses.organizationId, organizationId), isNull(expenses.archivedAt)))
+    .where(
+      and(
+        eq(expenses.id, expenseId),
+        eq(expenses.organizationId, organizationId),
+        ...(options?.includeArchived ? [] : [isNull(expenses.archivedAt)]),
+      ),
+    )
     .limit(1);
 
   if (!row) return null;
@@ -597,6 +605,7 @@ export async function findExpenseById(
 
   return {
     ...mapSummary({ ...row, projectName: row.projectName }),
+    archivedAt: row.archivedAt ?? null,
     phaseId: row.phaseId,
     taxSnapshot: row.taxSnapshot as ExpenseDetail['taxSnapshot'],
     vatMode: (row.vatMode as ExpenseDetail['vatMode']) ?? null,
@@ -903,11 +912,20 @@ export async function countExpensesNeedingAttentionForOrg(
 export async function listProjectsForOrganization(
   db: DbExecutor,
   organizationId: string,
+  options?: { readonly includeProjectId?: string | null },
 ): Promise<ProjectOption[]> {
+  const includeProjectId = options?.includeProjectId?.trim() || null;
   return db
     .select({ id: projects.id, name: projects.name, currency: projects.currency })
     .from(projects)
-    .where(and(eq(projects.organizationId, organizationId), isNull(projects.archivedAt)))
+    .where(
+      and(
+        eq(projects.organizationId, organizationId),
+        includeProjectId
+          ? or(isNull(projects.archivedAt), eq(projects.id, includeProjectId))
+          : isNull(projects.archivedAt),
+      ),
+    )
     .orderBy(projects.name);
 }
 
@@ -959,11 +977,23 @@ export async function findProjectInOrganization(
   db: DbExecutor,
   organizationId: string,
   projectId: string,
-): Promise<ProjectOption | null> {
+  options?: { readonly includeArchived?: boolean },
+): Promise<(ProjectOption & { readonly archivedAt: Date | null }) | null> {
   const [row] = await db
-    .select({ id: projects.id, name: projects.name, currency: projects.currency })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      currency: projects.currency,
+      archivedAt: projects.archivedAt,
+    })
     .from(projects)
-    .where(and(eq(projects.id, projectId), eq(projects.organizationId, organizationId), isNull(projects.archivedAt)))
+    .where(
+      and(
+        eq(projects.id, projectId),
+        eq(projects.organizationId, organizationId),
+        ...(options?.includeArchived ? [] : [isNull(projects.archivedAt)]),
+      ),
+    )
     .limit(1);
 
   return row ?? null;
@@ -973,11 +1003,18 @@ export async function findVendorInOrganization(
   db: DbExecutor,
   organizationId: string,
   vendorId: string,
-): Promise<{ id: string } | null> {
+  options?: { readonly includeArchived?: boolean },
+): Promise<{ id: string; name: string; archivedAt: Date | null } | null> {
   const [row] = await db
-    .select({ id: vendors.id })
+    .select({ id: vendors.id, name: vendors.name, archivedAt: vendors.archivedAt })
     .from(vendors)
-    .where(and(eq(vendors.id, vendorId), eq(vendors.organizationId, organizationId), isNull(vendors.archivedAt)))
+    .where(
+      and(
+        eq(vendors.id, vendorId),
+        eq(vendors.organizationId, organizationId),
+        ...(options?.includeArchived ? [] : [isNull(vendors.archivedAt)]),
+      ),
+    )
     .limit(1);
 
   return row ?? null;

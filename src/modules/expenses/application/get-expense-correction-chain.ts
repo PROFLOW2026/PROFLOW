@@ -1,4 +1,3 @@
-import { NotFoundError } from '@/shared/errors';
 import type { OrgContext } from '@/shared/auth/context';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
@@ -7,6 +6,7 @@ import {
   findExpenseById,
   findReversalRowsForExpense,
 } from '../data/expenses.repository';
+import { loadExpenseForHistoricalCorrection } from './historical-expense';
 import {
   resolveCorrectionOriginalId,
   sumCorrectionChainNet,
@@ -27,12 +27,13 @@ export async function getExpenseCorrectionChain(
 ): Promise<ExpenseCorrectionChain> {
   assertPermission(context, PERMISSIONS.EXPENSES_READ);
 
-  const expense = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!expense) throw new NotFoundError('Expense');
+  const expense = await loadExpenseForHistoricalCorrection(context, expenseId);
 
   const originalExpenseId = resolveCorrectionOriginalId(expense);
-  const original = await findExpenseById(context.db, context.organizationId, originalExpenseId);
-  if (!original) throw new NotFoundError('Expense');
+  const original =
+    originalExpenseId === expense.id
+      ? expense
+      : await loadExpenseForHistoricalCorrection(context, originalExpenseId);
 
   const [reversals, adjustments] = await Promise.all([
     findReversalRowsForExpense(context.db, context.organizationId, originalExpenseId),
@@ -52,7 +53,9 @@ export async function getExpenseCorrectionChain(
   ];
 
   for (const reversalRef of reversals) {
-    const reversal = await findExpenseById(context.db, context.organizationId, reversalRef.id);
+    const reversal = await findExpenseById(context.db, context.organizationId, reversalRef.id, {
+      includeArchived: true,
+    });
     if (!reversal) continue;
     entries.push({
       id: reversal.id,
@@ -66,7 +69,9 @@ export async function getExpenseCorrectionChain(
   }
 
   for (const adjustmentRef of adjustments) {
-    const replacement = await findExpenseById(context.db, context.organizationId, adjustmentRef.id);
+    const replacement = await findExpenseById(context.db, context.organizationId, adjustmentRef.id, {
+      includeArchived: true,
+    });
     if (!replacement) continue;
     entries.push({
       id: replacement.id,

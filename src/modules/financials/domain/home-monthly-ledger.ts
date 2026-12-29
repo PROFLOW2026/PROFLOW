@@ -266,7 +266,7 @@ export function composeHomeMonthlyLedger(input: {
 }): HomeMonthlyLedger {
   const currency = input.currency.toUpperCase();
   const end = input.today.slice(0, 7);
-  const months = yearMonthsThrough(input.startYearMonth ?? '2026-01', end);
+  const months = yearMonthsThrough(input.startYearMonth ?? end, end);
   let cumulativeNet = zeroMoney(currency);
   let cumulativeGross = zeroMoney(currency);
   let collectedSum = zeroMoney(currency);

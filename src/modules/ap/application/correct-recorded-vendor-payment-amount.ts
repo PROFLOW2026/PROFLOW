@@ -67,7 +67,11 @@ export async function correctRecordedVendorPaymentAmount(
   const plan = planRecordedVendorPaymentAmount(applicationIds);
 
   try {
-    await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(existing.paymentDate));
+    await assertMonthOpenForRewrite(
+      context,
+      yearMonthFromBusinessDate(existing.paymentDate),
+      input.changeAcknowledged,
+    );
     await updateRecordedVendorPaymentAmount(
       context.db,
       context.organizationId,

@@ -22,6 +22,7 @@ import {
   getExpense,
   getExpenseCorrectionChain,
   listCostCategoriesForOrg,
+  getExpenseVendorOptionForHistoricalCorrection,
   listProjectsForOrg,
   listWorkPackagesForOrg,
 } from '@/modules/expenses';
@@ -95,7 +96,7 @@ export async function ExpensesOrgDetailPage({
       const expense = await getExpense(context, expenseId);
       const [projects, categories, documentsPanel, customFields, correctionChain, tax] =
         await Promise.all([
-          listProjectsForOrg(context),
+          listProjectsForOrg(context, { includeProjectId: expense.projectId }),
           listCostCategoriesForOrg(context),
           getEntityDocumentPanelData(context, 'expense', expenseId),
           listCustomFieldValuesForEntity(context, 'expense', expenseId).catch(() => []),
@@ -111,6 +112,17 @@ export async function ExpensesOrgDetailPage({
       const vendors = orgListHasPermission(context, PERMISSIONS.VENDORS_READ, surface)
         ? await listVendorsForOrg(context, { status: 'active' }).catch(() => [])
         : [];
+      const vendorOptions = vendors.map((vendor) => ({ id: vendor.id, name: vendor.name }));
+      if (
+        expense.vendorId &&
+        !vendorOptions.some((vendor) => vendor.id === expense.vendorId)
+      ) {
+        const archivedVendor = await getExpenseVendorOptionForHistoricalCorrection(
+          context,
+          expense.vendorId,
+        ).catch(() => null);
+        if (archivedVendor) vendorOptions.push(archivedVendor);
+      }
       const inventoryItems = orgListHasPermission(context, PERMISSIONS.ASSETS_MANAGE, surface)
         ? await listInventoryItemsForOrg(context).catch(() => [])
         : [];
@@ -136,7 +148,7 @@ export async function ExpensesOrgDetailPage({
         categories,
         workPackages,
         defaultPaymentDate: todayInTimeZone(context.organization.timezone),
-        vendors: vendors.map((vendor) => ({ id: vendor.id, name: vendor.name })),
+        vendors: vendorOptions,
         inventoryItems: inventoryItems.map((item) => ({ id: item.id, name: item.name, unit: item.unit })),
         paymentInstruments,
         supplierBillReferences,

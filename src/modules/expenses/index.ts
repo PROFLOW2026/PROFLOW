@@ -24,6 +24,7 @@ export {
   listCostCategoriesForOrg,
   listProjectsForOrg,
   listWorkPackagesForOrg,
+  getExpenseVendorOptionForHistoricalCorrection,
 } from './application/queries';
 export { getOverheadHome } from './application/get-overhead-home';
 export type { OverheadHomeResult } from './application/get-overhead-home';

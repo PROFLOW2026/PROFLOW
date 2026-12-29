@@ -9,6 +9,8 @@ import { noteModuleUsage, resolveAllocatedReference } from '@/modules/tenancy';
 import { addMoney, money, moneyEquals, toNumericString, zeroMoney } from '@/shared/money';
 import { businessDate, todayInTimeZone } from '@/shared/dates';
 import { findProjectById } from '@/modules/projects';
+import { isOrganizationOwner } from '@/shared/business-change/org-owner';
+import { requireRecordForHistoricalCorrection } from '@/shared/business-change/resolve-historical-record';
 import {
   assertMonthOpenForRewrite,
   yearMonthFromBusinessDate,
@@ -297,7 +299,8 @@ export async function getApBillDetail(
 } | null> {
   assertPermission(context, PERMISSIONS.AP_READ);
   const bill = await findApBillById(context.db, context.organizationId, billId);
-  if (!bill || bill.archivedAt) return null;
+  if (!bill) return null;
+  if (bill.archivedAt && !isOrganizationOwner(context)) return null;
 
   const [lines, matches, acceptedAmounts, reservedAmounts] = await Promise.all([
     listApBillLines(context.db, context.organizationId, bill.id),
@@ -424,7 +427,11 @@ export async function createApBill(context: OrgContext, raw: CreateApBillInput) 
     term: paymentTermMeta,
   });
   const dueDate = dueDateRaw ? businessDate(dueDateRaw) : null;
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(billDate));
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(billDate),
+    input.changeAcknowledged,
+  );
 
   const taxResolution = await resolveApplicableDefaultTax(context, billDate);
   const taxSplit = resolveApBillTaxSplit({
@@ -708,12 +715,16 @@ export async function postApBill(
     readonly inventoryStockPurchase?: boolean;
     readonly inventoryItemId?: string | null;
     readonly inventoryPurchaseQty?: string | null;
+    readonly changeAcknowledged?: boolean;
   } = {},
 ): Promise<ApBillRow & { pendingDuplicateWarning?: unknown }> {
   assertPermission(context, PERMISSIONS.AP_MANAGE);
 
-  const bill = await findApBillById(context.db, context.organizationId, billId);
-  if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+  const bill = requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, billId),
+    'AP bill',
+  );
   if (bill.status !== 'draft') {
     throw new DomainRuleError(
       'Only draft vendor bills can be posted',
@@ -723,7 +734,11 @@ export async function postApBill(
 
   const freezeDate =
     bill.billDate ?? bill.createdAt.toISOString().slice(0, 10);
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(freezeDate));
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(freezeDate),
+    options.changeAcknowledged,
+  );
 
   await assertApprovalAllowsAction(context, {
     entityType: 'vendor_bill',
@@ -767,8 +782,11 @@ export async function updateDraftApBillRetention(
     );
   }
 
-  const bill = await findApBillById(context.db, context.organizationId, parsed.data.sourceId);
-  if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+  const bill = requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, parsed.data.sourceId),
+    'AP bill',
+  );
   if (bill.status !== 'draft') {
     throw new DomainRuleError(
       'Retention can only be changed on draft bills',

@@ -4,15 +4,17 @@ import { useRouter } from '@/shared/i18n/navigation';
 
 export function MonthCashMonthPicker({
   selectedMonth,
+  currentMonth,
   workKindFilter,
   label,
 }: {
   readonly selectedMonth: string;
+  readonly currentMonth: string;
   readonly workKindFilter: string | null;
   readonly label: string;
 }) {
   const router = useRouter();
-  const maxMonth = new Date().toISOString().slice(0, 7);
+  const maxMonth = currentMonth;
 
   return (
     <label className="flex min-w-0 flex-col gap-1 text-center">

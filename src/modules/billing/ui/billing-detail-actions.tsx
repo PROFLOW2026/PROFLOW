@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmAction } from '@/components/patterns/confirm-action';
 import { MoneyText } from '@/components/patterns/money-text';
@@ -87,6 +88,8 @@ export function BillingDetailActions({
   const t = useTranslations('billing');
   const tErrors = useTranslations('errors');
   const locale = useLocale();
+  const [finalizeClosedMonthAck, setFinalizeClosedMonthAck] = useState(false);
+  const [voidClosedMonthAck, setVoidClosedMonthAck] = useState(false);
 
   if (!canManage) return null;
 
@@ -113,11 +116,22 @@ export function BillingDetailActions({
             <>
               <p>{t('confirm.finalizeQuestion', { reference: referenceLabel })}</p>
               <p>{t('confirm.finalizeConsequence')}</p>
+              <label className="mt-3 flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={finalizeClosedMonthAck}
+                  onChange={(event) => setFinalizeClosedMonthAck(event.target.checked)}
+                />
+                <span>{t('form.confirmClosedMonth')}</span>
+              </label>
             </>
           }
           confirmLabel={t('detail.finalize')}
           successMessage={t('confirm.finalizeSuccess')}
-          onConfirm={() => runBillingAction(() => finalizeAction(billingRecordId))}
+          onConfirm={() =>
+            runBillingAction(() => finalizeAction(billingRecordId, finalizeClosedMonthAck))
+          }
           trigger={
             <Button type="button">
               {t('detail.finalize')}
@@ -151,13 +165,29 @@ export function BillingDetailActions({
                     ? t('confirm.voidDraftConsequence')
                     : t('confirm.voidRecordConsequence')}
                 </p>
+                <label className="mt-3 flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={voidClosedMonthAck}
+                    onChange={(event) => setVoidClosedMonthAck(event.target.checked)}
+                  />
+                  <span>{t('form.confirmClosedMonth')}</span>
+                </label>
               </>
             }
             confirmLabel={status === 'draft' ? t('draft.void') : t('detail.void')}
             successMessage={
               status === 'draft' ? t('confirm.voidDraftSuccess') : t('confirm.voidRecordSuccess')
             }
-            onConfirm={() => runBillingAction(() => voidRecordAction(billingRecordId))}
+            onConfirm={() =>
+              runBillingAction(() =>
+                voidRecordAction(
+                  billingRecordId,
+                  voidClosedMonthAck ? { changeAcknowledged: true } : undefined,
+                ),
+              )
+            }
             trigger={
               <Button type="button" variant="secondary">
                 {status === 'draft' ? t('draft.void') : t('detail.void')}

@@ -9,6 +9,7 @@ import { DocumentAttachments } from '@/modules/documents/ui';
 import { withOrgContext } from '@/shared/auth/session';
 import { formatPercentDisplay } from '@/shared/number/display';
 import { fromNumericString } from '@/shared/money';
+import { todayInTimeZone } from '@/shared/dates';
 import { getCloseoutWorkspace } from '../application/get-closeout';
 import { hasHardBlockers } from '../domain/readiness';
 import type {
@@ -19,6 +20,7 @@ import type {
   ReadinessSeverity,
 } from '../domain/types';
 import { CloseoutActions } from './closeout-forms';
+import { ProjectCloseReportSection } from './project-close-report-section';
 import { PrepareMessageLink } from '@/modules/communications/ui/prepare-message-link';
 
 function lifecycleShape(status: CloseoutStatus | 'none'): StatusShape {
@@ -90,33 +92,33 @@ function SnapshotGrid({
       />
       <SnapshotCard
         label={t('snapshot.actualCost')}
-        amount={snapshot.actualCost.amount}
-        currency={snapshot.actualCost.currency}
+        amount={snapshot.actualCost?.amount}
+        currency={snapshot.actualCost?.currency ?? currency}
       />
       <SnapshotCard
         label={t('snapshot.remainingCommitments')}
-        amount={snapshot.remainingCommitments.amount}
-        currency={snapshot.remainingCommitments.currency}
+        amount={snapshot.remainingCommitments?.amount}
+        currency={snapshot.remainingCommitments?.currency ?? currency}
       />
       <SnapshotCard
         label={t('snapshot.totalBilling')}
-        amount={snapshot.totalBilling.amount}
-        currency={snapshot.totalBilling.currency}
+        amount={snapshot.totalBilling?.amount}
+        currency={snapshot.totalBilling?.currency ?? currency}
       />
       <SnapshotCard
         label={t('snapshot.paymentsReceived')}
-        amount={snapshot.paymentsReceived.amount}
-        currency={snapshot.paymentsReceived.currency}
+        amount={snapshot.paymentsReceived?.amount}
+        currency={snapshot.paymentsReceived?.currency ?? currency}
       />
       <SnapshotCard
         label={t('snapshot.outstandingClient')}
-        amount={snapshot.outstandingClient.amount}
-        currency={snapshot.outstandingClient.currency}
+        amount={snapshot.outstandingClient?.amount}
+        currency={snapshot.outstandingClient?.currency ?? currency}
       />
       <SnapshotCard
         label={t('snapshot.supplierOutstanding')}
-        amount={snapshot.supplierOutstanding.amount}
-        currency={snapshot.supplierOutstanding.currency}
+        amount={snapshot.supplierOutstanding?.amount}
+        currency={snapshot.supplierOutstanding?.currency ?? currency}
       />
       <SnapshotCard
         label={t('snapshot.retentionHeld')}
@@ -175,7 +177,14 @@ function ReadinessGroup({
   );
 }
 
-export async function ProjectCloseoutPanel({ projectId }: { readonly projectId: string }) {
+export async function ProjectCloseoutPanel({
+  projectId,
+  projectBasePath,
+}: {
+  readonly projectId: string;
+  readonly projectBasePath?: string;
+}) {
+  const basePath = projectBasePath ?? `/projects/${projectId}`;
   const t = await getTranslations('closeout');
   const { workspace, documentsPanel } = await withOrgContext(async (context) => {
     const loaded = await getCloseoutWorkspace(context, projectId);
@@ -196,8 +205,11 @@ export async function ProjectCloseoutPanel({ projectId }: { readonly projectId: 
   const lifecycle = workspace.closeout?.status ?? 'none';
   const blocked = hasHardBlockers(workspace.items);
   const hard = workspace.items.filter((item) => item.severity === 'hard');
-  const warnings = workspace.items.filter((item) => item.severity === 'warning');
+  const warnings = workspace.warningItems;
   const info = workspace.items.filter((item) => item.severity === 'info');
+  const defaultExecutionEndDate = await withOrgContext(async (context) =>
+    todayInTimeZone(context.organization.timezone),
+  );
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
@@ -248,6 +260,64 @@ export async function ProjectCloseoutPanel({ projectId }: { readonly projectId: 
         </MainAppSection>
       ) : null}
 
+      <MainAppSection title={t('lifecycleForm.datesTitle')} className="w-full min-w-0 gap-2">
+        <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-[var(--pf-text-muted)]">{t('lifecycleForm.executionEndDate')}</dt>
+            <dd>{workspace.executionCompletedOn ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-[var(--pf-text-muted)]">{t('lifecycleForm.handoverDate')}</dt>
+            <dd>{workspace.handedOverOn ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-[var(--pf-text-muted)]">{t('lifecycleForm.financialCloseDate')}</dt>
+            <dd>{workspace.financialClose?.closedOn ?? '—'}</dd>
+          </div>
+        </dl>
+        {workspace.activityPeriods.length > 0 ? (
+          <ul className="mt-3 flex min-w-0 flex-col gap-2">
+            {workspace.activityPeriods.map((period) => (
+              <li
+                key={period.id}
+                className="rounded-md border border-[var(--pf-border-default)] px-3 py-2 text-sm"
+              >
+                <p className="font-medium">
+                  {t('lifecycleForm.cycleLabel', { number: period.cycleNumber })}
+                </p>
+                <p className="mt-1 text-[var(--pf-text-secondary)]">
+                  {t('lifecycleForm.cycleStart')}: {period.startedOn ?? '—'}
+                  {' · '}
+                  {t('lifecycleForm.executionEndDate')}:{' '}
+                  {period.missingEndDate ? t('lifecycleForm.missingEndDate') : (period.executionCompletedOn ?? '—')}
+                  {' · '}
+                  {t('lifecycleForm.handoverDate')}: {period.handedOverOn ?? '—'}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </MainAppSection>
+
+      {workspace.privateWorks ? (
+        <MainAppSection title={t('lifecycleForm.privateWorksTitle')} className="w-full min-w-0 gap-3">
+          <div data-pf-slot="kpi-grid" className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <SnapshotCard
+              label={t('lifecycleForm.privateWorksAgreed')}
+              amount={workspace.privateWorks.agreedNet}
+              currency={workspace.privateWorks.currency}
+            />
+            <SnapshotCard
+              label={t('lifecycleForm.privateWorksOpen')}
+              amount={workspace.privateWorks.openNet}
+              currency={workspace.privateWorks.currency}
+            />
+          </div>
+        </MainAppSection>
+      ) : null}
+
+      <ProjectCloseReportSection projectId={projectId} projectBasePath={basePath} />
+
       {workspace.snapshot ? (
         <MainAppSection title={t('snapshot.title')} className="w-full min-w-0 gap-3">
           <SnapshotGrid
@@ -262,7 +332,13 @@ export async function ProjectCloseoutPanel({ projectId }: { readonly projectId: 
         projectId={projectId}
         lifecycle={lifecycle}
         canUpdate={workspace.canUpdate}
+        canClose={workspace.canClose}
         hasHardBlockers={blocked}
+        defaultExecutionEndDate={defaultExecutionEndDate}
+        executionCompletedOn={workspace.executionCompletedOn}
+        handedOverOn={workspace.handedOverOn}
+        financiallyClosed={Boolean(workspace.financialClose)}
+        projectCompleted={workspace.projectStatus === 'completed'}
       />
 
       {lifecycle === 'closed' && !workspace.hasWarrantyCoverage ? (
@@ -270,9 +346,13 @@ export async function ProjectCloseoutPanel({ projectId }: { readonly projectId: 
           <p className="text-sm text-[var(--pf-text-default)]">{t('warranty.setupHint')}</p>
           <a
             href={
-              workspace.projectActualEndDate
-                ? `/projects/${projectId}?tab=warranty&startDate=${workspace.projectActualEndDate}`
-                : `/projects/${projectId}?tab=warranty`
+              basePath.startsWith('/employee/')
+                ? workspace.projectActualEndDate
+                  ? `${basePath}/warranty?startDate=${workspace.projectActualEndDate}`
+                  : `${basePath}/warranty`
+                : workspace.projectActualEndDate
+                  ? `${basePath}?tab=warranty&startDate=${workspace.projectActualEndDate}`
+                  : `${basePath}?tab=warranty`
             }
             className="text-sm font-medium text-[var(--pf-link-default)] hover:underline"
           >

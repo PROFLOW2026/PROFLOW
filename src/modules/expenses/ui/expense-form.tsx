@@ -803,6 +803,10 @@ export function ExpenseForm({
         <input type="checkbox" name="acknowledgeDuplicateVendorReference" value="true" className="mt-1" />
         <span>{t('capture.referenceMatchAck')}</span>
       </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="changeAcknowledged" value="true" className="mt-1" />
+        <span>{t('capture.confirmClosedMonth')}</span>
+      </label>
 
       <section className="flex min-w-0 flex-col gap-4">
         <MainAppFormGrid dense>

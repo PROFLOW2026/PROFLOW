@@ -624,6 +624,7 @@
       "label": "Business expense allocation",
       "loading": "Recalculating…",
       "activeOnScreen": "Active allocation: {mode}",
+      "retiredContractCcv": "Contract-value allocation is no longer available. Direct costs only is shown.",
       "modes": {
         "direct_only": "Direct costs only",
         "labor_work_cost": "By labor & subcontractor cost",
@@ -685,5 +686,12 @@
   },
   "errors": {
     "generalCostRecomputeFailed": "General costs could not be recalculated. The previous allocation was left unchanged."
+  },
+  "yearSlices": {
+    "title": "Activity years",
+    "hint": "Contract value is not counted again each year. Recognized expense cost is shown by year.",
+    "allocationRevision": "{count} allocation versions exist for the current month, including the frozen original.",
+    "frozenOriginal": "Frozen at month close",
+    "correctedAfterEdit": "Corrected after a later edit"
   }
 }

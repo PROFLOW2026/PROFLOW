@@ -45,6 +45,7 @@ import {
   findProjectById,
   findWorkPackageById,
   listActiveProjects,
+  listProjectsForWorkDate,
 } from '../data/project-refs.repository';
 import {
   listComponentsByRateVersion,
@@ -221,9 +222,16 @@ export async function listTimeEntriesForOrg(
 
 export async function listProjectsForTimeLog(
   context: OrgContext,
+  workDate?: string,
 ): Promise<{ id: string; name: string }[]> {
   assertAnyPermission(context, [PERMISSIONS.TIME_MANAGE, PERMISSIONS.WORKFORCE_READ]);
-  const projects = await listActiveProjects(context.db, context.organizationId);
+  const projects = workDate
+    ? await listProjectsForWorkDate(context.db, context.organizationId, workDate)
+    : await listActiveProjects(
+        context.db,
+        context.organizationId,
+        context.organization.timezone,
+      );
   const allowed = await resolveAccessibleProjectIds(context);
   return projects.filter((project) => isAccessibleProjectId(allowed, project.id));
 }
@@ -271,6 +279,7 @@ async function resolveTimeTargets(
   if (input.kind === 'project') {
     const project = await findProjectById(context.db, context.organizationId, input.projectId!);
     if (!project) throw new NotFoundError('Project');
+    if (project.archivedAt && !isOrganizationOwner(context)) throw new NotFoundError('Project');
     await assertCanAccessProject(context, project.id);
 
     projectId = project.id;
@@ -421,8 +430,14 @@ export async function createTimeEntry(
   const canApproveTime = hasPermission(context, PERMISSIONS.TIME_APPROVE);
   const confirmDailyExcess = input.confirmDailyExcess || canApproveTime;
 
-  const employee = await findEmployeeById(context.db, context.organizationId, input.employeeId);
-  if (!employee || employee.archivedAt) throw new NotFoundError('Employee');
+  const { requireRecordForHistoricalCorrection } = await import(
+    '@/shared/business-change/resolve-historical-record'
+  );
+  requireRecordForHistoricalCorrection(
+    context,
+    await findEmployeeById(context.db, context.organizationId, input.employeeId),
+    'Employee',
+  );
   await assertCanActOnEmployeeTime(context, input.employeeId);
 
   if (input.approveOnCreate) {
@@ -430,9 +445,32 @@ export async function createTimeEntry(
     await assertNotSelfTimeApproval(context, input.employeeId);
   }
 
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(input.workDate));
+  const { assertClosedMonthSourceEdit } = await import(
+    '@/shared/business-change/assert-owner-retroactive'
+  );
+  await assertClosedMonthSourceEdit(
+    context,
+    yearMonthFromBusinessDate(input.workDate),
+    input.changeAcknowledged,
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(input.workDate),
+    input.changeAcknowledged,
+  );
 
   const targets = await resolveTimeTargets(context, input);
+  if (targets.projectId) {
+    const project = await findProjectById(context.db, context.organizationId, targets.projectId);
+    const { assertRoutineTimeInsideProjectActivity } = await import('../domain/time-activity-window');
+    assertRoutineTimeInsideProjectActivity({
+      workDate: input.workDate,
+      startDate: project?.startDate ?? null,
+      actualEndDate: project?.actualEndDate ?? null,
+      ownerHistoricalCorrection:
+        isOrganizationOwner(context) && input.changeAcknowledged === true,
+    });
+  }
 
   const created = await withTransaction(context.db, async (tx) => {
     const txContext = { ...context, db: tx };
@@ -574,16 +612,39 @@ export async function createBulkTimeEntries(
     throw new DomainRuleError('No days matched the bulk filters', 'workforce.errors.emptyBulk');
   }
 
-  const employee = await findEmployeeById(context.db, context.organizationId, input.employeeId);
-  if (!employee || employee.archivedAt) throw new NotFoundError('Employee');
+  const { requireRecordForHistoricalCorrection } = await import(
+    '@/shared/business-change/resolve-historical-record'
+  );
+  requireRecordForHistoricalCorrection(
+    context,
+    await findEmployeeById(context.db, context.organizationId, input.employeeId),
+    'Employee',
+  );
   await assertCanActOnEmployeeTime(context, input.employeeId);
 
+  const { assertClosedMonthSourceEdit } = await import(
+    '@/shared/business-change/assert-owner-retroactive'
+  );
   const months = new Set(days.map((day) => yearMonthFromBusinessDate(day.workDate)));
   for (const yearMonth of months) {
-    await assertMonthOpenForRewrite(context, yearMonth);
+    await assertClosedMonthSourceEdit(context, yearMonth, input.changeAcknowledged);
+    await assertMonthOpenForRewrite(context, yearMonth, input.changeAcknowledged);
   }
 
   const targets = await resolveTimeTargets(context, input);
+  if (targets.projectId) {
+    const project = await findProjectById(context.db, context.organizationId, targets.projectId);
+    const { assertRoutineTimeInsideProjectActivity } = await import('../domain/time-activity-window');
+    for (const day of days) {
+      assertRoutineTimeInsideProjectActivity({
+        workDate: day.workDate,
+        startDate: project?.startDate ?? null,
+        actualEndDate: project?.actualEndDate ?? null,
+        ownerHistoricalCorrection:
+          isOrganizationOwner(context) && input.changeAcknowledged === true,
+      });
+    }
+  }
   const batchId = randomUUID();
 
   const { created, skippedDuplicateCount } = await withTransaction(context.db, async (tx) => {
@@ -761,11 +822,27 @@ export async function correctTimeEntry(
   }
   await assertCanActOnEmployeeTime(context, original.employeeId);
 
-  const employee = await findEmployeeById(context.db, context.organizationId, input.employeeId);
-  if (!employee || employee.archivedAt) throw new NotFoundError('Employee');
+  const { requireRecordForHistoricalCorrection } = await import(
+    '@/shared/business-change/resolve-historical-record'
+  );
+  requireRecordForHistoricalCorrection(
+    context,
+    await findEmployeeById(context.db, context.organizationId, input.employeeId),
+    'Employee',
+  );
   await assertCanActOnEmployeeTime(context, input.employeeId);
 
   const targets = await resolveTimeTargets(context, input);
+  if (targets.projectId) {
+    const project = await findProjectById(context.db, context.organizationId, targets.projectId);
+    const { assertRoutineTimeInsideProjectActivity } = await import('../domain/time-activity-window');
+    assertRoutineTimeInsideProjectActivity({
+      workDate: input.workDate,
+      startDate: project?.startDate ?? null,
+      actualEndDate: project?.actualEndDate ?? null,
+      ownerHistoricalCorrection: isOrganizationOwner(context),
+    });
+  }
   const snapshot = await resolveTimeEntryCostSnapshot(context.db, context.organizationId, {
     employeeId: input.employeeId,
     workDate: input.workDate,
@@ -858,7 +935,11 @@ export async function correctTimeEntry(
     return { mode: 'source_edit', original, updated };
   }
 
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(input.workDate));
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(input.workDate),
+    input.changeAcknowledged,
+  );
 
   const voidedAt = new Date();
 
@@ -1048,7 +1129,7 @@ export async function suggestDefaultEmployee(context: OrgContext): Promise<strin
  */
 export async function deleteDraftTimeEntry(
   context: OrgContext,
-  rawInput: { readonly timeEntryId: string },
+  rawInput: { readonly timeEntryId: string; readonly changeAcknowledged?: boolean },
 ): Promise<TimeEntryRecord> {
   assertPermission(context, PERMISSIONS.TIME_MANAGE);
 
@@ -1071,7 +1152,19 @@ export async function deleteDraftTimeEntry(
     );
   }
   await assertCanActOnEmployeeTime(context, entry.employeeId);
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(entry.workDate));
+  const { assertClosedMonthSourceEdit } = await import(
+    '@/shared/business-change/assert-owner-retroactive'
+  );
+  await assertClosedMonthSourceEdit(
+    context,
+    yearMonthFromBusinessDate(entry.workDate),
+    rawInput.changeAcknowledged,
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(entry.workDate),
+    rawInput.changeAcknowledged,
+  );
 
   const deleted = await withTransaction(context.db, async (tx) => {
     const removed = await deleteDraftTimeEntryById(tx, context.organizationId, entry.id);

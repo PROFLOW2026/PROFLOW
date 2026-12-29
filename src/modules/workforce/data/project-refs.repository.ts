@@ -1,16 +1,32 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import { phases, projects, workPackages } from '@drizzle/schema';
+import { isEligibleForRoutineWorkPicker } from '@/modules/closeout/domain/lifecycle';
 import type { DbExecutor } from '@/shared/db/types';
+import { todayInTimeZone } from '@/shared/dates';
 
 export async function findProjectById(
   db: DbExecutor,
   organizationId: string,
   projectId: string,
-): Promise<{ id: string; name: string; currency: string | null } | null> {
+): Promise<{
+  id: string;
+  name: string;
+  currency: string | null;
+  archivedAt: Date | null;
+  startDate: string | null;
+  actualEndDate: string | null;
+} | null> {
   const [row] = await db
-    .select({ id: projects.id, name: projects.name, currency: projects.currency })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      currency: projects.currency,
+      archivedAt: projects.archivedAt,
+      startDate: projects.startDate,
+      actualEndDate: projects.actualEndDate,
+    })
     .from(projects)
-    .where(and(eq(projects.id, projectId), eq(projects.organizationId, organizationId), isNull(projects.archivedAt)))
+    .where(and(eq(projects.id, projectId), eq(projects.organizationId, organizationId)))
     .limit(1);
 
   return row ?? null;
@@ -19,20 +35,69 @@ export async function findProjectById(
 export async function listActiveProjects(
   db: DbExecutor,
   organizationId: string,
+  timeZone: string,
 ): Promise<{ id: string; name: string }[]> {
+  const asOfDate = todayInTimeZone(timeZone);
   const rows = await db
-    .select({ id: projects.id, name: projects.name })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      status: projects.status,
+      actualEndDate: projects.actualEndDate,
+    })
     .from(projects)
     .where(
       and(
         eq(projects.organizationId, organizationId),
         isNull(projects.archivedAt),
-        eq(projects.status, 'active'),
+        or(eq(projects.status, 'active'), eq(projects.status, 'on_hold')),
       ),
     )
     .orderBy(asc(projects.name));
 
-  return rows;
+  return rows.filter((row) =>
+    isEligibleForRoutineWorkPicker({
+      status: row.status,
+      executionEndDate: row.actualEndDate,
+      asOfDate,
+    }),
+  );
+}
+
+/** Routine time logging uses the work date. The end day itself stays eligible. */
+export async function listProjectsForWorkDate(
+  db: DbExecutor,
+  organizationId: string,
+  workDate: string,
+): Promise<{ id: string; name: string }[]> {
+  const rows = await db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      status: projects.status,
+      startDate: projects.startDate,
+      actualEndDate: projects.actualEndDate,
+      archivedAt: projects.archivedAt,
+    })
+    .from(projects)
+    .where(eq(projects.organizationId, organizationId))
+    .orderBy(asc(projects.name));
+
+  return rows
+    .filter((row) => {
+      if (row.startDate && row.startDate > workDate) return false;
+      if (row.actualEndDate && workDate > row.actualEndDate) return false;
+      if (row.status === 'draft' || row.status === 'cancelled') return false;
+      if ((row.status === 'active' || row.status === 'on_hold') && row.archivedAt == null) {
+        return isEligibleForRoutineWorkPicker({
+          status: row.status,
+          executionEndDate: row.actualEndDate,
+          asOfDate: workDate,
+        });
+      }
+      return Boolean(row.actualEndDate && workDate <= row.actualEndDate);
+    })
+    .map((row) => ({ id: row.id, name: row.name }));
 }
 
 export async function findDefaultWorkPackage(

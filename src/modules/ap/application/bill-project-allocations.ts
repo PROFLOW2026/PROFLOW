@@ -168,7 +168,11 @@ export async function saveBillProjectAllocations(
   );
   if (apply) {
     const freezeDate = bill.billDate ?? bill.createdAt.toISOString().slice(0, 10);
-    await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(freezeDate));
+    await assertMonthOpenForRewrite(
+      context,
+      yearMonthFromBusinessDate(freezeDate),
+      parsed.data.changeAcknowledged,
+    );
   }
 
   const billDate = bill.billDate ?? bill.createdAt.toISOString().slice(0, 10);
@@ -255,7 +259,11 @@ export async function applyBillProjectAllocations(
     parsed.data.changeAcknowledged,
     'ap.errors.confirmRequired',
   );
-  await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(freezeDate));
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(freezeDate),
+    parsed.data.changeAcknowledged,
+  );
 
   const billDate = freezeDate;
 

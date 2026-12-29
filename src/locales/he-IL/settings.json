@@ -27,6 +27,7 @@
   },
   "sections": {
     "business": "פרטי החברה",
+    "calendar": "לוח חגים",
     "branding": "מיתוג ומסמכים",
     "people": "משתמשים והרשאות",
     "roles": "תפקידים",
@@ -2314,5 +2315,17 @@
   "openSourceCad": {
     "breadcrumb": "קוד פתוח",
     "title": "הודעות קוד פתוח (מציג CAD)"
+  },
+  "calendar": {
+    "title": "לוח חגים",
+    "description": "ימי חג ואי-עבודה של הארגון. הוספת יום אינה משנה דיווחי עבר.",
+    "pastUnchanged": "הוספת חג אינה משנה דיווחי עבר.",
+    "name": "שם",
+    "holiday": "חג",
+    "nonWorking": "יום לא עבודה",
+    "workingOverride": "יום עבודה חריג",
+    "save": "שמירה",
+    "saving": "שומר…",
+    "remove": "הסרה"
   }
 }

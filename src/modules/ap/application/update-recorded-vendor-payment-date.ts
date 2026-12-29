@@ -64,9 +64,9 @@ export async function updateRecordedVendorPaymentDate(
   const newMonth = yearMonthFromBusinessDate(nextDate);
 
   try {
-    await assertMonthOpenForRewrite(context, oldMonth);
+    await assertMonthOpenForRewrite(context, oldMonth, input.changeAcknowledged);
     if (newMonth !== oldMonth) {
-      await assertMonthOpenForRewrite(context, newMonth);
+      await assertMonthOpenForRewrite(context, newMonth, input.changeAcknowledged);
     }
     await updateVendorPaymentBusinessDate(
       context.db,

@@ -51,6 +51,12 @@ export default async function ReportsPage({
         actions={
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <FinancialYearBookExportGate />
+            <a
+              href="/reports/year-summary"
+              className="inline-flex min-h-11 items-center rounded-md border border-[var(--pf-border-strong)] px-3 text-sm"
+            >
+              {t('yearSummaryLink')}
+            </a>
             <ReportsExportActionsLazy />
           </div>
         }

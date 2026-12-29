@@ -4,7 +4,7 @@ import { assertClosedMonthSourceEdit } from '@/shared/business-change/assert-own
 import { isOrganizationOwner } from '@/shared/business-change/org-owner';
 import { DomainRuleError, NotFoundError } from '@/shared/errors';
 import type { OrgContext } from '@/shared/auth/context';
-import { yearMonthFromBusinessDate } from '@/modules/month-close';
+import { assertMonthOpenForRewrite, yearMonthFromBusinessDate } from '@/modules/month-close';
 import { assertBusinessChangeAcknowledged } from '@/shared/business-change/assert-change-acknowledged';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
@@ -42,6 +42,11 @@ export async function restorePayment(
     yearMonthFromBusinessDate(payment.paymentDate),
     options?.changeAcknowledged,
     'billing.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(payment.paymentDate),
+    options?.changeAcknowledged,
   );
 
   const affectedBillingRecordIds = await listBillingRecordIdsForPayment(

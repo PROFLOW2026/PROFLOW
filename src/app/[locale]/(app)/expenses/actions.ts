@@ -124,6 +124,7 @@ function expenseAckOptions(formData: FormData) {
   return {
     confirmDistinctCosts: formData.get('confirmDistinctCosts') === 'true',
     acknowledgeDuplicateVendorReference: formData.get('acknowledgeDuplicateVendorReference') === 'true',
+    changeAcknowledged: formData.get('changeAcknowledged') === 'true',
   };
 }
 
@@ -420,12 +421,14 @@ export async function finalizeExpenseAction(
   expenseId: string,
   confirmDistinctCosts = false,
   acknowledgeDuplicateVendorReference = false,
+  changeAcknowledged = false,
 ): Promise<ExpenseActionState> {
   try {
     const finalized = await withOrgContext((context) =>
       finalizeExpense(context, expenseId, {
         confirmDistinctCosts,
         acknowledgeDuplicateVendorReference,
+        changeAcknowledged,
       }),
     );
     const pending = readPendingDuplicateWarning(finalized);

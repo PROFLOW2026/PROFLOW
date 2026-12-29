@@ -95,6 +95,8 @@ export const projects = pgTable(
     startDate: date('start_date'),
     targetEndDate: date('target_end_date'),
     actualEndDate: date('actual_end_date'),
+    executionCompletedOn: date('execution_completed_on'),
+    handedOverOn: date('handed_over_on'),
     /** Optional 0–100 progress; unused scheduling must stay null (doc 22). */
     progressPercent: percentAmount('progress_percent'),
     progressStatus: text('progress_status'),

@@ -39,6 +39,7 @@ export async function finalizeExpense(
   options: {
     readonly confirmDistinctCosts?: boolean;
     readonly acknowledgeDuplicateVendorReference?: boolean;
+    readonly changeAcknowledged?: boolean;
   } = {},
 ) {
   assertPermission(context, PERMISSIONS.EXPENSES_FINALIZE);
@@ -103,6 +104,7 @@ export async function finalizeExpense(
   await assertMonthOpenForRewrite(
     context,
     yearMonthFromBusinessDate(existing.expenseDate),
+    options.changeAcknowledged,
   );
 
   // Optional approvals: threshold rules may block until approved (no-op when unused).
@@ -250,6 +252,5 @@ export async function finalizeExpense(
 
   const { initializeExpensePaymentOnFinalize } = await import('./expense-payments');
   await initializeExpensePaymentOnFinalize(context, expenseId);
-
   return finalized;
 }

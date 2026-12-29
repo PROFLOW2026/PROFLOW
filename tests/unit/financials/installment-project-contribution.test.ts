@@ -30,13 +30,24 @@ describe('F01 — installment project contribution (OD-03)', () => {
     expect(amount).toBe('10000.000000');
   });
 
-  it('single-payment expense still uses full NET (unchanged)', () => {
+  it('single-payment unpaid expense contributes 0 until a verified payment', () => {
     const amount = projectInstallmentContributionAmount({
       fullAmount: '5000.000000',
       currency: ILS,
       installmentCount: 1,
       parentNet: '5000.000000',
       recognition: undefined,
+    });
+    expect(amount).toBe('0');
+  });
+
+  it('single-payment paid expense contributes the recognized NET', () => {
+    const amount = projectInstallmentContributionAmount({
+      fullAmount: '5000.000000',
+      currency: ILS,
+      installmentCount: 1,
+      parentNet: '5000.000000',
+      recognition: installmentRecognitionEntry(money('5000', ILS)),
     });
     expect(amount).toBe('5000.000000');
   });

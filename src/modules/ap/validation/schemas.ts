@@ -31,6 +31,7 @@ export const createApBillSchema = z.object({
   retentionPercent: moneyString.optional().nullable(),
   subcontractAgreementId: z.string().uuid().optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
+  changeAcknowledged: z.literal(true).optional(),
   lines: z
     .array(
       z.object({
@@ -102,6 +103,7 @@ export const recordVendorPaymentSchema = z.object({
       }),
     )
     .min(1),
+  changeAcknowledged: z.literal(true).optional(),
 });
 
 export type RecordVendorPaymentInput = z.input<typeof recordVendorPaymentSchema>;
@@ -254,6 +256,7 @@ export const applyVendorCreditSchema = z.object({
   creditId: z.string().uuid(),
   apBillId: z.string().uuid(),
   amount: moneyString,
+  changeAcknowledged: z.literal(true).optional(),
 });
 
 export type ApplyVendorCreditInput = z.input<typeof applyVendorCreditSchema>;
@@ -267,12 +270,14 @@ export const updateVendorCreditDraftSchema = z.object({
   netAmount: moneyString.optional().nullable(),
   taxAmount: moneyString.optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
+  changeAcknowledged: z.literal(true).optional(),
 });
 
 export type UpdateVendorCreditDraftInput = z.input<typeof updateVendorCreditDraftSchema>;
 
 export const voidVendorCreditSchema = z.object({
   creditId: z.string().uuid(),
+  changeAcknowledged: z.literal(true).optional(),
 });
 
 export type VoidVendorCreditInput = z.input<typeof voidVendorCreditSchema>;

@@ -57,7 +57,11 @@ export async function recordPayment(context: OrgContext, rawInput: CreatePayment
 
   let paymentId: string;
   try {
-    await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(paymentDate));
+    await assertMonthOpenForRewrite(
+      context,
+      yearMonthFromBusinessDate(paymentDate),
+      input.changeAcknowledged,
+    );
 
     // Keep billingRecordId set so migration 0039's AFTER INSERT trigger creates
     // the 1:1 application. Do not also insert payment_applications here.

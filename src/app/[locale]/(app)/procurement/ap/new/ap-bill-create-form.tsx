@@ -253,6 +253,10 @@ export function ApBillCreateForm({
         />
         <span>{t('overlapConfirmDistinct')}</span>
       </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="changeAcknowledged" value="true" className="mt-1" />
+        <span>{t('confirmClosedMonth')}</span>
+      </label>
 
       {selectedLinkExpenseId ? (
         <input type="hidden" name="linkExpenseId" value={selectedLinkExpenseId} />

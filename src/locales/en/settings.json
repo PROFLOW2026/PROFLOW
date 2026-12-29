@@ -27,6 +27,7 @@
   },
   "sections": {
     "business": "Company details",
+    "calendar": "Holiday calendar",
     "branding": "Branding & documents",
     "people": "Users and permissions",
     "roles": "Roles",
@@ -2314,5 +2315,17 @@
   "openSourceCad": {
     "breadcrumb": "Open source",
     "title": "Open source notices (CAD viewer)"
+  },
+  "calendar": {
+    "title": "Holiday calendar",
+    "description": "Organization holidays and non-working days. Adding a day does not change past reports.",
+    "pastUnchanged": "Adding a holiday does not change past reports.",
+    "name": "Name",
+    "holiday": "Holiday",
+    "nonWorking": "Non-working day",
+    "workingOverride": "Working-day override",
+    "save": "Save",
+    "saving": "Saving…",
+    "remove": "Remove"
   }
 }

@@ -124,6 +124,7 @@ export async function employeeApplyMonthlyEmployerCostAllocationAction(input: {
   employeeId: string;
   yearMonth: string;
   runId?: string;
+  changeAcknowledged?: true;
 }): Promise<MonthlyEmployerCostActionState> {
   const tErrors = await getTranslations('errors');
 
@@ -135,6 +136,7 @@ export async function employeeApplyMonthlyEmployerCostAllocationAction(input: {
         employeeId: input.employeeId,
         yearMonth: input.yearMonth,
         runId: input.runId,
+        ...(input.changeAcknowledged === true ? { changeAcknowledged: true as const } : {}),
       });
     });
     revalidateEmployeeWorkforceEmployee(input.employeeId);

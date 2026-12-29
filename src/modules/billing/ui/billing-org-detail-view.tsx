@@ -25,10 +25,12 @@ import { BillingVatBreakdown } from '@/modules/billing/ui/billing-vat-breakdown'
 import {
   releaseBillingRetentionAction,
   updateBillingRetentionAction,
+  voidBillingRetentionReleaseAction,
 } from '@/modules/billing/ui/actions';
 import {
   employeeReleaseBillingRetentionAction,
   employeeUpdateBillingRetentionAction,
+  employeeVoidBillingRetentionReleaseAction,
 } from '@/app/[locale]/employee/(shell)/billing/actions';
 import { listBillingRetentionReleases } from '@/modules/retention';
 import { RetentionPanel } from '@/modules/retention/ui/retention-panel';
@@ -201,6 +203,10 @@ export async function BillingOrgDetailView({
     surface === 'employee' ? employeeUpdateBillingRetentionAction : updateBillingRetentionAction;
   const releaseRetentionAction =
     surface === 'employee' ? employeeReleaseBillingRetentionAction : releaseBillingRetentionAction;
+  const voidRetentionAction =
+    surface === 'employee'
+      ? employeeVoidBillingRetentionReleaseAction
+      : voidBillingRetentionReleaseAction;
 
   return (
     <MainAppPage data-pf-region="finance">
@@ -362,10 +368,13 @@ export async function BillingOrgDetailView({
           currency: row.currency,
           releasedOn: row.releasedOn,
           notes: row.notes,
+          voidedAt: row.voidedAt,
         }))}
         locale={locale}
         captureAction={captureRetentionAction}
         releaseAction={releaseRetentionAction}
+        voidAction={voidRetentionAction}
+        canVoidRelease={canRetroactiveEdit}
       />
 
       {canEditDraft && record.projectId ? (

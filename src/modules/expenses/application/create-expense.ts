@@ -37,6 +37,7 @@ import {
   type ExpenseInsertRow,
 } from '../data/expenses.repository';
 import type { CreateExpenseInput } from '../validation/schemas';
+import { requireRecordForHistoricalCorrection } from '@/shared/business-change/resolve-historical-record';
 import { resolveExpensePaymentSchedule } from './resolve-expense-payment-schedule';
 
 const EXPENSE_AUDIT_CREATED = 'expense.created';
@@ -111,9 +112,15 @@ async function validateCategory(
 async function validateVendor(
   context: OrgContext,
   vendorId: string | null | undefined,
+  allowArchivedTargets = false,
 ): Promise<string | null> {
   if (!vendorId) return null;
-  const vendor = await findVendorInOrganization(context.db, context.organizationId, vendorId);
+  const vendor = await findVendorInOrganization(context.db, context.organizationId, vendorId, {
+    includeArchived: allowArchivedTargets,
+  });
+  if (allowArchivedTargets) {
+    return requireRecordForHistoricalCorrection(context, vendor, 'Vendor').id;
+  }
   if (!vendor) throw new NotFoundError('Vendor');
   return vendor.id;
 }
@@ -138,11 +145,21 @@ async function validatePhase(
 async function validateAllocationReferences(
   context: OrgContext,
   lines: readonly AllocationLineInput[],
+  allowArchivedTargets = false,
 ): Promise<void> {
   for (const line of lines) {
     if (line.targetType === 'project' && line.projectId) {
-      const project = await findProjectInOrganization(context.db, context.organizationId, line.projectId);
-      if (!project) throw new NotFoundError('Project');
+      const project = await findProjectInOrganization(
+        context.db,
+        context.organizationId,
+        line.projectId,
+        { includeArchived: allowArchivedTargets },
+      );
+      if (allowArchivedTargets) {
+        requireRecordForHistoricalCorrection(context, project, 'Project');
+      } else if (!project) {
+        throw new NotFoundError('Project');
+      }
     }
     if (line.workPackageId) {
       if (!line.projectId) {
@@ -172,13 +189,14 @@ async function persistAllocations(
   netAmount: ReturnType<typeof resolveTaxAmounts>['netAmount'],
   allocationInputs: readonly AllocationLineInput[] | undefined,
   remainderIntent?: 'auto_pool' | 'company_only' | null,
+  allowArchivedTargets = false,
 ): Promise<void> {
   if (!allocationInputs || allocationInputs.length === 0) {
     await replaceExpenseAllocations(context.db, context.organizationId, expenseId, []);
     return;
   }
 
-  await validateAllocationReferences(context, allocationInputs);
+  await validateAllocationReferences(context, allocationInputs, allowArchivedTargets);
   const resolved = resolveAllocationLines(netAmount, allocationInputs, {
     defaultAmountBasis: 'net',
     remainderIntent: remainderIntent ?? null,
@@ -199,6 +217,7 @@ async function persistExpenseAllocations(
   targeting: ReturnType<typeof resolveExpenseTargeting>,
   costCategoryId: string | null,
   runStatus: 'draft' | 'applied' = 'draft',
+  allowArchivedTargets = false,
 ): Promise<void> {
   const driver = input.allocationDriverMethod ?? null;
   const periodStart = input.allocationPeriodStart ?? null;
@@ -261,6 +280,7 @@ async function persistExpenseAllocations(
     amounts.netAmount,
     input.allocations,
     remainderIntent,
+    allowArchivedTargets,
   );
 }
 
@@ -320,12 +340,14 @@ async function resolveInventoryStockPurchaseFields(
 export async function buildExpensePayload(
   context: OrgContext,
   input: CreateExpenseInput,
+  options?: { readonly allowArchivedTargets?: boolean },
 ): Promise<{
   expenseDate: BusinessDate;
   targeting: ReturnType<typeof resolveExpenseTargeting>;
   amounts: ReturnType<typeof resolveTaxAmounts>;
   row: Parameters<typeof insertExpense>[2];
 }> {
+  const allowArchivedTargets = options?.allowArchivedTargets === true;
   const expenseDate = input.expenseDate
     ? businessDate(input.expenseDate)
     : todayInTimeZone(context.organization.timezone);
@@ -333,8 +355,14 @@ export async function buildExpensePayload(
   let project: Awaited<ReturnType<typeof findProjectInOrganization>> = null;
 
   if (input.projectId) {
-    project = await findProjectInOrganization(context.db, context.organizationId, input.projectId);
-    if (!project) throw new NotFoundError('Project');
+    project = await findProjectInOrganization(context.db, context.organizationId, input.projectId, {
+      includeArchived: allowArchivedTargets,
+    });
+    if (allowArchivedTargets) {
+      requireRecordForHistoricalCorrection(context, project, 'Project');
+    } else if (!project) {
+      throw new NotFoundError('Project');
+    }
   }
 
   const targeting = resolveExpenseTargeting({
@@ -367,7 +395,7 @@ export async function buildExpensePayload(
     targeting.costFamily,
   );
   const costCategoryId = category?.id ?? null;
-  const vendorId = await validateVendor(context, input.vendorId);
+  const vendorId = await validateVendor(context, input.vendorId, allowArchivedTargets);
   const phaseId = await validatePhase(context, input.phaseId, targeting.projectId);
 
   const vatMode = resolveExpenseVatMode({
@@ -535,7 +563,6 @@ export async function createExpense(context: OrgContext, input: CreateExpenseInp
     entityId: expenseId,
     after: { status: 'draft', grossAmount: payload.row.grossAmount, currency: payload.row.currency },
   });
-
   return created;
 }
 

@@ -24,6 +24,37 @@ export async function insertRetentionRelease(
   return row;
 }
 
+export async function findRetentionReleaseById(
+  db: DbExecutor,
+  organizationId: string,
+  releaseId: string,
+): Promise<RetentionReleaseRow | null> {
+  const [row] = await db
+    .select()
+    .from(retentionReleases)
+    .where(and(eq(retentionReleases.organizationId, organizationId), eq(retentionReleases.id, releaseId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function voidRetentionReleaseRow(
+  db: DbExecutor,
+  organizationId: string,
+  releaseId: string,
+  voidReason: string | null,
+): Promise<RetentionReleaseRow> {
+  const [row] = await db
+    .update(retentionReleases)
+    .set({
+      voidedAt: new Date(),
+      voidReason,
+    })
+    .where(and(eq(retentionReleases.organizationId, organizationId), eq(retentionReleases.id, releaseId)))
+    .returning();
+  if (!row) throw new Error('Failed to void retention release');
+  return row;
+}
+
 export async function listRetentionReleasesForSource(
   db: DbExecutor,
   organizationId: string,

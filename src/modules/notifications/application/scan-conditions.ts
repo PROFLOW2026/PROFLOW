@@ -618,7 +618,7 @@ async function scanCloseoutBlockers(ctx: ScannerContext): Promise<{ emitted: num
     'closeout',
     'warning',
     entities,
-    (entity) => permissionRecipients(ctx, PERMISSIONS.PROJECTS_UPDATE, entity),
+    (entity) => permissionRecipients(ctx, PERMISSIONS.PROJECTS_CLOSE, entity),
   );
   const resolved = await resolveStaleForType(
     ctx,

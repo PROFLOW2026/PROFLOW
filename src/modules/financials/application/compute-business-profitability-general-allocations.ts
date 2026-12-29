@@ -2,15 +2,10 @@ import 'server-only';
 
 import { and, eq, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import {
-  contractValueEvents,
-  contracts,
   employees,
   generalCostMonths,
-  projects,
   timeEntries,
 } from '@drizzle/schema';
-import { computeCurrentContractValue } from '@/modules/commercial/domain/contract-value';
-import type { ContractValueEventRecord } from '@/modules/commercial/domain/types';
 import type { OrgContext } from '@/shared/auth/context';
 import {
   addMoney,
@@ -27,7 +22,6 @@ import {
 } from '../domain/economic-classification';
 import { allocateBusinessGeneralPoolForMonth } from '../domain/business-profitability-allocation-engine';
 import type { BusinessProfitabilityAllocationMode } from '../domain/business-profitability-allocation-mode';
-import { isProjectEligibleInYearMonth } from '../domain/project-eligible-in-month';
 import { sumGeneralCostSources } from '../domain/company-actual';
 import {
   actualRecognitionThroughYearMonth,
@@ -269,24 +263,7 @@ async function computeRecognizedAllocations(
     return new Map(projectIds.map((id) => [id, zeroMoney(currency)]));
   }
 
-  const projectMeta = await context.db
-    .select({
-      id: projects.id,
-      startDate: projects.startDate,
-      actualEndDate: projects.actualEndDate,
-      targetEndDate: projects.targetEndDate,
-    })
-    .from(projects)
-    .where(
-      and(
-        eq(projects.organizationId, context.organizationId),
-        inArray(projects.id, [...projectIds]),
-      ),
-    );
-  const metaById = new Map(projectMeta.map((row) => [row.id, row]));
-
   const sourcesByMonth = await gatherGeneralCostSourcesByMonths(context, yearMonths);
-  const contractEvents = await loadContractValueEvents(context, projectIds);
   const laborPreload =
     mode === 'labor_work_cost'
       ? await preloadLaborWorkCostWeights(context, yearMonths, projectIds, currency)
@@ -299,11 +276,19 @@ async function computeRecognizedAllocations(
     const pool = roundMoney(sumGeneralCostSources(liveSources, currency));
     if (Number(pool.amount) === 0) continue;
 
-    const eligibleIds = projectIds.filter((projectId) => {
-      const meta = metaById.get(projectId);
-      if (!meta) return false;
-      return isProjectEligibleInYearMonth(meta, yearMonth);
-    });
+    const { listAllocationEligibleProjectIds } = await import(
+      '../data/project-activity-periods.repository'
+    );
+    const periodEligible = new Set(
+      await listAllocationEligibleProjectIds({
+        db: context.db,
+        organizationId: context.organizationId,
+        yearMonth,
+        currency,
+        basis: mode === 'labor_work_cost' ? 'labor' : 'other',
+      }),
+    );
+    const eligibleIds = projectIds.filter((projectId) => periodEligible.has(projectId));
 
     const weights = await loadWeightsForMode(context, {
       mode,
@@ -311,7 +296,6 @@ async function computeRecognizedAllocations(
       currency,
       projectIds,
       eligibleIds,
-      contractEvents,
       laborPreload,
     });
 
@@ -340,11 +324,10 @@ async function loadWeightsForMode(
     readonly currency: string;
     readonly projectIds: readonly string[];
     readonly eligibleIds: readonly string[];
-    readonly contractEvents: readonly ContractEventRow[];
     readonly laborPreload: LaborWorkCostWeightPreload | null;
   },
 ): Promise<Map<string, MoneyValue>> {
-  const { mode, yearMonth, currency, projectIds, eligibleIds, contractEvents, laborPreload } =
+  const { mode, yearMonth, currency, projectIds, eligibleIds, laborPreload } =
     input;
   const weights = new Map<string, MoneyValue>();
   for (const projectId of projectIds) {
@@ -367,16 +350,6 @@ async function loadWeightsForMode(
     return weights;
   }
 
-  if (mode === 'contract_ccv') {
-    for (const projectId of eligibleIds) {
-      weights.set(
-        projectId,
-        roundMoney(ccvAtMonthEnd(projectId, yearMonth, currency, contractEvents)),
-      );
-    }
-    return weights;
-  }
-
   if (mode === 'labor_work_cost') {
     const laborWeights = laborWorkCostWeights({
       yearMonth,
@@ -391,76 +364,6 @@ async function loadWeightsForMode(
   }
 
   return weights;
-}
-
-type ContractEventRow = {
-  readonly projectId: string;
-  readonly amount: string;
-  readonly kind: string;
-  readonly effectiveDate: string;
-  readonly changeOrderId: string | null;
-};
-
-async function loadContractValueEvents(
-  context: OrgContext,
-  projectIds: readonly string[],
-): Promise<readonly ContractEventRow[]> {
-  if (projectIds.length === 0) return [];
-  const rows = await context.db
-    .select({
-      projectId: contractValueEvents.projectId,
-      amount: contractValueEvents.amount,
-      kind: contractValueEvents.kind,
-      effectiveDate: contractValueEvents.effectiveDate,
-      changeOrderId: contractValueEvents.changeOrderId,
-    })
-    .from(contractValueEvents)
-    .innerJoin(contracts, eq(contractValueEvents.contractId, contracts.id))
-    .where(
-      and(
-        eq(contractValueEvents.organizationId, context.organizationId),
-        inArray(contractValueEvents.projectId, [...projectIds]),
-        isNull(contracts.archivedAt),
-        ne(contracts.status, 'cancelled'),
-      ),
-    );
-  return rows.map((row) => ({
-    projectId: row.projectId,
-    amount: row.amount,
-    kind: row.kind,
-    effectiveDate: String(row.effectiveDate).slice(0, 10),
-    changeOrderId: row.changeOrderId,
-  }));
-}
-
-function ccvAtMonthEnd(
-  projectId: string,
-  yearMonth: string,
-  currency: string,
-  events: readonly ContractEventRow[],
-): MoneyValue {
-  const year = Number(yearMonth.slice(0, 4));
-  const month = Number(yearMonth.slice(5, 7));
-  const end = `${yearMonth}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`;
-  const filtered: ContractValueEventRecord[] = events
-    .filter((event) => event.projectId === projectId && event.effectiveDate <= end)
-    .map((event) => ({
-      amount: event.amount,
-      currency,
-      kind: event.kind as ContractValueEventRecord['kind'],
-      changeOrderId: event.changeOrderId,
-      effectiveDate: event.effectiveDate,
-      id: '',
-      organizationId: '',
-      contractId: '',
-      projectId: event.projectId,
-    }));
-  if (filtered.length === 0) return zeroMoney(currency);
-  try {
-    return computeCurrentContractValue(filtered, currency);
-  } catch {
-    return zeroMoney(currency);
-  }
 }
 
 function laborWorkCostWeights(input: {

@@ -57,6 +57,7 @@ export function ExpenseDetailActions({
   const [offlineFinalizeError, setOfflineFinalizeError] = useState<string | null>(null);
   const [confirmDistinctCosts, setConfirmDistinctCosts] = useState(false);
   const [acknowledgeDuplicateVendorReference, setAcknowledgeDuplicateVendorReference] = useState(false);
+  const [changeAcknowledged, setChangeAcknowledged] = useState(false);
 
   const showPrimary = section === 'primary' && (canFinalize || canVoid);
   const showAdvanced = section === 'advanced' && (canReverse || canCorrect);
@@ -101,6 +102,15 @@ export function ExpenseDetailActions({
                   />
                   <span>{t('capture.referenceMatchAck')}</span>
                 </label>
+                <label className="mt-3 flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={changeAcknowledged}
+                    onChange={(event) => setChangeAcknowledged(event.target.checked)}
+                  />
+                  <span>{t('capture.confirmClosedMonth')}</span>
+                </label>
               </>
             }
             confirmLabel={t('actions.finalize')}
@@ -111,7 +121,12 @@ export function ExpenseDetailActions({
                 return { error: tOffline('forms.finalizeRequiresOnline') };
               }
               setOfflineFinalizeError(null);
-              return finalizeExpenseAction(expenseId, confirmDistinctCosts, acknowledgeDuplicateVendorReference);
+              return finalizeExpenseAction(
+                expenseId,
+                confirmDistinctCosts,
+                acknowledgeDuplicateVendorReference,
+                changeAcknowledged,
+              );
             }}
             trigger={<Button type="button">{t('actions.finalize')}</Button>}
           />

@@ -37,6 +37,7 @@ export const PERMISSIONS = {
   PROJECTS_CREATE: 'projects.create',
   PROJECTS_UPDATE: 'projects.update',
   PROJECTS_ARCHIVE: 'projects.archive',
+  PROJECTS_CLOSE: 'projects.close',
 
   PROJECT_FINANCIALS_READ: 'project_financials.read',
   PROJECT_PROFIT_READ: 'project_profit.read',
@@ -219,6 +220,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   { key: PERMISSIONS.PROJECTS_CREATE, category: 'projects', description: 'Create projects' },
   { key: PERMISSIONS.PROJECTS_UPDATE, category: 'projects', description: 'Update project details' },
   { key: PERMISSIONS.PROJECTS_ARCHIVE, category: 'projects', description: 'Archive and restore projects' },
+  { key: PERMISSIONS.PROJECTS_CLOSE, category: 'projects', description: 'Complete execution, hand over, financially close, and reopen a project' },
 
   {
     key: PERMISSIONS.PROJECT_FINANCIALS_READ,

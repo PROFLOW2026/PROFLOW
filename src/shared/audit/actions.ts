@@ -359,6 +359,7 @@ export const AUDIT_ACTIONS = {
 
   /** Retention / holdback release - cash timing only, never a second Actual. */
   RETENTION_RELEASED: 'retention.released',
+  RETENTION_RELEASE_VOIDED: 'retention.release_voided',
 
   /** Recurring financial DRAFT templates - generate never finalizes or posts money. */
   RECURRING_FINANCIAL_DRAFT_CREATED: 'recurring_financial_draft.created',
@@ -395,6 +396,9 @@ export const AUDIT_ACTIONS = {
   CLOSEOUT_MARKED_READY: 'closeout.marked_ready',
   CLOSEOUT_CLOSED: 'closeout.closed',
   CLOSEOUT_REOPENED: 'closeout.reopened',
+  CLOSEOUT_HANDOVER_RECORDED: 'closeout.handover_recorded',
+  CLOSEOUT_FINANCIALLY_CLOSED: 'closeout.financially_closed',
+  CLOSEOUT_DATES_CORRECTED: 'closeout.dates_corrected',
 
   WARRANTY_CREATED: 'warranty.created',
   WARRANTY_UPDATED: 'warranty.updated',

@@ -163,7 +163,8 @@
     "billingLink": "Billing & collections",
     "projectsLink": "Projects",
     "workforceLink": "Workforce & labor cost",
-    "empty": "No report destinations available for your grants."
+    "empty": "No report destinations available for your grants.",
+    "yearSummaryLink": "Year summary"
   },
   "forms": {
     "intro": "Permitted operational forms.",
@@ -239,7 +240,8 @@
       "issueDate": "Issue date",
       "dueDate": "Due date",
       "reference": "Reference",
-      "submit": "Create billing"
+      "submit": "Create billing",
+      "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction."
     },
     "paymentForm": {
       "back": "Back to billing",
@@ -260,7 +262,8 @@
         "other": "Other"
       },
       "reference": "Reference",
-      "submit": "Record payment"
+      "submit": "Record payment",
+      "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction."
     }
   },
   "ap": {
@@ -294,6 +297,7 @@
       "date": "Bill date",
       "reference": "Reference",
       "submit": "Save draft bill",
+      "confirmClosedMonth": "If the month is closed, I confirm an explicit owner correction.",
       "error": "Could not save the draft bill. Check the fields and try again."
     }
   },
@@ -482,6 +486,7 @@
       "infra": "Infrastructure mapping",
       "takeoff": "Smart electrical BOQ",
       "goals": "Project goals",
+      "closeout": "Project closeout",
       "navAriaLabel": "Project hub"
     },
     "openTaskDetail": "Open task details",

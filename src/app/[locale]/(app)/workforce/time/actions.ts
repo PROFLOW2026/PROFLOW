@@ -169,6 +169,7 @@ export async function createTimeEntryAction(
       timeCodeId: formData.get('timeCodeId') || null,
       taskId: formData.get('taskId') || null,
       description: formData.get('description') || null,
+      changeAcknowledged: formData.get('changeAcknowledged') === 'true' ? true : undefined,
     });
     if (!parsed.success) return { error: tErrors('validationFailed') };
     try {
@@ -213,6 +214,7 @@ export async function createTimeEntryAction(
     confirmDailyExcess: formData.get('confirmDailyExcess') === 'on',
     approveOnCreate: formData.get('approveOnCreate') === 'on',
     clientRequestId: formData.get('clientRequestId') || null,
+    changeAcknowledged: formData.get('changeAcknowledged') === 'true' ? true : undefined,
   });
 
   if (!parsed.success) {
@@ -317,7 +319,12 @@ export async function deleteDraftTimeEntryAction(
   const fallback = tErrors('unexpected');
   const timeEntryId = String(formData.get('timeEntryId') ?? '');
   try {
-    await withOrgContext((context) => deleteDraftTimeEntry(context, { timeEntryId }));
+    await withOrgContext((context) =>
+      deleteDraftTimeEntry(context, {
+        timeEntryId,
+        changeAcknowledged: formData.get('changeAcknowledged') === 'true',
+      }),
+    );
     revalidateAfterTimeEntryMutation('/workforce/time');
     return { ok: true };
   } catch (error) {

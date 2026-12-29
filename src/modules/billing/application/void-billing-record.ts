@@ -75,6 +75,7 @@ export async function voidBillingRecord(
     await assertMonthOpenForRewrite(
       context,
       yearMonthFromBusinessDate(existing.issueDate),
+      options?.changeAcknowledged,
     );
 
     await cancelIssuedStatutoryDocumentsForBillingVoid(context, billingRecordId);

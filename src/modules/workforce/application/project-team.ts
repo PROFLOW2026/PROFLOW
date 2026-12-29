@@ -347,7 +347,11 @@ export async function listAssignableProjects(
   context: OrgContext,
 ): Promise<{ id: string; name: string }[]> {
   assertPermission(context, PERMISSIONS.WORKFORCE_MANAGE);
-  return listActiveProjects(context.db, context.organizationId);
+  return listActiveProjects(
+    context.db,
+    context.organizationId,
+    context.organization.timezone,
+  );
 }
 
 /** Ended / historical assignments for a project (history toggle). */

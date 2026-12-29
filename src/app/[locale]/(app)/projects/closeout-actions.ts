@@ -4,7 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import {
   closeProject,
+  correctCloseoutDates,
+  financiallyCloseProject,
   markCloseoutReady,
+  recordProjectHandover,
   reopenProject,
   startCloseout,
 } from '@/modules/closeout';
@@ -43,6 +46,8 @@ async function mapError(error: unknown): Promise<CloseoutFormState> {
 
 function revalidateCloseout(projectId: string) {
   revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/employee/projects/${projectId}`);
+  revalidatePath(`/employee/projects/${projectId}/closeout`);
   revalidatePath('/projects');
 }
 
@@ -81,7 +86,13 @@ export async function closeProjectAction(
   const projectId = requiredFormValue(formData, 'projectId');
   try {
     await withOrgContext((context) =>
-      closeProject(context, { projectId, reason: requiredFormValue(formData, 'reason') }),
+      closeProject(context, {
+        projectId,
+        reason: requiredFormValue(formData, 'reason'),
+        executionEndDate: requiredFormValue(formData, 'executionEndDate'),
+        handoverDate: formValue(formData, 'handoverDate'),
+        notes: formValue(formData, 'notes'),
+      }),
     );
     revalidateCloseout(projectId);
     return { success: true };
@@ -97,7 +108,72 @@ export async function reopenProjectAction(
   const projectId = requiredFormValue(formData, 'projectId');
   try {
     await withOrgContext((context) =>
-      reopenProject(context, { projectId, reason: requiredFormValue(formData, 'reason') }),
+      reopenProject(context, {
+        projectId,
+        reason: requiredFormValue(formData, 'reason'),
+        reopenDate: requiredFormValue(formData, 'reopenDate'),
+      }),
+    );
+    revalidateCloseout(projectId);
+    return { success: true };
+  } catch (error) {
+    return mapError(error);
+  }
+}
+
+export async function recordHandoverAction(
+  _prev: CloseoutFormState,
+  formData: FormData,
+): Promise<CloseoutFormState> {
+  const projectId = requiredFormValue(formData, 'projectId');
+  try {
+    await withOrgContext((context) =>
+      recordProjectHandover(context, {
+        projectId,
+        handoverDate: requiredFormValue(formData, 'handoverDate'),
+      }),
+    );
+    revalidateCloseout(projectId);
+    return { success: true };
+  } catch (error) {
+    return mapError(error);
+  }
+}
+
+export async function financialCloseAction(
+  _prev: CloseoutFormState,
+  formData: FormData,
+): Promise<CloseoutFormState> {
+  const projectId = requiredFormValue(formData, 'projectId');
+  try {
+    await withOrgContext((context) =>
+      financiallyCloseProject(context, {
+        projectId,
+        closedOn: requiredFormValue(formData, 'closedOn'),
+        notes: formValue(formData, 'notes'),
+        confirmReplace: formValue(formData, 'confirmReplace') === 'on',
+      }),
+    );
+    revalidateCloseout(projectId);
+    return { success: true };
+  } catch (error) {
+    return mapError(error);
+  }
+}
+
+export async function correctCloseoutDatesAction(
+  _prev: CloseoutFormState,
+  formData: FormData,
+): Promise<CloseoutFormState> {
+  const projectId = requiredFormValue(formData, 'projectId');
+  try {
+    await withOrgContext((context) =>
+      correctCloseoutDates(context, {
+        projectId,
+        executionEndDate: formValue(formData, 'executionEndDate'),
+        handoverDate: formValue(formData, 'handoverDate'),
+        notes: formValue(formData, 'notes'),
+      }),
     );
     revalidateCloseout(projectId);
     return { success: true };

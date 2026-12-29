@@ -25,13 +25,17 @@ export interface OrgContractSummary {
 export function buildOrgContractSummary(
   commercial: OrgCommercialTotals | null,
   netInvoiced: MoneyValue | null,
+  options?: { readonly remainingContract?: MoneyValue | null },
 ): OrgContractSummary | null {
   if (!commercial) return null;
 
   const originalContractTotal = commercial.original.value;
   const totalIncludingApproved = commercial.current.value;
   const approvedChangesTotal = subtractMoney(totalIncludingApproved, originalContractTotal);
-  const remainingContract = computeUnbilledBacklog(totalIncludingApproved, netInvoiced);
+  const remainingContract =
+    options && 'remainingContract' in options
+      ? (options.remainingContract ?? null)
+      : computeUnbilledBacklog(totalIncludingApproved, netInvoiced);
   const recomposedTotal = addMoney(originalContractTotal, approvedChangesTotal);
   const reconciliationDifference = subtractMoney(recomposedTotal, totalIncludingApproved);
 

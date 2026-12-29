@@ -22,6 +22,7 @@ export default async function EmployeeReportsPage() {
     if (employeeHasPermission(context, PERMISSIONS.BILLING_READ)) {
       items.push({ href: '/employee/billing', label: t('billingLink') });
     }
+    items.push({ href: '/employee/reports/year-summary', label: t('yearSummaryLink') });
     if (employeeHasPermission(context, PERMISSIONS.PROJECTS_READ)) {
       items.push({ href: '/employee/projects', label: t('projectsLink') });
     }

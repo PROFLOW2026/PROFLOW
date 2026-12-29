@@ -8,17 +8,28 @@ import {
 } from '@/shared/dates';
 import { DomainRuleError, NotFoundError, ValidationError } from '@/shared/errors';
 import { money, toNumericString } from '@/shared/money';
+import { requireRecordForHistoricalCorrection } from '@/shared/business-change/resolve-historical-record';
+import { isOrganizationOwner } from '@/shared/business-change/org-owner';
+import { assertClosedMonthSourceEdit } from '@/shared/business-change/assert-owner-retroactive';
+import { assertMonthOpenForRewrite, yearMonthFromBusinessDate } from '@/modules/month-close';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { findApBillById, isRecognizedVendorBillStatus } from '@/modules/ap';
 import { getBillingRecord } from '@/modules/billing';
 import {
+  findRetentionReleaseById,
   insertRetentionRelease,
   listRetentionReleasesForSource,
+  voidRetentionReleaseRow,
   type RetentionReleaseRow,
 } from '../data/retention.repository';
 import { assertRetentionRelease, retentionErrorKey, type RetentionSide } from '../domain/retention';
-import { releaseRetentionSchema, type ReleaseRetentionInput } from '../validation/schemas';
+import {
+  releaseRetentionSchema,
+  voidRetentionReleaseSchema,
+  type ReleaseRetentionInput,
+  type VoidRetentionReleaseInput,
+} from '../validation/schemas';
 
 function assertReleaseNotFuture(
   context: OrgContext,
@@ -39,8 +50,11 @@ export async function listVendorBillRetentionReleases(
   billId: string,
 ): Promise<readonly RetentionReleaseRow[]> {
   assertPermission(context, PERMISSIONS.AP_READ);
-  const bill = await findApBillById(context.db, context.organizationId, billId);
-  if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+  requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, billId),
+    'AP bill',
+  );
   return listRetentionReleasesForSource(context.db, context.organizationId, 'vendor_bill', billId);
 }
 
@@ -72,8 +86,11 @@ export async function releaseVendorBillRetention(
   }
 
   const input = parsed.data;
-  const bill = await findApBillById(context.db, context.organizationId, input.sourceId);
-  if (!bill || bill.archivedAt) throw new NotFoundError('AP bill');
+  const bill = requireRecordForHistoricalCorrection(
+    context,
+    await findApBillById(context.db, context.organizationId, input.sourceId),
+    'AP bill',
+  );
 
   const amount = money(input.amount, bill.currency);
   assertRetentionRelease({
@@ -172,6 +189,91 @@ export async function releaseBillingRecordRetention(
       currency: row.currency,
       kind: record.kind,
       affectsInvoiced: false,
+    },
+  });
+
+  return row;
+}
+
+export async function voidRetentionRelease(
+  context: OrgContext,
+  raw: VoidRetentionReleaseInput,
+): Promise<RetentionReleaseRow> {
+  if (!isOrganizationOwner(context)) {
+    throw new DomainRuleError(
+      'Only the organization owner can correct a retention release',
+      'billing.errors.ownerOnly',
+    );
+  }
+
+  const parsed = voidRetentionReleaseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ValidationError(
+      parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+    );
+  }
+
+  const existing = await findRetentionReleaseById(
+    context.db,
+    context.organizationId,
+    parsed.data.releaseId,
+  );
+  if (!existing || existing.sourceId !== parsed.data.sourceId) {
+    throw new NotFoundError('Retention release');
+  }
+  if (existing.voidedAt) {
+    throw new DomainRuleError(
+      'This retention release was already corrected',
+      'billing.errors.retentionReleaseAlreadyVoided',
+    );
+  }
+
+  if (existing.side === 'ap') {
+    assertPermission(context, PERMISSIONS.AP_MANAGE);
+    requireRecordForHistoricalCorrection(
+      context,
+      await findApBillById(context.db, context.organizationId, existing.sourceId),
+      'AP bill',
+    );
+  } else {
+    assertPermission(context, PERMISSIONS.BILLING_MANAGE);
+    await getBillingRecord(context, existing.sourceId);
+  }
+
+  await assertClosedMonthSourceEdit(
+    context,
+    yearMonthFromBusinessDate(existing.releasedOn),
+    parsed.data.changeAcknowledged,
+    existing.side === 'ap' ? 'ap.errors.confirmRequired' : 'billing.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(
+    context,
+    yearMonthFromBusinessDate(existing.releasedOn),
+    parsed.data.changeAcknowledged,
+  );
+
+  const row = await voidRetentionReleaseRow(
+    context.db,
+    context.organizationId,
+    existing.id,
+    parsed.data.voidReason?.trim() || null,
+  );
+
+  await recordAuditEvent(context, {
+    action: AUDIT_ACTIONS.RETENTION_RELEASE_VOIDED,
+    entityType: 'retention_release',
+    entityId: row.id,
+    before: {
+      amount: existing.amount,
+      releasedOn: existing.releasedOn,
+      voidedAt: null,
+    },
+    after: {
+      amount: row.amount,
+      releasedOn: row.releasedOn,
+      voidedAt: row.voidedAt?.toISOString() ?? null,
+      voidReason: row.voidReason,
+      restoredHeld: true,
     },
   });
 

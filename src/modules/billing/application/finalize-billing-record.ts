@@ -36,6 +36,7 @@ export type BillingFinalizePermission =
 export async function finalizeBillingRecordCore(
   context: OrgContext,
   billingRecordId: string,
+  changeAcknowledged?: boolean,
 ) {
   const existing = await findBillingRecordById(
     context.db,
@@ -90,6 +91,7 @@ export async function finalizeBillingRecordCore(
     await assertMonthOpenForRewrite(
       context,
       yearMonthFromBusinessDate(existing.issueDate),
+      changeAcknowledged,
     );
 
     await updateBillingRecordRow(context.db, context.organizationId, billingRecordId, {
@@ -134,7 +136,11 @@ export async function finalizeBillingRecordCore(
 }
 
 /** Normal Billing UI entrypoint - requires billing.manage. */
-export async function finalizeBillingRecord(context: OrgContext, billingRecordId: string) {
+export async function finalizeBillingRecord(
+  context: OrgContext,
+  billingRecordId: string,
+  changeAcknowledged?: boolean,
+) {
   assertPermission(context, PERMISSIONS.BILLING_MANAGE);
   return withPrivateBillingVisible(context.db, canReadPrivateWorks(context), async () => {
     const existing = await findBillingRecordById(
@@ -146,7 +152,7 @@ export async function finalizeBillingRecord(context: OrgContext, billingRecordId
     if (isPrivateWorkBillingSource(existing?.sourceKind)) {
       assertPermission(context, PERMISSIONS.PRIVATE_WORKS_MANAGE);
     }
-    return finalizeBillingRecordCore(context, billingRecordId);
+    return finalizeBillingRecordCore(context, billingRecordId, changeAcknowledged);
   });
 }
 
@@ -158,7 +164,8 @@ export async function finalizeBillingRecordWithPermission(
   context: OrgContext,
   billingRecordId: string,
   permission: BillingFinalizePermission,
+  changeAcknowledged?: boolean,
 ) {
   assertPermission(context, permission);
-  return finalizeBillingRecordCore(context, billingRecordId);
+  return finalizeBillingRecordCore(context, billingRecordId, changeAcknowledged);
 }

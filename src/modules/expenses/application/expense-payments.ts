@@ -5,7 +5,9 @@ import type { OrgContext } from '@/shared/auth/context';
 import { todayInTimeZone, businessDate, type BusinessDate } from '@/shared/dates';
 import { recordAuditEvent } from '@/shared/audit';
 import { AUDIT_ACTIONS } from '@/shared/audit/actions';
-import { DomainRuleError, NotFoundError } from '@/shared/errors';
+import { DomainRuleError } from '@/shared/errors';
+import { assertBusinessChangeAcknowledged } from '@/shared/business-change/assert-change-acknowledged';
+import { isOrganizationOwner } from '@/shared/business-change/org-owner';
 import { assertPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import {
@@ -45,6 +47,7 @@ import {
   type ExpensePaymentObligationInput,
 } from '../domain/resolve-expense-payment-obligation';
 import { findExpenseById } from '../data/expenses.repository';
+import { loadExpenseForHistoricalCorrection } from './historical-expense';
 import {
   recordInstallmentPaymentPaidLedgerRow,
   reviseLatestPaidLedgerForCorrection,
@@ -395,12 +398,15 @@ export async function initializeExpensePaymentOnFinalize(
 export async function confirmExpensePaid(
   context: OrgContext,
   expenseId: string,
-  input?: { readonly paidAt?: BusinessDate; readonly paidGrossAmount?: string },
+  input?: {
+    readonly paidAt?: BusinessDate;
+    readonly paidGrossAmount?: string;
+    readonly changeAcknowledged?: boolean;
+  },
 ): Promise<void> {
   assertPermission(context, PERMISSIONS.EXPENSES_FINALIZE);
 
-  const row = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!row) throw new NotFoundError('Expense');
+  const row = await loadExpenseForHistoricalCorrection(context, expenseId);
   if (row.status !== 'finalized') {
     throw new DomainRuleError('Only finalized expenses can be marked paid', 'expenses.errors.notFinalized');
   }
@@ -475,6 +481,18 @@ export async function confirmExpensePaid(
     termDueDate: row.dueDate ? businessDate(row.dueDate) : null,
   });
   const paidAt = resolvedCashOut ?? paidAtInput ?? today;
+  const { assertClosedMonthSourceEdit } = await import(
+    '@/shared/business-change/assert-owner-retroactive'
+  );
+  const { assertMonthOpenForRewrite, yearMonthFromBusinessDate } = await import('@/modules/month-close');
+  const paidMonth = yearMonthFromBusinessDate(paidAt);
+  await assertClosedMonthSourceEdit(
+    context,
+    paidMonth,
+    input?.changeAcknowledged,
+    'expenses.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(context, paidMonth, input?.changeAcknowledged);
 
   const priorPaid =
     fromNumericString(row.paidGrossAmount ?? '0', row.grossAmount.currency) ??
@@ -563,14 +581,47 @@ export async function confirmExpensePaid(
 export async function correctExpensePaymentDetails(
   context: OrgContext,
   expenseId: string,
-  input: { readonly paidAt: BusinessDate; readonly paidGrossAmount?: string },
+  input: {
+    readonly paidAt: BusinessDate;
+    readonly paidGrossAmount?: string;
+    readonly changeAcknowledged?: boolean;
+  },
 ): Promise<void> {
   assertPermission(context, PERMISSIONS.EXPENSES_FINALIZE);
+  if (!isOrganizationOwner(context)) {
+    throw new DomainRuleError(
+      'Only the organization owner may correct recorded expense payments',
+      'errors.ownerOnlyRetroactiveEdit',
+    );
+  }
 
-  const row = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!row) throw new NotFoundError('Expense');
+  const row = await loadExpenseForHistoricalCorrection(context, expenseId);
   if (!row.paidAt && !row.paidGrossAmount) {
     throw new DomainRuleError('Expense is not marked paid', 'expenses.errors.notPaid');
+  }
+
+  assertBusinessChangeAcknowledged(input.changeAcknowledged, 'expenses.errors.confirmRequired');
+  const { assertClosedMonthSourceEdit } = await import(
+    '@/shared/business-change/assert-owner-retroactive'
+  );
+  const { assertMonthOpenForRewrite, yearMonthFromBusinessDate } = await import('@/modules/month-close');
+  const paidMonth = yearMonthFromBusinessDate(row.paidAt ?? row.expenseDate);
+  const nextPaidMonth = yearMonthFromBusinessDate(input.paidAt);
+  await assertClosedMonthSourceEdit(
+    context,
+    paidMonth,
+    input.changeAcknowledged,
+    'expenses.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(context, paidMonth, input.changeAcknowledged);
+  if (nextPaidMonth !== paidMonth) {
+    await assertClosedMonthSourceEdit(
+      context,
+      nextPaidMonth,
+      input.changeAcknowledged,
+      'expenses.errors.confirmRequired',
+    );
+    await assertMonthOpenForRewrite(context, nextPaidMonth, input.changeAcknowledged);
   }
 
   const { loadExpensePaymentRecognitionFieldsByIds } = await import(
@@ -677,14 +728,27 @@ export async function correctExpensePaymentDetails(
 export async function voidExpensePaymentConfirmation(
   context: OrgContext,
   expenseId: string,
+  options?: { readonly changeAcknowledged?: boolean },
 ): Promise<void> {
   assertPermission(context, PERMISSIONS.EXPENSES_FINALIZE);
 
-  const row = await findExpenseById(context.db, context.organizationId, expenseId);
-  if (!row) throw new NotFoundError('Expense');
+  const row = await loadExpenseForHistoricalCorrection(context, expenseId);
   if (!row.paidAt && !row.paidGrossAmount) {
     throw new DomainRuleError('Expense is not marked paid', 'expenses.errors.notPaid');
   }
+
+  const { assertClosedMonthSourceEdit } = await import(
+    '@/shared/business-change/assert-owner-retroactive'
+  );
+  const { assertMonthOpenForRewrite, yearMonthFromBusinessDate } = await import('@/modules/month-close');
+  const paidMonth = yearMonthFromBusinessDate(row.paidAt ?? row.expenseDate);
+  await assertClosedMonthSourceEdit(
+    context,
+    paidMonth,
+    options?.changeAcknowledged,
+    'expenses.errors.confirmRequired',
+  );
+  await assertMonthOpenForRewrite(context, paidMonth, options?.changeAcknowledged);
 
   const { loadExpensePaymentRecognitionFieldsByIds } = await import(
     '@/modules/financials/data/expenses.repository'

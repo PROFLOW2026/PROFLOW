@@ -230,8 +230,9 @@ export function resolveInstallmentPaymentState(input: {
   const grossTotal = fromNumericString(input.grossAmount, currency) ?? zeroMoney(currency);
   const paidGross =
     fromNumericString(input.paidGrossAmount ?? '0', currency) ?? zeroMoney(currency);
+  const ledgerSlices = input.ledgerSlices ?? [];
 
-  if (input.installmentCount <= 1 || isZeroMoney(grossTotal)) {
+  if ((input.installmentCount <= 1 || isZeroMoney(grossTotal)) && ledgerSlices.length === 0) {
     const open = subtractMoney(grossTotal, paidGross);
     return {
       status: isPositiveMoney(paidGross)
@@ -249,12 +250,12 @@ export function resolveInstallmentPaymentState(input: {
 
   const schedule = resolveCashInstallmentLines({
     totalGross: grossTotal,
-    installmentCount: input.installmentCount,
+    installmentCount: Math.max(input.installmentCount, ledgerSlices.length, 1),
     startDate: businessDate(input.installmentStartDate ?? input.expenseDate),
     stored: input.cashInstallmentSchedule,
   });
   const expenseDate = businessDate(input.expenseDate);
-  if (!isPositiveMoney(paidGross) && input.installmentsPaidCount <= 0) {
+  if (!isPositiveMoney(paidGross) && input.installmentsPaidCount <= 0 && ledgerSlices.length === 0) {
     return {
       status: 'UNPAID',
       slices: [],
@@ -265,7 +266,6 @@ export function resolveInstallmentPaymentState(input: {
     };
   }
   const confirmedAudits = paymentConfirmedAudits(input.audits);
-  const ledgerSlices = input.ledgerSlices ?? [];
   const ledgerIndices = new Set(
     ledgerSlices.filter((s) => s.installmentIndex >= 0).map((s) => s.installmentIndex),
   );

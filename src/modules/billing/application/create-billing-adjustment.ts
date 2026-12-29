@@ -96,7 +96,11 @@ export async function createBillingAdjustment(context: OrgContext, rawInput: Cre
 
   let creditNoteId: string;
   try {
-    await assertMonthOpenForRewrite(context, yearMonthFromBusinessDate(issueDate));
+    await assertMonthOpenForRewrite(
+      context,
+      yearMonthFromBusinessDate(issueDate),
+      input.changeAcknowledged,
+    );
 
     creditNoteId = await insertBillingRecord(context.db, context.organizationId, {
       projectId: original.projectId,

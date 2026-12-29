@@ -12,6 +12,7 @@ import {
   BUSINESS_PROFITABILITY_ALLOCATION_MODE_SETTING_KEY,
   DEFAULT_BUSINESS_PROFITABILITY_ALLOCATION_MODE,
   isBusinessProfitabilityAllocationMode,
+  isRetiredBusinessProfitabilityAllocationMode,
   parseBusinessProfitabilityAllocationMode,
   type BusinessProfitabilityAllocationMode,
 } from '../domain/business-profitability-allocation-mode';
@@ -44,6 +45,16 @@ export async function resolveBusinessProfitabilityAllocationMode(
   const perUser = raw?.byUserId ?? {};
   const mine = perUser[context.userId];
   return parseBusinessProfitabilityAllocationMode(mine);
+}
+
+export async function storedAllocationModeWasRetired(context: OrgContext): Promise<boolean> {
+  if (!canUseBusinessProfitabilityAllocationMode(context)) return false;
+  const raw = await getOrganizationSettingValue<PreferencePayload>(
+    context.db,
+    context.organizationId,
+    BUSINESS_PROFITABILITY_ALLOCATION_MODE_SETTING_KEY,
+  );
+  return isRetiredBusinessProfitabilityAllocationMode(raw?.byUserId?.[context.userId]);
 }
 
 export async function saveBusinessProfitabilityAllocationMode(

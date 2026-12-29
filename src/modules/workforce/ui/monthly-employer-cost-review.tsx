@@ -384,6 +384,7 @@ export function MonthlyEmployerCostReview({
       const applyResult = await actions.applyMonthlyEmployerCostAllocationAction({
         employeeId,
         yearMonth,
+        changeAcknowledged: true,
       });
       if (applyResult.error) {
         setActionError(applyResult.error);

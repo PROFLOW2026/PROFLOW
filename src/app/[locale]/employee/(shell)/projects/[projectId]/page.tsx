@@ -56,6 +56,7 @@ export default async function EmployeeProjectOverviewPage({ params }: PageProps)
       canProjectTeam: projectCapabilities.has(PROJECT_CAPABILITIES.PROJECT_VIEW),
       canGoals: projectCapabilities.has(PROJECT_CAPABILITIES.PROJECT_VIEW),
       canTakeoff: employeeHasPermission(context, PERMISSIONS.TAKEOFF_VIEW),
+      canCloseout: employeeHasPermission(context, PERMISSIONS.PROJECTS_READ),
       operationalToolLinks,
     });
 

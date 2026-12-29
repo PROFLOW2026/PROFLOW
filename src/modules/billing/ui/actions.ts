@@ -20,7 +20,7 @@ import type {
   CorrectRecordedCustomerPaymentInput,
   PreviewSimilarBillingInput,
 } from '@/modules/billing/validation/schemas';
-import { releaseBillingRecordRetention } from '@/modules/retention';
+import { releaseBillingRecordRetention, voidRetentionRelease } from '@/modules/retention';
 import { withOrgContext } from '@/shared/auth/session';
 import { AppError, ValidationError, serializeError } from '@/shared/errors';
 import { billingValidationFormState } from '@/modules/billing/domain/draft-rules';
@@ -75,6 +75,8 @@ export async function createBillingRecordAction(
     contractId: formData.get('contractId') ? String(formData.get('contractId')) : undefined,
     vatMode,
     finalize: formData.get('finalize') === 'true',
+    changeAcknowledged:
+      formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
   };
 
   try {
@@ -118,6 +120,8 @@ export async function updateBillingRecordAction(
         retentionPercent: formData.get('retentionPercent')
           ? String(formData.get('retentionPercent'))
           : undefined,
+        changeAcknowledged:
+          formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
       }),
     );
     revalidatePath(`/billing/${billingRecordId}`);
@@ -195,11 +199,16 @@ export async function editFinalizedBillingRecordAction(
   return {};
 }
 
-export async function finalizeBillingRecordAction(billingRecordId: string): Promise<BillingFormState> {
+export async function finalizeBillingRecordAction(
+  billingRecordId: string,
+  changeAcknowledged?: boolean,
+): Promise<BillingFormState> {
   const tErrors = await getTranslations('errors');
 
   try {
-    await withOrgContext((context) => finalizeBillingRecord(context, billingRecordId));
+    await withOrgContext((context) =>
+      finalizeBillingRecord(context, billingRecordId, changeAcknowledged),
+    );
     revalidatePath(`/billing/${billingRecordId}`);
     revalidatePath('/billing');
   } catch (error) {
@@ -253,6 +262,8 @@ export async function createPaymentAction(
           method: formData.get('method') ? String(formData.get('method')) : null,
           reference: formData.get('reference') ? String(formData.get('reference')) : null,
           notes: formData.get('notes') ? String(formData.get('notes')) : null,
+          changeAcknowledged:
+            formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
           applications: [],
         }),
       );
@@ -283,6 +294,8 @@ export async function createPaymentAction(
           method: formData.get('method') ? String(formData.get('method')) : null,
           reference: formData.get('reference') ? String(formData.get('reference')) : null,
           notes: formData.get('notes') ? String(formData.get('notes')) : null,
+          changeAcknowledged:
+            formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
           applications,
         }),
       );
@@ -307,6 +320,8 @@ export async function createPaymentAction(
       method: formData.get('method') ? String(formData.get('method')) : null,
       reference: formData.get('reference') ? String(formData.get('reference')) : null,
       notes: formData.get('notes') ? String(formData.get('notes')) : null,
+      changeAcknowledged:
+        formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
     };
 
     const result = await withOrgContext((context) => recordPayment(context, input));
@@ -471,6 +486,8 @@ export async function createAdjustmentAction(
         amount: String(formData.get('amount') ?? ''),
         issueDate: String(formData.get('issueDate') ?? ''),
         notes: formData.get('notes') ? String(formData.get('notes')) : null,
+        changeAcknowledged:
+          formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
       }),
     );
     revalidatePath('/billing');
@@ -525,6 +542,31 @@ export async function releaseBillingRetentionAction(
         amount: String(formData.get('amount') ?? ''),
         releasedOn: String(formData.get('releasedOn') ?? ''),
         notes: formData.get('notes') ? String(formData.get('notes')) : null,
+      }),
+    );
+    revalidatePath(`/billing/${billingRecordId}`);
+    revalidatePath('/billing');
+    return {};
+  } catch (error) {
+    if (error instanceof AppError) return mapError(error, tErrors('validationFailed'));
+    throw error;
+  }
+}
+
+export async function voidBillingRetentionReleaseAction(
+  _prev: BillingFormState,
+  formData: FormData,
+): Promise<BillingFormState> {
+  const tErrors = await getTranslations('errors');
+  const billingRecordId = String(formData.get('sourceId') ?? '');
+
+  try {
+    await withOrgContext((context) =>
+      voidRetentionRelease(context, {
+        releaseId: String(formData.get('releaseId') ?? ''),
+        sourceId: billingRecordId,
+        voidReason: formData.get('voidReason') ? String(formData.get('voidReason')) : null,
+        changeAcknowledged: formData.get('changeAcknowledged') === 'true' ? true : undefined,
       }),
     );
     revalidatePath(`/billing/${billingRecordId}`);

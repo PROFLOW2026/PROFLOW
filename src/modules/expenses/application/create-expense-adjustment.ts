@@ -38,12 +38,8 @@ export async function createExpenseAdjustment(
   assertPermission(context, PERMISSIONS.EXPENSES_CREATE);
   assertPermission(context, PERMISSIONS.EXPENSES_FINALIZE);
 
-  const original = await findExpenseById(
-    context.db,
-    context.organizationId,
-    input.adjustsExpenseId,
-  );
-  if (!original) throw new NotFoundError('Expense');
+  const { loadExpenseForHistoricalCorrection } = await import('./historical-expense');
+  const original = await loadExpenseForHistoricalCorrection(context, input.adjustsExpenseId);
   assertAdjustableOriginal(original.status, original.voidsExpenseId);
 
   const reverseOriginal = input.reverseOriginal !== false;
@@ -74,7 +70,7 @@ export async function createExpenseAdjustment(
   } = input;
   void _adjusts;
   void _reverse;
-  const payload = await buildExpensePayload(context, createFields);
+  const payload = await buildExpensePayload(context, createFields, { allowArchivedTargets: true });
   const noteOverhead = await shouldNoteFirstOverheadUsage(context, payload.targeting);
 
   const expenseId = await insertExpense(context.db, context.organizationId, {
@@ -83,7 +79,14 @@ export async function createExpenseAdjustment(
     voidsExpenseId: null,
   });
 
-  await persistAllocations(context, expenseId, payload.amounts.netAmount, createFields.allocations);
+  await persistAllocations(
+    context,
+    expenseId,
+    payload.amounts.netAmount,
+    createFields.allocations,
+    null,
+    true,
+  );
   if (noteOverhead) {
     await noteModuleUsage(context.db, context.organizationId, 'overhead');
   }

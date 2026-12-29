@@ -75,6 +75,5 @@ export async function updateExpense(context: OrgContext, input: UpdateExpenseInp
     before: { status: existing.status },
     after: { status: updated.status },
   });
-
   return updated;
 }

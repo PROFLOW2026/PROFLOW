@@ -3,12 +3,11 @@
  * Used for current-month Actual activation and future Forecast derivation.
  */
 
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   expenseManagerialScheduleLines,
   expenses,
   generalCostMonths,
-  projects,
 } from '@drizzle/schema';
 import type { OrgContext } from '@/shared/auth/context';
 import { hasPermission } from '@/shared/permissions/assert';
@@ -96,20 +95,16 @@ async function loadDirectActualAllocationBasesUncachedInner(
   yearMonth: string,
 ): Promise<readonly DirectActualAllocationBasis[]> {
   const currency = context.organization.baseCurrency;
-  const projectRows = await context.db
-    .select({ id: projects.id, currency: projects.currency })
-    .from(projects)
-    .where(
-      and(
-        eq(projects.organizationId, context.organizationId),
-        eq(projects.status, 'active'),
-        isNull(projects.archivedAt),
-      ),
-    );
-
-  const eligibleIds = projectRows
-    .filter((row) => (row.currency ?? currency).toUpperCase() === currency.toUpperCase())
-    .map((row) => row.id);
+  const { listAllocationEligibleProjectIds } = await import(
+    '../data/project-activity-periods.repository'
+  );
+  const eligibleIds = await listAllocationEligibleProjectIds({
+    db: context.db,
+    organizationId: context.organizationId,
+    yearMonth,
+    currency,
+    basis: 'other',
+  });
 
   return loadDirectActualBasisByProject(context, eligibleIds, currency, yearMonth);
 }

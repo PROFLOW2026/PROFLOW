@@ -25,7 +25,7 @@ import {
   restoreVendorPayment,
   voidVendorPayment,
 } from '@/modules/ap';
-import { releaseVendorBillRetention } from '@/modules/retention';
+import { releaseVendorBillRetention, voidRetentionRelease } from '@/modules/retention';
 import { withOrgContext } from '@/shared/auth/session';
 import { mapServerActionError, ValidationError } from '@/shared/errors';
 import { redirect } from '@/shared/i18n/navigation';
@@ -47,6 +47,7 @@ function billAckOptions(formData: FormData) {
     confirmDistinctCosts: formData.get('confirmDistinctCosts') === 'true',
     acknowledgeDuplicateVendorReference:
       formData.get('acknowledgeDuplicateVendorReference') === 'true',
+    changeAcknowledged: formData.get('changeAcknowledged') === 'true',
   };
 }
 
@@ -198,6 +199,7 @@ export async function createApBillAction(
         asDraft: formData.get('asDraft') === 'on',
         confirmDistinctCosts: ack.confirmDistinctCosts,
         acknowledgeDuplicateVendorReference: ack.acknowledgeDuplicateVendorReference,
+        changeAcknowledged: ack.changeAcknowledged ? (true as const) : undefined,
         inventoryStockPurchase: formData.get('inventoryStockPurchase') === 'on',
         inventoryItemId: formValue(formData, 'inventoryItemId'),
         inventoryPurchaseQty: formValue(formData, 'inventoryPurchaseQty'),
@@ -304,6 +306,8 @@ export async function recordVendorPaymentAction(
         reference: formValue(formData, 'reference'),
         notes: formValue(formData, 'notes'),
         applications: [{ apBillId: billId, appliedAmount: amount }],
+        changeAcknowledged:
+          formData.get('changeAcknowledged') === 'true' ? (true as const) : undefined,
       }),
     );
     revalidatePath(`/procurement/ap/${billId}`);
@@ -453,7 +457,9 @@ export async function postVendorCreditAction(
   const creditId = requiredFormValue(formData, 'creditId');
   const billId = formValue(formData, 'apBillId');
   try {
-    await withOrgContext((context) => postVendorCredit(context, creditId));
+    await withOrgContext((context) =>
+      postVendorCredit(context, creditId, formData.get('changeAcknowledged') === 'true'),
+    );
     revalidateCreditPaths(creditId, billId);
     return { success: true };
   } catch (error) {
@@ -477,6 +483,9 @@ export async function updateVendorCreditAction(
         netAmount: formValue(formData, 'netAmount'),
         taxAmount: formValue(formData, 'taxAmount'),
         notes: formValue(formData, 'notes'),
+        ...(formData.get('changeAcknowledged') === 'true'
+          ? { changeAcknowledged: true as const }
+          : {}),
       }),
     );
     revalidateCreditPaths(creditId);
@@ -493,7 +502,12 @@ export async function voidVendorCreditAction(
   const creditId = requiredFormValue(formData, 'creditId');
   const billId = formValue(formData, 'apBillId');
   try {
-    await withOrgContext((context) => voidVendorCredit(context, { creditId }));
+    await withOrgContext((context) =>
+      voidVendorCredit(context, {
+        creditId,
+        changeAcknowledged: formData.get('changeAcknowledged') === 'true' ? true : undefined,
+      }),
+    );
     revalidateCreditPaths(creditId, billId);
     return { success: true };
   } catch (error) {
@@ -685,6 +699,7 @@ export async function applyVendorCreditAction(
         creditId,
         apBillId: billId,
         amount: requiredFormValue(formData, 'amount'),
+        changeAcknowledged: formData.get('changeAcknowledged') === 'true' ? true : undefined,
       }),
     );
     revalidateCreditPaths(creditId, billId);
@@ -726,6 +741,29 @@ export async function releaseVendorBillRetentionAction(
         amount: requiredFormValue(formData, 'amount'),
         releasedOn: requiredFormValue(formData, 'releasedOn'),
         notes: formValue(formData, 'notes'),
+      }),
+    );
+    revalidatePath(`/procurement/ap/${billId}`);
+    revalidatePath('/procurement/ap');
+    revalidatePath('/procurement/ap/aging');
+    return { success: true };
+  } catch (error) {
+    return mapAppError(error);
+  }
+}
+
+export async function voidVendorBillRetentionReleaseAction(
+  _prev: ApFormState,
+  formData: FormData,
+): Promise<ApFormState> {
+  const billId = requiredFormValue(formData, 'sourceId');
+  try {
+    await withOrgContext((context) =>
+      voidRetentionRelease(context, {
+        releaseId: requiredFormValue(formData, 'releaseId'),
+        sourceId: billId,
+        voidReason: formValue(formData, 'voidReason'),
+        changeAcknowledged: formData.get('changeAcknowledged') === 'true' ? true : undefined,
       }),
     );
     revalidatePath(`/procurement/ap/${billId}`);
