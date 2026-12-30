@@ -235,7 +235,9 @@ describe('migration hardening 0030', () => {
           tx.execute(sql`
             UPDATE retention_releases SET amount = 1 WHERE id = ${releaseId}::uuid
           `),
-        ).rejects.toSatisfy((error) => /immutable|restrict/i.test(errorBlob(error)));
+        ).rejects.toSatisfy((error) =>
+          /immutable|restrict|correction may only void/i.test(errorBlob(error)),
+        );
         await expect(
           tx.execute(sql`DELETE FROM retention_releases WHERE id = ${releaseId}::uuid`),
         ).rejects.toThrow();

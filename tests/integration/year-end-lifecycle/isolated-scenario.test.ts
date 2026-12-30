@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import postgres from 'postgres';
-import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import * as schema from '@drizzle/schema';
 import { seedSystemData } from '@drizzle/seed/system';
 import { createOrganization } from '@/modules/tenancy/application/create-organization';
 import { insertMembership } from '@/modules/tenancy/data/organizations.repository';
@@ -16,21 +12,14 @@ import {
   recognizedNetFromPaymentsThrough,
 } from '@/modules/financials/domain/payment-cost-recognition';
 import { isProjectEligibleForAllocationInYearMonth } from '@/modules/financials/domain/project-activity-period';
-
-const url = 'postgres://postgres:postgres@127.0.0.1:55441/year_end_lifecycle_test';
-
-function assertIsolated(): void {
-  const mapped = execFileSync('docker', ['port', 'exlfy-year-end-lifecycle-test', '5432/tcp'], {
-    encoding: 'utf8',
-  }).trim();
-  if (!mapped.includes('127.0.0.1:55441')) {
-    throw new Error(`isolated port mismatch: ${mapped}`);
-  }
-}
+import {
+  createYearEndSqlHarness,
+  type YearEndSqlClient,
+} from '@tests/setup/year-end-sql-harness';
 
 describe('year-end lifecycle isolated postgres', () => {
-  const client = postgres(url, { max: 4, prepare: false, onnotice: () => {} });
-  const db = drizzle(client, { schema, casing: 'snake_case' }) as unknown as DbExecutor;
+  let client: YearEndSqlClient;
+  let db: DbExecutor;
   const ownerId = randomUUID();
   const managerId = randomUUID();
   const outsiderId = randomUUID();
@@ -38,12 +27,9 @@ describe('year-end lifecycle isolated postgres', () => {
   let projectId = '';
 
   beforeAll(async () => {
-    assertIsolated();
-    const [database] = await client<{ name: string }[]>`select current_database() as name`;
-    if (database?.name !== 'year_end_lifecycle_test') {
-      throw new Error(database?.name ?? 'no database');
-    }
-
+    const harness = await createYearEndSqlHarness();
+    client = harness.client;
+    db = harness.db;
     await seedSystemData(db);
     for (const [id, name] of [
       [ownerId, 'ye-owner'],
@@ -277,7 +263,7 @@ describe('year-end lifecycle isolated postgres', () => {
           ${managerId}::uuid
         )
       `,
-    ).rejects.toThrow(/projects\.close/);
+    ).rejects.toThrow(/projects\.close|permission denied/);
     await expect(
       client`
         select app.reopen_project_via_closeout(
@@ -287,7 +273,7 @@ describe('year-end lifecycle isolated postgres', () => {
           '2027-03-11'::date
         )
       `,
-    ).rejects.toThrow(/projects\.close/);
+    ).rejects.toThrow(/projects\.close|permission denied/);
   });
 
   it('rejects reopen without a date and reopen on the previous end day', async () => {
@@ -297,7 +283,8 @@ describe('year-end lifecycle isolated postgres', () => {
         select app.reopen_project_via_closeout(
           ${orgId}::uuid,
           ${projectId}::uuid,
-          'חסר תאריך'
+          'חסר תאריך',
+          NULL
         )
       `,
     ).rejects.toThrow(/reopen requires a reopen date|only closed projects can reopen/);

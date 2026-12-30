@@ -34,6 +34,7 @@ import {
 } from '@/modules/month-close';
 import type { OrgContext } from '@/shared/auth/context';
 import { createTestDatabase, resultRows, type TestDatabase } from '@tests/setup/database';
+import { payVendorBillOutstanding } from '@tests/setup/payment-recognition-fixtures';
 import { provisionTwoTenants } from '../billing/setup';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'drizzle/migrations');
@@ -849,6 +850,7 @@ describe('0071 single-pass Owner correction', () => {
         expect(sumAtomNet(atoms)).toBeCloseTo(0, 2);
 
         await restoreApBill(context, { billId });
+        await payVendorBillOutstanding(context, billId, '2026-08-10');
         atoms = await loadRecognizedVendorBillAtomsForProject(
           context.db,
           context.organizationId,

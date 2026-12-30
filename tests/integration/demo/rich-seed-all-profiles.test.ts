@@ -194,16 +194,14 @@ describe('demo rich seed — all 20 profiles', () => {
           organizationId,
           locale: 'he-IL',
         });
-        const [dashboard, profitability, cashFlow, rollup] = await Promise.all([
-          getHomeDashboard(context),
-          getBusinessProfitability(context),
-          getMonthCashFlow(context, {
-            from: businessDate('2026-05-01'),
-            to: businessDate('2026-11-30'),
-            collectionsActual: zeroMoney('ILS'),
-          }),
-          getOrganizationProjectRollup(context, { limit: 50, offset: 0 }),
-        ]);
+        const dashboard = await getHomeDashboard(context);
+        const profitability = await getBusinessProfitability(context);
+        const cashFlow = await getMonthCashFlow(context, {
+          from: businessDate('2026-05-01'),
+          to: businessDate('2026-11-30'),
+          collectionsActual: zeroMoney('ILS'),
+        });
+        const rollup = await getOrganizationProjectRollup(context, { limit: 50, offset: 0 });
         return { dashboard, profitability, cashFlow, rollup };
       });
 
@@ -219,6 +217,7 @@ describe('demo rich seed — all 20 profiles', () => {
       expect(projectsWithNonZeroActual).toBeGreaterThan(0);
 
       const artificialZeroValueLoss = financial.rollup.eligibleRows.some((row) => {
+        if (row.status !== 'active' && row.status !== 'on_hold') return false;
         const ccv = Number(row.currentContract?.amount ?? 0);
         const cost = Number(row.actualCost?.amount ?? 0);
         const profit = Number(row.actualProfit?.amount ?? 0);

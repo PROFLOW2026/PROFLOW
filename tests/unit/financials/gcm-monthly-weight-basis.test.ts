@@ -18,6 +18,7 @@ const context = {
     PERMISSIONS.WORKFORCE_READ,
     PERMISSIONS.AP_READ,
   ]),
+  roleKeys: ['owner'],
   db: {},
 } as unknown as OrgContext;
 
@@ -136,6 +137,10 @@ describe('GCM monthly Direct Actual weight basis', () => {
       await import('@/modules/financials/application/load-direct-actual-basis-by-project'),
       'loadDirectActualBasisByProject',
     ).mockResolvedValue([]);
+    vi.spyOn(
+      await import('@/modules/financials/application/record-frozen-allocation-revision'),
+      'recordFrozenAllocationRevision',
+    ).mockResolvedValue(undefined);
 
     Object.assign(context.db, {
       select: () => ({

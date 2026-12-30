@@ -27,6 +27,7 @@ import { getProjectLaborCost } from '@/modules/workforce/application/project-lab
 import { setEmployeeMonthCostsReadyForTests } from '@/modules/workforce/domain/monthly-cost-gates';
 import { createTestDatabase, type TestDatabase } from '@tests/setup/database';
 import { ensureMaterialsCategory } from '@tests/setup/cost-category-fixtures';
+import { insertRecordedApPayment } from '@tests/setup/payment-recognition-fixtures';
 
 describe('POST-0021 financial wiring (displacement + bill NET slices)', () => {
   let database: TestDatabase;
@@ -231,6 +232,13 @@ describe('POST-0021 financial wiring (displacement + bill NET slices)', () => {
         )
       `);
       await db.execute(sql`UPDATE ap_bills SET status = 'open' WHERE id = ${billId}::uuid`);
+      await insertRecordedApPayment(db, {
+        orgId,
+        vendorId,
+        billId,
+        amount: '1000.000000',
+        paymentDate: '2026-06-01',
+      });
 
       await db.insert(apBillProjectAllocations).values([
         {

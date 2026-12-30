@@ -10,6 +10,7 @@ import { WorkKindFilterChrome } from '@/modules/financials/ui/work-kind-filter-c
 import { loadReportPackCatalog } from '@/modules/reports';
 import { ReportPacksSection } from '@/modules/reports/ui';
 import { withOrgContext } from '@/shared/auth/session';
+import { Link } from '@/shared/i18n/navigation';
 import { mainAppFilterToolbarClass } from '@/shared/ui/main-app-surface-styles';
 import { FinancialYearBookExportGate } from './financial-year-book-export-gate';
 import { ReportsExportActionsLazy } from './reports-export-actions-lazy';
@@ -51,12 +52,12 @@ export default async function ReportsPage({
         actions={
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <FinancialYearBookExportGate />
-            <a
+            <Link
               href="/reports/year-summary"
               className="inline-flex min-h-11 items-center rounded-md border border-[var(--pf-border-strong)] px-3 text-sm"
             >
               {t('yearSummaryLink')}
-            </a>
+            </Link>
             <ReportsExportActionsLazy />
           </div>
         }

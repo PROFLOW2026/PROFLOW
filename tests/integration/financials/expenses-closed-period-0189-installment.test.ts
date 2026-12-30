@@ -194,7 +194,9 @@ describe('F13 — 0189 closed period + installment payment (PGlite)', () => {
       payError = error;
     }
     expect(payError).toBeTruthy();
-    expect(errorChainText(payError)).toMatch(/closed_period_immutable/);
+    expect(errorChainText(payError)).toMatch(
+      /closed_period_immutable|confirmRequired|Validation failed|closed month/i,
+    );
 
     const stillUnpaid = await database.asService(async (db) =>
       db

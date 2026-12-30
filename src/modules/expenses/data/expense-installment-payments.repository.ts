@@ -16,6 +16,7 @@ import { redactSnapshot } from '@/shared/audit';
 import { postgresSqlState } from '@/shared/db/postgres-sql-state';
 import { logger } from '@/shared/observability';
 import type { DbExecutor } from '@/shared/db/types';
+import { withSavepointLock } from '@/shared/db/savepoint-lock';
 import type { ExpensePaymentAuditRow } from '../domain/expense-installment-payment-evidence';
 import {
   resolveInstallmentPaymentState,
@@ -90,24 +91,26 @@ export async function loadExpensePaymentAuditsByExpenseIds(
   if (expenseIds.length === 0) return map;
 
   try {
-    const rows = await asTransactionCapable(db).transaction(async (tx) =>
-      tx
-        .select({
-          entityId: auditEvents.entityId,
-          action: auditEvents.action,
-          createdAt: auditEvents.createdAt,
-          after: auditEvents.after,
-        })
-        .from(auditEvents)
-        .where(
-          and(
-            eq(auditEvents.organizationId, organizationId),
-            eq(auditEvents.entityType, 'expense'),
-            inArray(auditEvents.entityId, [...expenseIds]),
-            inArray(auditEvents.action, [...PAYMENT_ACTIONS]),
-          ),
-        )
-        .orderBy(auditEvents.createdAt),
+    const rows = await withSavepointLock(db, () =>
+      asTransactionCapable(db).transaction(async (tx) =>
+        tx
+          .select({
+            entityId: auditEvents.entityId,
+            action: auditEvents.action,
+            createdAt: auditEvents.createdAt,
+            after: auditEvents.after,
+          })
+          .from(auditEvents)
+          .where(
+            and(
+              eq(auditEvents.organizationId, organizationId),
+              eq(auditEvents.entityType, 'expense'),
+              inArray(auditEvents.entityId, [...expenseIds]),
+              inArray(auditEvents.action, [...PAYMENT_ACTIONS]),
+            ),
+          )
+          .orderBy(auditEvents.createdAt),
+      ),
     );
 
     for (const row of rows) {
@@ -131,7 +134,9 @@ export async function loadExpensePaymentAuditsByExpenseIds(
       message: error instanceof Error ? error.message : String(error),
       cause: postgresCauseMessage(error) ?? null,
     });
-    throw error;
+    // Nested TX / SAVEPOINT already rolled back. Callers must not invent
+    // verified payments from this miss, and attendance saves must stay usable.
+    return map;
   }
 }
 
@@ -159,29 +164,31 @@ async function loadLedgerSlicesByExpenseIds(
 
   let rows;
   try {
-    rows = await asTransactionCapable(db).transaction(async (tx) =>
-      tx
-        .select({
-          id: expenseInstallmentPayments.id,
-          expenseId: expenseInstallmentPayments.expenseId,
-          installmentIndex: expenseInstallmentPayments.installmentIndex,
-          paymentSequence: expenseInstallmentPayments.paymentSequence,
-          dueDate: expenseInstallmentPayments.dueDate,
-          actualPaidAt: expenseInstallmentPayments.actualPaidAt,
-          grossPaid: expenseInstallmentPayments.grossPaid,
-          status: expenseInstallmentPayments.status,
-          paymentReference: expenseInstallmentPayments.paymentReference,
-          reversesPaymentId: expenseInstallmentPayments.reversesPaymentId,
-        })
-        .from(expenseInstallmentPayments)
-        .where(
-          and(
-            eq(expenseInstallmentPayments.organizationId, organizationId),
-            inArray(expenseInstallmentPayments.expenseId, [...expenseIds]),
-            inArray(expenseInstallmentPayments.status, ['paid', 'voided', 'credited']),
-          ),
-        )
-        .orderBy(expenseInstallmentPayments.installmentIndex, expenseInstallmentPayments.createdAt),
+    rows = await withSavepointLock(db, () =>
+      asTransactionCapable(db).transaction(async (tx) =>
+        tx
+          .select({
+            id: expenseInstallmentPayments.id,
+            expenseId: expenseInstallmentPayments.expenseId,
+            installmentIndex: expenseInstallmentPayments.installmentIndex,
+            paymentSequence: expenseInstallmentPayments.paymentSequence,
+            dueDate: expenseInstallmentPayments.dueDate,
+            actualPaidAt: expenseInstallmentPayments.actualPaidAt,
+            grossPaid: expenseInstallmentPayments.grossPaid,
+            status: expenseInstallmentPayments.status,
+            paymentReference: expenseInstallmentPayments.paymentReference,
+            reversesPaymentId: expenseInstallmentPayments.reversesPaymentId,
+          })
+          .from(expenseInstallmentPayments)
+          .where(
+            and(
+              eq(expenseInstallmentPayments.organizationId, organizationId),
+              inArray(expenseInstallmentPayments.expenseId, [...expenseIds]),
+              inArray(expenseInstallmentPayments.status, ['paid', 'voided', 'credited']),
+            ),
+          )
+          .orderBy(expenseInstallmentPayments.installmentIndex, expenseInstallmentPayments.createdAt),
+      ),
     );
   } catch (error) {
     throw error;

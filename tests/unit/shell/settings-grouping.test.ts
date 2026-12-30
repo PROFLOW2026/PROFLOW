@@ -34,6 +34,7 @@ describe('settings section grouping', () => {
     const listed = SETTINGS_SECTIONS.filter((section) => !section.hideFromNav);
     expect(listed.map((section) => section.key)).toEqual([
       'business',
+      'calendar',
       'branding',
       'profile',
       'orgProfile',

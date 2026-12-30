@@ -3,12 +3,13 @@
  *
  * Recognition rules:
  * - finalized, non-archived expenses only (void excluded by status).
- * - Replacement / adjustment marker rows (`adjusts_expense_id`) never count.
+ * - Replacement / adjustment rows (`adjusts_expense_id`) are the live corrected cost
+ *   and do count once finalized.
  * - Reversal rows (`voids_expense_id` set) never contribute to the pool — they document
  *   the void in expense history; economic effect is dropping the superseded original.
  * - Superseded originals (active finalized reversal) do not contribute.
- * - Pair net is zero: no double void and no artificial negative pool balance from
- *   counting a reversal after the original is already excluded.
+ * - Pair net is the replacement amount: no double void and no artificial negative
+ *   pool balance from counting a reversal after the original is already excluded.
  */
 
 import { isNull, sql, type SQL } from 'drizzle-orm';
@@ -45,7 +46,6 @@ export function buildGeneralCostExpenseCorrectionFilters(
   organizationId: string,
 ): SQL[] {
   return [
-    isNull(expenses.adjustsExpenseId),
     isNull(expenses.voidsExpenseId),
     sqlExpenseWithoutActiveFinalizedReversal(organizationId),
   ];

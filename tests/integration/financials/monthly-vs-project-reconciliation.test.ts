@@ -40,6 +40,10 @@ import {
   createProjectWithDefaultPackage,
 } from '@tests/setup/financial-integration-pglite';
 import { createTestUser, seedSystem, type TestUser } from '@tests/setup/fixtures';
+import {
+  payFinalizedExpense,
+  payVendorBillOutstanding,
+} from '@tests/setup/payment-recognition-fixtures';
 
 const ILS = 'ILS';
 const MARCH = businessDate('2026-03-01');
@@ -164,6 +168,7 @@ describe('F03 monthly vs project reconciliation (PGlite)', () => {
         expenseDate: '2026-03-10',
       });
       await finalizeExpense(context, draft.id);
+      await payFinalizedExpense(context, draft.id, '2026-03-10', '10000');
 
       const bill = await createApBill(context, {
         vendorId: vendor.id,
@@ -301,6 +306,7 @@ describe('F03 monthly vs project reconciliation (PGlite)', () => {
         apBillId: bill.id,
         amount: '1000',
       });
+      await payVendorBillOutstanding(context, bill.id, '2026-03-07');
     });
 
     expect(await monthlyNet()).toBe('4000.000000');

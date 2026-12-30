@@ -2,6 +2,7 @@
 export { createOrganization } from './application/create-organization';
 export type { CreateOrganizationResult } from './application/create-organization';
 export { resolveOrgContext } from './application/resolve-org-context';
+export { listCalendarDaysAction } from './application/calendar-days';
 export { updateOrganizationProfile } from './application/update-organization';
 export type { OrganizationProfile } from './application/update-organization';
 export { listOrganizationMembers, removeMemberAccess } from './application/members';

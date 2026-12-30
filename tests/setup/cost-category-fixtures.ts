@@ -98,6 +98,10 @@ export function zeroVatFinalizedExpenseRow(input: {
     costFamily: 'direct_project' as const,
     costCategoryId: input.costCategoryId,
     classificationStatus: 'classified' as const,
+    paymentStatus: 'paid' as const,
+    paidAt: input.expenseDate ?? '2026-02-01',
+    paidGrossAmount: input.amount,
+    paymentConfirmationSource: 'manual' as const,
   };
 }
 

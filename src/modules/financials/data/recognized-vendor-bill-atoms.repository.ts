@@ -8,9 +8,7 @@ import {
 } from '@drizzle/schema';
 import {
   areApBillProjectAllocationsAvailable,
-  listActiveCreditActualReductionsForBills,
   loadVendorBillPaymentFactsByIds,
-  netProjectSliceAfterCredits,
   recognizedVendorBillNetThrough,
   resolveVendorBillProjectAmounts,
   scaleAmountByRecognizedShare,
@@ -230,11 +228,6 @@ export async function loadRecognizedVendorBillAtomsForProject(
   const projectAmounts = [...resolved.amounts, ...supplementalAmounts];
 
   const billById = new Map(billRows.map((row) => [row.id, row]));
-  const creditsByBill = await listActiveCreditActualReductionsForBills(
-    db,
-    organizationId,
-    projectBillIds,
-  );
 
   const atoms: RecognizedVendorBillAtom[] = [];
 
@@ -276,21 +269,14 @@ export async function loadRecognizedVendorBillAtomsForProject(
     if (!row) continue;
     if (row.currency.toUpperCase() !== normalized) continue;
     const billNet = row.netAmount ?? row.totalAmount;
-    const netted = netProjectSliceAfterCredits({
-      currency: normalized,
-      billNetAmount: billNet,
-      sliceAmount: amountStr,
-      creditActualReductions: creditsByBill.get(billId) ?? [],
-      projectId,
-    });
-    if (isZeroMoney(netted) || !isPositiveMoney(netted)) continue;
+    if (!amountStr || Number(amountStr) <= 0) continue;
 
     const allLines = linesByBill.get(billId) ?? [];
     const stockLineNet = allLines
       .filter((line) => line.inventoryItemId)
       .reduce((sum, line) => sum + Number(lineNetMoney(line, normalized).amount), 0);
     const operating = operatingSliceAfterStockLines({
-      sliceAmount: netted.amount,
+      sliceAmount: amountStr,
       billNetAmount: String(billNet),
       stockLineNet: String(stockLineNet),
       currency: normalized,

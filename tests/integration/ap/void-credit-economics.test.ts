@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   applyVendorCredit,
-  composeVendorCostRecognition,
   createApBill,
   createVendorCredit,
   postVendorCredit,
@@ -152,7 +151,7 @@ describe('AP void + credit economics (PGlite)', () => {
     });
   });
 
-  it('credit reduces outstanding and Actual; payment does not reduce Actual', async () => {
+  it('credit reduces outstanding and paid Actual; unpaid bills recognize 0', async () => {
     const { orgA, userA } = await provisionTwoTenants(database);
     const seeded = await seedBill({
       userId: userA.id,
@@ -168,7 +167,14 @@ describe('AP void + credit economics (PGlite)', () => {
         locale: 'en',
       });
 
-      // Payment: cash only - Actual still full bill.
+      const unpaidRollup = await loadRecognizedVendorBillsForProject(
+        tx,
+        orgA.organization.id,
+        seeded.projectId!,
+        ILS,
+      );
+      expect(unpaidRollup.total).toEqual(money('0', ILS));
+
       await recordVendorPayment(context, {
         amount: '20000',
         currency: ILS,
@@ -180,14 +186,15 @@ describe('AP void + credit economics (PGlite)', () => {
       expect(afterPay?.paid).toBe(money('20000', ILS).amount);
       expect(afterPay?.outstanding).toBe(money('80000', ILS).amount);
 
-      const recognitionAfterPay = composeVendorCostRecognition({
-        currency: ILS,
-        recognizedBillAmounts: [seeded.bill.totalAmount],
-        linkedExpenseAmounts: [],
-      });
-      expect(recognitionAfterPay.netRecognizedVendorActual).toEqual(money('100000', ILS));
+      const paidRollup = await loadRecognizedVendorBillsForProject(
+        tx,
+        orgA.organization.id,
+        seeded.projectId!,
+        ILS,
+      );
+      expect(Number(paidRollup.total.amount)).toBeGreaterThan(0);
+      expect(Number(paidRollup.total.amount)).toBeLessThan(100000);
 
-      // Credit: reduces outstanding AND Actual.
       const credit = await createVendorCredit(context, {
         vendorId: seeded.vendor.id,
         apBillId: seeded.bill.id,
@@ -209,20 +216,14 @@ describe('AP void + credit economics (PGlite)', () => {
       expect(afterCredit?.outstanding).toBe(money('65000', ILS).amount);
       expect(afterCredit?.paid).toBe(money('20000', ILS).amount);
 
-      const netActual = netRecognizedBillAfterCredits({
-        currency: ILS,
-        billNetAmount: seeded.bill.netAmount ?? seeded.bill.totalAmount,
-        creditActualReductions: ['15000'],
-      });
-      expect(netActual).toEqual(money('85000', ILS));
-
       const rollup = await loadRecognizedVendorBillsForProject(
         tx,
         orgA.organization.id,
         seeded.projectId!,
         ILS,
       );
-      expect(rollup.total).toEqual(money('85000', ILS));
+      // Credit hits unpaid liability first, so paid Actual stays recognized.
+      expect(rollup.total).toEqual(paidRollup.total);
     });
   });
 

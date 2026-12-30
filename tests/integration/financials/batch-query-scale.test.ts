@@ -223,7 +223,7 @@ describe('financial batch query scale (N=1 vs N=30)', () => {
       expect(openAp.size).toBe(30);
       expect(sub.size).toBe(30);
       for (const id of sample30) {
-        expect(Number(recognized.get(id)!.total.amount)).toBeCloseTo(1000, 5);
+        expect(Number(recognized.get(id)!.total.amount)).toBeCloseTo(0, 5);
         expect(Number(openAp.get(id)!.total.amount)).toBeCloseTo(1000, 5);
         expect(Number(sub.get(id)!.total.amount)).toBeCloseTo(5000, 5);
       }

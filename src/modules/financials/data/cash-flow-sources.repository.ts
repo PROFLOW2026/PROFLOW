@@ -22,6 +22,7 @@ import { matchedNetFromGross } from '../domain/expense-ap-dedup';
 import { addMoney, money } from '@/shared/money';
 import { businessDate, type BusinessDate } from '@/shared/dates';
 import type { DbExecutor } from '@/shared/db/types';
+import { withSavepointLock } from '@/shared/db/savepoint-lock';
 import type {
   OpenCommitmentCashRow,
   OperatingExpenseCashRow,
@@ -281,17 +282,19 @@ export async function loadOpenCommitmentCashRows(
   organizationId: string,
   currency: string,
 ): Promise<readonly OpenCommitmentCashRow[]> {
-  await db.execute(sql`savepoint pf_commitment_cash_date`);
-  try {
-    const rows = await queryOpenCommitmentCashRows(db, organizationId, currency, true);
-    await db.execute(sql`release savepoint pf_commitment_cash_date`);
-    return rows;
-  } catch (error) {
-    await db.execute(sql`rollback to savepoint pf_commitment_cash_date`);
-    await db.execute(sql`release savepoint pf_commitment_cash_date`);
-    if (!isMissingExpectedCashDateColumn(error)) throw error;
-    return queryOpenCommitmentCashRows(db, organizationId, currency, false);
-  }
+  return withSavepointLock(db, async () => {
+    await db.execute(sql`savepoint pf_commitment_cash_date`);
+    try {
+      const rows = await queryOpenCommitmentCashRows(db, organizationId, currency, true);
+      await db.execute(sql`release savepoint pf_commitment_cash_date`);
+      return rows;
+    } catch (error) {
+      await db.execute(sql`rollback to savepoint pf_commitment_cash_date`);
+      await db.execute(sql`release savepoint pf_commitment_cash_date`);
+      if (!isMissingExpectedCashDateColumn(error)) throw error;
+      return queryOpenCommitmentCashRows(db, organizationId, currency, false);
+    }
+  });
 }
 
 async function queryOpenCommitmentCashRows(

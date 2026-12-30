@@ -1009,7 +1009,8 @@
         "generated": "Recurring financial draft generated"
       },
       "retention": {
-        "released": "Retention released"
+        "released": "Retention released",
+        "release_voided": "Retention release corrected"
       },
       "boq": {
         "created": "BOQ created",
@@ -1048,7 +1049,10 @@
         "started": "Closeout started",
         "marked_ready": "Project marked ready to close",
         "closed": "Project closed",
-        "reopened": "Project reopened"
+        "reopened": "Project reopened",
+        "handover_recorded": "Project handover recorded",
+        "financially_closed": "Project financially closed",
+        "dates_corrected": "Closeout dates corrected"
       },
       "warranty": {
         "created": "Warranty coverage created",

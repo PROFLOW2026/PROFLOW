@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import postgres from 'postgres';
-import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import * as schema from '@drizzle/schema';
 import { seedSystemData } from '@drizzle/seed/system';
 import { createOrganization } from '@/modules/tenancy/application/create-organization';
 import { insertMembership } from '@/modules/tenancy/data/organizations.repository';
@@ -13,21 +9,14 @@ import type { DbExecutor } from '@/shared/db/types';
 import { money } from '@/shared/money';
 import { recognizedNetFromPaymentsInYearMonth } from '@/modules/financials/domain/payment-cost-recognition';
 import { isProjectEligibleForAllocationInYearMonth } from '@/modules/financials/domain/project-activity-period';
-
-const url = 'postgres://postgres:postgres@127.0.0.1:55441/year_end_lifecycle_test';
-
-function assertIsolated(): void {
-  const mapped = execFileSync('docker', ['port', 'exlfy-year-end-lifecycle-test', '5432/tcp'], {
-    encoding: 'utf8',
-  }).trim();
-  if (!mapped.includes('127.0.0.1:55441')) {
-    throw new Error(`isolated port mismatch: ${mapped}`);
-  }
-}
+import {
+  createYearEndSqlHarness,
+  type YearEndSqlClient,
+} from '@tests/setup/year-end-sql-harness';
 
 describe('combined 2026-2027 year-end scenario', () => {
-  const client = postgres(url, { max: 4, prepare: false, onnotice: () => {} });
-  const db = drizzle(client, { schema, casing: 'snake_case' }) as unknown as DbExecutor;
+  let client: YearEndSqlClient;
+  let db: DbExecutor;
   const ownerId = randomUUID();
   const managerId = randomUUID();
   let orgId = '';
@@ -43,7 +32,9 @@ describe('combined 2026-2027 year-end scenario', () => {
   let frozenMonthId = '';
 
   beforeAll(async () => {
-    assertIsolated();
+    const harness = await createYearEndSqlHarness();
+    client = harness.client;
+    db = harness.db;
     await seedSystemData(db);
     await client`
       insert into profiles (id, email, display_name)
@@ -544,7 +535,7 @@ describe('combined 2026-2027 year-end scenario', () => {
           '2027-05-01'::date
         )
       `,
-    ).rejects.toThrow(/projects\.close/);
+    ).rejects.toThrow(/projects\.close|permission denied/);
 
     const liveExpense = await client<{ net_amount: string }[]>`
       select net_amount::text from expenses where id = ${expenseId}

@@ -1009,7 +1009,8 @@
         "generated": "أُنشئت مسودة مالية متكررة"
       },
       "retention": {
-        "released": "أُفرج عن الحجز"
+        "released": "أُفرج عن الحجز",
+        "release_voided": "صُحح الإفراج عن الحجز"
       },
       "boq": {
         "created": "تم إنشاء BOQ",
@@ -1048,7 +1049,10 @@
         "started": "بدأ الإغلاق",
         "marked_ready": "عُلّم المشروع جاهزاً للإغلاق",
         "closed": "أُغلق المشروع",
-        "reopened": "أُعيد فتح المشروع"
+        "reopened": "أُعيد فتح المشروع",
+        "handover_recorded": "سُجّل تسليم المشروع",
+        "financially_closed": "أُغلق المشروع مالياً",
+        "dates_corrected": "صُححت تواريخ الإغلاق"
       },
       "warranty": {
         "created": "تم إنشاء تغطية ضمان",

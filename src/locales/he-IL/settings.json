@@ -919,7 +919,8 @@
         "generated": "נוצרה טיוטה כספית מתבנית חוזרת"
       },
       "retention": {
-        "released": "עיכבון שוחרר"
+        "released": "עיכבון שוחרר",
+        "release_voided": "שחרור עיכבון תוקן"
       },
       "boq": {
         "created": "נוצר כתב כמויות",
@@ -958,7 +959,10 @@
         "started": "סגירת פרויקט התחילה",
         "marked_ready": "הפרויקט סומן כמוכן לסגירה",
         "closed": "הפרויקט נסגר",
-        "reopened": "הפרויקט נפתח מחדש"
+        "reopened": "הפרויקט נפתח מחדש",
+        "handover_recorded": "נרשמה מסירת פרויקט",
+        "financially_closed": "הפרויקט נסגר כספית",
+        "dates_corrected": "תאריכי סגירה תוקנו"
       },
       "warranty": {
         "created": "נוצרה תקופת אחריות",

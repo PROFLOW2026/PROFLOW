@@ -18,7 +18,6 @@ import {
 import {
   areApBillProjectAllocationsAvailable,
   creditApplicationActualReduction,
-  netProjectSliceAfterCredits,
 } from '@/modules/ap';
 import { resolveVendorBillProjectAmounts } from '../domain/vendor-bill-project-attribution';
 import {
@@ -227,16 +226,9 @@ export function foldRecognizedVendorBillsForProjectFromFacts(
       stockLineNet: billRows.find((row) => row.id === billId)?.stockLineNet ?? '0',
       currency: normalized,
     });
-    const netted = netProjectSliceAfterCredits({
-      currency: normalized,
-      billNetAmount: billNet,
-      sliceAmount: operating.amount,
-      creditActualReductions: creditReductionAmounts(bundle.creditReductions, billId),
-      projectId,
-    });
-    if (isZeroMoney(netted) || !isPositiveMoney(netted)) continue;
-    billAmounts.push(netted.amount);
-    total = addMoney(total, netted);
+    if (isZeroMoney(operating) || !isPositiveMoney(operating)) continue;
+    billAmounts.push(operating.amount);
+    total = addMoney(total, operating);
     recognizedBillIds.push(billId);
   }
 

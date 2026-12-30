@@ -145,7 +145,7 @@ export async function editRecognizedApBill(
       input.changeAcknowledged,
     );
 
-    const vendor = requireRecordForHistoricalCorrection(
+    requireRecordForHistoricalCorrection(
       context,
       await findVendorById(context.db, context.organizationId, input.vendorId),
       'Vendor',

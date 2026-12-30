@@ -57,7 +57,27 @@ export function recognizedVendorBillNetInYearMonth(
     yearMonth,
   });
   const net = subtractMoney(paid, creditReduction);
-  return compareMoney(net, zeroMoney(currency)) < 0 ? zeroMoney(currency) : roundMoney(net);
+  const capped = capRecognizedByCreditNet(
+    net,
+    netAmount,
+    input.credits.filter((credit) => credit.creditDate.slice(0, 7) <= yearMonth),
+    `${yearMonth}-31`,
+  );
+  return compareMoney(capped, zeroMoney(currency)) < 0 ? zeroMoney(currency) : roundMoney(capped);
+}
+
+function capRecognizedByCreditNet(
+  recognized: MoneyValue,
+  netAmount: MoneyValue,
+  credits: VendorBillRecognitionInput['credits'],
+  throughDate: string,
+): MoneyValue {
+  const creditNet = credits
+    .filter((credit) => credit.creditDate <= throughDate)
+    .reduce((sum, credit) => addMoney(sum, credit.netReduction), zeroMoney(netAmount.currency));
+  const cap = subtractMoney(netAmount, creditNet);
+  if (compareMoney(cap, zeroMoney(netAmount.currency)) < 0) return zeroMoney(netAmount.currency);
+  return compareMoney(recognized, cap) > 0 ? cap : recognized;
 }
 
 export function recognizedVendorBillNetThrough(
@@ -92,7 +112,8 @@ export function recognizedVendorBillNetThrough(
     );
   }
   const net = subtractMoney(paid, creditReduction);
-  return compareMoney(net, zeroMoney(currency)) < 0 ? zeroMoney(currency) : roundMoney(net);
+  const capped = capRecognizedByCreditNet(net, netAmount, input.credits, throughDate);
+  return compareMoney(capped, zeroMoney(currency)) < 0 ? zeroMoney(currency) : roundMoney(capped);
 }
 
 export function scaleAmountByRecognizedShare(

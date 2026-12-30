@@ -15,6 +15,7 @@ import { createExpense } from '@/modules/expenses/application/create-expense';
 import { createExpenseAdjustment } from '@/modules/expenses/application/create-expense-adjustment';
 import { createExpenseReversal } from '@/modules/expenses/application/create-expense-reversal';
 import { finalizeExpense } from '@/modules/expenses/application/finalize-expense';
+import { payFinalizedExpense } from '@tests/setup/payment-recognition-fixtures';
 import { updateExpense } from '@/modules/expenses/application/update-expense';
 import { voidExpense } from '@/modules/expenses/application/void-expense';
 import { getExpenseCorrectionChain } from '@/modules/expenses/application/get-expense-correction-chain';
@@ -459,6 +460,7 @@ describe('expenses integration', () => {
       expect(replacement.adjustsExpenseId).toBe(original.id);
 
       await finalizeExpense(context, replacement.id);
+      await payFinalizedExpense(context, replacement.id, replacement.expenseDate, '1500');
 
       const contributions = await loadProjectExpenseContributions(tx, orgAId, projectId);
       const { cost } = aggregateProjectCosts(contributions, null, 'ILS');
@@ -510,6 +512,7 @@ describe('expenses integration', () => {
       expect(replacement.adjustsExpenseId).toBe(original.id);
 
       await finalizeExpense(context, replacement.id);
+      await payFinalizedExpense(context, replacement.id, replacement.expenseDate, '50000');
 
       const chain = await getExpenseCorrectionChain(context, original.id);
       expect(chain.entries).toHaveLength(3);
@@ -689,6 +692,7 @@ describe('expenses integration', () => {
       expect(expense.projectId).toBeNull();
       expect(expense.allocationIntent).toBe('project_allocate');
       await finalizeExpense(context, expense.id);
+      await payFinalizedExpense(context, expense.id, expense.expenseDate);
 
       for (const [projectId, expected] of [
         [projectA.projectId, '15000.000000'],
@@ -759,6 +763,7 @@ describe('expenses integration', () => {
         ],
       });
       await finalizeExpense(context, expense.id);
+      await payFinalizedExpense(context, expense.id, expense.expenseDate);
 
       const refreshed = await getExpense(context, expense.id);
       expect(refreshed.vendorId).toBe(vendor.id);

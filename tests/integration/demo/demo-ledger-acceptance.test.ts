@@ -135,11 +135,9 @@ describe('demo ledger acceptance A1–A15', () => {
           organizationId,
           locale: 'he-IL',
         });
-        const [dashboard, rollup, forecast] = await Promise.all([
-          getHomeDashboard(context),
-          getOrganizationProjectRollup(context, { limit: 50, offset: 0 }),
-          getOrganizationCashFlowForecast(context),
-        ]);
+        const dashboard = await getHomeDashboard(context);
+        const rollup = await getOrganizationProjectRollup(context, { limit: 50, offset: 0 });
+        const forecast = await getOrganizationCashFlowForecast(context);
         return { dashboard, rollup, forecast };
       });
 
@@ -186,6 +184,7 @@ describe('demo ledger acceptance A1–A15', () => {
       expect(withCost.length).toBeGreaterThan(0);
       expect(
         engine.rollup.eligibleRows.some((r) => {
+          if (r.status !== 'active' && r.status !== 'on_hold') return false;
           const ccv = Number(r.currentContract?.amount ?? 0);
           const cost = Number(r.actualCost?.amount ?? 0);
           return cost > 0 && ccv === 0;

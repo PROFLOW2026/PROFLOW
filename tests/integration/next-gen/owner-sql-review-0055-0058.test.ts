@@ -30,6 +30,50 @@ import {
 import { assignRole, provisionOrganizationRoles } from '@/modules/rbac';
 import { seedSystemData } from '@drizzle/seed/system';
 import { createTestDatabase, resultRows, type TestDatabase } from '../../setup/database';
+import type { Database } from '@/shared/db/types';
+
+function addUtcDays(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day! + days)).toISOString().slice(0, 10);
+}
+
+async function reopenProjectAsService(
+  database: TestDatabase,
+  orgId: string,
+  ownerId: string,
+  projectId: string,
+  reason: string,
+): Promise<string> {
+  let reopenDate = '';
+  await database.asService(async (db) => {
+    const txDb = db as Database & {
+      transaction: <T>(fn: (tx: Database) => Promise<T>) => Promise<T>;
+    };
+    await txDb.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE service_role`);
+      await tx.execute(sql`select set_config('app.user_id', ${ownerId}, true)`);
+      const prior = await tx.execute(sql`
+        SELECT MAX(execution_completed_on)::text AS d
+        FROM project_activity_periods
+        WHERE organization_id = ${orgId}::uuid AND project_id = ${projectId}::uuid
+      `);
+      const priorEnd = resultRows<{ d: string | null }>(prior)[0]?.d;
+      const businessDate = await tx.execute(
+        sql`SELECT app.organization_business_date(${orgId}::uuid)::text AS d`,
+      );
+      const today = resultRows<{ d: string }>(businessDate)[0]?.d;
+      if (!today) throw new Error('missing organization business date');
+      reopenDate = priorEnd && priorEnd >= today ? addUtcDays(priorEnd, 1) : today;
+      await tx.execute(sql`
+        SELECT app.reopen_project_via_closeout(
+          ${orgId}::uuid, ${projectId}::uuid, ${reason}, ${reopenDate}::date
+        )
+      `);
+    });
+  });
+  if (!reopenDate) throw new Error('missing reopen date');
+  return reopenDate;
+}
 
 describe('0055-0058 owner SQL review security and integrity', () => {
   let database: TestDatabase;
@@ -902,10 +946,8 @@ describe('0055-0058 owner SQL review security and integrity', () => {
       }),
     );
 
+    const reopenDate = await reopenProjectAsService(database, orgId, ownerId, projectAId, 'need more work');
     await database.asUser(ownerId, async (tx) => {
-      await tx.execute(sql`
-        SELECT app.reopen_project_via_closeout(${orgId}::uuid, ${projectAId}::uuid, 'need more work')
-      `);
       await tx.execute(sql`SELECT app.mark_project_closeout_ready(${orgId}::uuid, ${projectAId}::uuid)`);
     });
     const afterReady = await database.asUser(ownerId, async (tx) =>
@@ -923,7 +965,8 @@ describe('0055-0058 owner SQL review security and integrity', () => {
       await db.execute(sql`SET ROLE service_role`);
       await db.execute(sql`
         SELECT app.close_project_via_closeout(
-          ${orgId}::uuid, ${projectAId}::uuid, 'second close', '{"wave":2}'::jsonb, ${ownerId}::uuid
+          ${orgId}::uuid, ${projectAId}::uuid, 'second close',
+          ${JSON.stringify({ wave: 2, executionEndDate: reopenDate })}::jsonb, ${ownerId}::uuid
         )
       `);
     });
@@ -941,7 +984,7 @@ describe('0055-0058 owner SQL review security and integrity', () => {
     const closedEvents = events.filter((row) => row.event_kind === 'closed');
     expect(closedEvents).toHaveLength(2);
     expect(closedEvents[0]?.snapshot_json).toEqual({ wave: 1 });
-    expect(closedEvents[1]?.snapshot_json).toEqual({ wave: 2 });
+    expect(closedEvents[1]?.snapshot_json).toEqual({ wave: 2, executionEndDate: reopenDate });
 
     const current = await database.asUser(ownerId, async (tx) =>
       resultRows<{ financial_snapshot_json: unknown }>(
@@ -950,7 +993,7 @@ describe('0055-0058 owner SQL review security and integrity', () => {
         `),
       ),
     );
-    expect(current[0]?.financial_snapshot_json).toEqual({ wave: 2 });
+    expect(current[0]?.financial_snapshot_json).toEqual({ wave: 2, executionEndDate: reopenDate });
   });
 
   it('rejects forged sent insert, sent attachment reparenting, and unscoped related entities', async () => {
@@ -1403,11 +1446,7 @@ describe('0055-0058 owner SQL review security and integrity', () => {
     );
     expect(closed[0]?.actual_end_date).toBeTruthy();
 
-    await database.asUser(ownerId, async (tx) => {
-      await tx.execute(sql`
-        SELECT app.reopen_project_via_closeout(${orgId}::uuid, ${projectAId}::uuid, 'reopen')
-      `);
-    });
+    const reopenDate = await reopenProjectAsService(database, orgId, ownerId, projectAId, 'reopen');
     const reopened = await database.asUser(ownerId, async (tx) =>
       resultRows<{ actual_end_date: string | null; status: string }>(
         await tx.execute(
@@ -1425,7 +1464,8 @@ describe('0055-0058 owner SQL review security and integrity', () => {
       await db.execute(sql`SET ROLE service_role`);
       await db.execute(sql`
         SELECT app.close_project_via_closeout(
-          ${orgId}::uuid, ${projectAId}::uuid, 'second end', '{"wave":2}'::jsonb, ${ownerId}::uuid
+          ${orgId}::uuid, ${projectAId}::uuid, 'second end',
+          ${JSON.stringify({ wave: 2, executionEndDate: reopenDate })}::jsonb, ${ownerId}::uuid
         )
       `);
     });
@@ -1448,7 +1488,7 @@ describe('0055-0058 owner SQL review security and integrity', () => {
     const closedEvents = history.filter((row) => row.event_kind === 'closed');
     expect(closedEvents).toHaveLength(2);
     expect(closedEvents[0]?.snapshot_json).toEqual({ wave: 1 });
-    expect(closedEvents[1]?.snapshot_json).toEqual({ wave: 2 });
+    expect(closedEvents[1]?.snapshot_json).toEqual({ wave: 2, executionEndDate: reopenDate });
   });
 
   it('rejects tenant DELETE of a project that has closeout history', async () => {
@@ -2140,11 +2180,7 @@ describe('0055-0058 owner SQL review security and integrity', () => {
     );
     expect(closed[0]?.actual_end_date).toBe(expected[0]?.d);
 
-    await database.asUser(ownerId, async (tx) => {
-      await tx.execute(sql`
-        SELECT app.reopen_project_via_closeout(${orgId}::uuid, ${projectAId}::uuid, 'reopen for date')
-      `);
-    });
+    const reopenDate = await reopenProjectAsService(database, orgId, ownerId, projectAId, 'reopen for date');
     const reopened = await database.asUser(ownerId, async (tx) =>
       resultRows<{ actual_end_date: string | null }>(
         await tx.execute(sql`SELECT actual_end_date::text FROM projects WHERE id = ${projectAId}`),
@@ -2159,7 +2195,8 @@ describe('0055-0058 owner SQL review security and integrity', () => {
       await db.execute(sql`SET ROLE service_role`);
       await db.execute(sql`
         SELECT app.close_project_via_closeout(
-          ${orgId}::uuid, ${projectAId}::uuid, 'business date reclose', '{"wave":2}'::jsonb, ${ownerId}::uuid
+          ${orgId}::uuid, ${projectAId}::uuid, 'business date reclose',
+          ${JSON.stringify({ wave: 2, executionEndDate: reopenDate })}::jsonb, ${ownerId}::uuid
         )
       `);
     });
@@ -2168,6 +2205,6 @@ describe('0055-0058 owner SQL review security and integrity', () => {
         await tx.execute(sql`SELECT actual_end_date::text FROM projects WHERE id = ${projectAId}`),
       ),
     );
-    expect(reclosed[0]?.actual_end_date).toBe(expected[0]?.d);
+    expect(reclosed[0]?.actual_end_date).toBe(reopenDate);
   });
 });

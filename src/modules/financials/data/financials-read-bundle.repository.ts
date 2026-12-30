@@ -240,6 +240,7 @@ export type ApBillFactRow = {
   readonly status: string;
   readonly totalAmount: string;
   readonly netAmount: string | null;
+  readonly grossAmount?: string | null;
   readonly currency: string;
   readonly retentionHeldRemaining: string;
   readonly billDate: string | null;
@@ -265,6 +266,7 @@ export type ApCreditFactRow = {
   readonly creditNet: string | null;
   readonly creditGross: string | null;
   readonly creditProjectId: string | null;
+  readonly creditDate?: string | null;
 };
 
 export type ApPaymentFactRow = {
@@ -272,6 +274,7 @@ export type ApPaymentFactRow = {
   readonly amount: string;
   readonly currency: string;
   readonly paymentStatus: string;
+  readonly paymentDate?: string | null;
 };
 
 export type FinancialsApFactsBundle = {
@@ -313,6 +316,7 @@ export async function loadFinancialsApOrgFactsBundle(
             'status', b.status,
             'totalAmount', b.total_amount::text,
             'netAmount', b.net_amount::text,
+            'grossAmount', b.gross_amount::text,
             'currency', b.currency,
             'retentionHeldRemaining', b.retention_held_remaining::text,
             'billDate', b.bill_date,
@@ -364,7 +368,8 @@ export async function loadFinancialsApOrgFactsBundle(
             'currency', ca.currency,
             'creditNet', vc.net_amount::text,
             'creditGross', vc.gross_amount::text,
-            'creditProjectId', vc.project_id
+            'creditProjectId', vc.project_id,
+            'creditDate', vc.credit_date::text
           ))
           from ap_credit_applications ca
           inner join ap_vendor_credits vc on vc.id = ca.credit_id
@@ -377,7 +382,8 @@ export async function loadFinancialsApOrgFactsBundle(
             'apBillId', pa.ap_bill_id,
             'amount', pa.applied_amount::text,
             'currency', pay.currency,
-            'paymentStatus', pay.status
+            'paymentStatus', pay.status,
+            'paymentDate', pay.payment_date::text
           ))
           from ap_payment_applications pa
           inner join ap_payments pay on pay.id = pa.ap_payment_id

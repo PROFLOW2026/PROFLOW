@@ -37,6 +37,7 @@ import { createApBill } from '@/modules/ap';
 import { resolveOrgContext } from '@/modules/tenancy';
 import { loadRecognizedVendorBillAtomsForProject } from '@/modules/financials/data/recognized-vendor-bill-atoms.repository';
 import { createProject } from '@/modules/projects';
+import { payVendorBillOutstanding } from '@tests/setup/payment-recognition-fixtures';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'drizzle/migrations');
 const TAG_0069 = '0069_true_cost_profitability';
@@ -611,6 +612,7 @@ describe('0070 adversarial DB + mixed AP (TestDatabase)', () => {
           },
         ],
       });
+      await payVendorBillOutstanding(context, bill.id, '2026-08-02');
       return { billId: bill.id, projectId: project.projectId };
     });
 

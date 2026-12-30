@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApBill, createDraftApBill, getBillPayablePosition } from '@/modules/ap';
+import { payVendorBillOutstanding } from '@tests/setup/payment-recognition-fixtures';
 import { loadRecognizedVendorBillsForProject } from '@/modules/financials/data/committed-costs.repository';
 import { resolveOrgContext } from '@/modules/tenancy';
 import { createVendor } from '@/modules/vendors';
@@ -72,6 +73,21 @@ describe('AP VAT: Actual NET vs payable GROSS', () => {
         organizationId: orgA.organization.id,
         locale: 'en',
       });
+      const unpaid = await loadRecognizedVendorBillsForProject(
+        context.db,
+        context.organizationId,
+        projectId,
+        ILS,
+      );
+      expect(Number(unpaid.total.amount)).toBe(0);
+
+      const payableBefore = await getBillPayablePosition(context, billId);
+      expect(payableBefore).not.toBeNull();
+      expect(Number(payableBefore!.billTotal)).toBe(117);
+      expect(Number(payableBefore!.outstanding)).toBe(117);
+
+      await payVendorBillOutstanding(context, billId, '2026-08-02');
+
       const recognized = await loadRecognizedVendorBillsForProject(
         context.db,
         context.organizationId,
@@ -83,7 +99,7 @@ describe('AP VAT: Actual NET vs payable GROSS', () => {
       const payable = await getBillPayablePosition(context, billId);
       expect(payable).not.toBeNull();
       expect(Number(payable!.billTotal)).toBe(117);
-      expect(Number(payable!.outstanding)).toBe(117);
+      expect(Number(payable!.outstanding)).toBe(0);
     });
   });
 

@@ -259,12 +259,13 @@ describe('vendor payments domain (cash ≠ Actual)', () => {
       ILS,
       businessDate('2026-08-10'),
     );
-    expect(aging.totalOutstanding.amount).toBe(money('52000', ILS).amount);
+    expect(aging.totalDebt.amount).toBe(money('52000', ILS).amount);
+    expect(aging.totalOutstanding.amount).toBe(money('42000', ILS).amount);
     expect(aging.buckets.find((b) => b.key === 'days_31_60')?.total.amount).toBe(
       money('42000', ILS).amount,
     );
     expect(aging.buckets.find((b) => b.key === 'current')?.total.amount).toBe(
-      money('10000', ILS).amount,
+      money('0', ILS).amount,
     );
   });
 });

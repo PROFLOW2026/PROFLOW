@@ -169,11 +169,9 @@ describe('demo contract value engines — all 20 profiles', () => {
           organizationId,
           locale: 'he-IL',
         });
-        const [dashboard, profitability, rollup] = await Promise.all([
-          getHomeDashboard(context),
-          getBusinessProfitability(context),
-          getOrganizationProjectRollup(context, { limit: 50, offset: 0 }),
-        ]);
+        const dashboard = await getHomeDashboard(context);
+        const profitability = await getBusinessProfitability(context);
+        const rollup = await getOrganizationProjectRollup(context, { limit: 50, offset: 0 });
         return { dashboard, profitability, rollup };
       });
 
@@ -190,8 +188,11 @@ describe('demo contract value engines — all 20 profiles', () => {
       );
       expect(rowsWithPositiveCcv.length).toBeGreaterThanOrEqual(2);
 
-      // Artificial loss = CCV 0 while actual cost > 0 (the Production bug).
+      // Artificial loss = live CCV 0 while actual cost > 0 (the Production bug).
+      // Completed/archived rows stay in business-results totals; closed contracts
+      // are history and do not contribute current contract value.
       const artificialLossRows = rollupRows.filter((row) => {
+        if (row.status !== 'active' && row.status !== 'on_hold') return false;
         const ccv = Number(row.currentContract?.amount ?? 0);
         const cost = Number(row.actualCost?.amount ?? 0);
         const profit = Number(row.actualProfit?.amount ?? 0);

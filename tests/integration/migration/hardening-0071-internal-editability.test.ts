@@ -28,6 +28,7 @@ import { resolveOrgContext } from '@/modules/tenancy';
 import { createProject } from '@/modules/projects';
 import { createVendor } from '@/modules/vendors';
 import { createTestDatabase, resultRows, type TestDatabase } from '@tests/setup/database';
+import { payVendorBillOutstanding } from '@tests/setup/payment-recognition-fixtures';
 import { createTestUser } from '@tests/setup/fixtures';
 import { provisionTwoTenants } from '../billing/setup';
 import type { OrgContext } from '@/shared/auth/context';
@@ -278,6 +279,7 @@ describe('0071 internal financial editability', () => {
         expect(bill.sum_tax).toBe(bill.tax_amount);
         expect(bill.sum_gross).toBe(bill.gross_amount);
 
+        await payVendorBillOutstanding(context, billId, '2026-08-05');
         const atoms = await loadRecognizedVendorBillAtomsForProject(
           context.db,
           context.organizationId,
@@ -346,6 +348,7 @@ describe('0071 internal financial editability', () => {
         expect(sumAtomNet(atoms)).toBeCloseTo(0, 2);
 
         await restoreApBill(context, { billId });
+        await payVendorBillOutstanding(context, billId, '2026-08-10');
         atoms = await loadRecognizedVendorBillAtomsForProject(
           context.db,
           context.organizationId,

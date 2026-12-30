@@ -4,6 +4,7 @@ import {
   compareMoney,
   fromNumericString,
   isPositiveMoney,
+  isZeroMoney,
   minMoney,
   money,
   roundMoney,
@@ -176,6 +177,73 @@ export function buildLinkedExpenseDeductions(
     );
   }
   return map;
+}
+
+/**
+ * Match deductions follow recognized AP, not the unpaid bill.
+ * An unpaid matched bill recognizes 0, so the paid expense stays in Actual.
+ */
+export function scaleLinkedExpenseDeductionsByRecognizedBills(input: {
+  readonly currency: string;
+  readonly deductions: LinkedExpenseDeductions;
+  readonly links: readonly RecognizedBillMatchLink[];
+  readonly recognizedNetByBillId: ReadonlyMap<string, string>;
+  readonly fullNetByBillId: ReadonlyMap<string, string>;
+}): Map<string, string> {
+  const normalized = input.currency.toUpperCase();
+  if (input.links.length === 0) return new Map(input.deductions);
+
+  const matchedByExpense = new Map<string, MoneyValue>();
+  const recognizedByExpense = new Map<string, MoneyValue>();
+  for (const link of input.links) {
+    const matched = fromNumericString(link.matchedAmount, normalized);
+    if (!matched || !isPositiveMoney(matched)) continue;
+    const full = fromNumericString(input.fullNetByBillId.get(link.billId) ?? '0', normalized);
+    const recognized = fromNumericString(
+      input.recognizedNetByBillId.get(link.billId) ?? '0',
+      normalized,
+    );
+    const recognizedSlice =
+      !full || isZeroMoney(full) || !recognized || isZeroMoney(recognized)
+        ? zeroMoney(normalized)
+        : full.amount === recognized.amount
+          ? matched
+          : roundMoney(
+              money(
+                String((Number(matched.amount) * Number(recognized.amount)) / Number(full.amount)),
+                normalized,
+              ),
+            );
+    matchedByExpense.set(
+      link.expenseId,
+      addMoney(matchedByExpense.get(link.expenseId) ?? zeroMoney(normalized), matched),
+    );
+    recognizedByExpense.set(
+      link.expenseId,
+      addMoney(recognizedByExpense.get(link.expenseId) ?? zeroMoney(normalized), recognizedSlice),
+    );
+  }
+
+  const next = new Map<string, string>();
+  for (const [expenseId, deductionRaw] of input.deductions) {
+    const deduction = fromNumericString(deductionRaw, normalized);
+    if (!deduction || !isPositiveMoney(deduction)) continue;
+    const matched = matchedByExpense.get(expenseId);
+    const recognized = recognizedByExpense.get(expenseId) ?? zeroMoney(normalized);
+    if (!matched || isZeroMoney(matched) || isZeroMoney(recognized)) continue;
+    const scaled =
+      matched.amount === recognized.amount
+        ? deduction
+        : roundMoney(
+            money(
+              String((Number(deduction.amount) * Number(recognized.amount)) / Number(matched.amount)),
+              normalized,
+            ),
+          );
+    if (!isPositiveMoney(scaled)) continue;
+    next.set(expenseId, scaled.amount);
+  }
+  return next;
 }
 
 function contributionGroupTotal(

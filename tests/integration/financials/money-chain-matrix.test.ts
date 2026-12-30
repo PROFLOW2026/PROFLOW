@@ -35,6 +35,10 @@ import { resolveOrgContext } from '@/modules/tenancy/application/resolve-org-con
 import { createVendor } from '@/modules/vendors';
 import { businessDate } from '@/shared/dates';
 import { classifyApBillLines, findCostCategoryId } from '@tests/setup/cost-category-fixtures';
+import {
+  payFinalizedExpense,
+  payVendorBillOutstanding,
+} from '@tests/setup/payment-recognition-fixtures';
 import { createTestDatabase, type TestDatabase } from '@tests/setup/database';
 import {
   applyGateAFinancialIntegrationMigrations,
@@ -397,6 +401,7 @@ describe('F14 money-chain matrix (PGlite, Gate A)', () => {
         ],
       });
       await finalizeExpense(context, draft.id);
+      await payFinalizedExpense(context, draft.id, '2026-03-08', '10000');
 
       const bill = await createApBill(context, {
         vendorId: vendor.id,
@@ -477,6 +482,7 @@ describe('F14 money-chain matrix (PGlite, Gate A)', () => {
         apBillId: bill.id,
         amount: '1000',
       });
+      await payVendorBillOutstanding(context, bill.id, '2026-03-07');
 
       const financials = await getProjectFinancials(context, projectId);
       expect(financials.cost.actualCostToDate.amount).toBe('4000.000000');

@@ -28,6 +28,7 @@ import {
 import { createProject } from '@/modules/projects';
 import { resolveOrgContext } from '@/modules/tenancy';
 import { createVendor } from '@/modules/vendors';
+import { payVendorBillOutstanding } from '@tests/setup/payment-recognition-fixtures';
 import { DomainRuleError } from '@/shared/errors';
 import {
   applySqlMigrations,
@@ -435,22 +436,20 @@ describe('0070 mandatory adversarial validation', () => {
           ],
         });
 
-        const atomsBeforeA = await loadRecognizedVendorBillAtomsForProject(
+        const unpaidAtomsA = await loadRecognizedVendorBillAtomsForProject(
           tx,
           orgA.organization.id,
           projectA.projectId,
           'ILS',
         );
-        const atomsBeforeB = await loadRecognizedVendorBillAtomsForProject(
+        const unpaidAtomsB = await loadRecognizedVendorBillAtomsForProject(
           tx,
           orgA.organization.id,
           projectB.projectId,
           'ILS',
         );
-        const totalBeforeA = atomsBeforeA.reduce((s, a) => s + Number(a.amount.amount), 0);
-        const totalBeforeB = atomsBeforeB.reduce((s, a) => s + Number(a.amount.amount), 0);
-        expect(totalBeforeA).toBeCloseTo(10000, 2);
-        expect(totalBeforeB).toBeCloseTo(5000, 2);
+        expect(unpaidAtomsA.reduce((s, a) => s + Number(a.amount.amount), 0)).toBeCloseTo(0, 2);
+        expect(unpaidAtomsB.reduce((s, a) => s + Number(a.amount.amount), 0)).toBeCloseTo(0, 2);
 
         const targetedCredit = await createVendorCredit(context, {
           vendorId: vendor.id,
@@ -470,24 +469,6 @@ describe('0070 mandatory adversarial validation', () => {
           amount: '1170',
         });
 
-        const atomsAfterTargetedA = await loadRecognizedVendorBillAtomsForProject(
-          tx,
-          orgA.organization.id,
-          projectA.projectId,
-          'ILS',
-        );
-        const atomsAfterTargetedB = await loadRecognizedVendorBillAtomsForProject(
-          tx,
-          orgA.organization.id,
-          projectB.projectId,
-          'ILS',
-        );
-        const totalAfterTargetedA = atomsAfterTargetedA.reduce((s, a) => s + Number(a.amount.amount), 0);
-        const totalAfterTargetedB = atomsAfterTargetedB.reduce((s, a) => s + Number(a.amount.amount), 0);
-
-        expect(totalAfterTargetedA).toBeCloseTo(9000, 2);
-        expect(totalAfterTargetedB).toBeCloseTo(5000, 2);
-
         const untargetedCredit = await createVendorCredit(context, {
           vendorId: vendor.id,
           apBillId: bill.id,
@@ -504,6 +485,23 @@ describe('0070 mandatory adversarial validation', () => {
           apBillId: bill.id,
           amount: '1500',
         });
+
+        const creditedUnpaidA = await loadRecognizedVendorBillAtomsForProject(
+          tx,
+          orgA.organization.id,
+          projectA.projectId,
+          'ILS',
+        );
+        const creditedUnpaidB = await loadRecognizedVendorBillAtomsForProject(
+          tx,
+          orgA.organization.id,
+          projectB.projectId,
+          'ILS',
+        );
+        expect(creditedUnpaidA.reduce((s, a) => s + Number(a.amount.amount), 0)).toBeCloseTo(0, 2);
+        expect(creditedUnpaidB.reduce((s, a) => s + Number(a.amount.amount), 0)).toBeCloseTo(0, 2);
+
+        await payVendorBillOutstanding(context, bill.id, '2026-08-03');
 
         const atomsFinalA = await loadRecognizedVendorBillAtomsForProject(
           tx,
@@ -523,6 +521,7 @@ describe('0070 mandatory adversarial validation', () => {
         const remaining = finalA + finalB;
         expect(15000 - remaining).toBeCloseTo(companyReduction, 2);
         expect(15000 - (finalA + finalB + companyReduction)).toBeCloseTo(0, 2);
+        expect(10000 - finalA).toBeGreaterThan(5000 - finalB);
 
         return { billId: bill.id };
       });

@@ -23,7 +23,7 @@ export function projectInstallmentContributionAmount(input: {
   readonly parentNet: string;
   readonly recognition: InstallmentRecognitionSnapshot | undefined;
 }): string {
-  const { fullAmount, currency, installmentCount, parentNet, recognition } = input;
+  const { fullAmount, currency, parentNet, recognition } = input;
   if (!recognition?.hasActiveLines) return '0';
 
   const recognized = fromNumericString(recognition.recognizedAmount, currency);

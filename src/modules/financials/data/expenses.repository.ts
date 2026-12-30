@@ -13,7 +13,10 @@ import {
   vendors,
 } from '@drizzle/schema';
 import { loadVendorBillPaymentFactsByIds } from '@/modules/ap';
-import { recognizedVendorBillNetInYearMonth } from '@/modules/ap/domain/vendor-bill-payment-recognition';
+import {
+  recognizedVendorBillNetInYearMonth,
+  recognizedVendorBillNetThrough,
+} from '@/modules/ap/domain/vendor-bill-payment-recognition';
 import { currentYearMonth, yearMonthFromBusinessDate } from '@/modules/month-close';
 import { businessDate, type BusinessDate } from '@/shared/dates';
 import {
@@ -50,7 +53,10 @@ import {
   loadVerifiedInstallmentPaymentsByExpenseIds,
 } from '@/modules/expenses';
 import { sqlFirstRow, sqlRows } from './sql-rows';
-import { buildLinkedExpenseDeductions } from '../domain/expense-ap-dedup';
+import {
+  buildLinkedExpenseDeductions,
+  scaleLinkedExpenseDeductionsByRecognizedBills,
+} from '../domain/expense-ap-dedup';
 import {
   recognitionDateForExpenseInYearMonth,
   scaleExpenseRecognitionSliceForApDeduction,
@@ -683,11 +689,15 @@ async function loadOrganizationLinkedExpenseDeductions(
 ): Promise<Map<string, string>> {
   const linkedRows = await db
     .select({
+      apBillId: apPoMatches.apBillId,
       expenseId: apPoMatches.expenseId,
       matchedAmount: apPoMatches.matchedAmount,
       expenseCurrency: expenses.currency,
       expenseNetAmount: expenses.netAmount,
       expenseGrossAmount: expenses.grossAmount,
+      billNetAmount: apBills.netAmount,
+      billGrossAmount: apBills.grossAmount,
+      billCurrency: apBills.currency,
     })
     .from(apPoMatches)
     .innerJoin(expenses, eq(expenses.id, apPoMatches.expenseId))
@@ -705,7 +715,7 @@ async function loadOrganizationLinkedExpenseDeductions(
       ),
     );
 
-  return buildLinkedExpenseDeductions(
+  const deductions = buildLinkedExpenseDeductions(
     linkedRows.flatMap((row) =>
       row.expenseId
         ? [
@@ -721,6 +731,47 @@ async function loadOrganizationLinkedExpenseDeductions(
     ),
     currency,
   );
+  const billIds = [...new Set(linkedRows.map((row) => row.apBillId))];
+  if (billIds.length === 0) return deductions;
+
+  const facts = await loadVendorBillPaymentFactsByIds(db, organizationId, billIds);
+  const throughDate = new Date().toISOString().slice(0, 10);
+  const recognizedNetByBillId = new Map<string, string>();
+  const fullNetByBillId = new Map<string, string>();
+  for (const row of linkedRows) {
+    if (fullNetByBillId.has(row.apBillId)) continue;
+    const paymentFacts = facts.get(row.apBillId) ?? { payments: [], credits: [] };
+    const recognized = recognizedVendorBillNetThrough(
+      {
+        netAmount: row.billNetAmount,
+        grossAmount: row.billGrossAmount,
+        currency: row.billCurrency,
+        payments: paymentFacts.payments,
+        credits: paymentFacts.credits,
+      },
+      throughDate,
+    );
+    recognizedNetByBillId.set(row.apBillId, recognized.amount);
+    fullNetByBillId.set(row.apBillId, row.billNetAmount);
+  }
+
+  return scaleLinkedExpenseDeductionsByRecognizedBills({
+    currency,
+    deductions,
+    links: linkedRows.flatMap((row) =>
+      row.expenseId
+        ? [
+            {
+              billId: row.apBillId,
+              expenseId: row.expenseId,
+              matchedAmount: row.matchedAmount,
+            },
+          ]
+        : [],
+    ),
+    recognizedNetByBillId,
+    fullNetByBillId,
+  });
 }
 
 async function sumFinalizedExpenseRecognizedPairForDateRange(

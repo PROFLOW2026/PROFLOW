@@ -6,6 +6,7 @@ import {
 } from '@/modules/commercial';
 import { listProjectBillingRecords } from '@/modules/billing';
 import { createExpense, finalizeExpense, listExpensesForOrg } from '@/modules/expenses';
+import { payFinalizedExpense } from '@tests/setup/payment-recognition-fixtures';
 import { getProjectFinancials } from '@/modules/financials';
 import {
   createProject,
@@ -77,6 +78,7 @@ describe('project entry baseline (opening reduction)', () => {
         ...expenseFields,
       });
       await finalizeExpense(context, expense.id);
+      await payFinalizedExpense(context, expense.id, expense.expenseDate);
       return getProjectFinancials(context, created.project.id);
     });
 

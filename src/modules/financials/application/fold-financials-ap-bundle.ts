@@ -30,7 +30,19 @@ import type {
   ApCreditFactRow,
 } from '../data/financials-read-bundle.repository';
 import type { RecognizedVendorBillRollup } from '../data/committed-costs.repository';
-import { buildLinkedExpenseDeductions, buildRecognizedBillMatchLinks } from '../domain/expense-ap-dedup';
+import {
+  recognizedVendorBillNetThrough,
+  scaleAmountByRecognizedShare,
+} from '@/modules/ap/domain/vendor-bill-payment-recognition';
+import type {
+  CreditRecognitionSlice,
+  PaymentRecognitionSlice,
+} from '../domain/payment-cost-recognition';
+import {
+  buildLinkedExpenseDeductions,
+  buildRecognizedBillMatchLinks,
+  scaleLinkedExpenseDeductionsByRecognizedBills,
+} from '../domain/expense-ap-dedup';
 
 const OPEN_AP_CASH_STATUSES = RECOGNIZED_VENDOR_BILL_STATUSES;
 
@@ -119,16 +131,9 @@ export function foldRecognizedVendorBillsFromApBundle(
       stockLineNet: billRows.find((row) => row.id === billId)?.stockLineNet ?? '0',
       currency: normalized,
     });
-    const netted = netProjectSliceAfterCredits({
-      currency: normalized,
-      billNetAmount: billNet,
-      sliceAmount: operating.amount,
-      creditActualReductions: creditReductionsFromFacts(bundle.creditReductions, billId),
-      projectId,
-    });
-    if (isZeroMoney(netted) || !isPositiveMoney(netted)) continue;
-    billAmounts.push(netted.amount);
-    total = addMoney(total, netted);
+    if (isZeroMoney(operating) || !isPositiveMoney(operating)) continue;
+    billAmounts.push(operating.amount);
+    total = addMoney(total, operating);
     recognizedBillIds.push(billId);
   }
 
@@ -163,7 +168,104 @@ export function foldRecognizedVendorBillsFromApBundle(
     ),
   };
 
-  return rollup;
+  return applyBundlePaymentRecognition(bundle, billRows, rollup, normalized);
+}
+
+function paymentSlicesForBill(
+  bundle: FinancialsApFactsBundle,
+  billId: string,
+  currency: string,
+): PaymentRecognitionSlice[] {
+  return bundle.vendorPayments
+    .filter((row) => row.apBillId === billId && row.paymentStatus === 'recorded' && row.paymentDate)
+    .map((row) => ({
+      paidAt: row.paymentDate!,
+      grossPaid: fromNumericString(row.amount, row.currency) ?? zeroMoney(currency),
+    }));
+}
+
+function creditSlicesForBill(
+  bundle: FinancialsApFactsBundle,
+  billId: string,
+  currency: string,
+): CreditRecognitionSlice[] {
+  return bundle.creditReductions
+    .filter((row) => row.apBillId === billId && row.creditDate)
+    .map((row) => {
+      const creditNet = row.creditNet ?? row.appliedGross;
+      const creditGross = row.creditGross ?? row.appliedGross;
+      return {
+        creditDate: row.creditDate!,
+        netReduction:
+          fromNumericString(
+            creditApplicationActualReduction({
+              currency: row.currency,
+              appliedGross: row.appliedGross,
+              creditNet,
+              creditGross,
+            }).amount,
+            row.currency,
+          ) ?? zeroMoney(currency),
+        grossReduction: fromNumericString(row.appliedGross, row.currency) ?? zeroMoney(currency),
+      };
+    });
+}
+
+function applyBundlePaymentRecognition(
+  bundle: FinancialsApFactsBundle,
+  billRows: FinancialsApFactsBundle['bills'],
+  rollup: RecognizedVendorBillRollup,
+  currency: string,
+): RecognizedVendorBillRollup {
+  const throughDate = new Date().toISOString().slice(0, 10);
+  const billById = new Map(billRows.map((row) => [row.id, row]));
+  const billAmounts: string[] = [];
+  const recognizedBillIds: string[] = [];
+  const recognizedNetByBillId = new Map<string, string>();
+  const fullNetByBillId = new Map<string, string>();
+  let total = zeroMoney(currency);
+
+  for (let index = 0; index < rollup.recognizedBillIds.length; index += 1) {
+    const billId = rollup.recognizedBillIds[index]!;
+    const slice = rollup.billAmounts[index] ?? '0';
+    const bill = billById.get(billId);
+    if (!bill) continue;
+    const netAmount = bill.netAmount ?? bill.totalAmount;
+    const grossAmount = bill.grossAmount ?? bill.totalAmount;
+    const recognized = recognizedVendorBillNetThrough(
+      {
+        netAmount,
+        grossAmount,
+        currency: bill.currency,
+        payments: paymentSlicesForBill(bundle, billId, currency),
+        credits: creditSlicesForBill(bundle, billId, currency),
+      },
+      throughDate,
+    );
+    recognizedNetByBillId.set(billId, recognized.amount);
+    fullNetByBillId.set(billId, netAmount);
+    const scaled = scaleAmountByRecognizedShare(slice, netAmount, recognized);
+    const parsed = money(scaled, currency);
+    if (!isPositiveMoney(parsed)) continue;
+    billAmounts.push(parsed.amount);
+    recognizedBillIds.push(billId);
+    total = addMoney(total, parsed);
+  }
+
+  return {
+    ...rollup,
+    billAmounts,
+    recognizedBillIds,
+    total: roundMoney(total),
+    billCount: billAmounts.length,
+    linkedExpenseDeductions: scaleLinkedExpenseDeductionsByRecognizedBills({
+      currency,
+      deductions: rollup.linkedExpenseDeductions,
+      links: rollup.billMatchLinks,
+      recognizedNetByBillId,
+      fullNetByBillId,
+    }),
+  };
 }
 
 export function foldOpenApPayableFromApBundle(

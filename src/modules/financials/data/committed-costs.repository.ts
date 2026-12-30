@@ -18,6 +18,7 @@ import {
   buildProjectLinkedExpenseDeductions,
   distributeMatchedAmountByExpenseWeights,
   scaleAmountByExpenseProjectWeight,
+  scaleLinkedExpenseDeductionsByRecognizedBills,
   type ExpenseProjectWeight,
   type RecognizedBillMatchLink,
 } from '@/modules/financials/domain/expense-ap-dedup';
@@ -40,8 +41,6 @@ import {
   listActiveCreditAmountsForBills,
   resolveVendorBillProjectAmounts,
   scaleBillOutstandingToProjectSlice,
-  netProjectSliceAfterCredits,
-  listActiveCreditActualReductionsForBills,
 } from '@/modules/ap';
 import { RECOGNIZED_VENDOR_BILL_STATUSES } from '@/modules/ap/domain/vendor-cost-recognition';
 import { foldRecognizedVendorBillsForProjectsFromFacts, getApOrgReadFactsCache } from '@/modules/ap';
@@ -597,12 +596,6 @@ async function augmentRollupWithSplitExpenseMatches(
         ),
       );
 
-    const creditsByBill = await listActiveCreditActualReductionsForBills(
-      db,
-      organizationId,
-      extraBillIds,
-    );
-
     for (const bill of extraBills) {
       if (bill.currency.toUpperCase() !== normalized) continue;
       const billNet = bill.netAmount ?? bill.totalAmount;
@@ -612,15 +605,8 @@ async function augmentRollupWithSplitExpenseMatches(
         stockLineNet: String(bill.stockLineNet ?? '0'),
         currency: bill.currency,
       });
-      const netted = netProjectSliceAfterCredits({
-        currency: normalized,
-        billNetAmount: billNet,
-        sliceAmount: operating.amount,
-        creditActualReductions: creditsByBill.get(bill.id) ?? [],
-        projectId,
-      });
       const scaled = scaleRecognizedBillSliceForSplitExpense({
-        amount: netted.amount,
+        amount: operating.amount,
         billId: bill.id,
         projectId,
         currency: normalized,
@@ -870,12 +856,6 @@ export async function loadRecognizedVendorBillsForProject(
   const billNetById = new Map(
     billRows.map((row) => [row.id, row.netAmount ?? row.totalAmount]),
   );
-  const creditsByBill = await listActiveCreditActualReductionsForBills(
-    db,
-    organizationId,
-    resolved.billIds,
-  );
-
   const preScaleBillAmounts: string[] = [];
   for (let i = 0; i < resolved.amounts.length; i += 1) {
     const amountStr = resolved.amounts[i]!;
@@ -887,15 +867,8 @@ export async function loadRecognizedVendorBillsForProject(
       stockLineNet: billRows.find((row) => row.id === billId)?.stockLineNet ?? '0',
       currency: normalized,
     });
-    const netted = netProjectSliceAfterCredits({
-      currency: normalized,
-      billNetAmount: billNet,
-      sliceAmount: operating.amount,
-      creditActualReductions: creditsByBill.get(billId) ?? [],
-      projectId,
-    });
-    if (isZeroMoney(netted) || !isPositiveMoney(netted)) continue;
-    preScaleBillAmounts.push(netted.amount);
+    if (isZeroMoney(operating) || !isPositiveMoney(operating)) continue;
+    preScaleBillAmounts.push(operating.amount);
     recognizedBillIds.push(billId);
   }
 
@@ -1338,7 +1311,10 @@ async function applyPaymentRecognitionToRollupMap(
   options?: { readonly yearMonth?: string; readonly throughDate?: string },
 ): Promise<Map<string, RecognizedVendorBillRollup>> {
   const billIds = [
-    ...new Set([...rollups.values()].flatMap((rollup) => [...rollup.recognizedBillIds])),
+    ...new Set([
+      ...[...rollups.values()].flatMap((rollup) => [...rollup.recognizedBillIds]),
+      ...[...rollups.values()].flatMap((rollup) => rollup.billMatchLinks.map((link) => link.billId)),
+    ]),
   ];
   if (billIds.length === 0) return rollups;
 
@@ -1360,6 +1336,8 @@ async function applyPaymentRecognitionToRollupMap(
   for (const [projectId, rollup] of rollups) {
     const billAmounts: string[] = [];
     const recognizedBillIds: string[] = [];
+    const recognizedNetByBillId = new Map<string, string>();
+    const fullNetByBillId = new Map<string, string>();
     let total = zeroMoney(normalized);
     for (let index = 0; index < rollup.recognizedBillIds.length; index += 1) {
       const billId = rollup.recognizedBillIds[index]!;
@@ -1388,6 +1366,8 @@ async function applyPaymentRecognitionToRollupMap(
             },
             throughDate,
           );
+      recognizedNetByBillId.set(billId, recognized.amount);
+      fullNetByBillId.set(billId, bill.netAmount);
       const scaled = scaleAmountByRecognizedShare(slice, bill.netAmount, recognized);
       const parsed = money(scaled, normalized);
       if (!isPositiveMoney(parsed)) continue;
@@ -1401,6 +1381,13 @@ async function applyPaymentRecognitionToRollupMap(
       recognizedBillIds,
       total: roundMoney(total),
       billCount: billAmounts.length,
+      linkedExpenseDeductions: scaleLinkedExpenseDeductionsByRecognizedBills({
+        currency: normalized,
+        deductions: rollup.linkedExpenseDeductions,
+        links: rollup.billMatchLinks,
+        recognizedNetByBillId,
+        fullNetByBillId,
+      }),
     });
   }
   return next;
@@ -1505,37 +1492,6 @@ export async function loadRecognizedVendorBillsForProjects(
       bucket.recognizedBillIds.push(row.id);
       bucket.billNets.set(row.id, row.netAmount ?? row.totalAmount);
       billAmountsByProject.set(row.projectId, bucket);
-    }
-
-    const creditsByBill = await listActiveCreditActualReductionsForBills(
-      db,
-      organizationId,
-      [...billAmountsByProject.values()].flatMap((bucket) => bucket.recognizedBillIds),
-    );
-
-    // Re-net amounts after credits.
-    for (const [projectId, bucket] of billAmountsByProject) {
-      const netAmounts: string[] = [];
-      const netIds: string[] = [];
-      let netTotal = zeroMoney(normalized);
-      for (let i = 0; i < bucket.billAmounts.length; i += 1) {
-        const billId = bucket.recognizedBillIds[i]!;
-        const slice = bucket.billAmounts[i]!;
-        const netted = netProjectSliceAfterCredits({
-          currency: normalized,
-          billNetAmount: bucket.billNets.get(billId) ?? slice,
-          sliceAmount: slice,
-          creditActualReductions: creditsByBill.get(billId) ?? [],
-          projectId,
-        });
-        if (isZeroMoney(netted) || !isPositiveMoney(netted)) continue;
-        netAmounts.push(netted.amount);
-        netIds.push(billId);
-        netTotal = addMoney(netTotal, netted);
-      }
-      bucket.billAmounts = netAmounts;
-      bucket.recognizedBillIds = netIds;
-      bucket.total = netTotal;
     }
 
     const allRecognizedIds = [...billAmountsByProject.values()].flatMap(
@@ -1812,7 +1768,6 @@ export async function loadRecognizedVendorBillsForProjects(
   );
   const billCurrencyById = new Map(billRows.map((row) => [row.id, row.currency] as const));
 
-  const resolvedBillIds = new Set<string>();
   const perProjectResolved = new Map<string, { amounts: string[]; billIds: string[] }>();
   for (const projectId of projectIds) {
     const resolved = resolveVendorBillProjectAmounts({
@@ -1823,14 +1778,7 @@ export async function loadRecognizedVendorBillsForProjects(
       billIdsWithAllocations,
     });
     perProjectResolved.set(projectId, { amounts: [...resolved.amounts], billIds: [...resolved.billIds] });
-    for (const billId of resolved.billIds) resolvedBillIds.add(billId);
   }
-
-  const creditsByBill = await listActiveCreditActualReductionsForBills(
-    db,
-    organizationId,
-    [...resolvedBillIds],
-  );
 
   const recognizedIdsByProject = new Map<string, string[]>();
   const allRecognizedIds: string[] = [];
@@ -1860,16 +1808,9 @@ export async function loadRecognizedVendorBillsForProjects(
         stockLineNet: stockLineNetById.get(billId) ?? '0',
         currency: normalized,
       });
-      const netted = netProjectSliceAfterCredits({
-        currency: normalized,
-        billNetAmount: billNet,
-        sliceAmount: operating.amount,
-        creditActualReductions: creditsByBill.get(billId) ?? [],
-        projectId,
-      });
-      if (isZeroMoney(netted) || !isPositiveMoney(netted)) continue;
-      billAmounts.push(netted.amount);
-      total = addMoney(total, netted);
+      if (isZeroMoney(operating) || !isPositiveMoney(operating)) continue;
+      billAmounts.push(operating.amount);
+      total = addMoney(total, operating);
       recognizedBillIds.push(billId);
       allRecognizedIds.push(billId);
     }
