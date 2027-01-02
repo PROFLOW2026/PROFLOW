@@ -3,6 +3,7 @@ import 'server-only';
 import { getLatestApprovalForEntity, submitApprovalRequest } from '@/modules/approvals';
 import type { OrgContext } from '@/shared/auth/context';
 import { DomainRuleError, NotFoundError } from '@/shared/errors';
+import { runBestEffortOnSavepointDb } from '@/shared/db/notification-savepoint';
 import { findTaskById } from '../data/tasks.repository';
 
 export async function submitTaskApprovalRequest(
@@ -27,13 +28,16 @@ export async function submitTaskApprovalRequest(
 
   if (result.kind === 'submitted') {
     const { notifyTaskApprovalSubmitted } = await import('./notify-task-approval');
-    void notifyTaskApprovalSubmitted(context, {
-      taskId,
-      requestId,
-      submittedByUserId: context.userId,
-    }).catch(() => {
-      /* notification failure must not block submit */
-    });
+    await runBestEffortOnSavepointDb(context.db, (db) =>
+      notifyTaskApprovalSubmitted(
+        { ...context, db },
+        {
+          taskId,
+          requestId,
+          submittedByUserId: context.userId,
+        },
+      ),
+    );
   }
 
   return { requestId, alreadyOpen };

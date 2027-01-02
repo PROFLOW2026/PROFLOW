@@ -2,9 +2,8 @@ import { getTranslations } from 'next-intl/server';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BusinessDate } from '@/shared/dates';
 import { formatBusinessDate } from '@/shared/dates/format';
-import { listAuditEventSummariesForEntity } from '@/shared/audit';
 import { AUDIT_ACTIONS } from '@/shared/audit/actions';
-import type { OrgContext } from '@/shared/auth/context';
+import type { AuditEventSummary } from '@/shared/audit/types';
 
 const EXPENSE_TIMELINE_ACTIONS = [
   AUDIT_ACTIONS.EXPENSE_PAYMENT_CONFIRMATION_VOIDED,
@@ -19,20 +18,13 @@ const EXPENSE_TIMELINE_ACTIONS = [
 const EXPENSE_TIMELINE_ACTION_KEYS = new Set<string>(EXPENSE_TIMELINE_ACTIONS);
 
 export async function ExpenseActivityTimeline({
-  context,
-  expenseId,
+  events,
   locale,
 }: {
-  readonly context: OrgContext;
-  readonly expenseId: string;
+  readonly events: readonly AuditEventSummary[];
   readonly locale: string;
 }) {
   const t = await getTranslations('expenses.activityTimeline');
-  const events = await listAuditEventSummariesForEntity(context, {
-    entityType: 'expense',
-    entityId: expenseId,
-    limit: 40,
-  });
 
   const filtered = events.filter((event) =>
     (EXPENSE_TIMELINE_ACTIONS as readonly string[]).includes(event.action),

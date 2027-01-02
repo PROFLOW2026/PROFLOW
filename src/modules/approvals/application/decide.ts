@@ -22,6 +22,7 @@ import {
   type CancelApprovalInput,
   type DecideApprovalInput,
 } from '../validation/schemas';
+import { runBestEffortOnSavepointDb } from '@/shared/db/notification-savepoint';
 import type { ApprovalRequestRecord } from '../domain/types';
 
 async function notifyTaskApprovalDecisionIfNeeded(
@@ -33,14 +34,17 @@ async function notifyTaskApprovalDecisionIfNeeded(
   const { notifyTaskApprovalDecided } = await import(
     '@/modules/tasks/application/notify-task-approval'
   );
-  void notifyTaskApprovalDecided(context, {
-    taskId: request.entityId,
-    requestId: request.id,
-    decision,
-    submittedByUserId: request.submittedByUserId,
-  }).catch(() => {
-    /* notification failure must not block decide */
-  });
+  await runBestEffortOnSavepointDb(context.db, (db) =>
+    notifyTaskApprovalDecided(
+      { ...context, db },
+      {
+        taskId: request.entityId,
+        requestId: request.id,
+        decision,
+        submittedByUserId: request.submittedByUserId,
+      },
+    ),
+  );
 }
 
 export async function decideApprovalRequest(context: OrgContext, raw: DecideApprovalInput) {

@@ -13,6 +13,7 @@ import { buildActivityActorFieldsFromContext } from '../domain/actor';
 import { readTaskDependencyPolicy } from '../data/dependency-policy.repository';
 import { evaluateDependencyGate } from '../domain/dependency-gate';
 import { assertTaskCompletionApprovalSatisfied } from './submit-task-approval';
+import { runBestEffortOnSavepointDb } from '@/shared/db/notification-savepoint';
 import { notifyTaskFollowersOfStatusChange } from './notify-task-followers';
 import { notifySuccessorsWhenDependenciesResolved } from './notify-task-dependency-resolved';
 import type { Task, TaskStatus } from '../domain/types';
@@ -230,11 +231,16 @@ export async function applyTaskStatusChange(
     });
   }
 
-  void notifyTaskFollowersOfStatusChange(context, {
-    taskId,
-    taskTitle: updated.title,
-    newStatus: updated.status,
-  }).catch(() => undefined);
+  await runBestEffortOnSavepointDb(context.db, (db) =>
+    notifyTaskFollowersOfStatusChange(
+      { ...context, db },
+      {
+        taskId,
+        taskTitle: updated.title,
+        newStatus: updated.status,
+      },
+    ),
+  );
 
   if (status === 'done') {
     await notifySuccessorsWhenDependenciesResolved(context, taskId);
