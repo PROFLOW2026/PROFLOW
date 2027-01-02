@@ -84,7 +84,8 @@ describe('attention badge snapshot isolation', () => {
     );
 
     expect(result).toEqual(inbox);
-    expect(db.transaction).toHaveBeenCalled();
+    expect(db.transaction).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
   it('keeps persisted notifications and skips the badge snapshot when Command Center fails', async () => {

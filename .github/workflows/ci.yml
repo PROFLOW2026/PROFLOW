@@ -98,6 +98,10 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+        env:
+          # Cold tsc currently peaks above Node's default ~4 GB heap and aborts
+          # with exit 134. Keep the checker above that measured peak.
+          NODE_OPTIONS: --max-old-space-size=6144
 
       - name: Lint
         run: npm run lint

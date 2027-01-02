@@ -12,7 +12,7 @@ import { seedSystemData } from '@drizzle/seed/system';
 import { assignRole, provisionOrganizationRoles } from '@/modules/rbac';
 import { resolveOrgContext } from '@/modules/tenancy';
 import { OPTIONAL_MODULE_KEYS, type ModuleVisibility } from '@/modules/tenancy/domain/types';
-import { businessDate } from '@/shared/dates';
+import { businessDate, todayInTimeZone } from '@/shared/dates';
 import { createEmployee } from '@/modules/workforce/application/employees';
 import {
   getTodayAttendanceOverview,
@@ -20,6 +20,19 @@ import {
 } from '@/modules/workforce';
 import { buildCollectContext, collectMissingAttendanceToday } from '@/modules/command-center/data/collect-sources';
 import { createTestDatabase, type TestDatabase } from '../../setup/database';
+
+/** Canonical org week is Sunday–Thursday. Counts elapsed workdays in the open month. */
+function elapsedCanonicalWorkdays(yearMonth: string, today: string): number {
+  const lastDay = today < `${yearMonth}-31` ? today : `${yearMonth}-31`;
+  let count = 0;
+  for (let day = 1; day <= 31; day += 1) {
+    const date = `${yearMonth}-${String(day).padStart(2, '0')}`;
+    if (date > lastDay) break;
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (weekday >= 0 && weekday <= 4) count += 1;
+  }
+  return count;
+}
 
 describe('owner_manager attendance exemption', () => {
   let database: TestDatabase;
@@ -161,6 +174,7 @@ describe('owner_manager attendance exemption', () => {
 
       const monthRows = await tx
         .select({
+          yearMonth: employeeMonthCosts.yearMonth,
           knownAmount: employeeMonthCosts.knownAmount,
           companyOnlyAmount: laborAllocationRuns.companyOnlyAmount,
         })
@@ -174,10 +188,18 @@ describe('owner_manager attendance exemption', () => {
         )
         .where(eq(employeeMonthCosts.employeeId, owner.id));
 
+      const today = todayInTimeZone('Asia/Jerusalem');
+      const currentYearMonth = today.slice(0, 7);
+      const elapsedOpenMonthWorkdays = elapsedCanonicalWorkdays(currentYearMonth, today);
       expect(monthRows.length).toBeGreaterThan(0);
+      expect(monthRows.some((row) => row.yearMonth < currentYearMonth)).toBe(true);
       for (const row of monthRows) {
-        expect(Number(row.knownAmount)).toBeGreaterThan(0);
         expect(row.companyOnlyAmount).toBe(row.knownAmount);
+        if (row.yearMonth < currentYearMonth || elapsedOpenMonthWorkdays > 0) {
+          expect(Number(row.knownAmount)).toBeGreaterThan(0);
+        } else {
+          expect(Number(row.knownAmount)).toBe(0);
+        }
       }
     });
   });
