@@ -250,7 +250,10 @@ export async function finalizeExpense(
     expenseDate: finalized.expenseDate,
   });
 
-  const { initializeExpensePaymentOnFinalize } = await import('./expense-payments');
+  const { initializeExpensePaymentOnFinalize, syncAutomaticExpensePayments } = await import(
+    './expense-payments'
+  );
   await initializeExpensePaymentOnFinalize(context, expenseId);
+  await syncAutomaticExpensePayments(context, todayInTimeZone(context.organization.timezone));
   return finalized;
 }

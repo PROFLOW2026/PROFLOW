@@ -185,9 +185,15 @@ async function ModuleTabWithHubNav(input: {
 
   const can = (permission: PermissionKey) => shell?.permissions.has(permission) ?? false;
 
+  const { ensureOrgMorningFinancialsCurrent } = await import(
+    '@/modules/financials/application/ensure-org-morning-financials'
+  );
+  await ensureOrgMorningFinancialsCurrent();
+
+  const detail = await loadProjectDetail(input.projectId, false);
+
   return withOrgContext(async (context) => {
     const modules = await getModuleVisibility(context);
-    const detail = await loadProjectDetail(input.projectId, false);
     const experienceProfile = resolveProjectExperienceProfile({
       stored: detail.project.experienceProfile ?? null,
       workKind: detail.project.workKind ?? 'project',

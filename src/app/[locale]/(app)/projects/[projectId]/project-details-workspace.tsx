@@ -22,13 +22,14 @@ export async function ProjectDetailsWorkspace({
   readonly projectId: string;
   readonly locale: string;
 }) {
+  const detail = projectDetailForClient(await loadProjectDetail(projectId, false));
+
   return withOrgContext(async (context) => {
     const can = (permission: PermissionKey) => context.permissions.has(permission);
     const canEditProjects = can(PERMISSIONS.PROJECTS_UPDATE);
     const canManageContract = can(PERMISSIONS.CONTRACTS_MANAGE);
     const isOwner = isOrganizationOwner(context);
 
-    const detail = projectDetailForClient(await loadProjectDetail(projectId, false));
     const uiLocale = locale === 'he-IL' ? 'he-IL' : 'en';
     const baseCurrency =
       detail.contract?.currency ?? detail.project.currency ?? context.organization.baseCurrency ?? 'ILS';

@@ -5,7 +5,7 @@ import { listActiveOrganizationIds, resolveOrgContext } from '@/modules/tenancy'
 import { findActiveOrgOwnerUserId } from '@/modules/recurring-drafts/application/ops-worker';
 import { rotatedOrgOrder } from '@/modules/ops/application/ops-worker-budget';
 import type { OrgContext } from '@/shared/auth/context';
-import { rollForwardPastMonthEmployerAccrualsForOrg } from './ensure-open-monthly-labor-fresh';
+import { refreshOrgLaborPayroll } from './refresh-org-labor-payroll';
 
 export interface PastMonthAccrualRollForwardOpsWorkerResult {
   readonly orgsScanned: number;
@@ -73,7 +73,7 @@ export async function runPastMonthAccrualRollForwardOpsWorker(options?: {
 
       const locale = orgRow.defaultLocale || 'he-IL';
       const result = await withOrgOwnerContext(owner.userId, orgRow.id, locale, (context) =>
-        rollForwardPastMonthEmployerAccrualsForOrg(context),
+        refreshOrgLaborPayroll(context, { force: true }),
       );
       employeeMonthsScanned += result.scanned;
       recomputed += result.recomputed;

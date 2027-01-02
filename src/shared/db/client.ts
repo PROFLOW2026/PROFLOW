@@ -48,6 +48,9 @@ function createSqlClient(connectionString: string): postgres.Sql {
     idle_timeout: 20,
     connect_timeout: 15,
     prepare: false,
+    // Keep v3 Date/boolean/array parameter typing so financial dates and
+    // numeric strings do not change under postgres.js 4 server inference.
+    infer: true,
     onnotice: () => {},
   });
 }
@@ -120,4 +123,17 @@ export async function withTransaction<T>(
   fn: (tx: DbExecutor) => Promise<T>,
 ): Promise<T> {
   return asTransactionCapable(executor).transaction(async (tx) => fn(tx));
+}
+
+/**
+ * Cancel in-flight work on this request's postgres.js transaction client.
+ * Used when inbox collect exceeds its budget so the query stops on the server
+ * instead of continuing after Promise.race has already returned.
+ */
+export function cancelExecutorWork(db: DbExecutor): void {
+  const client = (
+    db as unknown as { session?: { client?: { cancel?: () => Promise<void> } } }
+  ).session?.client;
+  if (typeof client?.cancel !== 'function') return;
+  void client.cancel().catch(() => undefined);
 }

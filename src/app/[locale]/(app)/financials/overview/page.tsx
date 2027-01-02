@@ -35,6 +35,11 @@ export default async function FinancialsOverviewPage({
     searchParams,
   ]);
 
+  const { ensureOrgMorningFinancialsCurrent } = await import(
+    '@/modules/financials/application/ensure-org-morning-financials'
+  );
+  await ensureOrgMorningFinancialsCurrent();
+
   const result = await withOrgContext(async (context) => {
     const allowed =
       hasPermission(context, PERMISSIONS.PROJECT_FINANCIALS_READ) ||

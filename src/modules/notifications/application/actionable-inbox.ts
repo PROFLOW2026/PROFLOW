@@ -2,7 +2,6 @@ import type { OrgContext } from '@/shared/auth/context';
 import { getActionableInboxIfAllowed } from '@/modules/command-center/application/get-actionable-inbox';
 import type { NotificationInbox } from '../domain/types';
 import { listNotifications } from './list';
-import { persistAttentionBadgeSnapshot } from './attention-badge';
 import { buildMergedNotificationInbox } from './merged-inbox';
 
 export {
@@ -28,9 +27,5 @@ export async function listMergedNotificationInbox(context: OrgContext): Promise<
     actionable = { items: [], totalActive: 0, hiddenByState: 0, collectionDegraded: true };
   }
 
-  const merged = buildMergedNotificationInbox(persisted, actionable);
-  if (!merged.collectionDegraded) {
-    await persistAttentionBadgeSnapshot(context, merged.unreadCount);
-  }
-  return merged;
+  return buildMergedNotificationInbox(persisted, actionable);
 }

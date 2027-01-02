@@ -301,7 +301,7 @@ export async function runDailyOpsWorker(startedMs: number = Date.now()): Promise
     () => runWebhookDeliveryOpsWorker(),
   );
 
-  const pastMonthAccrualBudgetMs = Math.min(45_000, remainingOpsBudgetMs(startedMs));
+  const pastMonthAccrualBudgetMs = Math.min(90_000, remainingOpsBudgetMs(startedMs));
   const pastMonthAccrualRollForward = await safeJob(
     'pastMonthAccrualRollForward',
     {

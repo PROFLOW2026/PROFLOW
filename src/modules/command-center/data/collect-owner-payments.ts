@@ -12,11 +12,7 @@ import { hasPermission } from '@/shared/permissions/assert';
 import { formatMoneyDisplay } from '@/shared/money/format';
 import { fromNumericString, isPositiveMoney, isZeroMoney, type MoneyValue } from '@/shared/money';
 import { localizeProjectDisplayName } from '@/shared/i18n/code-display';
-import {
-  listExpensePaymentsForOrg,
-  syncAutomaticExpensePayments,
-} from '@/modules/expenses/application/expense-payments';
-import { ensureRecurringDraftOccurrencesForOrg } from '@/modules/recurring-drafts/application/ensure-occurrences';
+import { listExpensePaymentsForOrg } from '@/modules/expenses/application/expense-payments';
 import {
   isExpenseDueToday,
   isExpenseOverdue,
@@ -30,10 +26,7 @@ import {
 } from '@/modules/expenses/domain/payment-behavior';
 import { findVendorById } from '@/modules/vendors';
 import { findRecurringDraftForGeneratedExpense } from '@/modules/recurring-drafts';
-import {
-  listUnpaidPayrollPayments,
-  syncAutomaticPayrollPayments,
-} from '@/modules/workforce/application/payroll-payments';
+import { listUnpaidPayrollPayments } from '@/modules/workforce/application/payroll-payments';
 import { getOrgFinancialPolicies } from '@/modules/tenancy/application/org-financial-policies';
 import { displayCostCategoryName } from '@/modules/expenses/domain/cost-category-display';
 import {
@@ -83,9 +76,6 @@ function expenseItem(input: {
 
 export async function collectExpensesDueToday(ctx: CollectContext): Promise<CommandCenterItem[]> {
   if (!hasPermission(ctx.context, PERMISSIONS.EXPENSES_READ)) return [];
-
-  await ensureRecurringDraftOccurrencesForOrg(ctx.context);
-  await syncAutomaticExpensePayments(ctx.context, ctx.today);
 
   const policies = await getOrgFinancialPolicies(ctx.context);
   const manualConfirm = policies.expensePaymentConfirmationMode === 'manual';
@@ -322,12 +312,6 @@ export async function collectExpensesDueToday(ctx: CollectContext): Promise<Comm
 
 export async function collectPayrollDueToday(ctx: CollectContext): Promise<CommandCenterItem[]> {
   if (!hasPermission(ctx.context, PERMISSIONS.WORKFORCE_READ)) return [];
-
-  await syncAutomaticPayrollPayments(ctx.context, ctx.today);
-  const { ensureOwnerManagerPayrollObligationsForAlerts } = await import(
-    '@/modules/workforce/application/payroll-payments'
-  );
-  await ensureOwnerManagerPayrollObligationsForAlerts(ctx.context, ctx.today);
 
   const policies = await getOrgFinancialPolicies(ctx.context);
   const manualConfirm = policies.salaryPaymentConfirmationMode === 'manual';

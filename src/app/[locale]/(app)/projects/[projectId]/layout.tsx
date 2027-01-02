@@ -10,7 +10,7 @@ import {
 import { titleWithDocumentNumber } from '@/modules/tenancy/domain/document-numbers';
 import { resolveProjectExperienceProfile } from '@/modules/tenancy/domain/project-profiles';
 import { loadProjectDetail, loadProjectCloseoutStatus } from './load-project-detail';
-import { getShellContextForProject, withOrgContext, withProjectOrgContext } from '@/shared/auth/session';
+import { getShellContextForProject, withProjectOrgContext } from '@/shared/auth/session';
 import { fromNumericString } from '@/shared/money';
 import { PERMISSIONS, type PermissionKey } from '@/shared/permissions/catalog';
 import { Link } from '@/shared/i18n/navigation';
@@ -86,8 +86,7 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
 
   const [
     locale,
-    executionNav,
-    operationalToolLinks,
+    projectChrome,
     t,
     tHubs,
     tStatus,
@@ -95,14 +94,23 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
     detail,
     closeoutStatus,
     connectedProject,
-    coverImageUrl,
   ] = await Promise.all([
       getLocale(),
-      withOrgContext((context) => loadProjectExecutionNav(context, projectId)).catch(() => ({
-        showGroup: false,
-        links: [],
+      withProjectOrgContext(projectId, async (context) => {
+        const [nav, tools, cover] = await Promise.all([
+          loadProjectExecutionNav(context, projectId).catch(() => ({
+            showGroup: false,
+            links: [],
+          })),
+          loadProjectOperationalToolLinks(context, projectId).catch(() => []),
+          getProjectCoverDisplayUrl(context, projectId).catch(() => null),
+        ]);
+        return { nav, tools, cover };
+      }).catch(() => ({
+        nav: { showGroup: false, links: [] },
+        tools: [] as Awaited<ReturnType<typeof loadProjectOperationalToolLinks>>,
+        cover: null as string | null,
       })),
-      withOrgContext((context) => loadProjectOperationalToolLinks(context, projectId)).catch(() => []),
       getTranslations('projects'),
       getTranslations('projects.workspace.hubs'),
       getTranslations('status.project'),
@@ -110,10 +118,10 @@ export default async function ProjectLayout({ children, params }: ProjectLayoutP
       loadProjectDetail(projectId, false).catch(() => null),
       loadProjectCloseoutStatus(projectId).catch(() => null),
       loadConnectedProjectForLayout(projectId).catch(() => null),
-      withProjectOrgContext(projectId, (context) =>
-        getProjectCoverDisplayUrl(context, projectId),
-      ).catch(() => null),
     ]);
+  const executionNav = projectChrome.nav;
+  const operationalToolLinks = projectChrome.tools;
+  const coverImageUrl = projectChrome.cover;
 
   if (!detail) notFound();
 

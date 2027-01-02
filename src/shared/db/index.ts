@@ -6,5 +6,6 @@ export {
   isDatabaseConfigured,
   withTransaction,
   withUserContext,
+  cancelExecutorWork,
 } from './client';
 export { asServiceRoleWrite } from './service-role-write';

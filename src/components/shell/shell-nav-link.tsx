@@ -22,8 +22,8 @@ export interface ShellNavLinkProps {
   /** Soften the icon color (overflow sheet idle rows). */
   muteIcon?: boolean;
   /**
-   * Next.js Link prefetch. Default follows the framework so returning to a
-   * visited shell destination can reuse the cached RSC payload.
+   * When set, forces Next.js Link prefetch on or off. When omitted, prefetch
+   * starts only after hover, focus, or pointer down.
    */
   prefetch?: boolean;
 }
@@ -49,6 +49,8 @@ export function ShellNavLink({
   const pathname = usePathname();
   const t = useTranslations('common');
   const [pending, setPending] = React.useState<{ href: string; path: string } | null>(null);
+  const [intentPrefetch, setIntentPrefetch] = React.useState(false);
+  const resolvedPrefetch = prefetch ?? intentPrefetch;
 
   React.useEffect(() => {
     if (pending === null) return;
@@ -61,7 +63,10 @@ export function ShellNavLink({
   return (
     <Link
       href={href}
-      prefetch={prefetch}
+      prefetch={resolvedPrefetch}
+      onPointerEnter={() => setIntentPrefetch(true)}
+      onFocus={() => setIntentPrefetch(true)}
+      onPointerDown={() => setIntentPrefetch(true)}
       data-pf-slot={variant === 'mobile' ? 'bottom-nav-item' : 'sidebar-item'}
       aria-current={active ? 'page' : undefined}
       aria-busy={busy || undefined}

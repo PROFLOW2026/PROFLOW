@@ -25,11 +25,23 @@ function nestedErrorCode(error: unknown): string | undefined {
 export function isBadgeCollectAbort(error: unknown): boolean {
   if (error instanceof BadgeCollectBudgetError) return true;
   const code = nestedErrorCode(error);
-  if (code === '57014' || code === '55P03' || code === 'CONNECTION_CLOSED' || code === 'CONNECTION_ENDED') {
+  if (
+    code === '57014' ||
+    code === '55P03' ||
+    code === '25P04' ||
+    code === 'CONNECTION_CLOSED' ||
+    code === 'CONNECTION_ENDED' ||
+    code === 'CONNECTION_DESTROYED'
+  ) {
     return true;
   }
   const message = error instanceof Error ? error.message : '';
-  return message.includes('CONNECTION_CLOSED') || message.includes('transaction timeout');
+  return (
+    message.includes('CONNECTION_CLOSED') ||
+    message.includes('CONNECTION_ENDED') ||
+    message.includes('statement timeout') ||
+    message.includes('transaction timeout')
+  );
 }
 export const BADGE_LEASE_MS = 20_000;
 export const BADGE_RETRY_START_MS = 30_000;

@@ -300,19 +300,12 @@ export async function writeBadgeRefresh(
 
 /**
  * Local to this request transaction. Passing 0 restores the session default.
- * statement_timeout caps one SQL statement. transaction_timeout caps the whole
- * transaction, so later statements cannot extend the collect. Neither changes
- * the database-wide settings.
+ * statement_timeout caps one SQL statement and cancels it on the server.
+ * User-request collect does not set transaction_timeout.
  */
 export async function setBadgeCollectStatementTimeout(db: DbExecutor, ms: number): Promise<void> {
   const timeout = String(ms);
   await db.execute(sql`select set_config('statement_timeout', ${timeout}, true)`);
-  await db.execute(sql`
-    select set_config('transaction_timeout', ${timeout}, true)
-    where exists (
-      select 1 from pg_catalog.pg_settings where name = 'transaction_timeout'
-    )
-  `);
 }
 
 /** Backoff after the collect transaction rolled back and no lease remains. */

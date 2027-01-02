@@ -10,7 +10,7 @@
  */
 
 import { DomainRuleError, NotFoundError } from '@/shared/errors';
-import { money, toNumericString } from '@/shared/money';
+import { fromNumericString, money, moneyEquals, toNumericString } from '@/shared/money';
 import { withTransaction } from '@/shared/db';
 import type { OrgContext } from '@/shared/auth/context';
 import { isMonthClosed } from '@/modules/month-close';
@@ -33,6 +33,7 @@ import {
   deleteDraftLaborAllocationRun,
   findActiveLaborAllocationRun,
   insertDraftLaborAllocationRun,
+  listLaborAllocationRunLines,
   supersedeActiveLaborRunsForMonth,
 } from '../data/labor-allocation.repository';
 import {
@@ -373,6 +374,71 @@ export function shouldPreserveRecordedActualEmployerCost(
   return actual != null && actual.trim() !== '';
 }
 
+function sameMoneyAmount(left: string | null | undefined, right: string, currency: string): boolean {
+  const a = left ? fromNumericString(left, currency) : null;
+  const b = fromNumericString(right, currency);
+  return Boolean(a && b && moneyEquals(a, b));
+}
+
+async function appliedMonthAlreadyMatches(
+  context: OrgContext,
+  input: {
+    readonly employeeId: string;
+    readonly yearMonth: string;
+    readonly currency: string;
+    readonly knownAmount: string;
+    readonly notes: string;
+    readonly allocation: ReturnType<typeof allocateMonthlyRecognizedPoolByWorkDays>;
+  },
+): Promise<boolean> {
+  const month = await findEmployeeMonthCostByEmployeeMonth(
+    context.db,
+    context.organizationId,
+    input.employeeId,
+    input.yearMonth,
+  );
+  if (!month || month.status !== 'applied') return false;
+  if (shouldPreserveRecordedActualEmployerCost(month)) return false;
+  if (!sameMoneyAmount(month.knownAmount, input.knownAmount, input.currency)) return false;
+  if ((month.currency ?? input.currency).toUpperCase() !== input.currency.toUpperCase()) return false;
+  if ((month.notes ?? '') !== input.notes) return false;
+
+  const active = await findActiveLaborAllocationRun(context.db, context.organizationId, month.id);
+  if (!active || active.status !== 'applied') return false;
+
+  const employee = await findEmployeeById(context.db, context.organizationId, input.employeeId);
+  const ownerCompanyOnly =
+    employee?.compensationClass === 'owner_manager' &&
+    employee.defaultLaborAllocationIntent === 'company_only';
+  const allocatedAmount = ownerCompanyOnly ? '0' : toNumericString(input.allocation.allocatedToProjects);
+  const companyOnlyAmount = ownerCompanyOnly ? input.knownAmount : '0';
+  const unallocatedAmount = ownerCompanyOnly
+    ? '0'
+    : toNumericString(input.allocation.nonProjectOrUnallocated);
+  if (!sameMoneyAmount(active.allocatedAmount, allocatedAmount, input.currency)) return false;
+  if (!sameMoneyAmount(active.companyOnlyAmount, companyOnlyAmount, input.currency)) return false;
+  if (!sameMoneyAmount(active.unallocatedAmount, unallocatedAmount, input.currency)) return false;
+
+  const lines = await listLaborAllocationRunLines(context.db, context.organizationId, active.id);
+  const expectedLines = ownerCompanyOnly
+    ? []
+    : input.allocation.projectLines.map((line) => ({
+        projectId: line.key,
+        amount: toNumericString(line.amount),
+      }));
+  if (lines.length !== expectedLines.length) return false;
+  const stored = [...lines].sort((a, b) => (a.projectId ?? '').localeCompare(b.projectId ?? ''));
+  const expected = [...expectedLines].sort((a, b) => a.projectId.localeCompare(b.projectId));
+  return stored.every((line, index) => {
+    const want = expected[index];
+    return (
+      want != null &&
+      line.projectId === want.projectId &&
+      sameMoneyAmount(line.amount, want.amount, input.currency)
+    );
+  });
+}
+
 /**
  * Idempotent open-month recompute for one monthly employee.
  * Closed org months are skipped. A row with knownQuality actual is left unchanged.
@@ -420,6 +486,41 @@ export async function recomputeMonthlyEmployeeCostForOpenMonth(
     recognizedWorkDayCount,
     recognizeFullMonth,
   });
+
+  const unchanged = await appliedMonthAlreadyMatches(context, {
+    employeeId,
+    yearMonth,
+    currency,
+    knownAmount: knownAmountStr,
+    notes: accrualNotes,
+    allocation,
+  });
+  if (unchanged) {
+    await syncPayrollExpectedFromLaborRecompute(context, {
+      employeeId,
+      yearMonth,
+      expectedAmount: knownAmountStr,
+      currency,
+    });
+    await ensurePayrollObligationFromAccrual(context, {
+      employeeId,
+      yearMonth,
+      expectedAmount: knownAmountStr,
+      currency,
+    });
+    return {
+      skipped: false,
+      reason: null,
+      yearMonth,
+      employeeId,
+      knownAmount: knownAmountStr,
+      allocatedToProjects: toNumericString(allocation.allocatedToProjects),
+      unallocated: toNumericString(allocation.nonProjectOrUnallocated),
+      workingDaysPerMonth,
+      recognizedWorkDayCount,
+      recognizeFullMonth,
+    };
+  }
 
   let preservedKnownAmount: string | null = null;
   let skippedClosedEmployeeMonth = false;

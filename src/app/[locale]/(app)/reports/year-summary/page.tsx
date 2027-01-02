@@ -33,6 +33,11 @@ export default async function YearSummaryPage({
 }) {
   const [t, params] = await Promise.all([getTranslations('reports'), searchParams]);
 
+  const { ensureOrgMorningFinancialsCurrent } = await import(
+    '@/modules/financials/application/ensure-org-morning-financials'
+  );
+  await ensureOrgMorningFinancialsCurrent();
+
   const { report, compareReport, canSave } = await withOrgContext(async (context) => {
     const today = todayInTimeZone(context.organization.timezone);
     const currentYear = Number(today.slice(0, 4));

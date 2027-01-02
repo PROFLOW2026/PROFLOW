@@ -27,10 +27,16 @@ import type { FinancialOverviewDetailedReportData } from './load-financial-overv
 import { buildFinancialOverviewPrintPayload } from './build-financial-print-reports';
 import { buildFinancialReportPayload, moneyCell } from './build-financial-report-payload';
 
-function periodLabel(locale: string, from: string, to: string, template: string): string {
-  return template
-    .replace('{from}', formatBusinessDate(businessDate(from), locale, 'short'))
-    .replace('{to}', formatBusinessDate(businessDate(to), locale, 'short'));
+function periodLabel(
+  locale: string,
+  from: string,
+  to: string,
+  t: (key: 'printPeriod', values: { from: string; to: string }) => string,
+): string {
+  return t('printPeriod', {
+    from: formatBusinessDate(businessDate(from), locale, 'short'),
+    to: formatBusinessDate(businessDate(to), locale, 'short'),
+  });
 }
 
 function headingWithCount(title: string, count: number): string {
@@ -143,7 +149,7 @@ export async function buildFinancialOverviewDetailedPrintPayload(
     locale,
     overview.period.fromDate,
     overview.period.toDate,
-    tOverview('printPeriod'),
+    tOverview,
   );
 
   const shortPayload = await buildFinancialOverviewPrintPayload(locale, companyName, overview);

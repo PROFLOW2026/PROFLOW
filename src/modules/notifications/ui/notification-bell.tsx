@@ -220,7 +220,11 @@ export function NotificationBell({
         loadInbox ? loadInbox() : listNotificationsAction(),
       );
       if (notificationInboxLoadStatus(next) === 'partial') {
-        setInbox((prev) => ({ ...next, unreadCount: prev.unreadCount }));
+        setInbox((prev) => ({
+          ...next,
+          items: next.items.length > 0 ? next.items : prev.items,
+          unreadCount: prev.unreadCount,
+        }));
         setStatus('partial');
       } else {
         setInbox(next);

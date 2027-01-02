@@ -17,14 +17,15 @@ export async function ProjectFinancialsWorkspaceExtras({
 }: {
   readonly projectId: string;
 }) {
+  const detail = await loadProjectDetail(projectId, true);
+  if (detail.project.workKind === 'job' || detail.project.workKind === 'work_order') return null;
+
   return withOrgContext(async (context) => {
     const canReadFinancials =
       context.permissions.has(PERMISSIONS.PROJECT_FINANCIALS_READ) ||
       context.permissions.has(PERMISSIONS.CONTRACTS_READ);
     if (!canReadFinancials) return null;
 
-    const detail = await loadProjectDetail(projectId, true);
-    if (detail.project.workKind === 'job' || detail.project.workKind === 'work_order') return null;
 
     const organizationTimezone = context.organization.timezone ?? 'Asia/Jerusalem';
     const scheduleBase = buildScheduleSummary({

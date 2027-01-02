@@ -112,6 +112,7 @@ export interface CollectContext {
    * its own. Null means this collection already decided there is no rollup.
    */
   readonly sharedOrganizationRollup?: OrganizationProjectRollup | null;
+  readonly sharedOrganizationApPayables?: Awaited<ReturnType<typeof getOrganizationApPayables>> | null;
 }
 
 export async function buildCollectContext(
@@ -170,10 +171,16 @@ export async function collectOverdueAr(ctx: CollectContext): Promise<CommandCent
   });
 }
 
+async function organizationApPayablesForCollect(ctx: CollectContext) {
+  if (ctx.sharedOrganizationApPayables !== undefined) return ctx.sharedOrganizationApPayables;
+  return getOrganizationApPayables(ctx.context);
+}
+
 export async function collectVendorBillsDue(ctx: CollectContext): Promise<CommandCenterItem[]> {
   if (!hasPermission(ctx.context, PERMISSIONS.AP_READ)) return [];
 
-  const payables = await getOrganizationApPayables(ctx.context);
+  const payables = await organizationApPayablesForCollect(ctx);
+  if (!payables) return [];
   const items: CommandCenterItem[] = [];
 
   for (const bill of payables.bills) {
@@ -305,7 +312,8 @@ export async function collectUnallocatedVendorBills(
 ): Promise<CommandCenterItem[]> {
   if (!hasPermission(ctx.context, PERMISSIONS.AP_READ)) return [];
 
-  const payables = await getOrganizationApPayables(ctx.context);
+  const payables = await organizationApPayablesForCollect(ctx);
+  if (!payables) return [];
   const items: CommandCenterItem[] = [];
 
   for (const bill of payables.bills) {
@@ -853,7 +861,8 @@ export async function collectVendorBillsApproaching(
 ): Promise<CommandCenterItem[]> {
   if (!hasPermission(ctx.context, PERMISSIONS.AP_READ)) return [];
 
-  const payables = await getOrganizationApPayables(ctx.context);
+  const payables = await organizationApPayablesForCollect(ctx);
+  if (!payables) return [];
   const horizon = addDays(ctx.today, VENDOR_BILL_APPROACHING_DAYS);
   const items: CommandCenterItem[] = [];
 
@@ -1224,7 +1233,14 @@ export async function collectAllSources(ctx: CollectContext): Promise<CollectAll
   const sharedOrganizationRollup = hasPermission(ctx.context, PERMISSIONS.PROJECT_FINANCIALS_READ)
     ? await getOrganizationProjectRollup(ctx.context)
     : null;
-  const sharedCtx: CollectContext = { ...ctx, sharedOrganizationRollup };
+  const sharedOrganizationApPayables = hasPermission(ctx.context, PERMISSIONS.AP_READ)
+    ? await getOrganizationApPayables(ctx.context)
+    : null;
+  const sharedCtx: CollectContext = {
+    ...ctx,
+    sharedOrganizationRollup,
+    sharedOrganizationApPayables,
+  };
   const collectors = [
     collectOverdueAr,
     collectVendorBillsDue,

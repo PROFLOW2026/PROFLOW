@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getLocale } from 'next-intl/server';
-import { loadProjectLayoutIdentity } from '../../../../(app)/projects/[projectId]/load-project-detail';
+import { findProjectById } from '@/modules/projects/application/get-project-detail';
 import { loadProjectExecutionNav } from '@/modules/project-workspace/application/load-execution-nav';
 import { loadProjectOperationalToolLinks } from '@/modules/project-workspace/application/load-project-operational-tool-links';
 import { employeeProjectRoot } from '@/modules/project-workspace/domain/project-surface-path';
@@ -10,7 +10,7 @@ import { ProjectOperationalContextHeader } from '@/modules/project-workspace/ui/
 import { ProjectWorkNav } from '@/modules/project-workspace/ui/project-work-nav';
 import { localeDirection, PROJECT_SURFACE_CLIENT_MESSAGE_NAMESPACES } from '@/shared/i18n/config';
 import { WithAppClientMessages } from '@/shared/i18n/with-client-messages';
-import { withOrgContext } from '@/shared/auth/session';
+import { withProjectOrgContext } from '@/shared/auth/session';
 import { EmployeeProjectWorkspaceShell } from './employee-project-workspace-shell';
 
 export default async function EmployeeProjectLayout({
@@ -24,15 +24,31 @@ export default async function EmployeeProjectLayout({
   const locale = await getLocale();
   const employeeRoot = employeeProjectRoot(projectId);
 
-  const [identity, executionNav, operationalToolLinks] = await Promise.all([
-    loadProjectLayoutIdentity(projectId),
-    withOrgContext((context) =>
-      loadProjectExecutionNav(context, projectId, { surfaceRoot: employeeRoot }),
-    ).catch(() => ({ showGroup: false, links: [] })),
-    withOrgContext((context) =>
-      loadProjectOperationalToolLinks(context, projectId, { surfaceRoot: employeeRoot }),
-    ).catch(() => []),
-  ]);
+  const { identity, executionNav, operationalToolLinks } = await withProjectOrgContext(projectId, async (context) => {
+    const project = await findProjectById(context.db, context.organizationId, projectId);
+    const nav = await loadProjectExecutionNav(context, projectId, { surfaceRoot: employeeRoot }).catch(
+      () => ({
+        showGroup: false,
+        links: [],
+      }),
+    );
+    const tools = await loadProjectOperationalToolLinks(context, projectId, {
+      surfaceRoot: employeeRoot,
+    }).catch(() => []);
+    return {
+      identity: project
+        ? {
+            name: project.name,
+            documentNumber: project.documentNumber ?? '',
+            workKind: project.workKind,
+            status: project.status,
+            experienceProfile: project.experienceProfile,
+          }
+        : null,
+      executionNav: nav,
+      operationalToolLinks: tools,
+    };
+  });
 
   if (!identity) notFound();
 

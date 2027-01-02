@@ -11,6 +11,11 @@ export default async function YearSummaryPrintPage({
   searchParams: Promise<{ year?: string }>;
 }) {
   const [t, params] = await Promise.all([getTranslations('reports'), searchParams]);
+  const { ensureOrgMorningFinancialsCurrent } = await import(
+    '@/modules/financials/application/ensure-org-morning-financials'
+  );
+  await ensureOrgMorningFinancialsCurrent();
+
   const report = await withOrgContext(async (context) => {
     const today = todayInTimeZone(context.organization.timezone);
     const year = Number(params.year) || Number(today.slice(0, 4));

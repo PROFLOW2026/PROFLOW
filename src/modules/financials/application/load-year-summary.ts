@@ -360,15 +360,6 @@ export async function loadYearSummary(
 ): Promise<YearSummaryReport> {
   const currency = context.organization.baseCurrency.toUpperCase();
   const today = todayInTimeZone(context.organization.timezone);
-  const { canManageWorkforceCost } = await import(
-    '@/modules/workforce/application/workforce-cost-authz'
-  );
-  if (canManageWorkforceCost(context)) {
-    const { ensureOpenCompanyLaborFreshForOrg } = await import(
-      '@/modules/workforce/application/ensure-open-monthly-labor-fresh'
-    );
-    await ensureOpenCompanyLaborFreshForOrg(context);
-  }
   const from = businessDate(options?.from ?? `${year}-01-01`);
   const yearEnd = businessDate(options?.to ?? `${year}-12-31`);
   const asOf = yearEnd < today ? yearEnd : today;

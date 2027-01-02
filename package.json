@@ -79,7 +79,7 @@
     "next-intl": "^4.13.5",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.3.289",
-    "postgres": "^3.4.9",
+    "postgres": "4.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

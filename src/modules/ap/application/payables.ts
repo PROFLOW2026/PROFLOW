@@ -208,18 +208,32 @@ async function loadPayableBills(
   });
 }
 
+const orgApPayablesByTx = new WeakMap<object, Map<string, Promise<OrgApPayablesSummary>>>();
+
 export async function getOrganizationApPayables(
   context: OrgContext,
   options: { readonly currency?: string } = {},
 ): Promise<OrgApPayablesSummary> {
   assertPermission(context, PERMISSIONS.AP_READ);
   const currency = (options.currency ?? context.organization.baseCurrency).toUpperCase();
-  const bills = await loadPayableBills(context, { currency });
-  return toSummary(
-    currency,
-    bills,
-    'AP outstanding is cash only (bill − payments). Vendor payments never increase Actual Cost.',
-  );
+  const txKey = context.db as object;
+  let byCurrency = orgApPayablesByTx.get(txKey);
+  if (!byCurrency) {
+    byCurrency = new Map();
+    orgApPayablesByTx.set(txKey, byCurrency);
+  }
+  const hit = byCurrency.get(currency);
+  if (hit) return hit;
+  const pending = (async () => {
+    const bills = await loadPayableBills(context, { currency });
+    return toSummary(
+      currency,
+      bills,
+      'AP outstanding is cash only (bill − payments). Vendor payments never increase Actual Cost.',
+    );
+  })();
+  byCurrency.set(currency, pending);
+  return pending;
 }
 
 export async function getVendorApOutstanding(

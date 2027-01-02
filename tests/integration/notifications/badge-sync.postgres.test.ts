@@ -9,7 +9,9 @@
 import { execFileSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import postgres, { type JSONValue, type Sql, type TransactionSql } from 'postgres';
+import postgres, { type Sql, type TransactionSql } from 'postgres';
+
+type JSONValue = postgres.JSONValue;
 import { applySqlMigrationsPostgres } from '@tests/setup/database';
 
 function listenPort(): number {

@@ -121,7 +121,15 @@ describe('syncPayrollExpectedFromLaborRecompute', () => {
         from: vi.fn(() => ({
           where: vi.fn(() => ({
             limit: vi.fn(async () => [
-              { id: 'pay-1', paidAt: '2026-03-10', paymentConfirmationSource: 'manual' },
+              {
+                id: 'pay-1',
+                paidAt: '2026-03-10',
+                paymentConfirmationSource: 'manual',
+                expectedAmount: '8000',
+                currency: 'ILS',
+                dueDate: '2026-04-10',
+                paymentStatus: 'paid',
+              },
             ]),
           })),
         })),
@@ -154,7 +162,15 @@ describe('syncPayrollExpectedFromLaborRecompute', () => {
         from: vi.fn(() => ({
           where: vi.fn(() => ({
             limit: vi.fn(async () => [
-              { id: 'pay-2', paidAt: null, paymentConfirmationSource: null },
+              {
+                id: 'pay-2',
+                paidAt: null,
+                paymentConfirmationSource: null,
+                expectedAmount: '5000',
+                currency: 'ILS',
+                dueDate: '2026-05-10',
+                paymentStatus: 'upcoming',
+              },
             ]),
           })),
         })),
@@ -175,6 +191,42 @@ describe('syncPayrollExpectedFromLaborRecompute', () => {
     expect(updateSet).toHaveBeenCalledWith(
       expect.objectContaining({ expectedAmount: '5250', currency: 'ILS' }),
     );
+  });
+
+  it('paid row with unchanged expected amount does not rewrite paid fields', async () => {
+    const update = vi.fn();
+    const db = {
+      select: vi.fn(() => ({
+        from: vi.fn(() => ({
+          where: vi.fn(() => ({
+            limit: vi.fn(async () => [
+              {
+                id: 'pay-3',
+                paidAt: '2026-03-10',
+                paymentConfirmationSource: 'manual',
+                expectedAmount: '8250.00',
+                currency: 'ILS',
+                dueDate: '2026-04-10',
+                paymentStatus: 'paid',
+              },
+            ]),
+          })),
+        })),
+      })),
+      insert: vi.fn(),
+      update,
+    } as unknown as OrgContext['db'];
+
+    const result = await syncPayrollExpectedFromLaborRecompute(mockContext(db), {
+      employeeId: 'emp-1',
+      yearMonth: '2026-03',
+      expectedAmount: '8250',
+      currency: 'ILS',
+      mode: 'updateExistingOnly',
+    });
+
+    expect(result).toBe('updated');
+    expect(update).not.toHaveBeenCalled();
   });
 
 });

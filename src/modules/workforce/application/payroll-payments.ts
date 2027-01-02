@@ -158,6 +158,10 @@ export async function syncPayrollExpectedFromLaborRecompute(
       id: employeePayrollPayments.id,
       paidAt: employeePayrollPayments.paidAt,
       paymentConfirmationSource: employeePayrollPayments.paymentConfirmationSource,
+      expectedAmount: employeePayrollPayments.expectedAmount,
+      currency: employeePayrollPayments.currency,
+      dueDate: employeePayrollPayments.dueDate,
+      paymentStatus: employeePayrollPayments.paymentStatus,
     })
     .from(employeePayrollPayments)
     .where(
@@ -171,7 +175,13 @@ export async function syncPayrollExpectedFromLaborRecompute(
     .limit(1);
 
   if (!existing) return 'skipped_no_row';
+  const existingExpected = fromNumericString(existing.expectedAmount, existing.currency);
+  const nextExpected = fromNumericString(input.expectedAmount, input.currency);
+  const sameExpected =
+    Boolean(existingExpected && nextExpected && existingExpected.amount === nextExpected.amount) &&
+    existing.currency.toUpperCase() === input.currency.toUpperCase();
   if (existing.paidAt) {
+    if (sameExpected) return 'updated';
     await context.db
       .update(employeePayrollPayments)
       .set({
@@ -198,13 +208,22 @@ export async function syncPayrollExpectedFromLaborRecompute(
     return 'closed_zero';
   }
 
+  const nextStatus = paymentStatusForDueDate(dueDate, today);
+  if (
+    sameExpected &&
+    existing.dueDate === dueDate &&
+    existing.paymentStatus === nextStatus
+  ) {
+    return 'updated';
+  }
+
   await context.db
     .update(employeePayrollPayments)
     .set({
       expectedAmount: input.expectedAmount,
       currency: input.currency,
       dueDate,
-      paymentStatus: paymentStatusForDueDate(dueDate, today),
+      paymentStatus: nextStatus,
     })
     .where(eq(employeePayrollPayments.id, existing.id));
   return 'updated';
@@ -838,9 +857,6 @@ export async function ensureOwnerManagerPayrollObligationsForAlerts(
   today: BusinessDate,
 ): Promise<void> {
   if (!hasPermission(context, PERMISSIONS.WORKFORCE_READ)) return;
-
-  const { ensureOpenCompanyLaborFreshForOrg } = await import('./ensure-open-monthly-labor-fresh');
-  await ensureOpenCompanyLaborFreshForOrg(context);
 
   const { listEmployees } = await import('../data/employees.repository');
   const { findEmployeeMonthCostByEmployeeMonth } = await import(

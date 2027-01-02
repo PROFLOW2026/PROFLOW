@@ -25,6 +25,11 @@ export default async function EmployeeProjectFinancialsPage({ params, searchPara
 
   if (!allowed) notFound();
 
+  const { ensureOrgMorningFinancialsCurrent } = await import(
+    '@/modules/financials/application/ensure-org-morning-financials'
+  );
+  await ensureOrgMorningFinancialsCurrent();
+
   return (
     <div className={employeePageStackClass} data-pf-region="employee">
       <Link

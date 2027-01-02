@@ -1,10 +1,9 @@
 import type { OrgContext } from '@/shared/auth/context';
-import type { CommandCenterItem } from '@/modules/command-center/domain/types';
+import { cancelExecutorWork } from '@/shared/db/client';
+import type { CommandCenterInbox, CommandCenterItem } from '@/modules/command-center/domain/types';
 import { hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
-import { todayInTimeZone, type BusinessDate } from '@/shared/dates';
 import type { NotificationInbox } from '../domain/types';
-import { cachedPayrollAlertsMissDueRows } from '../domain/cached-payroll-alerts';
 import {
   BADGE_COLLECT_BUDGET_MS,
   BadgeCollectBudgetError,
@@ -88,34 +87,30 @@ function freshnessOf(
   });
 }
 
-async function cachedInboxMissesDuePayroll(
+function itemVisibleWithCurrentPermissions(
+  context: OrgContext,
+  item: CommandCenterItem,
+): boolean {
+  if (!hasPermission(context, PERMISSIONS.COMMAND_CENTER_READ)) return false;
+  const source = item.sourceType;
+  if (source.startsWith('payroll_') || source.includes('attendance') || source.includes('timesheet')) {
+    return hasPermission(context, PERMISSIONS.WORKFORCE_READ);
+  }
+  if (source.startsWith('expense_')) return hasPermission(context, PERMISSIONS.EXPENSES_READ);
+  if (source.includes('vendor_bill') || source === 'unallocated_vendor_bill') {
+    return hasPermission(context, PERMISSIONS.AP_READ);
+  }
+  if (source === 'overdue_ar' || source.startsWith('billing_')) {
+    return hasPermission(context, PERMISSIONS.BILLING_READ);
+  }
+  return true;
+}
+
+function visibleStoredItems(
   context: OrgContext,
   items: readonly CommandCenterItem[],
-): Promise<boolean> {
-  if (!hasPermission(context, PERMISSIONS.WORKFORCE_READ)) return false;
-  try {
-    const { listUnpaidPayrollPayments } = await import(
-      '@/modules/workforce/application/payroll-payments'
-    );
-    const { resolveUnpaidPayrollAlertStatus } = await import(
-      '@/modules/workforce/domain/payroll-obligation'
-    );
-    const today = todayInTimeZone(context.organization.timezone);
-    const rows = await listUnpaidPayrollPayments(context);
-    const dueIds: string[] = [];
-    for (const row of rows) {
-      if (dueIds.length >= 20) break;
-      const status = resolveUnpaidPayrollAlertStatus(
-        (row.dueDate as BusinessDate | null) ?? null,
-        today,
-      );
-      if (status === 'upcoming') continue;
-      dueIds.push(row.id);
-    }
-    return cachedPayrollAlertsMissDueRows(items, dueIds);
-  } catch {
-    return true;
-  }
+): CommandCenterItem[] {
+  return storedItems(items).filter((item) => itemVisibleWithCurrentPermissions(context, item));
 }
 
 async function resolveFreshness(
@@ -123,10 +118,7 @@ async function resolveFreshness(
   context: OrgContext,
   now: Date,
 ): Promise<BadgeFreshness> {
-  const freshness = freshnessOf(row, context, now);
-  if (freshness !== 'fresh') return freshness;
-  if (await cachedInboxMissesDuePayroll(context, storedItems(row.ccItems))) return 'stale';
-  return freshness;
+  return freshnessOf(row, context, now);
 }
 
 async function readSettledBadge(context: OrgContext, waiting: number): Promise<ShellBadgeRead> {
@@ -147,17 +139,13 @@ async function inboxAfterLostClaim(
   const again = await readBadgeSyncRow(context.db, context.organizationId, context.userId);
   if (again) {
     const freshness = await resolveFreshness(again, context, new Date());
-    if (freshness === 'fresh') {
+    if (freshness === 'fresh' || freshness === 'backoff') {
       const persisted = await listNotifications(context);
       const merged = buildMergedNotificationInbox(persisted, {
-        items: storedItems(again.ccItems),
-        collectionDegraded: false,
+        items: visibleStoredItems(context, again.ccItems),
+        collectionDegraded: freshness === 'backoff',
       });
       return { ...merged, unreadCount: safeCount(again, freshness) };
-    }
-    if (freshness === 'backoff') {
-      const persisted = await listNotifications(context);
-      return { ...persisted, unreadCount: safeCount(again, freshness), collectionDegraded: true };
     }
   }
   const persisted = await listNotifications(context);
@@ -217,7 +205,7 @@ export async function readOrRefreshMergedInbox(context: OrgContext): Promise<Not
   if (row && freshness === 'fresh') {
     const persisted = await listNotifications(context);
     const merged = buildMergedNotificationInbox(persisted, {
-      items: storedItems(row.ccItems),
+      items: visibleStoredItems(context, row.ccItems),
       collectionDegraded: false,
     });
     return {
@@ -227,27 +215,95 @@ export async function readOrRefreshMergedInbox(context: OrgContext): Promise<Not
   }
   if (freshness === 'backoff' && row) {
     const persisted = await listNotifications(context);
-    return { ...persisted, unreadCount: safeCount(row, freshness), collectionDegraded: true };
+    const merged = buildMergedNotificationInbox(persisted, {
+      items: visibleStoredItems(context, row.ccItems),
+      collectionDegraded: true,
+    });
+    return { ...merged, unreadCount: safeCount(row, freshness), collectionDegraded: true };
   }
   const waiting = safeCount(row, freshness);
   const claimed = await claimBadgeRefresh(context.db, context.organizationId, context.userId);
   if (!claimed) return inboxAfterLostClaim(context, waiting);
-  return (
-    await refreshClaimedBadge(
-      context,
-      claimed.generation,
-      claimed.epochs,
-      readable,
-      waiting,
-      row?.liveAccessScope ?? 'selected||',
-    )
-  )?.inbox ?? null;
+  try {
+    return (
+      await refreshClaimedBadge(
+        context,
+        claimed.generation,
+        claimed.epochs,
+        readable,
+        waiting,
+        row?.liveAccessScope ?? 'selected||',
+      )
+    )?.inbox ?? null;
+  } catch (error) {
+    if (!isBadgeCollectAbort(error)) throw error;
+    await recordBadgeRefreshFailure(context.db, {
+      organizationId: context.organizationId,
+      userId: context.userId,
+      generation: claimed.generation,
+    }).catch(() => undefined);
+    if (row) {
+      const persisted = await listNotifications(context);
+      const merged = buildMergedNotificationInbox(persisted, {
+        items: visibleStoredItems(context, row.ccItems),
+        collectionDegraded: true,
+      });
+      return { ...merged, unreadCount: waiting, collectionDegraded: true };
+    }
+    return null;
+  }
 }
 
-function withBadgeCollectBudget<T>(work: Promise<T>, ms: number): Promise<T> {
+export async function readOrRefreshCommandCenterInbox(
+  context: OrgContext,
+): Promise<CommandCenterInbox | null> {
+  if (!hasPermission(context, PERMISSIONS.COMMAND_CENTER_READ)) {
+    return { items: [], totalActive: 0, hiddenByState: 0, collectionDegraded: false };
+  }
+  if (!(await badgeSyncColumnsReady(context.db))) return null;
+  const row = await readBadgeSyncRow(context.db, context.organizationId, context.userId);
+  const freshness = row ? await resolveFreshness(row, context, new Date()) : 'missing';
+  if (row && (freshness === 'fresh' || freshness === 'backoff')) {
+    const items = visibleStoredItems(context, row.ccItems);
+    return {
+      items,
+      totalActive: items.length,
+      hiddenByState: 0,
+      collectionDegraded: freshness === 'backoff',
+    };
+  }
+  const merged = await readOrRefreshMergedInbox(context);
+  if (!merged) return null;
+  const again = await readBadgeSyncRow(context.db, context.organizationId, context.userId);
+  const items = visibleStoredItems(context, again?.ccItems ?? []);
+  if (items.length === 0 && merged.collectionDegraded && row) {
+    const previous = visibleStoredItems(context, row.ccItems);
+    return {
+      items: previous,
+      totalActive: previous.length,
+      hiddenByState: 0,
+      collectionDegraded: true,
+    };
+  }
+  return {
+    items,
+    totalActive: items.length,
+    hiddenByState: 0,
+    collectionDegraded: merged.collectionDegraded === true,
+  };
+}
+
+function withBadgeCollectBudget<T>(
+  work: Promise<T>,
+  ms: number,
+  db: OrgContext['db'],
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new BadgeCollectBudgetError()), ms);
+    timer = setTimeout(() => {
+      cancelExecutorWork(db);
+      reject(new BadgeCollectBudgetError());
+    }, ms);
   });
   void work.catch(() => undefined);
   return Promise.race([work, timeout]).finally(() => {
@@ -268,6 +324,7 @@ async function refreshClaimedBadge(
     return await withBadgeCollectBudget(
       collectClaimedBadge(context, generation, startEpochs, readable, previousCount, startAccessScope),
       BADGE_COLLECT_BUDGET_MS,
+      context.db,
     );
   } finally {
     await setBadgeCollectStatementTimeout(context.db, 0).catch(() => undefined);
@@ -312,8 +369,12 @@ async function collectClaimedBadge(
       organizationId: context.organizationId,
       userId: context.userId,
       generation,
+    }).catch(() => undefined);
+    const previousItems = visibleStoredItems(context, atClaim?.ccItems ?? []);
+    const merged = buildMergedNotificationInbox(persisted, {
+      items: previousItems.length > 0 ? previousItems : (actionable.items ?? []),
+      collectionDegraded: true,
     });
-    const merged = buildMergedNotificationInbox(persisted, actionable);
     return {
       count: previousCount,
       definitive: false,

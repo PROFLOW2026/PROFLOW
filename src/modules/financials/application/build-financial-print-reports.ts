@@ -14,10 +14,16 @@ import { formatPayrollPeriodDocument } from '../domain/payroll-cash-display';
 import { zeroMoney } from '@/shared/money';
 import { buildFinancialReportPayload, moneyCell } from './build-financial-report-payload';
 
-function periodLabel(locale: string, from: string, to: string, template: string): string {
-  return template
-    .replace('{from}', formatBusinessDate(businessDate(from), locale, 'short'))
-    .replace('{to}', formatBusinessDate(businessDate(to), locale, 'short'));
+function periodLabel(
+  locale: string,
+  from: string,
+  to: string,
+  t: (key: 'printPeriod', values: { from: string; to: string }) => string,
+): string {
+  return t('printPeriod', {
+    from: formatBusinessDate(businessDate(from), locale, 'short'),
+    to: formatBusinessDate(businessDate(to), locale, 'short'),
+  });
 }
 
 function kpiRow(label: string, value: string, hint?: string) {
@@ -30,7 +36,7 @@ export async function buildFinancialOverviewPrintPayload(
   data: FinancialsOverviewData,
 ): Promise<ReturnType<typeof buildFinancialReportPayload>> {
   const t = await getTranslations({ locale, namespace: 'financial.overview' });
-  const period = periodLabel(locale, data.period.fromDate, data.period.toDate, t('printPeriod'));
+  const period = periodLabel(locale, data.period.fromDate, data.period.toDate, t);
 
   const costRows = [
     kpiRow(t('recognizedActual'), moneyCell(data.costs.recognizedActual.value, locale), t('recognizedActualHint')),
@@ -104,7 +110,7 @@ export async function buildRecognizedBreakdownPrintPayload(
 ): Promise<ReturnType<typeof buildFinancialReportPayload>> {
   const t = await getTranslations({ locale, namespace: 'financial.overview.recognizedBreakdown' });
   const tOverview = await getTranslations({ locale, namespace: 'financial.overview' });
-  const period = periodLabel(locale, data.period.fromDate, data.period.toDate, t('printPeriod'));
+  const period = periodLabel(locale, data.period.fromDate, data.period.toDate, t);
 
   const summary: ReportSection = {
     id: 'summary',
@@ -182,7 +188,7 @@ export async function buildCashPaidBreakdownPrintPayload(
 ): Promise<ReturnType<typeof buildFinancialReportPayload>> {
   const t = await getTranslations({ locale, namespace: 'financial.overview.cashPaidBreakdown' });
   const tOverview = await getTranslations({ locale, namespace: 'financial.overview' });
-  const period = periodLabel(locale, data.period.fromDate, data.period.toDate, t('printPeriod'));
+  const period = periodLabel(locale, data.period.fromDate, data.period.toDate, t);
   const display = data.flow.display.paid;
 
   const sourceLabels: Record<MonthCashSource, string> = {

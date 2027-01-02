@@ -19,17 +19,13 @@ export async function loadProjectDetailInContext(
   includeStructure: boolean,
 ): Promise<ProjectDetail> {
   if (includeStructure) {
-    const [chrome, structure] = await Promise.all([
-      getProjectDetailChrome(context, projectId),
-      getProjectDetailStructure(context, projectId),
-    ]);
+    const chrome = await getProjectDetailChrome(context, projectId);
+    const structure = await getProjectDetailStructure(context, projectId);
     return assembleProjectDetail(chrome, structure);
   }
 
-  const [chrome, activeCount] = await Promise.all([
-    getProjectDetailChrome(context, projectId),
-    countProjectActiveWorkPackages(context, projectId),
-  ]);
+  const chrome = await getProjectDetailChrome(context, projectId);
+  const activeCount = await countProjectActiveWorkPackages(context, projectId);
   return assembleProjectDetail(chrome, {
     workPackages: [],
     phases: [],
@@ -68,21 +64,10 @@ export const loadProjectTabMeta = cache(async (projectId: string) =>
 /**
  * Request-scoped project detail for layout, page, and metadata.
  *
- * Layout (chrome) and page (overview structure) share one chrome fetch via
- * nested `cache` - previously `includeStructure` was part of a single cache
- * key and layout+page each paid for project/contract/events twice.
+ * Chrome and structure share one RLS transaction. Opening them as two
+ * parallel pool checkouts filled `DATABASE_POOL_MAX=5` on a single project
+ * screen together with layout, bell, and page work.
  */
-const loadProjectChrome = cache(async (projectId: string) =>
-  withProjectOrgContext(projectId, (context) => getProjectDetailChrome(context, projectId)),
-);
-
-const loadProjectStructure = cache(async (projectId: string) =>
-  withProjectOrgContext(projectId, (context) => getProjectDetailStructure(context, projectId)),
-);
-
-const loadActiveWorkPackageCount = cache(async (projectId: string) =>
-  withProjectOrgContext(projectId, (context) => countProjectActiveWorkPackages(context, projectId)),
-);
 
 /** Shared with layout + page so profile-aware tabs do not double-hit settings. */
 export const loadOrgBusinessProfileKey = cache(async () =>
@@ -102,26 +87,8 @@ export const loadProjectCloseoutStatus = cache(async (projectId: string) =>
 );
 
 export const loadProjectDetail = cache(
-  async (projectId: string, includeStructure: boolean): Promise<ProjectDetail> => {
-    // Chrome is shared with layout; structure/count run in parallel with it
-    // so overview does not pay chrome-then-structure sequential txs.
-    if (includeStructure) {
-      const [chrome, structure] = await Promise.all([
-        loadProjectChrome(projectId),
-        loadProjectStructure(projectId),
-      ]);
-      return assembleProjectDetail(chrome, structure);
-    }
-
-    const [chrome, activeCount] = await Promise.all([
-      loadProjectChrome(projectId),
-      loadActiveWorkPackageCount(projectId),
-    ]);
-    return assembleProjectDetail(chrome, {
-      workPackages: [],
-      phases: [],
-      milestones: [],
-      activeCount,
-    });
-  },
+  async (projectId: string, includeStructure: boolean): Promise<ProjectDetail> =>
+    withProjectOrgContext(projectId, (context) =>
+      loadProjectDetailInContext(context, projectId, includeStructure),
+    ),
 );

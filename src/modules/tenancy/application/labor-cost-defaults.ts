@@ -212,5 +212,10 @@ export async function saveLaborCostDefaults(
     await reconcileMissingTimeEntryCosts(context);
   }
 
+  const { refreshOrgLaborPayroll } = await import(
+    '@/modules/workforce/application/refresh-org-labor-payroll'
+  );
+  await refreshOrgLaborPayroll(context, { force: true });
+
   return value;
 }

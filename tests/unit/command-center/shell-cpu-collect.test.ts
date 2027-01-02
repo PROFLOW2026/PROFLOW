@@ -12,6 +12,9 @@ const unreadMock = vi.hoisted(() =>
   vi.fn(async () => ({ count: 4, pending: false, definitive: true })),
 );
 const mergedInboxMock = vi.hoisted(() => vi.fn());
+const snapshotInboxMock = vi.hoisted(() =>
+  vi.fn(async () => ({ items: [{ itemKey: 'today' }], totalActive: 1, hiddenByState: 0 })),
+);
 
 vi.mock('@/modules/financials/application/get-organization-project-rollup', () => ({
   getOrganizationProjectRollup: rollupMock,
@@ -35,6 +38,7 @@ vi.mock('@/modules/notifications/application/attention-badge', () => ({
 
 vi.mock('@/modules/notifications/application/badge-refresh', () => ({
   readShellBadgeCount: unreadMock,
+  readOrRefreshCommandCenterInbox: snapshotInboxMock,
 }));
 
 vi.mock('@/modules/notifications/application/actionable-inbox', () => ({
@@ -96,11 +100,13 @@ describe('command center collection cost', () => {
     expect(rollupMock).not.toHaveBeenCalled();
   });
 
-  it('keeps the full Today inbox on getActionableInbox', async () => {
+  it('reads Today from the shared snapshot instead of a live collect', async () => {
     actionableMock.mockClear();
+    snapshotInboxMock.mockClear();
     const { getTodayInbox } = await import('@/modules/command-center/application/get-today-inbox');
     const inbox = await getTodayInbox({} as never);
-    expect(actionableMock).toHaveBeenCalledTimes(1);
+    expect(snapshotInboxMock).toHaveBeenCalledTimes(1);
+    expect(actionableMock).not.toHaveBeenCalled();
     expect(inbox.totalActive).toBe(1);
   });
 });

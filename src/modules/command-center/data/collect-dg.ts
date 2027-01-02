@@ -140,6 +140,12 @@ export async function collectDgSources(ctx: CollectContext): Promise<CommandCent
     return adminProjects;
   };
 
+  if (viewer === 'all') {
+    if ((await adminProjectIds()).length === 0) return [];
+  } else if (viewer.size === 0) {
+    return [];
+  }
+
   const items: CommandCenterItem[] = [];
   for (const entry of active) {
     items.push(...(await collectDefinition(ctx, viewer, entry.definition, entry.ports, adminProjectIds)));

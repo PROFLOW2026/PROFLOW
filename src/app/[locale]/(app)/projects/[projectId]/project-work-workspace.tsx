@@ -17,9 +17,10 @@ export async function ProjectWorkWorkspace({
   readonly projectId: string;
   readonly locale: string;
 }) {
+  const detail = projectDetailForClient(await loadProjectDetail(projectId, true));
+
   return withOrgContext(async (context) => {
     const canEditProjects = context.permissions.has(PERMISSIONS.PROJECTS_UPDATE);
-    const detail = projectDetailForClient(await loadProjectDetail(projectId, true));
     const uiLocale = locale === 'he-IL' ? 'he-IL' : 'en';
 
     const [orgTemplates, phasePacks, workPackagePacks, projects] = canEditProjects

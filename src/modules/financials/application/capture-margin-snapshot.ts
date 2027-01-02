@@ -1,8 +1,5 @@
-import { waitUntil } from '@vercel/functions';
-import { after } from 'next/server';
-import type { OrgContext } from '@/shared/auth/context';
-import { withUserContext } from '@/shared/db/client';
-import { resolveOrgContext } from '@/modules/tenancy/application/resolve-org-context';
+import { withExecutor, type OrgContext } from '@/shared/auth/context';
+import { runInNestedTransaction } from '@/shared/db/nested-transaction';
 import { hasPermission } from '@/shared/permissions/assert';
 import { PERMISSIONS } from '@/shared/permissions/catalog';
 import { isMonthClosed } from '@/modules/month-close';
@@ -74,52 +71,22 @@ export async function readProjectMarginTrend(
 }
 
 /**
- * Persist the current-month snapshot without blocking the project response.
- * The write starts immediately, `waitUntil` keeps the Vercel invocation alive,
- * and `after()` returns the same promise so the platform waits for completion.
+ * Persist the current-month snapshot on the open request transaction.
+ * A nested savepoint keeps a snapshot failure from aborting the project read,
+ * and avoids checking out a second pool connection while the first is held.
  */
 export async function scheduleCurrentMarginSnapshotRefresh(
   context: OrgContext,
   financials: ProjectFinancials,
 ): Promise<void> {
-  const userId = context.userId;
-  const organizationId = context.organizationId;
-  const locale = context.locale;
-
-  const pending = (async () => {
-    try {
-      await withUserContext(userId, async (db) => {
-        const writeContext = await resolveOrgContext(db, {
-          userId,
-          organizationId,
-          locale,
-        });
-        await captureCurrentMarginSnapshot(writeContext, financials);
-      });
-    } catch (error) {
-      if (!isMissingMarginSnapshotSchema(error)) {
-        console.error('tag=PF_MARGIN_SNAPSHOT_WRITE_FAILED', error);
-      }
+  try {
+    await runInNestedTransaction(context.db, async (tx) => {
+      await captureCurrentMarginSnapshot(withExecutor(context, tx), financials);
+    });
+  } catch (error) {
+    if (!isMissingMarginSnapshotSchema(error)) {
+      console.error('tag=PF_MARGIN_SNAPSHOT_WRITE_FAILED', error);
     }
-  })();
-
-  let scheduled = false;
-  try {
-    waitUntil(pending);
-    scheduled = true;
-  } catch {
-    // waitUntil is unavailable outside the Vercel runtime.
-  }
-
-  try {
-    after(() => pending);
-    scheduled = true;
-  } catch {
-    // after() is unavailable outside a request.
-  }
-
-  if (!scheduled) {
-    await pending;
   }
 }
 

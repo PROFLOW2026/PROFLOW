@@ -11,6 +11,11 @@ function csvEscape(value: string): string {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const { ensureOrgMorningFinancialsCurrent } = await import(
+    '@/modules/financials/application/ensure-org-morning-financials'
+  );
+  await ensureOrgMorningFinancialsCurrent();
+
   const csv = await withOrgContext(async (context) => {
     const today = todayInTimeZone(context.organization.timezone);
     const year = Number(url.searchParams.get('year')) || Number(today.slice(0, 4));

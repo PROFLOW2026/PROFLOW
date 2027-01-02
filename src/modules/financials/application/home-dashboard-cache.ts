@@ -80,6 +80,11 @@ export async function loadHomeDashboardForRequest(
   identity: HomeDashboardRequestIdentity,
   options: HomeDashboardOptions = {},
 ): Promise<HomeDashboardData> {
+  const { ensureOrgMorningFinancialsCurrent } = await import(
+    './ensure-org-morning-financials'
+  );
+  await ensureOrgMorningFinancialsCurrent();
+
   const preview = await readExperiencePreviewCookie();
   if (preview !== 'actual') {
     return withResolvedOrgContext(identity, (context) => getHomeDashboard(context, options));

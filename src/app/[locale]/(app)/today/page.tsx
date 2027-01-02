@@ -75,6 +75,11 @@ async function TodayInboxBody({ decisionsOnly = false }: { readonly decisionsOnl
   const t = await getTranslations('commandCenter');
   const locale = await getLocale();
 
+  const { ensureOrgMorningFinancialsCurrent } = await import(
+    '@/modules/financials/application/ensure-org-morning-financials'
+  );
+  await ensureOrgMorningFinancialsCurrent();
+
   const result = await withOrgContext(async (context) => {
     if (isEmployeeAppUser(context)) {
       return { kind: 'employee' as const };

@@ -83,15 +83,15 @@ export async function ExpensesOrgListPage({
       : true,
   );
 
+  if (isOwnerSurface) {
+    const { ensureOrgMorningFinancialsCurrent } = await import(
+      '@/modules/financials/application/ensure-org-morning-financials'
+    );
+    await ensureOrgMorningFinancialsCurrent();
+  }
+
   const [listResult, projects, categories, attentionCount, today, scopeMeta] = await withOrgContext(
     async (context) => {
-      if (isOwnerSurface) {
-        const { ensureRecurringDraftOccurrencesForOrg } = await import(
-          '@/modules/recurring-drafts/application/ensure-occurrences'
-        );
-        await ensureRecurringDraftOccurrencesForOrg(context);
-      }
-
       const provisional = await listExpensesForOrg(context, {
         ...baseListFilters,
         limit: EXPENSE_LIST_PAGE_SIZE,

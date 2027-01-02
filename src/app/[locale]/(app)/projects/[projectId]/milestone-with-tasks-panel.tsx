@@ -49,9 +49,9 @@ export async function MilestoneWithTasksPanel({
 }) {
   const today = todayInTimeZone(organizationTimezone);
 
+  const detail = await loadProjectDetail(projectId, true);
   const data = await withOrgContext(async (context) => {
     const canReadTasks = hasPermission(context, PERMISSIONS.TASKS_READ);
-    const detail = await loadProjectDetail(projectId, true);
     const milestones = detail.milestones.filter((m) => !m.archivedAt);
 
     let projectTasks: ProjectTaskOption[] = [];

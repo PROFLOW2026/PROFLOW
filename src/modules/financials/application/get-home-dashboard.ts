@@ -410,16 +410,6 @@ export async function getHomeDashboard(
   const canReadWorkforce = hasPermission(context, PERMISSIONS.WORKFORCE_READ);
   const canApproveTime = hasPermission(context, PERMISSIONS.TIME_APPROVE);
 
-  const { canManageWorkforceCost } = await import(
-    '@/modules/workforce/application/workforce-cost-authz'
-  );
-  if (canManageWorkforceCost(context)) {
-    const { ensureOpenCompanyLaborFreshForOrg } = await import(
-      '@/modules/workforce/application/ensure-open-monthly-labor-fresh'
-    );
-    await ensureOpenCompanyLaborFreshForOrg(context);
-  }
-
   const [workMix, suggestedDefaults, modules, businessProfileKey, previewSelection] =
     await Promise.all([
       getWorkMixForOrg(context),
